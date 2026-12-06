@@ -1,0 +1,74 @@
+---
+name: run-reference
+description: "Phase 1 of a port: before the original application is analysed, read what it needs to be built, to start and to be used, make each need available in a disposable copy, and see the original answer a smoke check there, recorded in the reference run and checked by port.mjs. Use when a port is set up and has no reference run yet, when the owner supplied or decided what the reference run waited for, or when the original moved to another commit."
+argument-hint: "Nothing, or the needs to take up again"
+---
+
+# Run the reference
+
+Phase 1 of the porting process (`.claude/rules/porting.md`, BR-23 to BR-25). The original's behaviour when it runs is the baseline of every parity test (BR-1, BR-4), so the original is made to run before it is analysed. This skill writes only `_port/reference-run.md`, made from `.claude/templates/port-reference-run-template.md`, and the scripts under `_port/reference/`; the disposable copy it makes lies outside the project. The port folder is the Pack value **Port folder** (default `_port/`); the original is the Pack value **Reference source**, its folder and its commit.
+
+## 1. Start
+
+1. Write down the start time (date and time): the reference run's cost needs it (BR-9).
+2. Check the reference first: run `node scripts/port.mjs check`. When the reference is red (a line for `CLAUDE.md` or `.claude/spec-driven.json`), stop: say which fault, and that the owner resets the original or records the new commit. Never repair the original yourself.
+3. Branch (BR-11): the reference run, the analysis and the roadmap share one branch, named by the Pack value **Port branch**, from the up-to-date base. When the target is not a git repository or has no commit to branch from, stop and say so: the owner makes the first commit.
+4. Read the stack guidance: the guideline of role `porting`, the rule under `.claude/rules/` whose first line after the frontmatter is `<!-- guideline: porting -->`, when one is installed. Find it by that line, not by its name. It says, per kind of need, what to look for in the original's stack and how it is made available; without one, read by the kinds alone.
+5. When `_port/reference-run.md` exists, this is a run again: see § 6 first.
+
+## 2. Read what the original needs
+
+Read the original only through its folder in the Pack value **Reference source**, at the recorded commit. This skill never writes, builds or installs anything in the original's folder, and never changes anything of the original to make it run (BR-7, BR-13): what it needs is made available around it.
+
+List every need, each as one row of Needs with an id (`N-1`, `N-2`, ...), the need in words, its kind, the source path that shows it (in backticks, relative to the original's folder, with forward slashes), who supplies it (`Claude` or `owner`), where it stands and its state. The kinds (BR-23):
+
+- **Build**: the tool chain and its version, a package feed, a library referenced from a local path.
+- **Data**: each database or data store, its engine and version, and what creates its schema and its first data.
+- **Configuration**: each setting the code reads that no file of the original supplies.
+- **Licence**: a licence file or key that the code or a library checks.
+- **Machine**: what must be installed or switched on where it runs: a server, a service, a component, a certificate, a scheduled task.
+- **External service**: each system it calls, and whether it starts without it.
+- **Install step**: an installer, a set-up wizard, a first-run step, a manual step of a document.
+
+The code wins over a document (BR-1). What reading cannot establish is a question, not a guess.
+
+## 3. Make each need available
+
+Make the disposable copy in the Pack value **Reference run folder**: a clone or an export at the recorded commit, made from outside the original; never a worktree of the original, which would write into its repository. The copy is made again by the Build command whenever it is lost.
+
+- **What Claude can make** (a local database from the original's own schema, seeded data, a configuration file with local values, a stand-in for an external service): make it with scripts under `_port/reference/`, write in Where what makes it available, and set the state `provided`, or `stubbed` for a stand-in. The reference data is seeded or anonymised (BR-24).
+- **What only the owner can supply** (a licence, a key, a backup, credentials, an installer): write it as `waiting`, with in Where the place where the owner is to put it: an absolute path in backticks, with forward slashes, outside the project and outside the original. When a choice is the owner's (which licence, whether a need may be left out), add a question. A need the owner decides not to supply is `left out`, with the id of the answered question in Where.
+
+No secret is written into the reference run, a script or any file of the project, and nothing the owner supplies is copied into the port folder or committed (BR-24): the artefact says that a thing is needed and where it stands, never its content. A script reads a supplied thing from the place its need names. Claude never asks a production system for data; a copy of production data is used only on the owner's decision, recorded as an answered question. The original is never started against a production database or a live external service: a stand-in takes its place, or it is left out.
+
+## 4. Make the original run
+
+When no need is `waiting`: build the copy, reset its data to the first state, start the original from the copy, run the smoke check (one request or command the original answers), and stop it. Each step is a script under `_port/reference/`, run from the project's root.
+
+Record the five commands (Build, Reset, Start, Smoke check, Stop) and, under Proof, the smoke check's last output line with the date, only when they ran. While something waits, or a step has not run, the command or the Proof stays `not established yet`: a state is never set ahead of its proof (BR-6).
+
+When, with every need supplied, the original still does not build, start or answer, stop (BR-13): record the command and its failure; a need the reading missed is added as a new row; the original is never changed to make it run.
+
+## 5. Questions
+
+Each question goes into the reference run's Questions as `Q-<n>` (the artefact's own numbers), with the recommended answer first (BR-8). Attended, you may also ask the owner; with `ZYGGY_JOB` set, put no question in the conversation: write it into the artefact, go on with everything that does not depend on its answer, and the final answer names the ids that wait.
+
+## 6. Run again
+
+Run again, after the owner supplied something or answered a question, the skill keeps every id and takes up what waited: a `waiting` need whose thing now stands where Where says becomes `provided`; an answered question is applied; a new need gets the next free id. When the original moved to another commit, make the copy again and read the needs again for what changed. Then go on from § 4.
+
+## 7. End
+
+End on `node scripts/port.mjs check` green: repair every line it names in the reference run or its scripts, never in the original, and run it again until it prints `port check: green`. No placeholder of the template may remain.
+
+Then write down the end time. The reference run's Cost is: Start, End, Elapsed (from the two), agent cost `pending` (never estimated: the job runner or the owner writes the figure) and owner time `pending` (the owner's to write) (BR-9). When `_port/roadmap.md` exists already, write the same figures into its Costs row `reference run` yourself; otherwise `plan-roadmap` carries them there.
+
+The final answer:
+
+- the check's last line, quoted;
+- the needs per kind, and the smoke check's result, or why the original does not run yet;
+- what waits for the owner: each `waiting` need with the place where the owner is to put it, and the question ids, each with its recommended answer;
+- the reference run's cost;
+- the next step: `analyse-source`, which goes on meanwhile when a need waits (BR-25); after the owner supplied what waits, `run-reference` again.
+
+Commit only when the owner asks (BR-11).

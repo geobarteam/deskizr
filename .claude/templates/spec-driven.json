@@ -1,0 +1,13 @@
+{
+  "specsDir": "_specs",
+  "protectedBranches": ["main"],
+  "allowOnProtected": ["_specs/", ".claude/", "CLAUDE.md"],
+  "process": null,
+  "readOnlyDirs": [],
+  "verify": {
+    "shell": null,
+    "failPattern": null,
+    "commands": [],
+    "reference": null
+  }
+}

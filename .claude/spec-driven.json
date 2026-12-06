@@ -1,0 +1,13 @@
+{
+  "specsDir": "_specs",
+  "protectedBranches": ["main"],
+  "allowOnProtected": ["_specs/", ".claude/", "CLAUDE.md", "_port/"],
+  "process": { "name": "porting", "rule": "porting", "unit": "roadmap item" },
+  "readOnlyDirs": ["D:/source/Ports/Deskizr/ticketdesk"],
+  "verify": {
+    "shell": null,
+    "failPattern": null,
+    "commands": [],
+    "reference": null
+  }
+}
