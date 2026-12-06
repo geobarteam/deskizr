@@ -40,7 +40,7 @@ In this repository the porting process leads, as `.claude/rules/porting.md` says
 - **Mutation threshold**: `80`
 - **Reference source**: `D:/source/Ports/Deskizr/ticketdesk @ 110dfedb3a819ea056d466181575a7fc55f9b9a9`
 - **Port folder**: `_port/`
-- **Port branch**: `port/<item id>-<short-name>` from `main`
+- **Port branch**: `port/<item id>-<short-name>` from `main`; the reference run, the analysis and the roadmap share `port/reference-run` from the same base
 - **Stacks**: `ASP.NET MVC 5, EF6, OWIN and ASP.NET Identity 2 on the .NET Framework 4.6.2` to `Blazor Server, EF Core and ASP.NET Core Identity on .NET 10`
 - **Reference run folder**: `D:/source/Ports/Deskizr/ticketdesk-run`
 

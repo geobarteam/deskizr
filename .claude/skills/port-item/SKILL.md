@@ -8,6 +8,8 @@ argument-hint: "Nothing (the next item), or the id of an item that is free, or o
 
 Phase 4 of the porting process (`.claude/rules/porting.md`, BR-4 to BR-6, BR-28), and the hand-off to phase 5, the parity review (BR-29). The unit of work is one roadmap item. This skill writes the item's parity tests, its code in the target, `_port/items/<id>/note.md`, made from `.claude/templates/port-note-template.md`, the item's mutation evidence `_port/items/<id>/mutation-<id>.md`, and the item's row of `_port/roadmap.md`. It never changes anything in the original: the original is read only through its folder in the Pack value **Reference source**, at the recorded commit, and built and run only from the disposable copy of the reference run (BR-7). The port folder is the Pack value **Port folder** (default `_port/`).
 
+**Unattended** (`ZYGGY_JOB` set): an item needs four things a sandboxed job may lack: the original running, which means the Reference run folder and its processes outside the project, and the local network calls the reference gate makes to them; the package feed, to restore and build the port; a browser for the walk-through; and a subagent for the parity reviewer. Such a run does what it can without them and stops where one is missing, never setting a state ahead of its proof (BR-6): without the original running, the reference gate does not run and the item stays `in progress`, the final answer naming the parity tests that wait for it; without the package feed, the item gate does not run and the item stays `in progress` as well; without a subagent, the item stays `ported` and waits for its parity review (BR-13); without a browser, the reviewer's verdict is at best NOT WALKED, the item stays `ported`, the owner validates its flows by hand, the manual validation of BR-29, and no further item starts until then. What the owner runs attended to go on is named in the final answer.
+
 ## 1. Start
 
 1. Write down the start time (date and time): the item's cost needs it (BR-9).
@@ -35,7 +37,7 @@ BR-5: a parity test asserts the same on both code bases. A test that asserts dif
 
 ## 4. The port note
 
-Fill every section of the note; no placeholder of the template may remain:
+Fill every section of the note; no placeholder of the template may remain. Code (a type, a test name, a call) is written in backticks: angle brackets in backticks are code, no placeholder. A source path's lines exist in the file, and every id the note names exists where it is defined (an item in the roadmap, a question in the note or the roadmap); a text that only looks like an id is written in backticks:
 
 - **Item**: the id, the name and the class from the roadmap.
 - **Source paths** and **Target paths**: what was read in the original, what was written in the project.
@@ -87,4 +89,4 @@ Stop after the item (BR-13) and start no next item by yourself. The final answer
 - what waits for the owner: the manual validation of the flows on NOT WALKED, the parity review when the reviewer could not be started, the questions and deviations by id, each with its recommended answer;
 - the item's cost.
 
-Commit only when the owner asks (BR-11).
+This skill never commits on its own: it commits when the owner asks, in the session or in the text of the job the owner sent (BR-11).

@@ -4,13 +4,17 @@
 
 ## Items
 
-The table's order is the execution order. The first item is the parity harness (it covers `harness`). Every `F-`, `X-`, `D-` and `EP-` id of the inventory is covered by at least one item.
+The table's order is the execution order. The first item is the parity harness (it covers `harness`; no other item does). Every `F-`, `X-`, `D-` and `EP-` id of the inventory is covered by at least one item, and every id an item covers is the inventory's. A Drop of a whole project that no other row of the inventory refers to covers that project's `PRJ-` id.
 
-| # | Item | Covers | Depends on | Class | Why | Deviations | Risk | State | Agent cost | Elapsed | Owner time |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| P-000 | <the target's skeleton, and one parity test green on both, on the original as the reference run starts it> | harness | | <Port, Redesign, Replace or Drop> | <the justification> | | | todo | | | |
+Size: **S** fits in one session, **M** takes two or three, **L** more than three (split it when it can be split); `-` for a Drop, which ports nothing. It follows the Size of the inventory rows the item covers. Risk is ⚠️ when the item touches a risk area of the Project settings, and always when a row of the inventory it covers is ⚠️. Deviations lists every deviation that names the item; a port-wide one (Item `all`) need not be listed. Code is written in backticks.
+
+| # | Item | Covers | Depends on | Class | Size | Why | Deviations | Risk | State | Agent cost | Elapsed | Owner time |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| P-000 | <the target's skeleton, and one parity test green on both, on the original as the reference run starts it> | harness | | <Port, Redesign, Replace or Drop> | <S, M, L, or - for a Drop> | <the justification> | | | todo | | | |
 
 ## Costs
+
+The row `analyse` is read from the Cost section of the inventory, where the analysis keeps it.
 
 | Phase | Start | End | Agent cost | Elapsed | Owner time |
 |---|---|---|---|---|---|

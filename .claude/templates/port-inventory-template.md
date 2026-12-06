@@ -1,6 +1,6 @@
 # Inventory: <application name>
 
-What the original is made of, read from its code at the recorded commit. Every row of Projects, Entry points, Data model, Features and Cross-cutting has an id and at least one source path, in backticks, relative to the original's folder. Ids never change once written.
+What the original is made of, read from its code at the recorded commit. Every row of Projects, Entry points, Data model, Features and Cross-cutting has an id and at least one source path, in backticks, relative to the original's folder; a path's lines (`:12`, `:40-88`) exist in the file. Ids never change once written. Code (a type, a call, a setting's name) is written in backticks: angle brackets there are code, not a placeholder. An id named in the text exists where it is defined; a text that only looks like an id is written in backticks.
 
 ## Reference
 
@@ -12,9 +12,11 @@ What the original is made of, read from its code at the recorded commit. Every r
 
 ## Projects
 
-| Id | Project | Kind | Source |
-|---|---|---|---|
-| PRJ-1 | <name> | <what it builds> | `<path/>` |
+Size is the work to port it: S fits in one session, M takes two or three, L more. Risk is ⚠️ when it touches a risk area of the Project settings, otherwise empty. The roadmap takes both from here.
+
+| Id | Project | Kind | Size | Risk | Source |
+|---|---|---|---|---|---|
+| PRJ-1 | <name> | <what it builds> | <S, M or L> | <⚠️ or empty> | `<path/>` |
 
 ## Dependencies
 
@@ -36,9 +38,11 @@ What the original is made of, read from its code at the recorded commit. Every r
 
 ## Features
 
-| Id | Feature | What the user or the system can do | Source |
-|---|---|---|---|
-| F-1 | <name> | <behaviour> | `<path>` |
+Size and Risk as for Projects.
+
+| Id | Feature | What the user or the system can do | Size | Risk | Source |
+|---|---|---|---|---|---|
+| F-1 | <name> | <behaviour> | <S, M or L> | <⚠️ or empty> | `<path>` |
 
 ## Cross-cutting
 
@@ -51,3 +55,13 @@ What the original is made of, read from its code at the recorded commit. Every r
 | Id | Question | Recommended answer |
 |---|---|---|
 | Q-1 | <what reading could not establish> | <the recommended answer> |
+
+## Cost
+
+The analysis's cost row, kept here (BR-9): Start, End and Elapsed written by `analyse-source`; agent cost by the job runner or the owner after the session or job ended, never estimated; owner time by the owner. `plan-roadmap` and `port.mjs cost` read it from here.
+
+- **Start**: <YYYY-MM-DD HH:MM>
+- **End**: <YYYY-MM-DD HH:MM>
+- **Elapsed**: <0h 00m>
+- **Agent cost**: pending
+- **Owner time**: pending

@@ -10,9 +10,9 @@ Phase 2 of the porting process (`.claude/rules/porting.md`). `run-reference` com
 
 ## 1. Start
 
-1. Write down the start time (date and time): the cost row of the analysis needs it (BR-9).
+1. Write down the start time (date and time): the cost row of the analysis needs it (BR-9); it goes into the inventory's Cost as Start.
 2. Check the reference first: run `node scripts/port.mjs check`. When the reference is red (a line for `CLAUDE.md` or `.claude/spec-driven.json`), stop: say which fault, and that the owner resets the original or records the new commit. Never repair the original yourself.
-3. Branch (BR-11): the analysis and the roadmap share one branch, named by the Pack value **Port branch**, from the up-to-date base. When the target is not a git repository or has no commit to branch from, stop and say so: the owner makes the first commit.
+3. Branch (BR-11): the reference run, the analysis and the roadmap share one branch, `port/reference-run`, from the up-to-date base named in the Pack value **Port branch**; when `run-reference` made it, switch to it. When the target is not a git repository or has no commit to branch from, stop and say so: the owner makes the first commit.
 4. Read the stack guidance: the guideline of role `porting`, the rule under `.claude/rules/` whose first line after the frontmatter is `<!-- guideline: porting -->`, when one is installed. Find it by that line, not by its name. It says what to look for in the original's stack for each section below; without one, read by the sections alone.
 5. Look for the reference run, `_port/reference-run.md`. When the reference run's artefact is missing, say so: `run-reference` comes first, and the final answer names it as the step that was skipped; the analysis may still go on, since it only reads. A need that waits for the owner does not stop the analysis (BR-25).
 
@@ -33,7 +33,11 @@ The code wins over a document, a comment or a name (BR-1). What reading cannot e
 
 ## 3. Write the inventory
 
-Copy the template to `_port/inventory.md` when it does not exist yet, and fill every section in the template's order. Every row of Projects, Entry points, Data model, Features and Cross-cutting has an id (`PRJ-`, `EP-`, `D-`, `F-`, `X-` with a number) and at least one source path in backticks, relative to the original's folder, with forward slashes: a file, or a folder ending in `/`, optionally with `:<line>` or `:<from>-<to>`, never a wildcard. Ids never change once written: on a second run keep every existing id, add new ones after the highest, and mark a row whose source is gone instead of renumbering. No placeholder of the template may remain.
+Copy the template to `_port/inventory.md` when it does not exist yet, and fill every section in the template's order. Every row of Projects, Entry points, Data model, Features and Cross-cutting has an id (`PRJ-`, `EP-`, `D-`, `F-`, `X-` with a number) and at least one source path in backticks, relative to the original's folder, with forward slashes: a file, or a folder ending in `/`, optionally with `:<line>` or `:<from>-<to>`, never a wildcard. The lines a path names exist in the file: `port.mjs check` reads each `:<line>` and `:<from>-<to>` against it. Ids never change once written: on a second run keep every existing id, add new ones after the highest, and mark a row whose source is gone instead of renumbering. No placeholder of the template may remain.
+
+Every row of Projects and Features also has a Size, the work to port it (S fits in one session, M takes two or three, L more), and a Risk, ⚠️ when it touches a risk area of the Project settings, otherwise empty: `plan-roadmap` takes both from there.
+
+Code (a type, a call, an attribute, a setting's name) is written in backticks: angle brackets in backticks are code, no placeholder. An id named in the text (`Q-<n>`, `F-<n>`, ...) exists where it is defined, a question in this inventory's own Questions: `port.mjs check` is red on one that does not. A text that only looks like an id (a certificate's `X-509`) is written in backticks.
 
 Each question goes into Questions as `Q-<n>`, with the recommended answer first (BR-8). Attended, you may also ask the owner; with `ZYGGY_JOB` set, put no question in the conversation: write it into the inventory, go on with everything that does not depend on its answer, and the final answer names the ids that wait.
 
@@ -41,14 +45,14 @@ Each question goes into Questions as `Q-<n>`, with the recommended answer first 
 
 End on `node scripts/port.mjs check` green: repair every line it names in the inventory, never in the original, and run it again until it prints `port check: green`.
 
-Then write down the end time. The cost row of the analysis is: Start, End, Elapsed (from the two), agent cost `pending` (never estimated: the job runner or the owner writes the figure) and owner time `pending` (the owner's to write) (BR-9). This skill writes no other file, so the row goes into its final answer; `plan-roadmap` carries it into the roadmap's Costs row `analyse`.
+Then write down the end time. The cost row of the analysis is kept in the Cost section of the inventory, where `plan-roadmap` and `port.mjs cost` read it: Start, End, Elapsed (from the two), agent cost `pending` (never estimated: the job runner or the owner writes the figure, after this session or job ended) and owner time `pending` (the owner's to write) (BR-9). A run again keeps Start, moves End and adds its own elapsed time.
 
 The final answer:
 
 - the check's last line, quoted;
 - the counts per section and the ids of what could not be established;
-- the cost row of the analysis;
+- the cost row of the analysis, as it stands in the inventory's Cost;
 - what waits for the owner: the question ids, each with its recommended answer;
-- the next step: `plan-roadmap`, after the owner's commit of the inventory.
+- the next step: `plan-roadmap`, once the inventory is committed.
 
-Commit only when the owner asks (BR-11).
+This skill never commits on its own: it commits when the owner asks, in the session or in the text of the job the owner sent (BR-11).
