@@ -8,10 +8,11 @@ What the original needs to be built, to start and to be used, read from its code
 - **Commit**: `110dfedb3a819ea056d466181575a7fc55f9b9a9`
 - **Reference run folder**: `D:/source/Ports/Deskizr/ticketdesk-run`
 - **Date read**: 2026-12-06
+- **Parity data**: the original's demo data (the owner's answer to Q-3), seeded by the original's own demo seed when `ticketdesk:DemoModeEnabled=true` stands in the copy's `Web.config`; the Reset that writes it is not scripted yet (N-6: P-000 builds it on this Reset)
 
 ## Needs
 
-Kind is Build, Data, Configuration, Licence, Machine, External service or Install step. Supplied by is Claude or owner. For the owner, Where is the place where the supplied thing stands: an absolute path in backticks, outside this project and outside the original. For Claude, Where says what makes it available. State is provided, stubbed (a stand-in takes its place), waiting, or left out (with the id of the answered question that says so in Where).
+Kind is Build, Data, Configuration, Licence, Machine, External service or Install step. Supplied by is Claude or owner. For the owner, Where is the place where the supplied thing stands: an absolute path in backticks, outside this project and outside the original. For Claude, Where says what makes it available. State is provided, stubbed (a stand-in takes its place), scripted (its script exists under `_port/reference/`, named in backticks in Where, and has not run yet), waiting, or left out (with the id of the answered question that says so in Where). A need the original itself leaves switched off (a telemetry key it ships empty) is provided, supplied by Claude, with Where beginning: off in the original.
 
 | # | Need | Kind | Source | Supplied by | Where | State |
 |---|---|---|---|---|---|---|
@@ -24,14 +25,14 @@ Kind is Build, Data, Configuration, Licence, Machine, External service or Instal
 | N-7 | The Lucene search index and the attachment filestore under `App_Data` (Azure Search and Azure Blob storage are used only when the `AzureSearch` or `AzureStorage` connection strings exist; the original's `Web.config` has neither) | Data | `TicketDesk/TicketDesk.IO/FileStorage/TicketDeskFileStorage.cs` | Claude | `_port/reference/reset.mjs` empties the copy's `App_Data`; the original recreates both on use | provided |
 | N-8 | A web server for the ASP.NET MVC 5 application: IIS Express (the csproj names `https://localhost:44373/` and port 52771) | Machine | `TicketDesk/TicketDesk.Web.Client/TicketDesk.Web.Client.csproj` | Claude | On this machine: `C:/Program Files/IIS Express/iisexpress.exe`; `_port/reference/start.mjs` starts it in `/path` mode on `http://localhost:52771/` (Q-4) | provided |
 | N-9 | The `ticketdesk:*` appSettings (SetupEnabled true, DemoModeEnabled false, ResetDemoDataOnStartup false, RegisterEnabled false, HomeEnabled true): all with a value in the original's `Web.config`, no `configSource`, no machine key, no environment variable needed outside Azure (`WEBSITE_SITE_NAME`) | Configuration | `TicketDesk/TicketDesk.Web.Client/Web.config` | Claude | The copy's `Web.config` as committed; nothing to write | provided |
-| N-10 | Application Insights stays off: without the appSetting `ticketdesk:InsightsInstrumentationKey` (commented out in `Web.config`) the startup disables telemetry, so the key in `ApplicationInsights.config` is never used to send | Configuration | `TicketDesk/TicketDesk.Web.Client/App_Start/Startup.Insights.cs` | Claude | The original's own configuration; the scripts add no key | provided |
+| N-10 | Application Insights stays off: without the appSetting `ticketdesk:InsightsInstrumentationKey` (commented out in `Web.config`) the startup disables telemetry, so the key in `ApplicationInsights.config` is never used to send | Configuration | `TicketDesk/TicketDesk.Web.Client/App_Start/Startup.Insights.cs` | Claude | off in the original: its own configuration; the scripts add no key | provided |
 | N-11 | The first-run setup wizard: on an empty database every request redirects to `/first-run-setup`, whose `create-database` post runs the migrations and creates the first administrator from the e-mail and password typed in | Install step | `TicketDesk/TicketDesk.Web.Client/Controllers/FirstRunSetupController.cs` | Claude | The empty database after Reset shows the wizard, where the smoke check stops; the parity tests use the original's demo data instead of the wizard (Q-3), so no administrator password is written anywhere | provided |
 | N-12 | SMTP for e-mail notifications (default server `localhost`, port 25, set in the database); push notifications are off in the first data (`IsEnabled = false`), so nothing is sent while they stay off | External service | `TicketDesk/TicketDesk.PushNotifications/Delivery/SmtpDeliveryProviderConfiguration.cs` | Claude | Left out of the reference run (Q-5); the item that ports notifications adds a local SMTP sink on `localhost:25` as a stand-in | left out |
 | N-13 | The solution `TicketDesk-2.5.sln` cannot be loaded at the recorded commit: `TicketDesk.PushNotifications.Job.csproj` is not well-formed XML (line 67, a `<Reference>` for WindowsAzure.Storage 8.5.0 without its end tag, left by a merge), so MSBuild stops with MSB4025. That project is an Azure WebJob listed only in `Properties/webjobs-list.json` for publishing; the web application has no reference to it | Build | `TicketDesk/TicketDesk.PushNotifications.Job/TicketDesk.PushNotifications.Job.csproj` | Claude | `_port/reference/build.mjs` builds `TicketDesk.Web.Client.csproj` and its project references, not the solution; the original is not changed. The WebJob is not built and does not run in the reference run | provided |
 
 ## Commands
 
-Each is run from the project's root. A command that cannot be given yet is written as: not established yet.
+Each is run from the project's root, and stands here only once it ran. A command that cannot be given yet is written as: not established yet.
 
 - **Build**: `node _port/reference/build.mjs`
 - **Reset**: `node _port/reference/reset.mjs`
@@ -43,9 +44,10 @@ All five ran on 2026-12-06, in this order. Reset stops a running original first.
 
 ## Proof
 
-The smoke check's last output line and its date, written only after it ran; until then: not established yet.
+The smoke check's last output line and its date, written only after it ran; until then: not established yet. When Parity data names a data set, the smoke check, run after Reset and Start, also reads something only the seeded data shows (a record the seed writes and an empty database lacks), and that line stands under Seeded data with its date; until then: not established yet, and the reference run is not green.
 
 - **Smoke check**: smoke: ok 200 /first-run-setup "First Run Setup", 2026-12-06
+- **Seeded data**: not established yet
 
 ## Questions
 
