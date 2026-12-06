@@ -18,6 +18,7 @@ export const COMMIT = commit;
 export const RUN = value('Reference run folder').replace(/\/$/, '');
 export const SOLUTION = join(RUN, 'TicketDesk', 'TicketDesk-2.5.sln');
 export const WEB = join(RUN, 'TicketDesk', 'TicketDesk.Web.Client');
+export const WEB_PROJECT = join(WEB, 'TicketDesk.Web.Client.csproj');
 export const APP_DATA = join(WEB, 'App_Data');
 export const STATE = join(RUN, '.reference');            // pid file and logs, inside the disposable copy only
 export const PORT = 52771;                               // DevelopmentServerPort of TicketDesk.Web.Client.csproj
