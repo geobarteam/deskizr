@@ -1,0 +1,41 @@
+// Shared values of the reference run scripts (_port/reference-run.md). Run every script from the project's root.
+// The original and the run folder are read from CLAUDE.md § Pack values; nothing is written into the original (BR-7).
+// No secret stands here or in any script (BR-24).
+import { readFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+
+const settings = readFileSync('CLAUDE.md', 'utf8');
+const value = (label) => {
+  const m = new RegExp(`^- \\*\\*${label}\\*\\*: \`([^\`]+)\``, 'm').exec(settings);
+  if (!m) throw new Error(`CLAUDE.md has no Pack value ${label}`);
+  return m[1].trim();
+};
+
+const [originalDir, commit] = value('Reference source').split(' @ ').map((s) => s.trim());
+export const ORIGINAL = originalDir;
+export const COMMIT = commit;
+export const RUN = value('Reference run folder').replace(/\/$/, '');
+export const SOLUTION = join(RUN, 'TicketDesk', 'TicketDesk-2.5.sln');
+export const WEB = join(RUN, 'TicketDesk', 'TicketDesk.Web.Client');
+export const APP_DATA = join(WEB, 'App_Data');
+export const STATE = join(RUN, '.reference');            // pid file and logs, inside the disposable copy only
+export const PORT = 52771;                               // DevelopmentServerPort of TicketDesk.Web.Client.csproj
+export const BASE_URL = `http://localhost:${PORT}/`;
+export const LOCALDB = '(localdb)\\MSSQLLocalDB';        // the instance the original's connection string names
+export const IIS_EXPRESS = ['C:/Program Files/IIS Express/iisexpress.exe', 'C:/Program Files (x86)/IIS Express/iisexpress.exe']
+  .find((p) => existsSync(p));
+
+/** MSBuild of the newest Visual Studio with the web application targets, found by vswhere. */
+export function msbuild() {
+  const vswhere = 'C:/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe';
+  const out = execFileSync(vswhere, ['-latest', '-products', '*', '-requires', 'Microsoft.Component.MSBuild',
+    '-find', 'MSBuild\\**\\Bin\\MSBuild.exe'], { encoding: 'utf8' }).trim().split(/\r?\n/)[0];
+  if (!out) throw new Error('no MSBuild found by vswhere');
+  return out;
+}
+
+export function run(file, args, options = {}) {
+  console.log(`> ${file} ${args.join(' ')}`);
+  execFileSync(file, args, { stdio: 'inherit', ...options });
+}

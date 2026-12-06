@@ -9,15 +9,21 @@
 //   2. No slice file (_specs/<Feature>/slice-<n>.md, written by builds before kit 2.6.0) while the
 //      Verification Commands fail.
 //   3. No git command that changes files, history or branches inside the review agents; the
-//      read-only review agents write nothing but their report under artifacts/.
+//      read-only review agents write nothing but their report under artifacts/ (the parity reviewer:
+//      artifacts/P-<nnn>-parity-report.md only).
 //   4. git commit and git push: refused on a protected branch (the project's list, and always
 //      main, master, dev and release/*); a force-push and a tag deletion are refused always;
 //      otherwise the user is asked in an attended session, and an unattended job (ZYGGY_JOB set,
 //      nobody there to answer) passes them on to the job's own permissions.
 //   5. The read-only folders (readOnlyDirs: the original of a port): no Edit, Write or NotebookEdit of a file under
-//      one, from any session or agent, on any branch; a git command that reaches one passes only with a reading
-//      subcommand. Checked before every other verdict. Paths are compared in their real form (links followed); letter
-//      case is ignored on Windows only. A shell command that writes there otherwise cannot be seen by a hook.
+//      one, from any session or agent, on any branch; a git command (git or git.exe, any letter case) that reaches one
+//      passes only with a reading subcommand, without a setting that names a program (-c, --config-env; PROGRAM_SETTINGS),
+//      without grep -O and without --output into one; format-patch -o and archive -o into one are refused. Checked before
+//      every other verdict, also inside a subshell, braces or a command substitution. The PowerShell tool's command is
+//      read by PowerShell's rules (a backslash is a plain character, the backtick escapes), Bash's by Bash's. Paths are
+//      compared in their real form (links followed); letter case is ignored on Windows only, where a drive path in its
+//      MSYS form (/d/..., /cygdrive/d/..., /mnt/d/...) is the same path, also for the protected-branch check. A path in a
+//      variable, eval, bash -c, a script, xargs, GIT_DIR or GIT_WORK_TREE and a plain shell write cannot be seen by a hook.
 //
 // With a process in the config (a process pack such as porting), every message that cites a rule file cites the
 // process's rule and names its unit of work; without one, a project without the spec-driven rules file is cited none.
@@ -28,22 +34,47 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'nod
 import { fileURLToPath } from 'node:url';
 import { loadConfig, projectRoot, readState, runVerify, treeFingerprint, writeState } from './verify.mjs';
 
-const REVIEW_AGENTS = ['spec-critic', 'spec-reviewer'];
-/** Review agents that change no file but their report. */
-const REPORT_ONLY_AGENTS = ['spec-critic', 'spec-reviewer'];
+const REVIEW_AGENTS = ['spec-critic', 'spec-reviewer', 'parity-reviewer'];
+/** Review agents that change no file but their report (parity-reviewer: the porting pack's, which has no tools list). */
+const REPORT_ONLY_AGENTS = ['spec-critic', 'spec-reviewer', 'parity-reviewer'];
 /** The report channel of the review agents: one file per report, ignored by git. */
 const REPORT_FILE = /^artifacts\/[^/]+-report\.md$/;
+/** The review agents whose report has a narrower name: the parity reviewer writes an item's parity report only. */
+const REPORT_FILES = { 'parity-reviewer': { pattern: /^artifacts\/P-\d{3}-parity-report\.md$/, name: 'artifacts/P-<nnn>-parity-report.md' } };
+const reportOf = (agent) => REPORT_FILES[agent] ?? { pattern: REPORT_FILE, name: 'artifacts/<name>-report.md' };
 /** Branches on which commit and push are refused whatever the project's list says. */
 export const ALWAYS_PROTECTED = ['main', 'master', 'dev', 'release/*'];
 const MUTATING_GIT =
-  /\bgit\b[^|;&\n]*?\s(commit|push|add|rm|mv|reset|checkout|switch|restore|stash|clean|merge|rebase|cherry-pick|revert|apply|am|tag)\b/;
+  /\b[Gg][Ii][Tt]\b[^|;&\n]*?\s(commit|push|add|rm|mv|reset|checkout|switch|restore|stash|clean|merge|rebase|cherry-pick|revert|apply|am|tag)\b/;
 /** Global git options that take a value as the next token (git -C <path> commit ...). */
 const GIT_OPTIONS_WITH_VALUE = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--exec-path', '--super-prefix', '--config-env']);
 const SHORT_FLAG = (letter) => new RegExp(`^-[a-zA-Z]*${letter}[a-zA-Z]*$`);
+/** git, git.exe, or a path to either, in any letter case (BR-14). */
+const isGit = (token) => /(^|[\\/])git(\.exe)?$/i.test(token);
+/**
+ * The settings that name a program git runs, or a file of further settings, from git's documentation (git-config): on a
+ * command that reaches a read-only folder they are refused (BR-14). Matched on the lower-case name.
+ */
+const PROGRAM_SETTINGS = [
+  /^core\./, /^diff\.external$/, /^diff\..+\.(command|textconv)$/, /^(difftool|mergetool)\./, /^merge\..+\.driver$/,
+  /^filter\..+\.(clean|smudge|process)$/, /^pager\./, /^alias\./, /^gpg\.(.+\.)?program$/, /^include\.path$/, /^includeif\..+\.path$/,
+  /^credential\.(.+\.)?helper$/, /^sequence\.editor$/, /^interactive\.difffilter$/, /^(browser|man)\..+\.(cmd|path)$/, /^web\.browser$/,
+  /^man\.viewer$/, /^uploadpack\.packobjectshook$/, /^remote\..+\.(uploadpack|receivepack)$/, /^submodule\..+\.update$/,
+];
+const namesProgram = (setting) => {
+  const name = String(setting).split('=')[0].toLowerCase();
+  return PROGRAM_SETTINGS.some((pattern) => pattern.test(name));
+};
+/** git grep -O<pager> or --open-files-in-pager: the files are opened in a program (a short flag cluster, up to a flag that takes a value). */
+const opensPager = (arg) => /^--open-files-in-pager(=|$)/.test(arg) || (/^-[a-zA-Z]/.test(arg) && /^[^efABCm]*O/.test(arg.slice(1)));
+/** The options by which a git subcommand writes its files into a folder of its choice: format-patch -o, archive -o. */
+const OUTPUT_DIR_OPTIONS = { 'format-patch': /^(?:-o(.+)?|--output-directory(?:=(.*))?)$/, archive: /^-o(.+)?$/ };
 /** The git subcommands that only read: the only ones that pass on a read-only folder. */
 const READING_GIT = new Set(['log', 'show', 'status', 'diff', 'rev-parse', 'rev-list', 'ls-files', 'ls-tree', 'cat-file', 'blame', 'grep', 'describe']);
+/** Words that may stand before a simple command: a brace group, a negation, a shell keyword. */
+const LEADING_WORDS = /^(\{|\}|!|if|then|elif|else|do|while|until|time)$/;
 /** Shell commands that change the session's folder for the rest of the command. */
-const CHANGE_DIR = /^(cd|pushd|set-location|sl|chdir)$/i;
+const CHANGE_DIR = /^(cd|pushd|push-location|set-location|sl|chdir)$/i;
 /** The rules file the spec-driven workflow installs at level 3. */
 const RULES_FILE = '.claude/rules/spec-driven.md';
 const HOW_TO_BRANCH = '(git fetch, then git switch -c <branch> origin/<base>)';
@@ -83,15 +114,24 @@ export function wordingFor(root, config) {
   };
 }
 
-const CASELESS = process.platform === 'win32';
+const WINDOWS = process.platform === 'win32';
+const CASELESS = WINDOWS;
 const slashes = (path) => String(path).split('\\').join('/');
 
+/** A path with either slash as forward slashes; on Windows a drive path in its MSYS form (/d/..., /cygdrive/d/..., /mnt/d/...) as D:/... (BR-14). */
+export function nativePath(path) {
+  const text = slashes(path);
+  if (!WINDOWS) return text;
+  const drive = /^\/(?:cygdrive\/|mnt\/)?([a-zA-Z])(\/.*)?$/.exec(text);
+  return drive ? `${drive[1].toUpperCase()}:${drive[2] ?? '/'}` : text;
+}
+
 /**
- * The real form of a path (BR-14): absolute (a relative one from base), either slash and `..` resolved, every link and
+ * The real form of a path (BR-14): absolute (a relative one from base), either slash, the MSYS form and `..` resolved, every link and
  * junction followed through its nearest existing parent; in lower case on Windows, where letter case does not count.
  */
 export function realForm(path, base) {
-  const resolved = resolve(base, slashes(path));
+  const resolved = resolve(nativePath(base), nativePath(path));
   let current = resolved;
   const rest = [];
   while (!existsSync(current)) {
@@ -137,7 +177,8 @@ function ask(reason) {
   process.exit(0);
 }
 
-function relativePath(root, file) {
+function relativePath(root, written) {
+  const file = WINDOWS ? nativePath(written) : written; // the MSYS form as that path, as the read-only check reads it (BR-14)
   const rel = relative(root, isAbsolute(file) ? file : resolve(root, file));
   if (rel.startsWith('..') || isAbsolute(rel)) return null; // outside the project
   return rel.split('\\').join('/');
@@ -180,8 +221,15 @@ function commandLines(command) {
   return lines;
 }
 
-/** Splits a line into simple commands (on |, ||, ;, &, &&), each as quote-aware tokens. */
-function simpleCommands(line) {
+/**
+ * Splits a line into simple commands (on |, ||, ;, &, &&, and the parentheses and backticks of a subshell or a command
+ * substitution), each as quote-aware tokens, without the brace, negation or shell keyword before the command. Bash's rules
+ * by default; with shell 'powershell' PowerShell's: a backslash is a plain character, the backtick escapes the next one
+ * (outside quotes and inside double quotes) and starts no command, and a doubled quote inside quotes is the quote itself.
+ */
+function simpleCommands(line, shell = 'bash') {
+  const powershell = shell === 'powershell';
+  const escape = powershell ? '`' : '\\';
   const commands = [];
   let tokens = [];
   let token = '';
@@ -200,32 +248,38 @@ function simpleCommands(line) {
   for (let i = 0; i < line.length; i++) {
     const char = line[i];
     if (quote) {
-      if (char === quote) quote = null;
+      if (powershell && char === quote && line[i + 1] === quote) token += line[++i];
+      else if (powershell && quote === '"' && char === escape && i + 1 < line.length) token += line[++i];
+      else if (char === quote) quote = null;
       else token += char;
       continue;
     }
     if (char === '"' || char === "'") {
       quote = char;
       inToken = true;
-    } else if (char === '\\' && i + 1 < line.length) {
+    } else if (char === escape && i + 1 < line.length) {
       token += line[++i];
       inToken = true;
     } else if (/\s/.test(char)) {
       endToken();
-    } else if (char === '|' || char === ';' || char === '&') {
-      endCommand();
+    } else if (char === '|' || char === ';' || char === '&' || char === '(' || char === ')' || (char === '`' && !powershell)) {
+      endCommand(); // a subshell, a command substitution and their ends start a command of their own
     } else {
       token += char;
       inToken = true;
     }
   }
   endCommand();
-  return commands;
+  return commands.map((command) => {
+    let start = 0;
+    while (start < command.length - 1 && LEADING_WORDS.test(command[start])) start += 1;
+    return command.slice(start);
+  }).filter((command) => !(command.length === 1 && LEADING_WORDS.test(command[0])));
 }
 
 /** The git subcommand and its arguments of a token list, or null when it is not a git command. */
 function gitInvocation(tokens) {
-  let i = tokens.findIndex((token) => token === 'git' || /[\\/]git(\.exe)?$/i.test(token));
+  let i = tokens.findIndex(isGit);
   if (i < 0) return null;
   for (i += 1; i < tokens.length; i++) {
     const token = tokens[i];
@@ -238,41 +292,58 @@ function gitInvocation(tokens) {
 
 /**
  * The first git command of a shell command that reaches a read-only folder with a subcommand outside the reading list,
- * as { path, dir }, or null (BR-14). It reaches the folder when -C, --git-dir or --work-tree names it or a folder under
- * it (the value as the next word or after =, a relative one from the current folder), when a cd, pushd or Set-Location
- * into it stands earlier in the same command, or when the session's folder lies under it.
+ * with a setting that names a program (PROGRAM_SETTINGS, by -c or --config-env) or with grep -O, or that writes its
+ * --output, format-patch -o or archive -o into one, as { path, dir }, or null (BR-14). shell: 'bash' or 'powershell'. It reaches the folder when -C, --git-dir or --work-tree names it or a folder under it (the value as the next
+ * word or after =, a relative one from the current folder, a Windows drive path in its MSYS form too), when a cd, pushd
+ * or Set-Location into it stands earlier in the same command, or when the session's folder lies under it.
  */
-export function gitIntoReadOnly(command, cwd, folders) {
+export function gitIntoReadOnly(command, cwd, folders, shell = 'bash') {
   if (!folders.length) return null;
-  let here = cwd;
+  let here = nativePath(cwd);
   for (const line of commandLines(command)) {
-    for (const tokens of simpleCommands(line)) {
+    for (const tokens of simpleCommands(line, shell)) {
       if (CHANGE_DIR.test(tokens[0] ?? '')) {
         const target = tokens.slice(1).find((token) => !token.startsWith('-'));
-        if (target) here = resolve(here, slashes(target));
+        if (target) here = resolve(here, nativePath(target));
         continue;
       }
-      const at = tokens.findIndex((token) => token === 'git' || /[\\/]git(\.exe)?$/i.test(token));
+      const at = tokens.findIndex(isGit);
       if (at < 0) continue;
       let dir = here;
       const reached = [here];
+      let programSetting = false;
       let i = at + 1;
       for (; i < tokens.length && tokens[i].startsWith('-'); i++) {
         const token = tokens[i];
-        const inline = /^(--git-dir|--work-tree)=(.*)$/.exec(token);
-        if (inline) {
-          reached.push(resolve(dir, slashes(inline[2])));
+        const inline = /^(--git-dir|--work-tree|--config-env)=(.*)$/.exec(token);
+        if (inline?.[1] === '--config-env') {
+          programSetting ||= namesProgram(inline[2]);
+        } else if (inline) {
+          reached.push(resolve(dir, nativePath(inline[2])));
         } else if (GIT_OPTIONS_WITH_VALUE.has(token)) {
-          const value = slashes(tokens[++i] ?? '');
+          const value = tokens[++i] ?? '';
           if (token === '-C') {
-            dir = resolve(dir, value);
+            dir = resolve(dir, nativePath(value));
             reached.push(dir);
           } else if (token === '--git-dir' || token === '--work-tree') {
-            reached.push(resolve(dir, value));
+            reached.push(resolve(dir, nativePath(value)));
+          } else if (token === '-c' || token === '--config-env') {
+            programSetting ||= namesProgram(value);
           }
         }
       }
-      if (READING_GIT.has(tokens[i] ?? '')) continue;
+      const subcommand = tokens[i] ?? '';
+      const args = tokens.slice(i + 1);
+      const outputDir = OUTPUT_DIR_OPTIONS[subcommand];
+      for (let k = 0; k < args.length; k++) {
+        const output = /^--output(?:=(.*))?$/.exec(args[k]) ?? outputDir?.exec(args[k]);
+        if (!output) continue;
+        const path = output[1] ?? output[2] ?? args[++k] ?? '';
+        const found = path ? readOnlyFolder(resolve(dir, nativePath(path)), cwd, folders) : null;
+        if (found) return { path, dir: found };
+      }
+      const pager = subcommand === 'grep' && args.some(opensPager);
+      if (READING_GIT.has(subcommand) && !programSetting && !pager) continue;
       for (const path of reached) {
         const found = readOnlyFolder(path, cwd, folders);
         if (found) return { path, dir: found };
@@ -290,14 +361,15 @@ function pushTarget(refspec) {
 
 /**
  * What the guard does with a shell command, as { action: 'block' | 'ask' | 'pass', reason }.
- * context: { branch, protectedBranches, unattended, wording } (wording from wordingFor; today's texts without it).
+ * context: { branch, protectedBranches, unattended, wording, shell } (wording from wordingFor, today's texts without it;
+ * shell 'powershell' for the PowerShell tool, Bash's rules otherwise).
  */
 export function judgeGitCommand(command, context) {
   const protectedBranches = [...new Set([...ALWAYS_PROTECTED, ...(context.protectedBranches ?? [])])];
   const wording = context.wording ?? SPEC_DRIVEN_WORDING;
   let confirm = null;
   for (const line of commandLines(command)) {
-    for (const tokens of simpleCommands(line)) {
+    for (const tokens of simpleCommands(line, context.shell)) {
       const git = gitInvocation(tokens);
       if (!git) continue;
       const { subcommand, args } = git;
@@ -341,7 +413,8 @@ function main() {
   const tool = input.tool_name;
   const args = input.tool_input ?? {};
   const agent = String(input.agent_type ?? '').split(':').pop();
-  const inReviewAgent = (config.reviewAgents ?? REVIEW_AGENTS).includes(agent);
+  const inReviewAgent = [...(config.reviewAgents ?? REVIEW_AGENTS), ...REPORT_ONLY_AGENTS].includes(agent);
+  const report = reportOf(agent);
   const specsDir = (config.specsDir ?? '_specs').replace(/\/+$/, '');
   const wording = wordingFor(root, config);
   const folders = readOnlyFolders(root, config);
@@ -349,7 +422,8 @@ function main() {
   if (tool === 'Bash' || tool === 'PowerShell') {
     const command = String(args.command ?? '');
     // First: before the review agents' limits and the commit and push verdicts.
-    const reach = gitIntoReadOnly(command, input.cwd ? String(input.cwd) : process.cwd(), folders);
+    const shell = tool === 'PowerShell' ? 'powershell' : 'bash';
+    const reach = gitIntoReadOnly(command, input.cwd ? String(input.cwd) : process.cwd(), folders, shell);
     if (reach) block(readOnlyMessage(reach.path, reach.dir));
     const match = inReviewAgent && MUTATING_GIT.exec(command);
     if (match) {
@@ -360,6 +434,7 @@ function main() {
       protectedBranches: config.protectedBranches ?? [],
       unattended: Boolean(process.env.ZYGGY_JOB),
       wording,
+      shell,
     });
     if (verdict.action === 'block') block(verdict.reason);
     if (verdict.action === 'ask') ask(verdict.reason);
@@ -374,9 +449,9 @@ function main() {
   const rel = relativePath(root, file);
   if (rel === null) return;
 
-  if (inReviewAgent && REPORT_FILE.test(rel)) return; // the report channel, on any branch
+  if (inReviewAgent && report.pattern.test(rel)) return; // the report channel, on any branch; the parity reviewer's is narrower
   if (REPORT_ONLY_AGENTS.includes(agent)) {
-    block(`the ${agent} agent changes no file: the only file it writes is its report, artifacts/<name>-report.md. Report what you found there.`);
+    block(`the ${agent} agent changes no file: the only file it writes is its report, ${report.name}. Report what you found there.`);
   }
   if (inReviewAgent && rel.startsWith(`${specsDir}/`)) {
     block(`the ${agent} agent does not change specs. Report what you found instead.`);

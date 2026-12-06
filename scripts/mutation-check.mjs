@@ -5,7 +5,7 @@
 //   node scripts/mutation-check.mjs --slice <name> --base <commit> [--feature <FeatureName> | --evidence <folder>] [--files <path>...]
 //          [--test-project <csproj>...] [--test-filter <expression>] [--runner vstest|mtp]
 //
-// --evidence <folder> (kit 3.1.0, PortingPack BR-21): the evidence goes to <folder>/mutation-<slice>.md, the folder relative to
+// --evidence <folder> (kit 3.2.0, PortingPack BR-21): the evidence goes to <folder>/mutation-<slice>.md, the folder relative to
 // the project; no spec is looked for and --feature is not needed. For a port --slice takes the roadmap item's id and the folder
 // is the item's: --slice P-001 --evidence _port/items/P-001/. Without --evidence the spec is found as below.
 //

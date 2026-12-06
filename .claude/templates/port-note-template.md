@@ -24,7 +24,7 @@ Each observable behaviour of the source, with the parity test that pins it.
 
 ## Flows
 
-Each flow a user walks in a browser to use a behaviour of the item, from the page it starts on to its outcome, as the original does it (BR-28). The parity reviewer walks them on the original and on the port; until the reviewer exists, the owner compares by them.
+Each flow a user walks in a browser to use a behaviour of the item, from the page it starts on to its outcome, as the original does it (BR-28). The parity reviewer walks them on the original and on the port.
 
 | # | Flow | Outcome |
 |---|---|---|
@@ -48,7 +48,7 @@ When no behaviour of the item is seen in a browser, this line stands in the plac
 ## Review
 
 - **Verdict**: <PARITY, DIFFERENCES (n) or NOT WALKED>, <YYYY-MM-DD>, <report path>
-- **Walk-through**: <n> flows EQUIVALENT, <YYYY-MM-DD> <!-- only for an item with flows; after the owner's manual validation it ends with ", by the owner" -->
+- **Walk-through**: <n> flows EQUIVALENT, <YYYY-MM-DD> <!-- only for an item with flows; after the owner's manual validation it ends with ", by the owner", and the next port-item run on the item sets it reviewed -->
 
 ## Questions
 

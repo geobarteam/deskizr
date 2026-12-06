@@ -1,5 +1,5 @@
 {
-  "kitVersion": "3.1.0",
+  "kitVersion": "3.3.2",
   "level": 2,
   "manualSkills": false,
   "packs": [
@@ -15,23 +15,25 @@
   "files": {
     ".claude/agents/spec-critic.md": "4a568176c928a8c8c1fcbd09509f4765ea06d2f166610a8dd69cb23cd78ccef8",
     ".claude/agents/spec-reviewer.md": "4d4053d0e40782daabe6e4123b3ea0f061682ba7591803cc9b99c927ea1b2c8b",
-    ".claude/hooks/guard.mjs": "8cbc293ebb2a01878efd013ac88bac5af4411189b7a7ba9b78366901634d9573",
+    ".claude/hooks/guard.mjs": "a84cdc950a1943cc2a8bb23c7011665f0252ab4aeccfe3abd122e440f38fadee",
     ".claude/hooks/verify.mjs": "df1196ff54fd722deb9252f7e860e578cade287ac9e13f0d188d76247819f923",
     ".claude/templates/settings-fragment.json": "6ab2e306b807607ca66bbc8eb8c651e3317a78d6c68b46ecda12799d2a8201e6",
     ".claude/templates/spec-driven.json": "5b43d0f3e77f0eb66ca94eeb1d4f94c1852446fa3252854597ce12c296ad582c",
     ".claude/skills/analyse-source/SKILL.md": "b6751a844fa101308c43685501a1a87838f8515ba504d2ba5a67a0095eba10a9",
     ".claude/skills/plan-roadmap/SKILL.md": "9b1c26f926d0962f4ef3e63a33ef191a56e57e16cda7226b613b656ea8484394",
-    ".claude/rules/porting.md": "0e7c02512d1d0054855f7ea2b61238585144e9879446f1854652009858277f39",
+    ".claude/rules/porting.md": "98c97c0f83ac280dd52929df452445dfa7e212f81da80acdb6fe61339881ddb5",
     ".claude/templates/port-deviations-template.md": "cd77e10de3e5c1b10afb61f22f41ded4900d3de8dc9ad231be0b49747310b447",
     ".claude/templates/port-inventory-template.md": "c2066490180c8d075baff1dee6fae531f6c146269d39e797aa587333af5dfd02",
-    ".claude/templates/port-note-template.md": "014b6d6a0b76ffa7c567de403d9b8deef1008d1af592a59713c605000b0ea144",
+    ".claude/templates/port-note-template.md": "6315ea1ff5c882649500215ceafed733561e87b92172b45da85c0d91ce9b1b54",
     ".claude/templates/port-reference-run-template.md": "c4ae54bddd3473f60c6700fbdd0afabe69fa047e02d8523a0b441a35b9bad832",
-    ".claude/templates/port-roadmap-template.md": "577cb0b60e5bbbd8381d68a55273a484b9db7e2e7a9bdd091a50d7449d943c3e",
-    "scripts/port.mjs": "36b07383eda116dc4bcab2e47fc1871bcf5d7690fc21f98aa9f8092e3f4619bb",
-    ".claude/rules/porting-dotnet-framework.md": "78a05c2cb219d6d141b60b044cd57b35d69d66f826bbfe2e2fa458bf777602fb",
-    ".claude/rules/testing-for-agents.md": "81980a072d4502d82c26b31118b3bb8026fcdb74a3f180c19d08c1190f93b383",
-    "scripts/mutation-check.mjs": "50d287abcbc973824aa4dcbce34a153db954f244c89809093de9d9c30dda5805",
-    ".claude/skills/run-reference/SKILL.md": "98b422c8591766a0d315e76f8ebc9e37645d7a9f484bcb4d2705b5baa87b0660"
+    ".claude/templates/port-roadmap-template.md": "6c5d47460c8c1b832e8feaf24f9270ec1a49206dba060c8961b3c337350f90bf",
+    "scripts/port.mjs": "124b8f271e875ef0a53ba34842989186de49266000a2f91530736fec5426a8db",
+    ".claude/rules/porting-dotnet-framework.md": "a0670b9466987350fb10de8aa18bd3dfbaada6197d991aeec925c2f7e11a82d5",
+    ".claude/rules/testing-for-agents.md": "7a32a29dbb849cfd1a5b3b2b5294b6db18aeef69a4f8420920daa0665c728119",
+    "scripts/mutation-check.mjs": "2aee5ac0018c02bbced338b5c1a1f44b53e2f58e6a2369b3ee2f13fa51d8eb65",
+    ".claude/skills/run-reference/SKILL.md": "98b422c8591766a0d315e76f8ebc9e37645d7a9f484bcb4d2705b5baa87b0660",
+    ".claude/agents/parity-reviewer.md": "9171944e4188c9d22df381b09df8b788b83d2c816e0780bb01513c1081575cbf",
+    ".claude/skills/port-item/SKILL.md": "b569090b7d946260361cfad064956244bac98fdd2afc2f289ac6a269bce9d943"
   },
   "addedAsk": [],
   "addedTools": {

@@ -17,7 +17,10 @@
 //     (<port folder>items/<id>/note.md: its sections, source paths in the original, target paths in the project, each
 //     behaviour with its source and parity test, its flows (a table # | Flow | Outcome, each id W-<n> used once with
 //     its steps and its outcome, or the line "- **None**: <why>" in its place, never both), its deviations known and
-//     approved, and from `ported` on the four Proof lines; the Verdict and Walk-through lines are not checked yet);
+//     approved, and from `ported` on the four Proof lines; from `reviewed` on (`reviewed`, `accepted`) its Review: the
+//     Verdict line "- **Verdict**: <verdict>, <date>, <report path>" says PARITY, or NOT WALKED with the owner's Walk-through
+//     line (BR-29), and for a note with flows the Walk-through line "- **Walk-through**: <n> flows EQUIVALENT, <date>" for
+//     all of them, ", by the owner" at its end when the owner wrote it after a manual validation);
 //     the reference run (<port folder>reference-run.md: its
 //     sections, each need's id, kind, source path, supplier, place and state, the five commands, the Proof line, its
 //     questions; what the owner supplies stands outside the project and outside the original). An artefact that does
@@ -28,6 +31,16 @@
 // Green prints "port check: green". The original is only read: git log, rev-parse and status, and file existence.
 // Exit codes: 0 green; 1 red; 2 a usage error.
 //
+//   node scripts/port.mjs check --close
+//
+// check --close (BR-20, BR-22): every fault of check, and red, one line "port check: <roadmap>: <fault>" per fault, while
+// an item is not `accepted` or `dropped`, a deviation is `open`, a question for the owner has no answer, or a cost figure
+// of the roadmap (an item's or a phase's agent cost, elapsed or owner time) is `pending` or empty; and while an item that
+// is not `dropped` is ⚠️ and the roadmap's Status has no line "- **Security review**: <date>, <outcome or report path>"
+// ("security review of <ids> not recorded"). A roadmap without such an item needs no such line. A question of the
+// reference run that has no answer is red too, on the reference run's line ("port check: <reference run>: <id> is not
+// answered"); the inventory's questions are not read.
+//
 //   node scripts/port.mjs next
 //
 // next (BR-19): names the first item in roadmap order that is `todo`, whose dependencies are all `reviewed`, `accepted`
@@ -35,11 +48,13 @@
 // whose deviation is an approved Drop is reported as to be set `dropped`, not ported. An item is named only when the
 // reference run is green (BR-27): when it is not, and an item is `todo`, it exits 3 with what the reference run waits
 // for (its needs that are `waiting`, its undecided questions, `reference run` when the artefact is missing or its
-// commands or smoke check are not recorded), and after it the roadmap's own waits when no item is free. It reads the
-// roadmap, the deviation list and the reference run; it never writes.
+// commands or smoke check are not recorded), and after it the roadmap's own waits when no item is free. While an item's
+// note holds the verdict NOT WALKED without the owner's Walk-through line, it names no item (BR-29): it exits 3 and lists
+// that item first ("<id> manual validation of its flows"), whatever else is free, also when no item is `todo`. It reads the roadmap, the deviation
+// list, the reference run and the port notes; it never writes.
 // Exit codes: 0 an item is named; 1 no roadmap; 2 a usage error; 3 items are `todo` and none is free ("waiting: <ids>",
-// then one line per open deviation, dependency not yet ended and undecided question); 4 no item is `todo` ("nothing
-// left to port").
+// then one line per open deviation, dependency not yet ended and undecided question; or an item waits for the owner's
+// manual validation); 4 no item is `todo` and none waits for the owner's manual validation ("nothing left to port").
 //
 //   node scripts/port.mjs cost
 //
@@ -60,12 +75,21 @@ const ROADMAP_TEMPLATE = '.claude/templates/port-roadmap-template.md';
 const DEVIATIONS_TEMPLATE = '.claude/templates/port-deviations-template.md';
 const NOTE_TEMPLATE = '.claude/templates/port-note-template.md';
 const REFERENCE_RUN_TEMPLATE = '.claude/templates/port-reference-run-template.md';
-const CASELESS = process.platform === 'win32';
+const WINDOWS = process.platform === 'win32';
+const CASELESS = WINDOWS;
 const slashes = (path) => String(path).split('\\').join('/');
 
-/** The real form of a path: absolute (a relative one from base), links followed through its nearest existing parent, lower case on Windows. */
+/** A path with either slash as forward slashes; on Windows a drive path in its MSYS form (/d/..., /cygdrive/d/..., /mnt/d/...) as D:/... (BR-14). */
+function nativePath(path) {
+  const text = slashes(path);
+  if (!WINDOWS) return text;
+  const drive = /^\/(?:cygdrive\/|mnt\/)?([a-zA-Z])(\/.*)?$/.exec(text);
+  return drive ? `${drive[1].toUpperCase()}:${drive[2] ?? '/'}` : text;
+}
+
+/** The real form of a path: absolute (a relative one from base, the MSYS form of a Windows path read as that path), links followed through its nearest existing parent, lower case on Windows. */
 function realForm(path, base) {
-  const resolved = resolve(base, slashes(path));
+  const resolved = resolve(nativePath(base), nativePath(path));
   let current = resolved;
   const rest = [];
   while (!existsSync(current)) {
@@ -448,7 +472,6 @@ const FLOW_COLUMNS = ['#', 'Flow', 'Outcome'];
 /**
  * The faults of the note's Flows section (Data, BR-28): its flows in a table # | Flow | Outcome, each with an id W-<n>
  * used once, its steps and its outcome; or, in the place of the table, the line `- **None**: <why>` with its reason.
- * The Walk-through line under Review is not read yet.
  */
 function flowFaults(lines) {
   const parsed = table(lines);
@@ -483,10 +506,53 @@ function missingPaths(text, base) {
   });
 }
 
+/** The states that need the reviewer's verdict (AC-32): `reviewed` and what follows it. */
+const REVIEWED = ['reviewed', 'accepted'];
+const VERDICT = /^(PARITY|DIFFERENCES \(\d+\)|NOT WALKED), \d{4}-\d{2}-\d{2}, \S.*$/;
+const WALK_THROUGH = /^(\d+) flows? EQUIVALENT, \d{4}-\d{2}-\d{2}(, by the owner)?$/;
+
+/** The note's Review lines by label (Verdict, Walk-through). */
+function reviewLines(lines) {
+  return new Map(lines.map((line) => /^- \*\*(.+?)\*\*:[ \t]*(.*?)\s*$/.exec(line)).filter(Boolean).map((m) => [m[1], m[2]]));
+}
+
+/** The verdict of a Review section: PARITY, DIFFERENCES, NOT WALKED, or null without a well-formed Verdict line. */
+function verdictOf(review) {
+  const line = review.get('Verdict');
+  const parsed = line === undefined ? null : VERDICT.exec(line);
+  return parsed ? parsed[1].replace(/ \(\d+\)$/, '') : null;
+}
+
+/** A well-formed Walk-through line as { count, owner }, or null. */
+function walkThroughOf(review) {
+  const parsed = WALK_THROUGH.exec(review.get('Walk-through') ?? '');
+  return parsed ? { count: Number(parsed[1]), owner: Boolean(parsed[2]) } : null;
+}
+
+/** True when the note holds the verdict NOT WALKED without the owner's Walk-through line (BR-29). */
+function waitsForOwner(text) {
+  const review = reviewLines(sections(text).find((s) => s.name === 'Review')?.lines ?? []);
+  return verdictOf(review) === 'NOT WALKED' && !walkThroughOf(review)?.owner;
+}
+
+/**
+ * The Review faults of an item `reviewed` or later (AC-32, BR-29): the Verdict line says PARITY, or NOT WALKED with the
+ * owner's Walk-through line; for a note with flows the Walk-through line says EQUIVALENT for the number of its flows.
+ */
+function reviewFaults(lines, state, flowCount) {
+  const review = reviewLines(lines);
+  const verdict = verdictOf(review);
+  const walk = walkThroughOf(review);
+  if (verdict === 'NOT WALKED' && !walk?.owner) return [`state ${state} on NOT WALKED without the owner's Walk-through line`];
+  if (verdict !== 'PARITY' && verdict !== 'NOT WALKED') return [`state ${state} without a Verdict line that says PARITY`];
+  if (!walk && flowCount > 0) return [`state ${state} without a Walk-through line that says EQUIVALENT`];
+  if (walk && walk.count !== flowCount) return [`Walk-through: ${walk.count} flows EQUIVALENT, the note has ${flowCount} flows`];
+  return [];
+}
+
 /**
  * The port note's format faults (Data): its sections, its source and target paths, its behaviours with their tests,
- * its flows or why it has none, its deviations, and from `ported` on its Proof lines. The Verdict line and the
- * Walk-through line under Review are not checked yet.
+ * its flows or why it has none, its deviations, from `ported` on its Proof lines, and from `reviewed` on its Review.
  */
 function checkNote(text, state, original, deviations) {
   const { faults, tables } = sectionTables(text, NOTE);
@@ -506,6 +572,10 @@ function checkNote(text, state, original, deviations) {
   });
   const flows = found.find((s) => s.name === 'Flows');
   if (flows) faults.push(...flowFaults(flows.lines));
+  if (REVIEWED.includes(state)) {
+    const flowCount = flows ? (table(flows.lines)?.rows ?? []).filter((row) => /^W-\d+$/.test(row[0] ?? '')).length : 0;
+    faults.push(...reviewFaults(found.find((s) => s.name === 'Review')?.lines ?? [], state, flowCount));
+  }
   for (const dev of new Set(body('Deviations').match(/DEV-\d+/g) ?? [])) {
     if (!deviations.has(dev)) faults.push(`deviation ${dev} is not in the deviation list`);
     else if (deviations.get(dev).decision !== 'approved') faults.push(`deviation ${dev} is not approved`);
@@ -609,7 +679,7 @@ function readReferenceRun(text, original) {
         const real = realForm(place, ROOT);
         if (under(real, project)) faults.push(`${id}: the owner's place \`${place}\` lies inside the project`);
         else if (source !== null && under(real, source)) faults.push(`${id}: the owner's place \`${place}\` lies inside the original`);
-        else if (state !== 'waiting' && !existsSync(place)) faults.push(`${id}: the owner's place \`${place}\` does not exist while the state is ${state}`);
+        else if (state !== 'waiting' && !existsSync(nativePath(place))) faults.push(`${id}: the owner's place \`${place}\` does not exist while the state is ${state}`);
       }
     } else if (supplier === 'Claude' && state !== 'waiting' && !where) {
       faults.push(`${id}: nothing says what makes it available`);
@@ -639,7 +709,7 @@ function readReferenceRun(text, original) {
   }
   faults.push(...placeholderFaults(text, REFERENCE_RUN_TEMPLATE));
   // Green is no need waiting, the five commands, a result (BR-25); its questions are listed only when it is not green.
-  return { faults, waits: waits.length ? [...undecided, ...waits] : [] };
+  return { faults, waits: waits.length ? [...undecided, ...waits] : [], undecided: undecided.map((question) => question.id) };
 }
 
 /** What keeps the reference run from being green (BR-26, BR-27), as { id, what }; none when it is green. */
@@ -656,7 +726,48 @@ function readOrNull(rel) {
   return existsSync(path) ? readFileSync(path, 'utf8') : null;
 }
 
-function check() {
+const SECURITY_REVIEW = /^- \*\*Security review\*\*:[ \t]*\d{4}-\d{2}-\d{2}, *\S.*$/;
+
+/**
+ * What the close needs of the roadmap (BR-20, BR-22): every item `accepted` or `dropped`, no deviation `open`, every
+ * question answered, no cost figure `pending` or empty, and when an item that is not `dropped` is ⚠️ the Security review
+ * line in the Status. The reference run's questions are checked in check itself.
+ */
+function closeFaults(roadmap, deviations) {
+  const faults = [];
+  const { tables } = sectionTables(roadmap, ROADMAP);
+  const at = (row, name) => row[ITEM_COLUMNS.indexOf(name)] ?? '';
+  const items = (tables.get('Items')?.rows ?? []).filter((row) => ITEM_ID.test(row[0] ?? ''));
+  for (const row of items) {
+    const state = at(row, 'State');
+    if (state !== 'accepted' && state !== 'dropped') faults.push(`${row[0]} is ${state || 'without a state'}, not accepted or dropped`);
+  }
+  for (const [id, { decision }] of deviations) if (decision === 'open') faults.push(`${id} is open, not decided`);
+  for (const row of tables.get('Questions for the owner')?.rows ?? []) {
+    if (/^Q-\d+$/.test(row[0] ?? '') && !(row[3] ?? '')) faults.push(`${row[0]} is not answered`);
+  }
+  const costColumns = ROADMAP.find((s) => s.name === 'Costs').columns;
+  const rows = [
+    ...items.map((row) => ({ key: row[0], row, columns: ITEM_COLUMNS })),
+    ...(tables.get('Costs')?.rows ?? []).map((row) => ({ key: row[0], row, columns: costColumns })),
+  ];
+  for (const { key, row, columns } of rows) {
+    for (const name of FIGURES) {
+      const figure = row[columns.indexOf(name)] ?? '';
+      if (figure === '' || figure === 'pending') faults.push(`${key} ${name} is ${figure || 'empty'}`);
+    }
+  }
+  // BR-22: a dropped item has no target paths to review.
+  const flagged = items.filter((row) => at(row, 'Risk').includes('⚠️') && at(row, 'State') !== 'dropped').map((row) => row[0]);
+  const status = sections(roadmap).find((s) => s.name === 'Status')?.lines ?? [];
+  if (flagged.length && !status.some((line) => SECURITY_REVIEW.test(line.trim()))) faults.push(`security review of ${flagged.join(', ')} not recorded`);
+  return faults;
+}
+
+function check(...options) {
+  const unknown = options.filter((option) => option !== '--close');
+  if (unknown.length) return usage();
+  const close = options.includes('--close');
   const claude = readOrNull(CLAUDE_MD);
   let config = null;
   try {
@@ -668,7 +779,12 @@ function check() {
   const folder = portFolder(claude);
   const runRel = `${folder}reference-run.md`;
   const run = readOrNull(runRel);
-  if (run !== null) faults.push(...readReferenceRun(run, original).faults.map((text) => ({ file: runRel, fault: text })));
+  if (run !== null) {
+    const recorded = readReferenceRun(run, original);
+    faults.push(...recorded.faults.map((text) => ({ file: runRel, fault: text })));
+    // BR-20: at the close, a question of the reference run is decided too.
+    if (close) faults.push(...recorded.undecided.map((id) => ({ file: runRel, fault: `${id} is not answered` })));
+  }
   const inventoryRel = `${folder}inventory.md`;
   const inventory = readOrNull(inventoryRel);
   if (inventory !== null) faults.push(...checkInventory(inventory, original).map((text) => ({ file: inventoryRel, fault: text })));
@@ -686,6 +802,9 @@ function check() {
       const missing = waits.map((wait) => wait.what).join('; ');
       for (const [id, state] of started) faults.push({ file: roadmapRel, fault: `${id} is ${state} and the reference run is not green: ${missing}` });
     }
+    if (close) faults.push(...closeFaults(roadmap, rows).map((text) => ({ file: roadmapRel, fault: text })));
+  } else if (close) {
+    faults.push({ file: roadmapRel, fault: 'no roadmap: the close needs one' });
   }
   if (deviations !== null) {
     const items = roadmap === null ? new Set() : roadmapItems(roadmap);
@@ -712,7 +831,8 @@ function check() {
 /**
  * next (BR-19): the first item in roadmap order that is todo, whose dependencies are all reviewed, accepted or dropped,
  * and whose deviations are all approved; an approved Drop is reported as to be set dropped, not ported. When items are
- * todo and none is free, exit 3 with what they wait for and every undecided question; when none is todo, exit 4.
+ * todo and none is free, exit 3 with what they wait for and every undecided question; when none is todo, exit 4, unless an
+ * item waits for the owner's manual validation (BR-29): then exit 3 naming it.
  */
 function next() {
   const folder = portFolder(readOrNull(CLAUDE_MD));
@@ -728,7 +848,17 @@ function next() {
   const items = (tables.get('Items')?.rows ?? []).filter((row) => ITEM_ID.test(row[0] ?? ''));
   const states = new Map(items.map((row) => [row[0], at(row, 'State')]));
   const todo = items.filter((row) => at(row, 'State') === 'todo');
+  // BR-29: no item is named while an item waits for the owner's manual validation of its flows, also when none is todo.
+  const itemsDir = join(ROOT, `${folder}items`);
+  const validations = (existsSync(itemsDir) ? readdirSync(itemsDir).sort() : [])
+    .filter((id) => { const note = readOrNull(`${folder}items/${id}/note.md`); return note !== null && waitsForOwner(note); });
+  const ownerLines = () => validations.map((id) => `- ${id}: NOT WALKED: the owner walks its flows in both applications and writes the Walk-through line, by the owner`);
   if (!todo.length) {
+    if (validations.length) {
+      console.log(`waiting: ${validations.map((id) => `${id} manual validation of its flows`).join(', ')}`);
+      for (const line of ownerLines()) console.log(line);
+      return 3;
+    }
     console.log('nothing left to port');
     return 4;
   }
@@ -752,6 +882,10 @@ function next() {
       free = true;
       break;
     }
+    if (!reasons.length && validations.length) {
+      free = true;
+      break;
+    }
     if (!reasons.length) {
       const drop = devs.find((dev) => deviations.get(dev).kind === 'Drop');
       console.log(drop
@@ -772,7 +906,9 @@ function next() {
   const runKind = (id) => [/^reference run$/, /^N-/, /^Q-/].findIndex((prefix) => prefix.test(id));
   const runIds = [...new Set(runWaits.map((wait) => wait.id))].sort((a, b) => runKind(a) - runKind(b) || number(a) - number(b));
   const ids = [...new Set(waits.map((wait) => wait.id))].sort((a, b) => kind(a) - kind(b) || number(a) - number(b));
-  console.log(`waiting: ${[...new Set([...runIds, ...ids])].join(', ')}`);
+  const owner = validations.map((id) => `${id} manual validation of its flows`);
+  console.log(`waiting: ${[...new Set([...owner, ...runIds, ...ids])].join(', ')}`);
+  for (const line of ownerLines()) console.log(line);
   for (const wait of runWaits) console.log(`- reference run: ${wait.what}`);
   for (const line of new Set(waits.map((wait) => wait.line))) console.log(line);
   return 3;
@@ -839,10 +975,11 @@ function cost() {
   return 0;
 }
 
+function usage() {
+  console.error('usage: node scripts/port.mjs check [--close]|next|cost');
+  return 2;
+}
+
 const COMMANDS = { check, next, cost };
 const command = COMMANDS[process.argv[2]];
-if (!command) {
-  console.error('usage: node scripts/port.mjs check|next|cost');
-  process.exit(2);
-}
-process.exit(command());
+process.exit(command ? command(...process.argv.slice(3)) : usage());

@@ -29,4 +29,6 @@ A question is decided when it has an answer. The recommended answer comes first.
 
 ## Status
 
+At the close, when an item is ⚠️, the one security review of the ⚠️ items writes its outcome here as one line (BR-22): `- **Security review**: YYYY-MM-DD, the outcome or the report's path`.
+
 - <YYYY-MM-DD>: <what happened>
