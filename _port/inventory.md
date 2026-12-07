@@ -11,7 +11,7 @@ Marked **security-relevant** below: what touches the risk areas of the Project s
 - **Path**: `D:/source/Ports/Deskizr/ticketdesk`
 - **Commit**: `110dfedb3a819ea056d466181575a7fc55f9b9a9`
 - **Date read**: 2026-12-06
-- **Source stack**: ASP.NET MVC 5.2 with Razor views, OWIN 3.1 cookie authentication and ASP.NET Identity 2.2, Entity Framework 6.1 code-first on SQL Server LocalDB, SimpleInjector 4, Lucene.Net 3.0 search, on the .NET Framework 4.6.2 (built against 4.8 in the reference run, `Q-2` of the reference run); optional Azure Search, Azure Blob storage and Azure WebJobs
+- **Source stack**: ASP.NET MVC 5.2 with Razor views, OWIN 3.1 cookie authentication and ASP.NET Identity 2.2, Entity Framework 6.1 code-first on SQL Server LocalDB, SimpleInjector 4, Lucene.Net 3.0 search, on the .NET Framework 4.6.2 (built against 4.8 in the reference run, reference run Q-2); optional Azure Search, Azure Blob storage and Azure WebJobs
 - **Target stack**: Blazor Server, EF Core and ASP.NET Core Identity on .NET 10
 
 ## Projects
@@ -208,8 +208,8 @@ Marked **security-relevant** below: what touches the risk areas of the Project s
 
 The analysis's cost row, kept here (BR-9), moved from the roadmap's Costs row `analyse`. Start and Elapsed were not recorded (the analysis's final answer is not in the project); End is the time of the inventory's commit c0a64a8.
 
-- **Start**:
+- **Start**: not recorded
 - **End**: 2026-12-06 20:34
-- **Elapsed**: pending
+- **Elapsed**: not recorded
 - **Agent cost**: pending
 - **Owner time**: pending
