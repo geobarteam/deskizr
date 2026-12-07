@@ -52,6 +52,8 @@ When no behaviour of the item is seen in a browser, this line stands in the plac
 
 ## Questions
 
+A bare `Q-3` is this note's own question or the roadmap's; a question of another artefact is named with that artefact before its id, `inventory Q-12` or `reference run Q-5`, never put in backticks.
+
 <Q ids with the recommended answer first, or none>
 
 ## Cost

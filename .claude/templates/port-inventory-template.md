@@ -1,6 +1,6 @@
 # Inventory: <application name>
 
-What the original is made of, read from its code at the recorded commit. Every row of Projects, Entry points, Data model, Features and Cross-cutting has an id and at least one source path, in backticks, relative to the original's folder; a path's lines (`:12`, `:40-88`) exist in the file. Ids never change once written. Code (a type, a call, a setting's name) is written in backticks: angle brackets there are code, not a placeholder. An id named in the text exists where it is defined; a text that only looks like an id is written in backticks.
+What the original is made of, read from its code at the recorded commit. Every row of Projects, Entry points, Data model, Features and Cross-cutting has an id and at least one source path, in backticks, relative to the original's folder: a file, or a folder ending in `/` (a project may be named by its project file); a path's lines (`:12`, `:40-88`) exist in the file. Ids never change once written. Code (a type, a call, a setting's name) is written in backticks: angle brackets there are code, not a placeholder. An id named in the text exists where it is defined; a text that only looks like an id is written in backticks. A question of another artefact is named with that artefact before its id, `reference run Q-5` or `roadmap Q-3`, never put in backticks; a bare `Q-12` is one of this inventory's Questions, named `inventory Q-12` in the other artefacts.
 
 ## Reference
 
@@ -12,7 +12,7 @@ What the original is made of, read from its code at the recorded commit. Every r
 
 ## Projects
 
-Size is the work to port it: S fits in one session, M takes two or three, L more. Risk is ⚠️ when it touches a risk area of the Project settings, otherwise empty. The roadmap takes both from here.
+Size is the work to port it, in sessions: S fits in one session, M takes two or three, L more than three. It is derived from the lines of the original the row's source paths name: up to about 300 lines of the original S, up to about 1,000 M, more L. Risk is ⚠️ when it touches a risk area of the Project settings, otherwise empty. The roadmap takes both from here.
 
 | Id | Project | Kind | Size | Risk | Source |
 |---|---|---|---|---|---|
@@ -58,7 +58,7 @@ Size and Risk as for Projects.
 
 ## Cost
 
-The analysis's cost row, kept here (BR-9): Start, End and Elapsed written by `analyse-source`; agent cost by the job runner or the owner after the session or job ended, never estimated; owner time by the owner. `plan-roadmap` and `port.mjs cost` read it from here.
+The analysis's cost row, kept here (BR-9): Start, End and Elapsed written by `analyse-source`; agent cost by the job runner or the owner after the session or job ended, never estimated; owner time by the owner. `plan-roadmap` and `port.mjs cost` read it from here. Each value in the grammar of the roadmap's cost rows: Start and End a date and a time, Elapsed and Owner time hours and minutes, Agent cost a figure with its unit; `pending` until it is written, and `not recorded` for a figure nobody recorded and nobody can any more.
 
 - **Start**: <YYYY-MM-DD HH:MM>
 - **End**: <YYYY-MM-DD HH:MM>

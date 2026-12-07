@@ -6,7 +6,7 @@
 
 The table's order is the execution order. The first item is the parity harness (it covers `harness`; no other item does). Every `F-`, `X-`, `D-` and `EP-` id of the inventory is covered by at least one item, and every id an item covers is the inventory's. A Drop of a whole project that no other row of the inventory refers to covers that project's `PRJ-` id.
 
-Size: **S** fits in one session, **M** takes two or three, **L** more than three (split it when it can be split); `-` for a Drop, which ports nothing. It follows the Size of the inventory rows the item covers. Risk is ⚠️ when the item touches a risk area of the Project settings, and always when a row of the inventory it covers is ⚠️. Deviations lists every deviation that names the item; a port-wide one (Item `all`) need not be listed. Code is written in backticks.
+Size, the scale of the inventory: **S** fits in one session, **M** takes two or three, **L** more than three (split it when it can be split); `-` for a Drop, which ports nothing. An item takes the largest Size of the rows it covers that have one (projects and features), one step up when it covers two or more rows of that size (two S make an M, two M an L); an item that covers no project or feature is sized by the same scale from the lines of the original its rows name. Risk is ⚠️ when the item touches a risk area of the Project settings, and always when a row of the inventory it covers is ⚠️: a Drop too, so the roadmap shows what is dropped from a risk area; a dropped item needs no Security review line, since it has no target paths (BR-22). Deviations lists every deviation that names the item; a port-wide one (Item `all`) need not be listed. Code is written in backticks. A question of another artefact is named with that artefact before its id, `inventory Q-12` or `reference run Q-5`, never put in backticks; a bare `Q-3` is one of the Questions for the owner below.
 
 | # | Item | Covers | Depends on | Class | Size | Why | Deviations | Risk | State | Agent cost | Elapsed | Owner time |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -14,7 +14,7 @@ Size: **S** fits in one session, **M** takes two or three, **L** more than three
 
 ## Costs
 
-The row `analyse` is read from the Cost section of the inventory, where the analysis keeps it.
+The row `analyse` is read from the Cost section of the inventory, where the analysis keeps it. Start and End are a date and a time; Elapsed and Owner time hours and minutes; Agent cost a figure with its unit; each `pending` until it is written, `not recorded` for a figure nobody recorded and nobody can any more, and empty until the phase is reached. The items' cost cells take the same grammar.
 
 | Phase | Start | End | Agent cost | Elapsed | Owner time |
 |---|---|---|---|---|---|

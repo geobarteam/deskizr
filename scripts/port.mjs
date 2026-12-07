@@ -38,6 +38,13 @@
 //     columns, and the faults that only follow from an unreadable Items table are left out; a missing ## Cost of the
 //     inventory is told its five lines; a PRJ- id is covered only by a Drop, of a project no other row of the inventory
 //     refers to (no source path of theirs in the project's folder, or holding it); a Drop is never port-wide (`all`).
+//     Kit 3.6.0: a question of another artefact, `inventory Q-12`, `reference run Q-5`, `roadmap Q-3`, is resolved in
+//     the artefact it names, and an unresolved bare question is told that form; a folder is written with its trailing
+//     /, and a project's folder is matched however it is written (with or without /, or by its project file); every
+//     cost figure has one grammar, with `not recorded`, the roadmap's Costs rows included; fault lines name their
+//     repair; a fault that only follows from a defining table that cannot be read is left out.
+//     Kit 3.6.1: a need `left out` names an answered question of the reference run itself in Where, bare or
+//     `reference run Q-<n>`; another artefact's question (`inventory Q-1`) does not count.
 //     An artefact that does not exist yet is no fault;
 //   - a roadmap item is beyond `todo` (`dropped` excepted) and the reference run is not green (BR-26): the artefact is
 //     missing, a need is `waiting` or `scripted`, a command is not established, or the smoke check's result is not
@@ -84,7 +91,9 @@
 // owner time; the totals (agent cost per unit, elapsed, owner time); and every figure that is `pending` or empty. Kit
 // 3.5.0: the row `analyse` takes each figure the inventory's Cost holds; check --close reads it the same way. Kit 3.5.1:
 // when the roadmap's Items or Costs table cannot be read it exits 1, one line per table, "port cost: <file>: the <table>
-// table cannot be read: run node scripts/port.mjs check", and leaves no row out silently.
+// table cannot be read: run node scripts/port.mjs check", and leaves no row out silently. Kit 3.6.0: a total over
+// pending or empty figures says so ("pending, <n> of <m> figures pending or empty", or "<sum> so far, ..."), and a
+// figure `not recorded` is left out of it and counted.
 // Exit codes: 0 printed; 1 no roadmap, or a table that cannot be read; 2 a usage error.
 
 import { spawnSync } from 'node:child_process';
@@ -227,11 +236,11 @@ function table(lines) {
 const INVENTORY = [
   { name: 'Reference' },
   // Kit 3.5.0: a project and a feature carry their size (S, M or L) and the security flag (⚠️ or empty).
-  { name: 'Projects', prefix: 'PRJ', columns: ['Id', 'Project', 'Kind', 'Size', 'Risk', 'Source'] },
+  { name: 'Projects', prefix: 'PRJ', columns: ['Id', 'Project', 'Kind', 'Size', 'Risk', 'Source'], values: { template: INVENTORY_TEMPLATE, section: 'Projects' } },
   { name: 'Dependencies', columns: ['Dependency', 'Version', 'Used for', 'Target state'] },
   { name: 'Entry points', prefix: 'EP', columns: ['Id', 'Entry point', 'Kind', 'Source'] },
   { name: 'Data model', prefix: 'D', columns: ['Id', 'Entity or table', 'What it holds', 'Source'] },
-  { name: 'Features', prefix: 'F', columns: ['Id', 'Feature', 'What the user or the system can do', 'Size', 'Risk', 'Source'] },
+  { name: 'Features', prefix: 'F', columns: ['Id', 'Feature', 'What the user or the system can do', 'Size', 'Risk', 'Source'], values: { template: INVENTORY_TEMPLATE, section: 'Projects' } },
   { name: 'Cross-cutting', prefix: 'X', columns: ['Id', 'Concern', 'How the original does it', 'Source'] },
   { name: 'Questions', prefix: 'Q', columns: ['Id', 'Question', 'Recommended answer'] },
   // Kit 3.5.0: the analysis's cost row stands in the inventory itself (BR-9).
@@ -239,14 +248,21 @@ const INVENTORY = [
 ];
 const INVENTORY_SIZES = ['S', 'M', 'L'];
 const RISK = '⚠️';
+/**
+ * Kit 3.6.0 (Data, Cost figure): one grammar for every cost figure, the inventory's Cost lines and the roadmap's Items
+ * and Costs alike. `not recorded` says a figure was not recorded and never will be: it is decided, so the close accepts
+ * it, and `cost` leaves it out of its total and counts it.
+ */
+const NOT_RECORDED = 'not recorded';
+const COST_GRAMMAR = {
+  Start: { pattern: /^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}|not recorded)$/, what: 'a date and a time or not recorded' },
+  End: { pattern: /^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}|not recorded)$/, what: 'a date and a time or not recorded' },
+  Elapsed: { pattern: /^(pending|not recorded|\d+h \d{1,2}m)$/, what: 'hours and minutes, pending or not recorded' },
+  'Agent cost': { pattern: /^(pending|not recorded|\d+(\.\d+)? \S+)$/, what: 'a figure with its unit, pending or not recorded' },
+  'Owner time': { pattern: /^(pending|not recorded|\d+h \d{1,2}m)$/, what: 'hours and minutes, pending or not recorded' },
+};
 /** The five lines of a Cost section and the grammar of each; an empty value is allowed until the close. */
-const COST_LINES = [
-  { label: 'Start', pattern: /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/, what: 'a date and a time' },
-  { label: 'End', pattern: /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/, what: 'a date and a time' },
-  { label: 'Elapsed', pattern: /^(pending|\d+h \d{1,2}m)$/, what: 'hours and minutes or pending' },
-  { label: 'Agent cost', pattern: /^(pending|\d+(\.\d+)? \S+)$/, what: 'a figure with its unit or pending' },
-  { label: 'Owner time', pattern: /^(pending|\d+h \d{1,2}m)$/, what: 'hours and minutes or pending' },
-];
+const COST_LINES = ['Start', 'End', 'Elapsed', 'Agent cost', 'Owner time'].map((label) => ({ label, ...COST_GRAMMAR[label] }));
 
 /** The labelled lines `- **<Label>**: <value>` of a section, by label. */
 function labelledLines(text, name) {
@@ -308,7 +324,8 @@ function referenceFault(written, base, where) {
   const { path, from, to } = splitReference(written);
   const full = join(base, path);
   if (!existsSync(full) || (path.endsWith('/') && !statSync(full).isDirectory())) return `\`${path}\` does not exist ${where}`;
-  if (from === null) return null;
+  // Kit 3.6.0: a folder is written with its trailing slash, the form analyse-source prescribes.
+  if (from === null) return statSync(full).isDirectory() && !path.endsWith('/') && path !== '' ? `\`${path}\` is a folder: write it with a trailing /, \`${path}/\`` : null;
   if (statSync(full).isDirectory()) return `\`${written}\` names lines of a folder`;
   if (from < 1 || to < from) return `\`${written}\` is no line range: it starts at line 1 or later and does not end before it starts`;
   const count = lineCount(full);
@@ -343,7 +360,7 @@ const plural = (word, names) => `${word}${names.length === 1 ? '' : 's'} ${names
  * Kit 3.5.1: why a table's header is not the expected one, as one text, or null when there is no table: the columns
  * missing, the columns not expected, or, with the same columns, their order.
  */
-function headerDifference(lines, columns) {
+function headerDifference(lines, columns, values = null) {
   const parsed = table(lines);
   if (parsed === null) return null;
   const missing = columns.filter((name) => !parsed.header.includes(name));
@@ -351,8 +368,12 @@ function headerDifference(lines, columns) {
   const parts = [];
   if (missing.length) parts.push(plural('missing column', missing));
   if (unexpected.length) parts.push(plural('unexpected column', unexpected));
+  // Kit 3.6.0: a missing column whose values the template defines (Size, Risk) says where.
+  const defined = values === null ? [] : missing.filter((name) => VALUED_COLUMNS.includes(name));
+  if (defined.length) parts.push(`the values of ${defined.join(' and ')} are defined in ${values.template}, under ## ${values.section}`);
   return parts.length ? parts.join('; ') : 'the columns stand in another order';
 }
+const VALUED_COLUMNS = ['Size', 'Risk'];
 
 /** A text's sections against their expected order and headers: { faults, tables }, tables by section name, each only when its header is the expected one. */
 function sectionTables(text, expectedSections) {
@@ -377,7 +398,7 @@ function sectionTables(text, expectedSections) {
     const parsed = headed(section.lines, expected.columns);
     if (parsed === null) {
       faults.push(`${expected.name}: the table's header is not | ${expected.columns.join(' | ')} |`);
-      const difference = headerDifference(section.lines, expected.columns);
+      const difference = headerDifference(section.lines, expected.columns, expected.values ?? null);
       if (difference) faults.push(`${expected.name}: ${difference}`);
     } else tables.set(expected.name, parsed);
   }
@@ -430,8 +451,11 @@ function checkInventory(text, original) {
   }
   for (const [id, count] of seen) if (count > 1) faults.push(`id ${id} is used twice`);
   if (sections(text).some((s) => s.name === 'Cost')) faults.push(...costLineFaults(text));
-  // Kit 3.5.1: a missing Cost section is told what it holds.
-  else faults.push(`section ## Cost holds five lines: ${COST_LINES.map(({ label }) => `\`- **${label}**:\``).join(', ')}`);
+  else {
+    // Kit 3.5.1: a missing Cost section is told what it holds; kit 3.6.0: on the line after the one that says it is missing.
+    const at = faults.indexOf('section ## Cost is missing');
+    faults.splice(at === -1 ? faults.length : at + 1, 0, `section ## Cost holds five lines: ${COST_LINES.map(({ label }) => `\`- **${label}**:\``).join(', ')}`);
+  }
   faults.push(...placeholderFaults(text, INVENTORY_TEMPLATE));
   return faults;
 }
@@ -440,7 +464,7 @@ function checkInventory(text, original) {
  * The inventory's ids by kind (PRJ, EP, D, F, X, Q), and the ids it flags ⚠️ (kit 3.5.0); kit 3.5.1: the source paths
  * of each row that has them, without their lines, in the inventory's order.
  */
-function inventoryIndex(text) {
+function inventoryIndex(text, original = null) {
   const { tables } = sectionTables(text, INVENTORY);
   const ids = new Set();
   const risky = new Set();
@@ -453,15 +477,37 @@ function inventoryIndex(text) {
       ids.add(row[0]);
       if (columns.includes('Risk') && (row[columns.indexOf('Risk')] ?? '') === RISK) risky.add(row[0]);
       if (columns.includes('Source')) {
-        sources.set(row[0], [...(row[columns.indexOf('Source')] ?? '').matchAll(/`([^`]+)`/g)].map((m) => slashes(splitReference(m[1].trim()).path)));
+        const paths = [...(row[columns.indexOf('Source')] ?? '').matchAll(/`([^`]+)`/g)].map((m) => slashes(splitReference(m[1].trim()).path));
+        sources.set(row[0], paths.map((path) => sourceExtent(path, original, prefix === 'PRJ')));
       }
     }
   }
   return { ids, risky, sources };
 }
 
-/** Kit 3.5.1: two source paths overlap when they are the same, or one is a folder (ending in /) the other lies in. */
-const overlaps = (a, b) => a === b || (b.endsWith('/') && a.startsWith(b)) || (a.endsWith('/') && b.startsWith(a));
+/**
+ * Kit 3.6.0: what a source path covers, for the referrer rule: a folder as a folder ending in /, written with its slash
+ * or without it; for a project, a project file stands for its folder. With the original at hand its files decide;
+ * without it, a path ending in / is a folder, a project's path whose last part has an extension is its project file,
+ * and any other project path is a folder.
+ */
+function sourceExtent(path, original, project) {
+  if (path.endsWith('/')) return path;
+  const folderOf = (file) => (file.includes('/') ? `${file.slice(0, file.lastIndexOf('/'))}/` : '');
+  if (original !== null && existsSync(join(original, path))) {
+    if (statSync(join(original, path)).isDirectory()) return `${path}/`;
+    return project ? folderOf(path) : path;
+  }
+  if (!project) return path;
+  return /\.[^./]+$/.test(path) ? folderOf(path) : `${path}/`;
+}
+
+/**
+ * Kit 3.5.1: two source paths overlap when they are the same, or one is a folder (ending in /) the other lies in. Kit
+ * 3.6.0: the paths are first read by sourceExtent, so a folder without its slash and a project file count too; the
+ * empty folder is the original's root, which holds every path.
+ */
+const overlaps = (a, b) => a === b || (b.endsWith('/') && a.startsWith(b)) || (a.endsWith('/') && b.startsWith(a)) || a === '' || b === '';
 
 /** Kit 3.5.1: the other rows of the inventory that refer to a project: a source path of theirs overlaps one of the project's. */
 function referrers(project, sources) {
@@ -493,7 +539,7 @@ const ITEM_COLUMNS = ['#', 'Item', 'Covers', 'Depends on', 'Class', 'Size', 'Why
 const ITEM_SIZES = ['S', 'M', 'L', '-'];
 /** The roadmap's sections in order, each with its table's columns. */
 const ROADMAP = [
-  { name: 'Items', columns: ITEM_COLUMNS },
+  { name: 'Items', columns: ITEM_COLUMNS, values: { template: ROADMAP_TEMPLATE, section: 'Items' } },
   { name: 'Costs', columns: ['Phase', 'Start', 'End', 'Agent cost', 'Elapsed', 'Owner time'] },
   { name: 'Questions for the owner', columns: ['Id', 'Question', 'Recommended answer', 'Answer', 'Date'] },
   { name: 'Status' },
@@ -502,12 +548,10 @@ const ITEM_ID = /^P-\d{3}$/;
 const CLASSES = ['Port', 'Redesign', 'Replace', 'Drop'];
 const STATES = ['todo', 'in progress', 'ported', 'reviewed', 'accepted', 'dropped'];
 const ENDED = ['reviewed', 'accepted', 'dropped'];
-/** An item's cost cells and the grammar of each (Data, Formats the checker reads). */
-const COST_CELLS = [
-  { column: 'Agent cost', pattern: /^(pending|\d+(\.\d+)? \S+)$/, what: 'a figure with its unit or pending' },
-  { column: 'Elapsed', pattern: /^(pending|\d+h \d{1,2}m)$/, what: 'hours and minutes or pending' },
-  { column: 'Owner time', pattern: /^(pending|\d+h \d{1,2}m)$/, what: 'hours and minutes or pending' },
-];
+/** An item's cost cells and the grammar of each (Data, Formats the checker reads; kit 3.6.0: the one grammar). */
+const COST_CELLS = ['Agent cost', 'Elapsed', 'Owner time'].map((column) => ({ column, ...COST_GRAMMAR[column] }));
+/** Kit 3.6.0: the cells of a row of the roadmap's Costs, checked by the same grammar; empty until the phase is reached. */
+const PHASE_CELLS = ['Start', 'End', 'Agent cost', 'Elapsed', 'Owner time'];
 
 /**
  * Kit 3.5.0: the deviations that concern an item, as { listed, named, wide }: the ids in its Deviations cell; the rows,
@@ -526,9 +570,26 @@ function itemDeviations(id, cell, deviations) {
   return { listed, named, wide, all: [...new Set([...listed, ...named, ...wide])] };
 }
 
-/** The roadmap's format faults (Data): its sections, the Items table's constraints against the inventory and the deviation list, placeholders. */
-function checkRoadmap(text, inventory, deviations) {
+/**
+ * The roadmap's format faults (Data): its sections, the Items table's constraints against the inventory and the
+ * deviation list, the Costs, placeholders. Kit 3.6.0: deviations is null when the deviation table cannot be read: the
+ * faults that only follow from it are then left out (its own fault says what is wrong); original, when known, tells a
+ * project's folder from its project file.
+ */
+function checkRoadmap(text, inventory, deviationTable, original = null) {
   const { faults, tables } = sectionTables(text, ROADMAP);
+  const devKnown = deviationTable !== null;
+  const deviations = deviationTable ?? new Map();
+  // Kit 3.6.0: a row of Costs holds each figure in the one grammar, or nothing yet.
+  const costColumns = ROADMAP.find((s) => s.name === 'Costs').columns;
+  for (const row of tables.get('Costs')?.rows ?? []) {
+    const key = row[0] ?? '';
+    if (!key) continue;
+    for (const name of PHASE_CELLS) {
+      const value = row[costColumns.indexOf(name)] ?? '';
+      if (value && !/<[^<>]+>/.test(value) && !COST_GRAMMAR[name].pattern.test(value)) faults.push(`Costs: ${key} ${name} \`${value}\` is not ${COST_GRAMMAR[name].what}`);
+    }
+  }
   const at = (row, column) => row[ITEM_COLUMNS.indexOf(column)] ?? '';
   const index = new Map();
   const items = [];
@@ -545,7 +606,7 @@ function checkRoadmap(text, inventory, deviations) {
   const covered = new Set();
   // An inventory whose tables cannot be read (a fault of its own) is not checked against.
   const inventoryTables = inventory === null ? null : sectionTables(inventory, INVENTORY).tables;
-  const known = inventoryTables !== null && INVENTORY.every((s) => !s.prefix || inventoryTables.has(s.name)) ? inventoryIndex(inventory) : null;
+  const known = inventoryTables !== null && INVENTORY.every((s) => !s.prefix || inventoryTables.has(s.name)) ? inventoryIndex(inventory, original) : null;
   for (const { id, row, i } of items) {
     const covers = idList(at(row, 'Covers'));
     for (const covering of covers) covered.add(covering);
@@ -581,9 +642,10 @@ function checkRoadmap(text, inventory, deviations) {
     const concern = itemDeviations(id, at(row, 'Deviations'), deviations);
     const devs = concern.listed;
     if (CLASSES.includes(cls) && cls !== 'Port' && !devs.length) faults.push(`${id}: class ${cls} without a deviation`);
-    for (const dev of devs) {
+    for (const dev of devKnown ? devs : []) {
       if (!deviations.has(dev)) faults.push(`${id}: deviation ${dev} is not in the deviation list`);
-      else if (deviations.get(dev).items !== 'all' && !deviations.get(dev).items.includes(id)) faults.push(`${id}: deviation ${dev} does not name it`);
+      // Kit 3.6.0: the fault names both repairs.
+      else if (deviations.get(dev).items !== 'all' && !deviations.get(dev).items.includes(id)) faults.push(`${id}: deviation ${dev} does not name it: add ${id} to the Item cell of ${dev}, or take ${dev} out of the Deviations cell of ${id}`);
     }
     for (const dev of concern.named) if (!devs.includes(dev)) faults.push(`${id}: deviation ${dev} names it and is not in its Deviations`);
     const state = at(row, 'State');
@@ -607,7 +669,7 @@ function checkRoadmap(text, inventory, deviations) {
       if (deviations.has(dev) && deviations.get(dev).decision !== 'approved') faults.push(`${id}: state ${state} with deviation ${dev} not approved`);
     }
     const approvedDrop = devs.some((dev) => deviations.get(dev)?.kind === 'Drop' && deviations.get(dev).decision === 'approved');
-    if (state === 'dropped' && !approvedDrop) faults.push(`${id}: state dropped without an approved Drop`);
+    if (state === 'dropped' && !approvedDrop && devKnown) faults.push(`${id}: state dropped without an approved Drop`);
   }
   // Kit 3.5.1: an Items table that cannot be read covers nothing it can be judged on: its own fault says so.
   if (inventory !== null && tables.has('Items')) {
@@ -819,7 +881,8 @@ function checkNote(text, state, original, deviations) {
     const flowCount = flows ? (table(flows.lines)?.rows ?? []).filter((row) => /^W-\d+$/.test(row[0] ?? '')).length : 0;
     faults.push(...reviewFaults(found.find((s) => s.name === 'Review')?.lines ?? [], state, flowCount));
   }
-  for (const dev of new Set(body('Deviations').match(/DEV-\d+/g) ?? [])) {
+  // Kit 3.6.0: deviations is null when the deviation table cannot be read: nothing to judge the note's ids on.
+  for (const dev of deviations === null ? [] : new Set(body('Deviations').match(/DEV-\d+/g) ?? [])) {
     if (!deviations.has(dev)) faults.push(`deviation ${dev} is not in the deviation list`);
     else if (deviations.get(dev).decision !== 'approved') faults.push(`deviation ${dev} is not approved`);
   }
@@ -928,7 +991,12 @@ function readReferenceRun(text, original, folder) {
       return;
     }
     if (state === 'left out') {
-      if (!(where.match(/\bQ-\d+\b/g) ?? []).some((question) => answered.has(question))) faults.push(`${id}: left out without an answered question`);
+      // Kit 3.6.0: an unreadable Questions table answers nothing it can be judged on: its own fault says so.
+      // Kit 3.6.1: only the reference run's own question justifies it, bare or `reference run Q-<n>`; `inventory Q-1` or
+      // `roadmap Q-1` in Where is another artefact's question, never the run's Q-1.
+      if (tables.has('Questions') && !ownQuestionIds(where, 'reference run').some((question) => answered.has(question))) {
+        faults.push(`${id}: left out without an answered question: the need names no answered question of the reference run; name it in Where, Q-<n> or reference run Q-<n>`);
+      }
     } else if (supplier === 'owner') {
       // BR-24: what the owner supplies stands outside the project and outside the original, links followed.
       const place = /`([^`]+)`/.exec(where)?.[1].trim() ?? null;
@@ -983,7 +1051,8 @@ function readReferenceRun(text, original, folder) {
   // Kit 3.5.0: the data set the parity tests use is proven present after Reset and Start, by a line of the smoke check
   // that reads something only the seeded data shows; Parity data says which data set, or none.
   const parityData = lines('Reference').get('Parity data');
-  if (!parityData) faults.push('Reference: no Parity data line');
+  // Kit 3.6.0: the fault names the line's two forms.
+  if (!parityData) faults.push('Reference: no Parity data line: add `- **Parity data**: none`, or `- **Parity data**: <the data set and what seeds it>`, after Date read');
   else if (!/^none\b/i.test(parityData) && !/^<.*>$/.test(parityData)) {
     const seeded = lines('Proof').get('Seeded data');
     if (seeded === undefined) faults.push('Proof: no Seeded data line while Parity data names a data set');
@@ -1066,13 +1135,41 @@ function withoutCells(text, pattern, columns, names) {
  */
 function referenceFaults(text, homes, questions) {
   const faults = [];
-  const prose = withoutCode(text).replace(/<!--[\s\S]*?-->/g, '');
+  // Kit 3.6.0 (Data, Id): a question of another artefact is named with that artefact before it, `inventory Q-12`,
+  // `reference run Q-5`, `roadmap Q-3`, and is resolved there, never as the artefact's own question of that number.
+  const qualified = new Set();
+  const prose = withoutCode(text).replace(/<!--[\s\S]*?-->/g, '').replace(QUALIFIED_QUESTION, (whole, qualifier, id) => {
+    const name = qualifier.toLowerCase().replace(/\s+/g, ' ');
+    const home = homes[QUALIFIER_HOMES[name]];
+    if (home && !home.ids.has(id)) qualified.add(`${name} ${id} is named here and is not in ${home.rel}`);
+    return ' ';
+  });
+  faults.push(...qualified);
   for (const id of new Set(prose.match(NAMED_ID) ?? [])) {
     const prefix = id.slice(0, id.indexOf('-'));
     const home = INVENTORY_PREFIXES.includes(prefix) ? homes.inventory : prefix === 'N' ? homes.run : prefix === 'P' ? homes.roadmap : prefix === 'DEV' ? homes.deviations : questions;
-    if (home && !home.ids.has(id)) faults.push(`${id} is named here and is not in ${home.rel}`);
+    if (home && !home.ids.has(id)) {
+      // Kit 3.6.0: an unresolved question says how a question of another artefact is named.
+      const how = prefix === 'Q' ? `: a question of another artefact is named with that artefact before it: ${Object.keys(QUALIFIER_HOMES).map((name) => `${name} ${id}`).join(', ').replace(/, (?=[^,]*$)/, ' or ')}` : '';
+      faults.push(`${id} is named here and is not in ${home.rel}${how}`);
+    }
   }
   return faults;
+}
+
+/** Kit 3.6.0: a qualified question, `<artefact> Q-<n>`, and the home each qualifier names. */
+const QUALIFIED_QUESTION = /\b(inventory|reference[ \t]+run|roadmap)[ \t]+(Q-\d+)\b/gi;
+const QUALIFIER_HOMES = { inventory: 'inventory', 'reference run': 'run', roadmap: 'roadmap' };
+
+/**
+ * Kit 3.6.1: the question ids a text names as the artefact's own. A question qualified with another artefact
+ * (`inventory Q-12`) is none of its own; one qualified with the artefact itself (`self`: `reference run` in the reference
+ * run, `roadmap` in the roadmap) is. Every reading of a question id in free text other than referenceFaults (which
+ * resolves each qualified id in its own artefact) goes through here, so no bare pattern reads `inventory Q-1` as Q-1.
+ */
+function ownQuestionIds(text, self = null) {
+  const own = text.replace(QUALIFIED_QUESTION, (whole, qualifier, id) => (self !== null && qualifier.toLowerCase().replace(/\s+/g, ' ') === self ? id : ' '));
+  return own.match(/\bQ-\d+\b/g) ?? [];
 }
 
 /**
@@ -1178,9 +1275,12 @@ function check(...options) {
     const scanned = withoutCells(roadmap, ITEM_ID, ITEM_COLUMNS, ['Covers', 'Depends on', 'Deviations']);
     faults.push(...referenceFaults(scanned, homes, homes.roadmap).map((text) => ({ file: roadmapRel, fault: text })));
   }
+  // Kit 3.6.0: the deviation rows, or null when the deviation table cannot be read (a fault of its own): the faults that
+  // only follow from it are then left out. No deviation list at all is an empty one.
+  const deviationTable = deviations === null ? new Map() : headed(deviations.split(/\r?\n/), DEVIATION_COLUMNS) === null ? null : deviationRows(deviations);
   if (roadmap !== null) {
-    const rows = deviations === null ? new Map() : deviationRows(deviations);
-    faults.push(...checkRoadmap(roadmap, inventory, rows).map((text) => ({ file: roadmapRel, fault: text })));
+    const rows = deviationTable ?? new Map();
+    faults.push(...checkRoadmap(roadmap, inventory, deviationTable, original).map((text) => ({ file: roadmapRel, fault: text })));
     // BR-26: no item is beyond todo before the original runs; a dropped item never needed it.
     const started = [...itemStates(roadmap)].filter(([, state]) => STATES.includes(state) && state !== 'todo' && state !== 'dropped');
     const waits = started.length ? referenceRunWaits(folder, original) : [];
@@ -1202,14 +1302,14 @@ function check(...options) {
   const itemsDir = join(ROOT, `${folder}items`);
   if (existsSync(itemsDir)) {
     const states = roadmap === null ? new Map() : itemStates(roadmap);
-    const rows = deviations === null ? new Map() : deviationRows(deviations);
     for (const id of readdirSync(itemsDir).sort()) {
       const noteRel = `${folder}items/${id}/note.md`;
       const note = readOrNull(noteRel);
       if (note === null) continue;
-      faults.push(...checkNote(note, states.get(id), original, rows).map((text) => ({ file: noteRel, fault: text })));
+      faults.push(...checkNote(note, states.get(id), original, deviationTable).map((text) => ({ file: noteRel, fault: text })));
       // Kit 3.5.0: a note's questions are its own or the roadmap's; its Deviations section has its own rule.
-      const own = (sections(note).find((s) => s.name === 'Questions')?.lines ?? []).join('\n').match(/\bQ-\d+\b/g) ?? [];
+      // Kit 3.6.0: an id in code (the template's own example) or of another artefact (`inventory Q-12`) is none of the note's.
+      const own = ownQuestionIds(withoutCode((sections(note).find((s) => s.name === 'Questions')?.lines ?? []).join('\n')));
       const questions = { rel: homes.roadmap?.rel ?? noteRel, ids: new Set([...own, ...(homes.roadmap?.ids ?? [])]) };
       const scanned = note.split(/\r?\n/).filter((line, i, all) => {
         const heading = all.slice(0, i + 1).reverse().find((l) => /^## /.test(l));
@@ -1275,7 +1375,8 @@ function next() {
   const runWaits = referenceRunWaits(folder, null);
   // Kit 3.5.0: an undecided question of the roadmap that an item's row names holds the item back (BR-8).
   const undecided = (tables.get('Questions for the owner')?.rows ?? []).filter((row) => /^Q-\d+$/.test(row[0] ?? '') && !(row[3] ?? '')).map((row) => row[0]);
-  const namedQuestions = (row) => [...new Set(withoutCode(row.slice(1).join(' | ')).match(/\bQ-\d+\b/g) ?? [])].filter((q) => undecided.includes(q));
+  // Kit 3.6.0: a question of another artefact (`inventory Q-2`, `reference run Q-2`) is not the roadmap's Q-2.
+  const namedQuestions = (row) => [...new Set(ownQuestionIds(withoutCode(row.slice(1).join(' | ')), 'roadmap'))].filter((q) => undecided.includes(q));
   const waiting = new Map();
   let free = false;
   for (const row of todo) {
@@ -1370,6 +1471,23 @@ function agentTotal(figures) {
   }).join(', ');
 }
 
+/**
+ * Kit 3.6.0 (BR-20): a total as it can be told. Over figures that are all recorded, the sum. Over pending or empty
+ * figures it says so: `pending` when none is recorded, else the sum `so far`, and the count, `<n> of <m> figures pending
+ * or empty`; a figure `not recorded` is left out of the sum and counted, `<n> of <m> figures not recorded`.
+ */
+function totalOf(figures, sum) {
+  const pending = figures.filter((figure) => figure === '' || figure === 'pending').length;
+  const notRecorded = figures.filter((figure) => figure === NOT_RECORDED).length;
+  const counted = figures.length - pending - notRecorded;
+  let text = counted ? sum : pending ? 'pending' : notRecorded ? NOT_RECORDED : sum;
+  if (counted && pending) text += ' so far';
+  const counts = [];
+  if (pending) counts.push(`${pending} of ${figures.length} figures pending or empty`);
+  if (notRecorded) counts.push(`${notRecorded} of ${figures.length} figures not recorded`);
+  return [text, ...counts].join(', ');
+}
+
 /** cost (BR-20): every cost row of the roadmap (the phases, then the items), the three totals, and every pending or empty figure. */
 function cost() {
   const folder = portFolder(readOrNull(CLAUDE_MD));
@@ -1401,9 +1519,9 @@ function cost() {
     });
   }
   const sum = (i) => rows.reduce((total, row) => total + (minutes(row.figures[i]) ?? 0), 0);
-  console.log(`total agent cost: ${agentTotal(rows.map((row) => row.figures[0]))}`);
-  console.log(`total elapsed: ${hours(sum(1))}`);
-  console.log(`total owner time: ${hours(sum(2))}`);
+  console.log(`total agent cost: ${totalOf(rows.map((row) => row.figures[0]), agentTotal(rows.map((row) => row.figures[0])))}`);
+  console.log(`total elapsed: ${totalOf(rows.map((row) => row.figures[1]), hours(sum(1)))}`);
+  console.log(`total owner time: ${totalOf(rows.map((row) => row.figures[2]), hours(sum(2)))}`);
   console.log(`pending figures: ${pending.length || 'none'}`);
   for (const line of pending) console.log(line);
   return 0;

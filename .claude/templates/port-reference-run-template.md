@@ -1,6 +1,6 @@
 # Reference run: <application name>
 
-What the original needs to be built, to start and to be used, read from its code at the recorded commit, and how it is made to run from its disposable copy. Every need has an id and a source path, in backticks, relative to the original's folder. Ids never change once written. No secret is written here: a need says that something is needed and where it stands, never its content.
+What the original needs to be built, to start and to be used, read from its code at the recorded commit, and how it is made to run from its disposable copy. Every need has an id and a source path, in backticks, relative to the original's folder. Ids never change once written. A bare `Q-5` is one of this artefact's Questions; a question of another artefact is named with that artefact before its id, `inventory Q-12` or `roadmap Q-3`, never put in backticks. No secret is written here: a need says that something is needed and where it stands, never its content.
 
 ## Reference
 
@@ -12,7 +12,7 @@ What the original needs to be built, to start and to be used, read from its code
 
 ## Needs
 
-Kind is Build, Data, Configuration, Licence, Machine, External service or Install step. Supplied by is Claude or owner. For the owner, Where is the place where the supplied thing stands: an absolute path in backticks, outside this project and outside the original. For Claude, Where says what makes it available. State is provided, stubbed (a stand-in takes its place), scripted (its script exists under `_port/reference/`, named in backticks in Where, and has not run yet), waiting, or left out (with the id of the answered question that says so in Where). A need the original itself leaves switched off (a telemetry key it ships empty) is provided, supplied by Claude, with Where beginning: off in the original.
+Kind is Build, Data, Configuration, Licence, Machine, External service or Install step. Supplied by is Claude or owner. For the owner, Where is the place where the supplied thing stands: an absolute path in backticks, outside this project and outside the original. For Claude, Where says what makes it available. State is provided, stubbed (a stand-in takes its place), scripted (its script exists under `_port/reference/`, named in backticks in Where, and has not run yet), waiting, or left out (with the id of the answered question that says so in Where, a question of this reference run, `Q-1` or `reference run Q-1`; a question of another artefact, `inventory Q-1` or `roadmap Q-1`, does not count). A need the original itself leaves switched off (a telemetry key it ships empty) is provided, supplied by Claude, with Where beginning: off in the original.
 
 | # | Need | Kind | Source | Supplied by | Where | State |
 |---|---|---|---|---|---|---|

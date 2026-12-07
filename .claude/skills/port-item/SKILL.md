@@ -46,7 +46,7 @@ Fill every section of the note; no placeholder of the template may remain. Code 
 - **Deviations**: the `DEV` ids the item's tests carry, or none.
 - **Proof**: the four lines, each from its run: the reference gate's last line, the failure seen red on the port, the item gate's last line, the mutation check's score line.
 - **Review**: left as the template has it until the parity reviewer answers (§ 5); then the Verdict line and the reviewer's Walk-through line, from the reviewer's answer and its report.
-- **Questions**: the item's questions, `Q-<n>`, each with its recommended answer first.
+- **Questions**: the item's questions, `Q-<n>`, each with its recommended answer first. A bare `Q-<n>` in the note is its own or the roadmap's; a question of another artefact is named with that artefact before its id, `inventory Q-12` or `reference run Q-5`, never hidden in backticks.
 - **Cost** and **Lessons for the pack**: the figures of § 6; what the pack's texts should say after this item, or none.
 
 ## 5. The state and the parity review
