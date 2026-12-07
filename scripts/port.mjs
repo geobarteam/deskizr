@@ -37,7 +37,8 @@
 //     data line of Proof. Kit 3.5.1: a header that is not the expected one is named with its missing and unexpected
 //     columns, and the faults that only follow from an unreadable Items table are left out; a missing ## Cost of the
 //     inventory is told its five lines; a PRJ- id is covered only by a Drop, of a project no other row of the inventory
-//     refers to (no source path of theirs in the project's folder, or holding it); a Drop is never port-wide (`all`).
+//     refers to (no source path of theirs in the project's folder, or holding it; kit 3.7.0: in it, not holding it, and
+//     a file that lists projects is a file); a Drop is never port-wide (`all`).
 //     Kit 3.6.0: a question of another artefact, `inventory Q-12`, `reference run Q-5`, `roadmap Q-3`, is resolved in
 //     the artefact it names, and an unresolved bare question is told that form; a folder is written with its trailing
 //     /, and a project's folder is matched however it is written (with or without /, or by its project file); every
@@ -468,7 +469,7 @@ function inventoryIndex(text, original = null) {
   const { tables } = sectionTables(text, INVENTORY);
   const ids = new Set();
   const risky = new Set();
-  const sources = new Map();
+  const written = new Map();
   for (const { name, prefix, columns } of INVENTORY) {
     if (!prefix) continue;
     const pattern = new RegExp(`^${prefix}-\\d+$`);
@@ -477,11 +478,16 @@ function inventoryIndex(text, original = null) {
       ids.add(row[0]);
       if (columns.includes('Risk') && (row[columns.indexOf('Risk')] ?? '') === RISK) risky.add(row[0]);
       if (columns.includes('Source')) {
-        const paths = [...(row[columns.indexOf('Source')] ?? '').matchAll(/`([^`]+)`/g)].map((m) => slashes(splitReference(m[1].trim()).path));
-        sources.set(row[0], paths.map((path) => sourceExtent(path, original, prefix === 'PRJ')));
+        written.set(row[0], { prefix, paths: [...(row[columns.indexOf('Source')] ?? '').matchAll(/`([^`]+)`/g)].map((m) => slashes(splitReference(m[1].trim()).path)) });
       }
     }
   }
+  // Kit 3.7.0: a project's file is read against the other projects' paths, to tell a file that lists projects.
+  const projects = [...written].filter(([, row]) => row.prefix === 'PRJ');
+  const sources = new Map([...written].map(([id, { prefix, paths }]) => {
+    const others = prefix === 'PRJ' ? projects.filter(([other]) => other !== id).flatMap(([, row]) => row.paths) : [];
+    return [id, paths.map((path) => sourceExtent(path, original, prefix === 'PRJ', others))];
+  }));
   return { ids, risky, sources };
 }
 
@@ -489,30 +495,36 @@ function inventoryIndex(text, original = null) {
  * Kit 3.6.0: what a source path covers, for the referrer rule: a folder as a folder ending in /, written with its slash
  * or without it; for a project, a project file stands for its folder. With the original at hand its files decide;
  * without it, a path ending in / is a folder, a project's path whose last part has an extension is its project file,
- * and any other project path is a folder.
+ * and any other project path is a folder. Kit 3.7.0 (Data, Covers): a project's file whose folder holds another
+ * project's source path (`others`) is a file that lists projects, such as a solution file: it stands for itself.
  */
-function sourceExtent(path, original, project) {
+function sourceExtent(path, original, project, others = []) {
   if (path.endsWith('/')) return path;
   const folderOf = (file) => (file.includes('/') ? `${file.slice(0, file.lastIndexOf('/'))}/` : '');
+  const projectFile = (file) => {
+    const folder = folderOf(file);
+    return others.some((other) => other !== file && other.startsWith(folder)) ? file : folder;
+  };
   if (original !== null && existsSync(join(original, path))) {
     if (statSync(join(original, path)).isDirectory()) return `${path}/`;
-    return project ? folderOf(path) : path;
+    return project ? projectFile(path) : path;
   }
   if (!project) return path;
-  return /\.[^./]+$/.test(path) ? folderOf(path) : `${path}/`;
+  return /\.[^./]+$/.test(path) ? projectFile(path) : `${path}/`;
 }
 
 /**
- * Kit 3.5.1: two source paths overlap when they are the same, or one is a folder (ending in /) the other lies in. Kit
- * 3.6.0: the paths are first read by sourceExtent, so a folder without its slash and a project file count too; the
- * empty folder is the original's root, which holds every path.
+ * Kit 3.7.0 (Data, Covers): a source path lies in a project's extent when it is the same path, or the extent is a folder
+ * (ending in /) that holds it; the empty folder is the original's root, which holds every path. A path that holds the
+ * project's folder from above does not lie in it (kit 3.6.0 read that direction too, so on the first port a solution's
+ * folder "referred to" every project in it).
  */
-const overlaps = (a, b) => a === b || (b.endsWith('/') && a.startsWith(b)) || (a.endsWith('/') && b.startsWith(a)) || a === '' || b === '';
+const liesIn = (path, extent) => path === extent || extent === '' || (extent.endsWith('/') && path.startsWith(extent));
 
-/** Kit 3.5.1: the other rows of the inventory that refer to a project: a source path of theirs overlaps one of the project's. */
+/** Kit 3.5.1: the other rows of the inventory that refer to a project; kit 3.7.0: a source path of theirs lies in the project's extent. */
 function referrers(project, sources) {
   const own = sources.get(project) ?? [];
-  return [...sources].filter(([id, paths]) => id !== project && paths.some((path) => own.some((mine) => overlaps(path, mine)))).map(([id]) => id);
+  return [...sources].filter(([id, paths]) => id !== project && paths.some((path) => own.some((mine) => liesIn(path, mine)))).map(([id]) => id);
 }
 
 /** The analysis's cost figures in the inventory's Cost (kit 3.5.0), by name: Agent cost, Elapsed, Owner time. */
@@ -623,7 +635,7 @@ function checkRoadmap(text, inventory, deviationTable, original = null) {
       if (known !== null && known.ids.has(covering) && /^PRJ-\d+$/.test(covering)) {
         const others = referrers(covering, known.sources);
         if (at(row, 'Class') !== 'Drop') faults.push(`${id}: covers ${covering}, a project, and is no Drop: only a Drop of a whole project covers its PRJ- id`);
-        else if (others.length) faults.push(`${id}: covers ${covering}, which ${others.join(', ')} ${others.length === 1 ? 'refers' : 'refer'} to: a Drop covers a project's PRJ- id only when no other row of the inventory refers to it`);
+        else if (others.length) faults.push(`${id}: covers ${covering}, which ${others.join(', ')} ${others.length === 1 ? 'refers' : 'refer'} to: a Drop covers a project's PRJ- id only when no other row of the inventory refers to it; cover ${others.join(', ')} instead of ${covering}`);
       }
     }
     if (!at(row, 'Item')) faults.push(`${id}: no item`);
@@ -994,8 +1006,10 @@ function readReferenceRun(text, original, folder) {
       // Kit 3.6.0: an unreadable Questions table answers nothing it can be judged on: its own fault says so.
       // Kit 3.6.1: only the reference run's own question justifies it, bare or `reference run Q-<n>`; `inventory Q-1` or
       // `roadmap Q-1` in Where is another artefact's question, never the run's Q-1.
-      if (tables.has('Questions') && !ownQuestionIds(where, 'reference run').some((question) => answered.has(question))) {
-        faults.push(`${id}: left out without an answered question: the need names no answered question of the reference run; name it in Where, Q-<n> or reference run Q-<n>`);
+      // Kit 3.7.0 (Data, Id): a question in backticks is code, not an id, here as everywhere; the fault says so.
+      if (tables.has('Questions') && !ownQuestionIds(withoutCode(where), 'reference run').some((question) => answered.has(question))) {
+        const coded = [...where.matchAll(CODE_SPAN)].map(([span]) => span).find((span) => ownQuestionIds(span.slice(1, -1), 'reference run').some((question) => answered.has(question)));
+        faults.push(`${id}: left out without an answered question: the need names no answered question of the reference run; name it in Where, Q-<n> or reference run Q-<n>${coded ? `; ${coded} stands in backticks, which is code, not an id: write it without them` : ''}`);
       }
     } else if (supplier === 'owner') {
       // BR-24: what the owner supplies stands outside the project and outside the original, links followed.
@@ -1149,8 +1163,12 @@ function referenceFaults(text, homes, questions) {
     const prefix = id.slice(0, id.indexOf('-'));
     const home = INVENTORY_PREFIXES.includes(prefix) ? homes.inventory : prefix === 'N' ? homes.run : prefix === 'P' ? homes.roadmap : prefix === 'DEV' ? homes.deviations : questions;
     if (home && !home.ids.has(id)) {
-      // Kit 3.6.0: an unresolved question says how a question of another artefact is named.
-      const how = prefix === 'Q' ? `: a question of another artefact is named with that artefact before it: ${Object.keys(QUALIFIER_HOMES).map((name) => `${name} ${id}`).join(', ').replace(/, (?=[^,]*$)/, ' or ')}` : '';
+      // Kit 3.6.0: an unresolved question says how a question of another artefact is named. Kit 3.7.0: naming only the
+      // artefacts that hold a question of that number, or saying that none does.
+      const holders = Object.keys(QUALIFIER_HOMES).filter((name) => homes[QUALIFIER_HOMES[name]]?.ids.has(id));
+      const how = prefix !== 'Q' ? '' : holders.length
+        ? `: a question of another artefact is named with that artefact before it: ${holders.map((name) => `${name} ${id}`).join(', ').replace(/, (?=[^,]*$)/, ' or ')}`
+        : `: no artefact of the port holds a question ${id}: add it to the questions of ${home.rel}, or correct the id`;
       faults.push(`${id} is named here and is not in ${home.rel}${how}`);
     }
   }

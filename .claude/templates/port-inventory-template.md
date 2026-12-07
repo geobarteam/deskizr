@@ -58,7 +58,7 @@ Size and Risk as for Projects.
 
 ## Cost
 
-The analysis's cost row, kept here (BR-9): Start, End and Elapsed written by `analyse-source`; agent cost by the job runner or the owner after the session or job ended, never estimated; owner time by the owner. `plan-roadmap` and `port.mjs cost` read it from here. Each value in the grammar of the roadmap's cost rows: Start and End a date and a time, Elapsed and Owner time hours and minutes, Agent cost a figure with its unit; `pending` until it is written, and `not recorded` for a figure nobody recorded and nobody can any more.
+The analysis's cost row, kept here (BR-9): Start, End and Elapsed written by `analyse-source`; agent cost by the job runner or the owner after the session or job ended, never estimated; owner time by the owner. `plan-roadmap` and `port.mjs cost` read it from here. Each value in the grammar of the roadmap's cost rows: Start and End a date and a time, never `pending`, and empty until they are written; Elapsed and Owner time hours and minutes, Agent cost a figure with its unit, these three `pending` until they are written; each `not recorded` for a figure nobody recorded and nobody can any more.
 
 - **Start**: <YYYY-MM-DD HH:MM>
 - **End**: <YYYY-MM-DD HH:MM>
