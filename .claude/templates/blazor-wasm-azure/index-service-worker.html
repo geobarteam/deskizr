@@ -1,0 +1,31 @@
+<!-- Goes to: <client-project>/wwwroot/index.html, as the last script before </body>, after the script of
+     _framework/blazor.webassembly.js. Replace: nothing. It takes the place of the one-line registration of the
+     project template. -->
+<script>
+    if ('serviceWorker' in navigator) {
+        // Reload once when a new worker takes control (a deployment), so the running application is the new build.
+        // Not on the first install, when no worker controlled the page and the page is already fresh; never twice.
+        var hadController = !!navigator.serviceWorker.controller;
+        var reloading = false;
+        navigator.serviceWorker.addEventListener('controllerchange', function () {
+            if (!hadController) { hadController = true; return; }
+            if (reloading) { return; }
+            reloading = true;
+            window.location.reload();
+        });
+
+        // service-worker.js is the same file in every build; the version stands in service-worker-assets.js, which it
+        // imports, so the check for an update must pass the HTTP cache.
+        navigator.serviceWorker.register('service-worker.js', { updateViaCache: 'none' }).then(function (registration) {
+            // An application opened from the home screen never navigates, so the browser never checks by itself:
+            // ask for an update each time the page becomes visible again.
+            document.addEventListener('visibilitychange', function () {
+                if (document.visibilityState === 'visible') {
+                    registration.update().catch(function () { /* offline: the next return checks again */ });
+                }
+            });
+        }).catch(function (error) {
+            console.warn('The service worker was not registered:', error);
+        });
+    }
+</script>

@@ -1,0 +1,44 @@
+// Goes to: <client-project>/Shared/Services/CookieHandler.cs (drop the .txt). Replace: <Client.Namespace>; implement
+// ISessionTokenStore over the browser's storage. Register the handler as transient and add it to every Refit client
+// and every named HttpClient in the client's one registration method: no client is created without it.
+// For an application without sign-in: leave out the store and the bearer value; the two request settings stay.
+
+using System.Net.Http.Headers;
+using Microsoft.AspNetCore.Components.WebAssembly.Http;
+
+namespace <Client.Namespace>.Shared.Services;
+
+/// <summary>
+/// What the browser's storage holds of the session: the session token and its expiry, and nothing else. No name, no
+/// e-mail address, no other personal data: those come from the API (GET /api/auth/me) and live in memory.
+/// </summary>
+public interface ISessionTokenStore
+{
+    /// <summary>The session token, or null when there is none, it has expired, or the browser refuses storage.</summary>
+    ValueTask<string?> GetTokenAsync(CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// Every request to the API is cross-origin: the client is served by the Static Web App, the API by the App Service.
+/// This handler makes the browser send the API's session cookie with it, and adds the session token as the bearer
+/// value for a browser that blocks third-party cookies.
+/// </summary>
+public sealed class CookieHandler(ISessionTokenStore sessionTokens) : DelegatingHandler
+{
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        // The browser sends and accepts the API's cookie only with credentials included, and only in CORS mode.
+        request.SetBrowserRequestCredentials(BrowserRequestCredentials.Include);
+        request.SetBrowserRequestMode(BrowserRequestMode.Cors);
+
+        // The bearer value is the session token only: random, with an expiry, revocable on the server. Never a user
+        // id, a customer id or any other value that does not expire and cannot be revoked.
+        var sessionToken = await sessionTokens.GetTokenAsync(cancellationToken);
+        if (!string.IsNullOrEmpty(sessionToken))
+        {
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", sessionToken);
+        }
+
+        return await base.SendAsync(request, cancellationToken);
+    }
+}

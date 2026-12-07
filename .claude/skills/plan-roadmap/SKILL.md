@@ -42,7 +42,7 @@ A deviation that holds for several items names each in its Item cell, several se
 
 What the inventory and the original cannot settle goes into the roadmap's Questions for the owner as `Q-<n>`, with the recommended answer first (BR-8). Attended, you may also ask the owner. With `ZYGGY_JOB` set, put no question in the conversation: write it into the roadmap, go on with everything that does not depend on its answer, and the final answer names the ids that wait. An item whose row names an undecided question (in its Why, for instance) waits for it: `port.mjs next` holds it back until the question has an answer.
 
-How the parity tests reach both applications: when the target's UI does not post forms (its pages are driven over a live connection instead), the choice is the owner's, so add it to Questions for the owner with the two means: plain HTTP for reads, redirects and JSON; a headless browser driving the same steps on both applications, with one selector map per application, and the state left behind read the same way on both. This skill does not decide it; the stack guidance says which targets need the question.
+How the parity tests reach both applications: when the target's UI does not post forms (its pages are driven over a live connection, or run in the browser and call the port's API, instead), the choice is the owner's, so add it to Questions for the owner with the two means: plain HTTP for reads, redirects and JSON; a headless browser driving the same steps on both applications, with one selector map per application, and the state left behind read the same way on both. This skill does not decide it; the stack guidance says which targets need the question.
 
 ## 6. End
 

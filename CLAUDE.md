@@ -1,6 +1,6 @@
 # Deskizr
 
-Deskizr is the port of TicketDesk 2.5, an issue tracking system for IT help desks (ASP.NET MVC 5 on the .NET Framework 4.6.2), to Blazor Server on .NET 10. The original lives read-only next to this project.
+Deskizr is the port of TicketDesk 2.5, an issue tracking system for IT help desks (ASP.NET MVC 5 on the .NET Framework 4.6.2), to Blazor WebAssembly on an Azure Static Web App, with its ASP.NET Core API on an Azure App Service, on .NET 10. The original lives read-only next to this project.
 
 ## Project settings
 
@@ -12,7 +12,7 @@ In this repository the porting process leads, as `.claude/rules/porting.md` says
 - **Protected branches** (never build on them): `main`
 - **Spec branch**: `feature/<short-name>` from `main`; one per spec, created by Claude when the spec starts, merged through a pull request
 - **Commit format**: `<type>(<scope>): <desc>`
-- **Guidelines**: testing, porting
+- **Guidelines**: testing, porting, architecture
 - **Models** (recommended since kit 2.6.5): `build-slice` on Sonnet 5.5 (benchmark exp18: the same quality floor as Opus at 3.22 against 5.78 USD); spec writing (`investigate`, `write-spec`, `amend-spec`) and review (`spec-critic`, `spec-reviewer`, the final review) stay on the stronger model, Opus 5.5
 
 ### Test levels
@@ -41,7 +41,7 @@ In this repository the porting process leads, as `.claude/rules/porting.md` says
 - **Reference source**: `D:/source/Ports/Deskizr/ticketdesk @ 110dfedb3a819ea056d466181575a7fc55f9b9a9`
 - **Port folder**: `_port/`
 - **Port branch**: `port/<item id>-<short-name>` from `main`; the reference run, the analysis and the roadmap share `port/reference-run` from the same base
-- **Stacks**: `ASP.NET MVC 5, EF6, OWIN and ASP.NET Identity 2 on the .NET Framework 4.6.2` to `Blazor Server, EF Core and ASP.NET Core Identity on .NET 10`
+- **Stacks**: `ASP.NET MVC 5, EF6, OWIN and ASP.NET Identity 2 on the .NET Framework 4.6.2` to `Blazor WebAssembly on an Azure Static Web App with an ASP.NET Core API on an Azure App Service, EF Core and ASP.NET Core Identity, on .NET 10`
 - **Reference run folder**: `D:/source/Ports/Deskizr/ticketdesk-run`
 
 ### Verification Commands

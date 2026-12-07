@@ -1,0 +1,154 @@
+# Goes to: .github/workflows/deploy.yml. Replace: <prefix>, <dotnet-version>, <app>, <migrations-project>,
+# <api-project> and <client-project>; add one job per further App Service and per further Static Web App, each
+# Static Web App job needing the job of the API it calls, and name every job in the summary's needs.
+# A reusable workflow: deploy-<env>.yml calls it with the environment. Every job runs under that GitHub environment.
+# The order: the database migrations, then every App Service, then every Static Web App, then the summary. A failed
+# migration stops everything after it; a client is never deployed before the API it calls.
+# Needs, in the GitHub environment: the variables AZURE_CLIENT_ID, AZURE_TENANT_ID and AZURE_SUBSCRIPTION_ID, and
+# the secret SQL_CONNECTION_STRING for the migrations. The sign-in is OIDC federation: no client secret is stored.
+
+name: Deploy
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: The environment to deploy to, as its GitHub environment, resource group and parameter file are named
+        required: true
+        type: string
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  DOTNET_VERSION: '<dotnet-version>'
+  RESOURCE_GROUP: <prefix>-${{ inputs.environment }}-rg
+  # The commit the green build ran on, or the one the workflow was started by hand on.
+  DEPLOY_REF: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+jobs:
+  # ---- 1. The database migrations.
+  migrate:
+    name: Database migrations
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.DEPLOY_REF }}
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      # The connection string reaches the migrations as configuration, from the step's environment: it is on no
+      # command line and is printed by no step.
+      - name: Run the migrations
+        env:
+          ConnectionStrings__DefaultConnection: ${{ secrets.SQL_CONNECTION_STRING }}
+        run: dotnet run --project <migrations-project> --configuration Release
+
+  # ---- 2. Every App Service: one job per application.
+  deploy-api:
+    name: Deploy the <app> API
+    needs: migrate
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    env:
+      APP_NAME: <prefix>-${{ inputs.environment }}-<app>-api
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.DEPLOY_REF }}
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Publish
+        run: dotnet publish <api-project> --configuration Release --output ./publish/api
+
+      - name: Sign in to Azure (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Deploy to the App Service
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ env.APP_NAME }}
+          package: ./publish/api
+
+  # ---- 3. Every Static Web App: one job per client, after the API it calls.
+  deploy-client:
+    name: Deploy the <app> client
+    needs: deploy-api
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    env:
+      SWA_NAME: <prefix>-${{ inputs.environment }}-<app>-swa
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.DEPLOY_REF }}
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Install the wasm-tools workload
+        run: dotnet workload install wasm-tools
+
+      # The environment's name is fixed at publish: the client reads wwwroot/appsettings.<env>.json.
+      - name: Publish
+        run: dotnet publish <client-project> --configuration Release -p:WasmApplicationEnvironmentName=${{ inputs.environment }} --output ./publish/client
+
+      - name: Sign in to Azure (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      # Read from Azure at deployment time and masked before any other use; it is stored nowhere.
+      - name: Read the deployment token, masked
+        id: swa
+        run: |
+          value=$(az staticwebapp secrets list --name "$SWA_NAME" --resource-group "$RESOURCE_GROUP" --query properties.apiKey --output tsv)
+          echo "::add-mask::$value"
+          echo "value=$value" >> "$GITHUB_OUTPUT"
+
+      # The published wwwroot is uploaded as it is: the platform builds nothing.
+      - name: Upload to the Static Web App
+        uses: Azure/static-web-apps-deploy@v1
+        with:
+          azure_static_web_apps_api_token: ${{ steps.swa.outputs.value }}
+          action: upload
+          skip_app_build: true
+          skip_api_build: true
+          app_location: ./publish/client/wwwroot
+
+  # ---- 4. The summary: each job's result, also when one failed.
+  summary:
+    name: Summary
+    needs: [migrate, deploy-api, deploy-client]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Write the summary
+        run: |
+          echo "## Deployment to ${{ inputs.environment }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Job | Result |" >> "$GITHUB_STEP_SUMMARY"
+          echo "|---|---|" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Database migrations | ${{ needs.migrate.result }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| <app> API | ${{ needs.deploy-api.result }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| <app> client | ${{ needs.deploy-client.result }} |" >> "$GITHUB_STEP_SUMMARY"

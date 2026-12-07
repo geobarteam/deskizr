@@ -1,0 +1,209 @@
+// Goes to: <api-project>/CrossSite/ApiCrossSiteSetup.cs (drop the .txt). Replace: <Api.Namespace>, <application-name>
+// (the Data Protection application name: it never changes afterwards), <cookie-name> and <session-days>; implement
+// ISessionTokenValidator over the project's session store. Program.cs calls builder.AddApiCrossSite() before Build()
+// and app.UseApiCrossSite() before it maps the controllers; it adds no CORS, authentication or health call of its own.
+// Needs the package Azure.Extensions.AspNetCore.DataProtection.Blobs.
+// For an application without sign-in: leave out the authentication, the session token and the Data Protection keys;
+// the CORS policy, the refusal of other origins and the health endpoints stay.
+
+using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Encodings.Web;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Options;
+
+namespace <Api.Namespace>.CrossSite;
+
+public static class ApiCrossSiteSetup
+{
+    public const string CorsPolicy = "Client";
+    public const string PolicyScheme = "CookieOrSessionToken";
+    public const string SessionTokenScheme = "SessionToken";
+
+    /// <summary>The tag of a health check of something the API depends on (the database, the storage).</summary>
+    public const string ReadyTag = "ready";
+
+    private static readonly string[] Methods = ["GET", "POST", "PUT", "PATCH", "DELETE"];
+    private static readonly string[] Headers = ["Content-Type", "Authorization", "Accept"];
+    private static readonly HashSet<string> StateChangingMethods = new(StringComparer.OrdinalIgnoreCase) { "POST", "PUT", "PATCH", "DELETE" };
+
+    public static WebApplicationBuilder AddApiCrossSite(this WebApplicationBuilder builder)
+    {
+        // CORS: one policy, this one. The origins come from configuration (AllowedOrigins: the client's own domain,
+        // the Static Web App's generated host name, the local client), the methods and the headers are listed, and
+        // credentials are allowed, which the browser accepts only for origins that are named one by one.
+        builder.Services.AddCors(options => options.AddPolicy(CorsPolicy, policy => policy
+            .WithOrigins(AllowedOrigins(builder.Configuration))
+            .WithMethods(Methods)
+            .WithHeaders(Headers)
+            .AllowCredentials()));
+
+        // The session: the cookie where the browser keeps it, the session token as bearer value where it does not.
+        builder.Services
+            .AddAuthentication(options =>
+            {
+                options.DefaultScheme = PolicyScheme;
+                options.DefaultChallengeScheme = PolicyScheme;
+            })
+            .AddPolicyScheme(PolicyScheme, PolicyScheme, options =>
+            {
+                options.ForwardDefaultSelector = context =>
+                    context.Request.Headers.Authorization.ToString().StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
+                        ? SessionTokenScheme
+                        : CookieAuthenticationDefaults.AuthenticationScheme;
+            })
+            .AddCookie(options =>
+            {
+                options.Cookie.Name = "<cookie-name>";
+                options.Cookie.HttpOnly = true;
+                // The client is another site: the browser sends the cookie only when it is SameSite=None, and
+                // accepts SameSite=None only on a Secure cookie.
+                options.Cookie.SameSite = SameSiteMode.None;
+                options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+                options.SlidingExpiration = true;
+                options.ExpireTimeSpan = TimeSpan.FromDays(<session-days>);
+                // An API call without a session is answered 401, and one without the right 403: never a redirect.
+                options.Events.OnRedirectToLogin = context =>
+                {
+                    context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                    return Task.CompletedTask;
+                };
+                options.Events.OnRedirectToAccessDenied = context =>
+                {
+                    context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    return Task.CompletedTask;
+                };
+            })
+            .AddScheme<AuthenticationSchemeOptions, SessionTokenAuthenticationHandler>(SessionTokenScheme, null);
+        builder.Services.AddAuthorization();
+
+        // The Data Protection keys: in a private blob container, under an application name that never changes, so
+        // the session cookie survives a deployment and a second instance.
+        var dataProtection = builder.Services.AddDataProtection().SetApplicationName("<application-name>");
+        if (DataProtectionStorage(builder.Configuration) is var (connectionString, containerName))
+        {
+            dataProtection.PersistKeysToAzureBlobStorage(connectionString, containerName, "keys.xml");
+        }
+
+        // A check of something the API depends on is added by the project, with the tag ReadyTag.
+        builder.Services.AddHealthChecks();
+        return builder;
+    }
+
+    public static WebApplication UseApiCrossSite(this WebApplication app)
+    {
+        if (DataProtectionStorage(app.Configuration) is null)
+        {
+            app.Logger.LogWarning("No Data Protection container is configured (DataProtection:ContainerName and the BlobStorage connection string): the default key ring is used, and the session cookie does not survive a deployment or a second instance.");
+        }
+
+        // The order: CORS, HTTPS redirection, the refusal of other origins, authentication, authorization.
+        app.UseCors(CorsPolicy);
+        app.UseHttpsRedirection();
+
+        // A request that changes state is refused, before authentication, when its Origin header is present and is
+        // not an allowed origin, and when it is a form post: every action that changes state takes a JSON body, so a
+        // browser sends a preflight first.
+        var allowedOrigins = new HashSet<string>(AllowedOrigins(app.Configuration), StringComparer.OrdinalIgnoreCase);
+        app.Use(async (context, next) =>
+        {
+            if (StateChangingMethods.Contains(context.Request.Method))
+            {
+                var origin = context.Request.Headers.Origin.ToString();
+                if (origin.Length > 0 && !allowedOrigins.Contains(origin))
+                {
+                    context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    return;
+                }
+                if (context.Request.HasFormContentType)
+                {
+                    context.Response.StatusCode = StatusCodes.Status415UnsupportedMediaType;
+                    return;
+                }
+            }
+            await next(context);
+        });
+
+        app.UseAuthentication();
+        app.UseAuthorization();
+
+        // Health: every check, the checks of what the API depends on, and no check; each answers as JSON.
+        app.MapHealthChecks("/health", new HealthCheckOptions { ResponseWriter = WriteHealth }).AllowAnonymous();
+        app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains(ReadyTag), ResponseWriter = WriteHealth }).AllowAnonymous();
+        app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false, ResponseWriter = WriteHealth }).AllowAnonymous();
+        return app;
+    }
+
+    private static string[] AllowedOrigins(IConfiguration configuration) =>
+        configuration.GetSection("AllowedOrigins").Get<string[]>() ?? [];
+
+    private static (string ConnectionString, string ContainerName)? DataProtectionStorage(IConfiguration configuration)
+    {
+        var containerName = configuration["DataProtection:ContainerName"];
+        var connectionString = configuration.GetConnectionString("BlobStorage");
+        return string.IsNullOrWhiteSpace(containerName) || string.IsNullOrWhiteSpace(connectionString)
+            ? null
+            : (connectionString, containerName);
+    }
+
+    private static Task WriteHealth(HttpContext context, HealthReport report) =>
+        context.Response.WriteAsJsonAsync(new
+        {
+            status = report.Status.ToString(),
+            checks = report.Entries.Select(entry => new { name = entry.Key, status = entry.Value.Status.ToString() }),
+        });
+}
+
+/// <summary>
+/// The session token: issued on sign-in beside the cookie, for a browser that blocks third-party cookies. Random,
+/// stored on the server only as its hash, with an expiry, revocable, and revoked on sign-out.
+/// </summary>
+public static class SessionTokens
+{
+    /// <summary>A new token: 32 random bytes. It is given to the client once and never stored as it is.</summary>
+    public static string Create() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+
+    /// <summary>What the server stores and looks up: the SHA-256 hash of the token.</summary>
+    public static string Hash(string sessionToken) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sessionToken)));
+}
+
+/// <summary>
+/// The project's session store. The implementation looks the session up by SessionTokens.Hash(sessionToken) and
+/// returns the user's claims, or null when no session has that hash, it has expired or it was revoked.
+/// </summary>
+public interface ISessionTokenValidator
+{
+    Task<IReadOnlyCollection<Claim>?> ValidateAsync(string sessionToken, CancellationToken cancellationToken);
+}
+
+/// <summary>Authenticates a request by the session token in its Authorization header.</summary>
+public sealed class SessionTokenAuthenticationHandler(
+    IOptionsMonitor<AuthenticationSchemeOptions> options,
+    ILoggerFactory logger,
+    UrlEncoder encoder,
+    ISessionTokenValidator sessions)
+    : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+{
+    protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
+    {
+        var header = Request.Headers.Authorization.ToString();
+        if (!header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+        {
+            return AuthenticateResult.NoResult();
+        }
+
+        var claims = await sessions.ValidateAsync(header["Bearer ".Length..].Trim(), Context.RequestAborted);
+        if (claims is null)
+        {
+            return AuthenticateResult.Fail("The session token is unknown, expired or revoked.");
+        }
+
+        var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, Scheme.Name));
+        return AuthenticateResult.Success(new AuthenticationTicket(principal, Scheme.Name));
+    }
+}
