@@ -82,8 +82,10 @@ public sealed class LayoutViewModelTests
     [InlineData(LayoutViewModel.TicketCenterEntry, "tickets/opentickets/two", false)]
     [InlineData(LayoutViewModel.TicketCenterEntry, "tickets/reset-user-lists", false)]
     [InlineData(LayoutViewModel.TicketCenterEntry, "tickets/pageList/mytickets", false)]
+    [InlineData(LayoutViewModel.TicketCenterEntry, "tickets/pageList/2", false)]
     [InlineData(LayoutViewModel.TicketCenterEntry, "tickets/filterList", false)]
     [InlineData(LayoutViewModel.TicketCenterEntry, "tickets/sortList/opentickets/1", false)]
+    [InlineData(LayoutViewModel.TicketCenterEntry, "tickets/sortList/2", false)]
     [InlineData(LayoutViewModel.TicketCenterEntry, "ticket/new", false)]
     [InlineData(LayoutViewModel.NewTicketEntry, "ticket/new", true)]
     [InlineData(LayoutViewModel.NewTicketEntry, "ticket/12", false)]
@@ -93,6 +95,13 @@ public sealed class LayoutViewModelTests
     public void A_menu_entry_is_active_only_on_the_addresses_of_its_action(string entry, string path, bool active)
     {
         layout.IsActive(entry, path).ShouldBe(active);
+    }
+
+    [Fact]
+    [Trait("Item", "P-001")]
+    public void A_missing_path_is_refused_as_an_argument_not_a_null_reference()
+    {
+        Should.Throw<ArgumentNullException>(() => layout.IsActive(LayoutViewModel.HomeEntry, null!));
     }
 
     [Fact]

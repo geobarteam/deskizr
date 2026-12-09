@@ -4,7 +4,7 @@
      ('equivalent' only when no test could ever observe the change; else 'accepted', for the reviewer to approve) and one line why;
      the classifications are kept when the check runs again. -->
 
-mutation: score 100% (killed 32, survived 0, no coverage 0, timeout 0)
+mutation: score 100% (killed 53, survived 0, no coverage 0, timeout 0)
 outside the slice: 52 (not scored)
 
 - Base: `2d2035e`
@@ -26,8 +26,8 @@ outside the slice: 52 (not scored)
 - `src/Host/TicketDesk/Client/Home/HomeServiceDelegate.cs` lines 1-16
 - `src/Host/TicketDesk/Client/Home/HomeViewModel.cs` lines 1-47
 - `src/Host/TicketDesk/Client/Home/Pages/HomePage.razor.cs` lines 1-11
-- `src/Host/TicketDesk/Client/Layout/MainLayout.razor` lines 2-3, 5-117
-- `src/Host/TicketDesk/Client/Shared/LayoutViewModel.cs` lines 1-64
+- `src/Host/TicketDesk/Client/Layout/MainLayout.razor` lines 2-6, 8-151
+- `src/Host/TicketDesk/Client/Shared/LayoutViewModel.cs` lines 1-114
 - `src/Host/TicketDesk/Client/Shared/TicketDeskSettings.cs` lines 1-22
 
 ## Survivors
