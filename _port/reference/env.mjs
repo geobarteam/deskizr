@@ -40,3 +40,20 @@ export function run(file, args, options = {}) {
   console.log(`> ${file} ${args.join(' ')}`);
   execFileSync(file, args, { stdio: 'inherit', ...options });
 }
+
+/** Sign in, on the started original, as a user that does not exist: the original answers the sign-in page again
+ *  (200), and the first use of its Identity context runs the Identity initializer. Returns the status. */
+export async function signInUnknownUser() {
+  const url = new URL('user/sign-in', BASE_URL);
+  const form = await fetch(url);
+  const cookie = form.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+  const token = /name="__RequestVerificationToken"[^>]*value="([^"]+)"/.exec(await form.text())?.[1];
+  if (!token) throw new Error('no anti-forgery token on /user/sign-in');
+  const res = await fetch(url, {
+    method: 'POST', redirect: 'manual',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', cookie },
+    body: new URLSearchParams({ __RequestVerificationToken: token, UserNameOrEmail: 'smoke.check@invalid', Password: 'not-a-password' }),
+  });
+  console.log(`POST /user/sign-in (a user that does not exist) -> ${res.status}`);
+  return res.status;
+}
