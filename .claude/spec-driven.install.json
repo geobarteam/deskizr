@@ -1,5 +1,5 @@
 {
-  "kitVersion": "3.15.0",
+  "kitVersion": "3.16.0",
   "level": 2,
   "manualSkills": false,
   "packs": [
@@ -18,13 +18,13 @@
   "files": {
     ".claude/agents/spec-critic.md": "4a568176c928a8c8c1fcbd09509f4765ea06d2f166610a8dd69cb23cd78ccef8",
     ".claude/agents/spec-reviewer.md": "4d4053d0e40782daabe6e4123b3ea0f061682ba7591803cc9b99c927ea1b2c8b",
-    ".claude/hooks/guard.mjs": "a84cdc950a1943cc2a8bb23c7011665f0252ab4aeccfe3abd122e440f38fadee",
+    ".claude/hooks/guard.mjs": "35f7d09c7a02880cef13dc00735b9c5f6354d8ef119267ea13ec8c6664587c54",
     ".claude/hooks/verify.mjs": "df1196ff54fd722deb9252f7e860e578cade287ac9e13f0d188d76247819f923",
     ".claude/templates/settings-fragment.json": "6ab2e306b807607ca66bbc8eb8c651e3317a78d6c68b46ecda12799d2a8201e6",
-    ".claude/templates/spec-driven.json": "5b43d0f3e77f0eb66ca94eeb1d4f94c1852446fa3252854597ce12c296ad582c",
+    ".claude/templates/spec-driven.json": "ee620fb0b723c2ac6ff0c8ac312216588497de42cd6337d1b75f4280410619fa",
     ".claude/skills/analyse-source/SKILL.md": "012e8d9efc30c2f3590fdac938115b4e3c604d306c544cadc8bacd61b3914a28",
     ".claude/skills/plan-roadmap/SKILL.md": "297405bf8ec91ef65e22085e0be4f6c567952431be9353bd9cff482fe6f60aab",
-    ".claude/rules/porting.md": "d0fe3ed823b61a62c233c503b2d163bb8bfe024f883c017adf7ca1d96a84aa96",
+    ".claude/rules/porting.md": "86d9a4bc926b4d877ae2daef74381cafa8c8f7a124f032ef089cf0137d066eb1",
     ".claude/templates/port-deviations-template.md": "a00cb65a1118992c8b5cfe5c320b35269c20ea2c8935f19b972bd5e0d90b9c69",
     ".claude/templates/port-inventory-template.md": "7162bf354ebc30b45b7952529de2c72b214c736e5b89332bd868b75efa0849bd",
     ".claude/templates/port-note-template.md": "2cfe7d2e91f851637852782c6d8ea84940a0b1859019cddfe949713e0b8ef10d",

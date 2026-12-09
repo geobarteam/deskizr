@@ -1,6 +1,8 @@
 {
   "specsDir": "_specs",
   "protectedBranches": ["main"],
+  "baseBranch": "main",
+  "ownerGrants": { "commit": false, "push": false, "mergeByPullRequest": false },
   "allowOnProtected": ["_specs/", ".claude/", "CLAUDE.md"],
   "process": null,
   "readOnlyDirs": [],
