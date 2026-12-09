@@ -37,7 +37,7 @@ public sealed class ParityFixture : IAsyncLifetime
             : ParityApplication.Port;
 
     /// <summary>Where the application answers in the browser.</summary>
-    public Uri BaseUrl => Application == ParityApplication.Original ? new Uri("http://localhost:52771/") : new Uri("http://localhost:5178/");
+    public Uri BaseUrl => Application == ParityApplication.Original ? new Uri("http://localhost:52771/") : new Uri("https://localhost:7070/");
 
     /// <summary>The selectors of the application of this run.</summary>
     public ParitySelectors Selectors => ParitySelectors.For(Application);

@@ -4,8 +4,9 @@
 //
 //   node _tools/port.mjs reset   the port's own data in its first state: the local database Deskizr dropped,
 //                                created again and brought to the current schema by the migration runner
-//   node _tools/port.mjs start   the API on http://localhost:5037/ and the client on http://localhost:5178/
-//                                (their launch profile "http"), started from the build output, and waits until both answer
+//   node _tools/port.mjs start   the API on https://localhost:7028/ and the client on https://localhost:7070/ (their launch
+//                                profile "https", which also listens on http://localhost:5037/ and http://localhost:5178/),
+//                                started from the build output, and waits until both answer
 //   node _tools/port.mjs stop    ends both
 //
 // The SQL Server is the one TEST_SQLSERVER names, else the local instance `.` with Windows sign-in, as the integration
@@ -14,14 +15,17 @@ import { existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } 
 import { join } from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 
-export const API_URL = 'http://localhost:5037/';
-export const CLIENT_URL = 'http://localhost:5178/';
+export const API_URL = 'https://localhost:7028/';
+export const CLIENT_URL = 'https://localhost:7070/';
+// Node's fetch does not trust the ASP.NET Core development certificate, so readiness is probed on the http listeners.
+const API_PROBE = 'http://localhost:5037/health/live';
+const CLIENT_PROBE = 'http://localhost:5178/';
 const STATE = join('artifacts', 'port-run');
 const SERVER = process.env.TEST_SQLSERVER || '.';
 const DATABASE = 'Deskizr';
 const apps = [
-  { name: 'api', project: 'src/Host/TicketDesk/Api', probe: new URL('health/live', API_URL) },
-  { name: 'client', project: 'src/Host/TicketDesk/Client', probe: new URL(CLIENT_URL) },
+  { name: 'api', project: 'src/Host/TicketDesk/Api', probe: new URL(API_PROBE) },
+  { name: 'client', project: 'src/Host/TicketDesk/Client', probe: new URL(CLIENT_PROBE) },
 ];
 
 async function answers(url) {
@@ -49,7 +53,7 @@ async function start() {
   mkdirSync(STATE, { recursive: true });
   for (const app of apps) {
     const log = openSync(join(STATE, `${app.name}.log`), 'w');
-    const child = spawn('dotnet', ['run', '--project', app.project, '--no-build', '--launch-profile', 'http'],
+    const child = spawn('dotnet', ['run', '--project', app.project, '--no-build', '--launch-profile', 'https'],
       { detached: true, stdio: ['ignore', log, log], windowsHide: true });
     writeFileSync(join(STATE, `${app.name}.pid`), String(child.pid));
     child.unref();

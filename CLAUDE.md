@@ -23,7 +23,7 @@ In this repository the porting process leads, as `.claude/rules/porting.md` says
 - **End-to-end browser test** (optional): the parity tests are browser tests; none beyond them
 - **UI test**: bUnit, in `src/Test/Integration/`, for what the parity tests cannot observe
 - **Unit test**: `src/Test/Unit/` (xUnit, Shouldly, NSubstitute); the architecture tests in `src/Test/Architecture/`
-- **Human check**: after `dotnet build`, `node _tools/port.mjs reset` (the local database `Deskizr` at the current schema) and `node _tools/port.mjs start`: the client answers at `http://localhost:5178/`, the API at `http://localhost:5037/` (`/health`); `node _tools/port.mjs stop` ends both. The original beside it: `node _port/reference/reset.mjs --demo`, `node _port/reference/start.mjs` (`http://localhost:52771/`), `node _port/reference/stop.mjs`
+- **Human check**: after `dotnet build`, `node _tools/port.mjs reset` (the local database `Deskizr` at the current schema) and `node _tools/port.mjs start`: the client answers at `https://localhost:7070/`, the API at `https://localhost:7028/` (`/health`), each also on http (`5178`, `5037`); `node _tools/port.mjs stop` ends both. The original beside it: `node _port/reference/reset.mjs --demo`, `node _port/reference/start.mjs` (`http://localhost:52771/`), `node _port/reference/stop.mjs`
 - **Browser tool**: the Playwright MCP server
 - **Criterion ids on tests**: an xUnit trait: `[Trait("Item", "P-<nnn>")]` on a parity test, `[Trait("AC", "AC-<n>")]` on a test of a spec
 

@@ -1,0 +1,61 @@
+{
+    // Deskizr, run locally over https: the API on https://localhost:7028/ and the Blazor WebAssembly client on
+    // https://localhost:7070/ (each also on http, 5037 and 5178), the "https" launch profiles, as `node _tools/port.mjs start`.
+    // First run (or to start from a clean database): the task "reset database" (Terminal > Run Task).
+    // Stop `node _tools/port.mjs start` first if it runs: the ports are the same.
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "API",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build",
+            "program": "${workspaceFolder}/src/Host/TicketDesk/Api/bin/Debug/net10.0/Deskizr.Host.TicketDesk.Api.dll",
+            "cwd": "${workspaceFolder}/src/Host/TicketDesk/Api",
+            "env": {
+                "ASPNETCORE_ENVIRONMENT": "Development",
+                "ASPNETCORE_URLS": "https://localhost:7028;http://localhost:5037"
+            },
+            "console": "internalConsole",
+            "stopAtEntry": false
+        },
+        {
+            "name": "API (built)",
+            "type": "coreclr",
+            "request": "launch",
+            "program": "${workspaceFolder}/src/Host/TicketDesk/Api/bin/Debug/net10.0/Deskizr.Host.TicketDesk.Api.dll",
+            "cwd": "${workspaceFolder}/src/Host/TicketDesk/Api",
+            "env": {
+                "ASPNETCORE_ENVIRONMENT": "Development",
+                "ASPNETCORE_URLS": "https://localhost:7028;http://localhost:5037"
+            },
+            "console": "internalConsole",
+            "stopAtEntry": false,
+            "presentation": { "hidden": true }
+        },
+        {
+            "name": "Client",
+            // The client's dev server is started by the task "client: run" (profile "https"); this opens Edge on it with
+            // the WebAssembly debug proxy, so breakpoints in the client's C# work. C# Dev Kit's own "dotnet" launch is not
+            // used: it starts the client's WebAssembly dll as a program, which cannot run (no hostpolicy.dll).
+            "type": "msedge",
+            "request": "launch",
+            "url": "https://localhost:7070",
+            // The debug proxy is reached over the client's http listener: the debugger runs on Node, which does not trust the
+            // ASP.NET Core development certificate, so over wss://localhost:7070 it could not connect and Edge stayed on about:blank.
+            "inspectUri": "ws://localhost:5178/_framework/debug/ws-proxy?browser={browserInspectUri}",
+            "webRoot": "${workspaceFolder}/src/Host/TicketDesk/Client/wwwroot",
+            "timeout": 60000,
+            "preLaunchTask": "client: run",
+            "postDebugTask": "client: stop"
+        }
+    ],
+    "compounds": [
+        {
+            "name": "Deskizr (API + Client)",
+            "preLaunchTask": "build",
+            "configurations": ["API (built)", "Client"],
+            "stopAll": true
+        }
+    ]
+}

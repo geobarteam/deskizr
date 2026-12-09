@@ -1,0 +1,54 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "build",
+            "type": "process",
+            "command": "dotnet",
+            "args": ["build", "${workspaceFolder}/Deskizr.slnx", "-nologo", "/property:GenerateFullPaths=true", "/consoleloggerparameters:NoSummary"],
+            "group": { "kind": "build", "isDefault": true },
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "reset database",
+            "detail": "The local database Deskizr dropped, created and brought to the current schema (node _tools/port.mjs reset)",
+            "type": "process",
+            "command": "node",
+            "args": ["_tools/port.mjs", "reset"],
+            "options": { "cwd": "${workspaceFolder}" },
+            "dependsOn": "build",
+            "problemMatcher": []
+        },
+        {
+            // The client's dev server (blazor-devserver, as `dotnet run` starts it) on its "https" profile:
+            // https://localhost:7070 and http://localhost:5178. Ready once it prints "Now listening on:".
+            "label": "client: run",
+            "type": "process",
+            "command": "dotnet",
+            "args": ["run", "--project", "${workspaceFolder}/src/Host/TicketDesk/Client", "--launch-profile", "https"],
+            "isBackground": true,
+            "problemMatcher": {
+                "owner": "client-devserver",
+                "pattern": { "regexp": "^__never_matches__$" },
+                "background": {
+                    "beginsPattern": ".",
+                    "endsPattern": "Now listening on: https://localhost:7070"
+                }
+            }
+        },
+        {
+            "label": "client: stop",
+            "type": "shell",
+            "command": "echo ${input:terminateClient}",
+            "problemMatcher": []
+        }
+    ],
+    "inputs": [
+        {
+            "id": "terminateClient",
+            "type": "command",
+            "command": "workbench.action.tasks.terminate",
+            "args": "client: run"
+        }
+    ]
+}
