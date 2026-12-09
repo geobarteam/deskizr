@@ -40,7 +40,7 @@ The original as it runs: the reference run's Reset with demo data and its Start,
 
 `src/Test/Integration/Parity/AnonymousPagesParityTests.cs`, `src/Test/Integration/Parity/ParitySelectors.cs`, `src/Test/Integration/Parity/ParityFixture.cs` (the kit 3.20.0 template's Stop on a failed start, Stop in a finally block, HTTPS errors ignored for the development certificate, disposed browser contexts)
 
-`src/Test/Integration/Home/TicketDeskHomeApiTests.cs`, `src/Test/Integration/Home/TicketDeskHomePageTests.cs`, `src/Test/Unit/Home/TicketDeskSettingsTests.cs`, `src/Test/Unit/Home/LayoutViewModelTests.cs`, `src/Test/Unit/Home/HomeViewModelTests.cs`
+`src/Test/Integration/Home/TicketDeskHomeApiTests.cs`, `src/Test/Integration/Home/TicketDeskHomePageTests.cs`, `src/Test/Integration/Home/TicketDeskNotFoundTests.cs`, `src/Test/Unit/Home/TicketDeskSettingsTests.cs`, `src/Test/Unit/Home/LayoutViewModelTests.cs`, `src/Test/Unit/Home/HomeViewModelTests.cs`
 
 `_port/reference/start.mjs`, `_port/reference/build.mjs`: Start refuses when its address already answers; Build's clean keeps the state folder (see Lessons)
 
@@ -59,7 +59,7 @@ The original as it runs: the reference run's Reset with demo data and its Start,
 | HomeEnabled false: `/` sends the visitor to the ticket center (`/tickets`) in place of the home page, as the original's permanent redirect does, and the menu has no Home link. The reference run has HomeEnabled on, so no parity test can show it (Q-1) | `TicketDesk/TicketDesk.Web.Client/Controllers/HomeController.cs:44-51`, `TicketDesk/TicketDesk.Web.Client/Views/Shared/_Layout.cshtml:78-83` | none; in-process: `HomeViewModelTests.With_the_home_page_off_the_visitor_is_sent_to_the_ticket_center_in_place_of_the_home_page`, `TicketDeskSettingsTests` |
 | On an Azure App Service the home page shows "Congratulations! You appear to be running in Azure." The reference run is not on Azure, so no parity test can show it (Q-1) | `TicketDesk/TicketDesk.Web.Client/Views/Home/Index.cshtml:30-35` | none; in-process: `TicketDeskHomeApiTests.Hosting_answers_an_Azure_App_Service_only_when_WEBSITE_SITE_NAME_is_set`, `TicketDeskHomePageTests.The_home_page_congratulates_a_visitor_when_the_API_runs_on_Azure`, `HomeViewModelTests.With_the_home_page_on_it_greets_an_Azure_host_only_when_the_API_runs_on_one` |
 | An unhandled failure: the API answers 500 as problem details without the exception; the client shows the original's error page ("Error.", "An error occurred while processing your request.", title "Error") when the API fails or a page throws (DEV-3, port only) | `TicketDesk/TicketDesk.Web.Client/Views/Shared/Error.cshtml:25-31`, `TicketDesk/TicketDesk.Web.Client/Web.config:53` | none (DEV-3); in-process: `TicketDeskHomeApiTests.An_unhandled_failure_answers_500_as_problem_details_without_the_exception`, `TicketDeskHomePageTests.The_home_page_shows_the_error_page_when_the_API_cannot_be_reached`, `TicketDeskHomePageTests.A_page_that_throws_shows_the_error_page_inside_the_layout_without_the_exception`, `HomeViewModelTests.When_the_API_fails_the_home_page_gives_way_to_the_error_page` |
-| An address no route matches: the original answers ASP.NET's 404 page; the port keeps the client's not-found page from P-000 under DEV-28, proposed and open | `TicketDesk/TicketDesk.Web.Client/Web.config:53` | none (DEV-28 open) |
+| An address no route matches: the original answers ASP.NET's 404 page; the port shows the client's not-found page from P-000 inside the layout ("Not Found", "Sorry, the content you are looking for does not exist."), under DEV-28 (approved) | `TicketDesk/TicketDesk.Web.Client/Web.config:53` | none (DEV-28, port only); in-process: `TicketDeskNotFoundTests.An_address_no_route_matches_shows_the_clients_not_found_page_inside_the_layout` |
 | The menus open one at a time, a link closes them, and the small-screen menu opens and collapses on its toggle (Bootstrap's script in the original) | `TicketDesk/TicketDesk.Web.Client/Views/Shared/_Layout.cshtml:50-121` | `AnonymousPagesParityTests.The_account_menu_opens_on_a_click_and_offers_sign_in`; in-process: `LayoutViewModelTests` |
 
 Not carried over in this item, by the roadmap: the signed-in user's menu, the pending user's message on the access-denied page and the bar under the menu (P-004); the language links' target, `/language` (P-002); the quick search's target, `/search` (P-016). Each link's address is ported and pinned above.
@@ -77,7 +77,7 @@ Not carried over in this item, by the roadmap: the signed-in user's menu, the pe
 
 ## Deviations
 
-DEV-3 (approved): the error page, port only, in the in-process tests named above; no parity test carries it, since the error cannot be provoked on both alike. DEV-28 (proposed by this item, open): an address no route matches; nothing of it is implemented, the client's not-found page stays as P-000 left it.
+DEV-3 (approved): the error page, port only, in the in-process tests named above; no parity test carries it, since the error cannot be provoked on both alike. DEV-28 (proposed by this item, approved by the owner on 2026-12-09): an address no route matches; nothing of it is implemented, the client's not-found page stays as P-000 left it, pinned port only by `TicketDeskNotFoundTests` (trait `Deviation` DEV-28); no parity test asserts the original's 404 page.
 
 ## Proof
 
@@ -103,6 +103,9 @@ The in-process tests and what each catches (R-1):
 | `TicketDeskHomePageTests` | the greeting not rendered, the error page not shown when the API is unreachable or a page throws (DEV-3) |
 | `TicketDeskHomeClientTests` | a wrong route or base address for the hosting call, its JSON not readable by the client's JSON context, the Refit client not registered |
 | `TicketDeskLayoutTests` | a wrong culture name or address in the language menu, the clock not registered |
+| `TicketDeskNotFoundTests` | the router's not-found page dropped or replaced, shown outside the layout, or the original's ASP.NET 404 text copied in (DEV-28) |
+
+After DEV-28 was approved, 2026-12-09 (job on `port/P-001-review`): `TicketDeskNotFoundTests` was added. It was green on its first run and never seen red (T-2): the behaviour it pins is P-000's not-found page, which existed before the test. No production file changed, so the mutation check was not run again and the Mutation line above stands. The item gate ran again with every test of the item: "Verification green: roadmap item gate (integration tests: AnonymousPagesParityTests, AboutParityTests, TicketDeskHomeApiTests, TicketDeskHomePageTests, TicketDeskHomeClientTests, TicketDeskLayoutTests, TicketDeskNotFoundTests)."; and the feature gate: "Verification green: feature gate (every Verification Command, every integration test).". The reference gate was not run again: no parity test and no reference script changed.
 
 ## Review
 
