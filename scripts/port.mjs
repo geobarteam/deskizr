@@ -784,7 +784,8 @@ const PROOF = [
   { label: 'Reference gate', pattern: /^Verification green:/ },
   { label: 'Seen red on the port', pattern: /\S/ },
   { label: 'Item gate', pattern: /^Verification green:/ },
-  { label: 'Mutation', pattern: /^(mutation: score|no mutation check for this stack$)/ },
+  // The second form is what scripts/mutation-check.mjs prints, exit 0, when the item changed no mutable line (Deskizr P-000).
+  { label: 'Mutation', pattern: /^(mutation: score|mutation: no production file or line changed since the base; nothing to mutate$|no mutation check for this stack$)/ },
 ];
 const PROVEN = ['ported', 'reviewed', 'accepted'];
 const FLOW_COLUMNS = ['#', 'Flow', 'Outcome'];
