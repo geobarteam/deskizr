@@ -1,0 +1,27 @@
+{
+  "_comment": "Goes to: .claude/spec-driven.json, the verify.reference and verify.integration blocks beside verify.commands, written by scaffold-solution step 5 in a port (P-000), from this template of the porting-dotnet pack. Replace: <Reference.Build> (the reference run's Build command, _port/reference-run.md); <Integration.Project> (the Integration test project's .csproj, forward slashes). PortLessons BR-12: the reference gate builds the original's copy and the port's tests, then runs the parity tests with PARITY_TARGET original; the parity fixture resets, starts and stops the application itself, so neither Start nor Stop stands as a gate command (verify.mjs stops at the first red command, and a Stop after a red test would never run). No env value holds a secret. Drop this _comment key.",
+  "verify": {
+    "reference": {
+      "commands": [
+        "<Reference.Build>",
+        "dotnet build -v q -nologo",
+        "dotnet test <Integration.Project> --no-build"
+      ],
+      "integration": {
+        "command": "dotnet test <Integration.Project> --no-build",
+        "filter": "--filter \"{tests}\"",
+        "test": "FullyQualifiedName~{name}",
+        "separator": "|"
+      },
+      "env": {
+        "PARITY_TARGET": "original"
+      }
+    },
+    "integration": {
+      "command": "dotnet test <Integration.Project> --no-build",
+      "filter": "--filter \"{tests}\"",
+      "test": "FullyQualifiedName~{name}",
+      "separator": "|"
+    }
+  }
+}

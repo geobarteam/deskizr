@@ -1,0 +1,149 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using Microsoft.Playwright;
+
+namespace Deskizr.Test.Integration.Parity;
+
+/// <summary>
+/// Roadmap item P-001: the shared layout as an anonymous visitor sees it and the anonymous pages (home, about, access denied),
+/// with the neutral English resources of TicketDesk.Localization. Original: <c>TicketDesk.Web.Client/Controllers/HomeController.cs</c>,
+/// <c>Views/Home/Index.cshtml</c>, <c>About.cshtml</c>, <c>AccessDenied.cshtml</c>, <c>Views/Shared/_Layout.cshtml</c>,
+/// <c>_UserMenu.cshtml</c>, <c>_AdminMenuItems.cshtml</c>, <c>_LanguageOptions.cshtml</c> and the resources under
+/// <c>TicketDesk.Localization/Views/</c>; the reference run's settings HomeEnabled true and RegisterEnabled false
+/// (<c>TicketDesk.Web.Client/Web.config:35-37</c>).
+/// </summary>
+[Collection(ParityGroup.Name)]
+public sealed class AnonymousPagesParityTests(ParityFixture fixture)
+{
+    [Theory]
+    [Trait("Item", "P-001")]
+    [InlineData("")]
+    [InlineData("index")]
+    public async Task Home_opened_anonymously_shows_the_welcome_and_the_change_list(string route)
+    {
+        var page = await fixture.NewPageAsync();
+
+        await page.GotoAsync(route);
+
+        await Assertions.Expect(page.Locator(fixture.Selectors.HomeWelcome)).ToHaveTextAsync("Welcome to TicketDesk 2.5 (beta)");
+        await Assertions.Expect(page.Locator(fixture.Selectors.HomeChangeListHeading)).ToHaveTextAsync("TD 2.5 Change List");
+        await Assertions.Expect(page).ToHaveTitleAsync("TicketDesk");
+        await Assertions.Expect(page.Locator(fixture.Selectors.HomeAzureAlert)).ToHaveCountAsync(0);
+    }
+
+    [Fact]
+    [Trait("Item", "P-001")]
+    public async Task About_shows_its_title_and_its_description()
+    {
+        var page = await fixture.NewPageAsync();
+
+        await page.GotoAsync("about");
+
+        var first = page.Locator(fixture.Selectors.AboutParagraphs).First;
+        await Assertions.Expect(first).ToHaveTextAsync("TicketDesk 2.5 is an open source project hosted on GitHub.");
+        await Assertions.Expect(first.Locator("a").First).ToHaveAttributeAsync("href", "https://github.com/NullDesk/TicketDesk");
+        await Assertions.Expect(page).ToHaveTitleAsync("About");
+    }
+
+    [Fact]
+    [Trait("Item", "P-001")]
+    public async Task Access_denied_tells_an_anonymous_visitor_permission_is_denied_and_leads_home()
+    {
+        var page = await fixture.NewPageAsync();
+        await page.GotoAsync("access-denied");
+
+        await Assertions.Expect(page.Locator(fixture.Selectors.AccessDeniedLegend)).ToHaveTextAsync("Access Denied");
+        await Assertions.Expect(page.Locator(fixture.Selectors.AccessDeniedMessage)).ToHaveTextAsync("Your user account does not have access to the requested resource.");
+        await Assertions.Expect(page).ToHaveTitleAsync("TicketDesk");
+        await page.Locator(fixture.Selectors.AccessDeniedHomeLink).ClickAsync();
+
+        await Assertions.Expect(page.Locator(fixture.Selectors.HomeWelcome)).ToHaveTextAsync("Welcome to TicketDesk 2.5 (beta)");
+        await Assertions.Expect(page).ToHaveURLAsync(fixture.BaseUrl.ToString());
+    }
+
+    [Theory]
+    [Trait("Item", "P-001")]
+    [InlineData("Home", "/")]
+    [InlineData("Ticket Center", "/tickets")]
+    [InlineData("New Ticket", "/ticket/new")]
+    [InlineData("Sign In", "/user/sign-in")]
+    [InlineData("Manage Users", "/admin/users")]
+    [InlineData("Manage Projects", "/admin/projects")]
+    [InlineData("Application Settings", "/admin/application-settings")]
+    [InlineData("Push Notification Settings", "/admin/push-notification-settings")]
+    [InlineData("Demo Data Management", "/admin/data-management/demo")]
+    [InlineData("Search Management", "/admin/search-manager")]
+    [InlineData("English", "/language?name=en-US")]
+    [InlineData("Português do Brasil", "/language?name=pt-BR")]
+    [InlineData("Deutsch (Deutschland)", "/language?name=de-DE")]
+    [InlineData("About", "/about")]
+    public async Task The_layout_offers_an_anonymous_visitor_each_menu_link(string text, string href)
+    {
+        var page = await fixture.NewPageAsync();
+
+        await page.GotoAsync("about");
+
+        await Assertions.Expect(MenuLink(page, text))
+            .ToHaveAttributeAsync("href", href);
+    }
+
+    [Theory]
+    [Trait("Item", "P-001")]
+    [InlineData("Register")]
+    [InlineData("My Account")]
+    [InlineData("Log Off")]
+    public async Task The_layout_offers_an_anonymous_visitor_no_link_of_a_signed_in_user_nor_registration(string text)
+    {
+        var page = await fixture.NewPageAsync();
+
+        await page.GotoAsync("about");
+
+        await Assertions.Expect(page.Locator(fixture.Selectors.AboutHeading)).ToHaveTextAsync("About TicketDesk 2.5");
+        await Assertions.Expect(MenuLink(page, text)).ToHaveCountAsync(0);
+        await Assertions.Expect(page.Locator(fixture.Selectors.SignedInBar)).ToHaveCountAsync(0);
+    }
+
+    [Fact]
+    [Trait("Item", "P-001")]
+    public async Task The_layout_shows_the_footer_with_the_current_year()
+    {
+        var page = await fixture.NewPageAsync();
+
+        await page.GotoAsync("about");
+
+        var year = DateTime.Now.Year.ToString(CultureInfo.InvariantCulture);
+        await Assertions.Expect(page.Locator(fixture.Selectors.Footer))
+            .ToHaveTextAsync($"TicketDesk v2.5 | © 2008 - {year} | NullDesk Solutions (Stephen M. Redd)");
+    }
+
+    [Fact]
+    [Trait("Item", "P-001")]
+    public async Task The_account_menu_opens_on_a_click_and_offers_sign_in()
+    {
+        var page = await fixture.NewPageAsync();
+        await page.GotoAsync("about");
+        await Assertions.Expect(page.Locator(fixture.Selectors.SignInLink)).ToBeHiddenAsync();
+
+        await page.Locator(fixture.Selectors.AccountMenuToggle).ClickAsync();
+
+        await Assertions.Expect(page.Locator(fixture.Selectors.SignInLink)).ToBeVisibleAsync();
+    }
+
+    [Fact]
+    [Trait("Item", "P-001")]
+    public async Task The_about_link_of_the_layout_leads_from_home_to_the_about_page()
+    {
+        var page = await fixture.NewPageAsync();
+        await page.GotoAsync("");
+        await Assertions.Expect(page.Locator(fixture.Selectors.HomeWelcome)).ToHaveTextAsync("Welcome to TicketDesk 2.5 (beta)");
+
+        await MenuLink(page, "About").ClickAsync();
+
+        await Assertions.Expect(page.Locator(fixture.Selectors.AboutHeading)).ToHaveTextAsync("About TicketDesk 2.5");
+        await Assertions.Expect(page).ToHaveURLAsync(new Uri(fixture.BaseUrl, "about").ToString());
+    }
+
+    /// <summary>The menu link whose whole text, an icon aside, is <paramref name="text"/>.</summary>
+    private ILocator MenuLink(IPage page, string text) =>
+        page.Locator(fixture.Selectors.MenuLinks, new() { HasTextRegex = new Regex($"^\\s*{Regex.Escape(text)}\\s*$") });
+}

@@ -1,0 +1,105 @@
+using Deskizr.Application.Shared.Domain;
+using Deskizr.Migrations;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+namespace Deskizr.Test.Integration;
+
+public sealed class ApiFixture<TEntryPoint, TTestClass> : WebApplicationFactory<TEntryPoint>, IAsyncLifetime
+    where TEntryPoint : class
+    where TTestClass : class
+{
+    /// <summary>The environment variable that names the SQL Server of the tests; without it the local instance `.` is used.</summary>
+    private const string ServerVariable = "TEST_SQLSERVER";
+
+    private static readonly string DatabaseName = $"Deskizr_Test_{new string(typeof(TTestClass).Name.Where(c => char.IsLetterOrDigit(c) || c == '_').ToArray())}";
+
+    public FakeClock Clock { get; } = new();
+
+    public FakeMailSender Mail { get; } = new();
+
+    /// <summary>The connection string of this test class's database, for a test that reads or seeds rows directly.</summary>
+    public string ConnectionString => new SqlConnectionStringBuilder(MasterConnectionString) { InitialCatalog = DatabaseName }.ConnectionString;
+
+    private static string SqlServer => Environment.GetEnvironmentVariable(ServerVariable) is { Length: > 0 } server ? server : ".";
+
+    private static string MasterConnectionString => new SqlConnectionStringBuilder
+    {
+        DataSource = SqlServer,
+        InitialCatalog = "master",
+        IntegratedSecurity = true,
+        TrustServerCertificate = true,
+    }.ConnectionString;
+
+    /// <summary>Creates the database of this test class, empty, and runs every migration script on it.</summary>
+    public async Task InitializeAsync()
+    {
+        await DropAsync();
+        await ExecuteOnMasterAsync($"CREATE DATABASE [{DatabaseName}];");
+        var result = MigrationRunner.Run(ConnectionString);
+        if (!result.Successful)
+        {
+            throw new InvalidOperationException($"The migration scripts failed on {DatabaseName} at {result.ErrorScript?.Name}.", result.Error);
+        }
+    }
+
+    /// <summary>Drops the database of this test class when the class ends.</summary>
+    async Task IAsyncLifetime.DisposeAsync()
+    {
+        await DisposeAsync();
+        SqlConnection.ClearAllPools();
+        await DropAsync();
+    }
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        builder.UseEnvironment("Development");
+        builder.UseSetting("ConnectionStrings:Database", ConnectionString);
+        builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IClock>();
+            services.AddSingleton<IClock>(Clock);
+            services.RemoveAll<IMailSender>();
+            services.AddSingleton<IMailSender>(Mail);
+        });
+    }
+
+    private static Task DropAsync() => ExecuteOnMasterAsync(
+        $"IF DB_ID(N'{DatabaseName}') IS NOT NULL BEGIN ALTER DATABASE [{DatabaseName}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{DatabaseName}]; END;");
+
+    private static async Task ExecuteOnMasterAsync(string sql)
+    {
+        await using var connection = new SqlConnection(MasterConnectionString);
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        await command.ExecuteNonQueryAsync();
+    }
+}
+
+/// <summary>The clock of the tests: it stands still until a test moves it.</summary>
+public sealed class FakeClock : IClock
+{
+    public DateTimeOffset Now { get; set; } = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
+
+    public void Advance(TimeSpan by) => Now += by;
+}
+
+/// <summary>The mail sender of the tests: it sends nothing and keeps what was sent.</summary>
+public sealed class FakeMailSender : IMailSender
+{
+    private readonly List<Mail> sent = [];
+
+    public IReadOnlyList<Mail> Sent => sent;
+
+    public Task SendAsync(Mail mail, CancellationToken cancellationToken)
+    {
+        sent.Add(mail);
+        return Task.CompletedTask;
+    }
+}

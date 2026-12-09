@@ -1,0 +1,29 @@
+{
+  "routes": [
+    { "route": "/service-worker.js", "headers": { "Cache-Control": "no-cache" } },
+    { "route": "/service-worker-assets.js", "headers": { "Cache-Control": "no-cache" } }
+  ],
+  "navigationFallback": {
+    "rewrite": "/index.html",
+    "exclude": [
+      "/css/*",
+      "/Content/*",
+      "/fonts/*",
+      "/js/*",
+      "/_framework/*",
+      "/_content/*",
+      "/api/*",
+      "/*.{css,js,json,webmanifest,txt,ico,png,jpg,jpeg,gif,svg,webp,woff,woff2}"
+    ]
+  },
+  "globalHeaders": {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "strict-origin-when-cross-origin"
+  },
+  "mimeTypes": {
+    ".wasm": "application/wasm",
+    ".json": "application/json",
+    ".dll": "application/octet-stream"
+  }
+}

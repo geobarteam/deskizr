@@ -47,7 +47,7 @@ Each statement below is one a finding can quote. A statement marked ⚠️ is a 
 
 ## Client to API
 
-- The API's address is `DownstreamApi:BaseUrl`, in `wwwroot/appsettings.json` for local work and `wwwroot/appsettings.<Environment>.json` per deployed environment.
+- The API's address is `Api:BaseAddress`, in `wwwroot/appsettings.json` for local work and `wwwroot/appsettings.<Environment>.json` per deployed environment.
 - The environment is fixed at publish: `-p:WasmApplicationEnvironmentName=<Environment>`.
 - The cookie handler sets the browser's credentials mode to include and its request mode to CORS on every request (`CookieHandler.cs.txt`).
 

@@ -6,6 +6,13 @@ import { spawn } from 'node:child_process';
 import { BASE_URL, IIS_EXPRESS, PORT, STATE, WEB } from './env.mjs';
 
 if (!IIS_EXPRESS) throw new Error('IIS Express is not installed');
+// Refuse to start when something already answers there (P-001): an IIS Express left running from an earlier start would
+// answer in place of this one, on its own database and build, and every check after it would read the wrong original.
+try {
+  await fetch(BASE_URL, { redirect: 'manual', signal: AbortSignal.timeout(5_000) });
+  console.error(`start: ${BASE_URL} already answers; run node _port/reference/stop.mjs, or end the IIS Express that serves it`);
+  process.exit(1);
+} catch { /* nothing answers: start */ }
 mkdirSync(STATE, { recursive: true });
 const log = openSync(join(STATE, 'iisexpress.log'), 'a');
 const child = spawn(IIS_EXPRESS, [`/path:${WEB}`, `/port:${PORT}`, '/clr:v4.0', '/systray:false'],

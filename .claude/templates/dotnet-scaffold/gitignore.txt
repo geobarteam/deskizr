@@ -1,5 +1,6 @@
 # Goes to: <root>/.gitignore (drop the .txt; it carries .txt so that no tool reads it where it lies), written by scripts/scaffold.mjs
-# when the folder has none; when it has one, the lines below that are missing are listed, not added. Replace: nothing.
+# when the folder has none; when it has one, the lines below that are missing are listed, not added (the skill
+# scaffold-solution adds them after the script). Replace: nothing.
 # BR-3: build output, logs, test results, user files, local emulator data and local settings files are never tracked.
 
 # Build output
@@ -26,6 +27,8 @@ coverage/
 .idea/
 *.DotSettings.user
 .claude/spec-driven.state.json
+# A browser tool's output (Playwright MCP): snapshots and screenshots of a walk-through
+.playwright-mcp/
 
 # Local emulator data (Azurite, local storage)
 __azurite_db*__.json

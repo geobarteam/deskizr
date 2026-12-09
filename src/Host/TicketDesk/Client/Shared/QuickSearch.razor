@@ -1,0 +1,14 @@
+@using Deskizr.Contracts.Localization.Views.Shared
+
+@* The original's quick search box (TicketDesk.Web.Client/Views/Shared/_QuickSearch.cshtml): a plain GET to /search, which
+   roadmap item P-016 ports. *@
+
+<form action="/search" class="" method="get" role="search">
+    <div class="input-group input-group-sm">
+        <label class="sr-only " for="find"> @_Layout.Search:</label>
+        <input class="form-control" id="term" name="term" placeholder="@_Layout.Search" type="text" value="" />
+        <span class="input-group-btn">
+            <button type="submit" value="go" class="btn btn-default"><i class="glyphicon glyphicon-search"></i></button>
+        </span>
+    </div>
+</form>

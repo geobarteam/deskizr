@@ -1,13 +1,53 @@
 {
   "specsDir": "_specs",
-  "protectedBranches": ["main"],
-  "allowOnProtected": ["_specs/", ".claude/", "CLAUDE.md", "_port/"],
-  "process": { "name": "porting", "rule": "porting", "unit": "roadmap item" },
-  "readOnlyDirs": ["D:/source/Ports/Deskizr/ticketdesk"],
+  "protectedBranches": [
+    "main"
+  ],
+  "allowOnProtected": [
+    "_specs/",
+    ".claude/",
+    "CLAUDE.md",
+    "_port/"
+  ],
+  "process": {
+    "name": "porting",
+    "rule": "porting",
+    "unit": "roadmap item"
+  },
+  "readOnlyDirs": [
+    "D:/source/Ports/Deskizr/ticketdesk"
+  ],
   "verify": {
     "shell": null,
     "failPattern": null,
-    "commands": [],
-    "reference": null
+    "commands": [
+      "dotnet build -v q -nologo",
+      "dotnet test src/Test/Unit --no-build -v q --nologo",
+      "dotnet test src/Test/Architecture --no-build -v q --nologo",
+      "dotnet test src/Test/Integration --no-build -v q --nologo",
+      "dotnet format Deskizr.slnx --verify-no-changes"
+    ],
+    "reference": {
+      "commands": [
+        "node _port/reference/build.mjs",
+        "dotnet build -v q -nologo",
+        "dotnet test src/Test/Integration --no-build -v q --nologo"
+      ],
+      "integration": {
+        "command": "dotnet test src/Test/Integration --no-build -v q --nologo",
+        "filter": "--filter \"{tests}\"",
+        "test": "FullyQualifiedName~{name}",
+        "separator": "|"
+      },
+      "env": {
+        "PARITY_TARGET": "original"
+      }
+    },
+    "integration": {
+      "command": "dotnet test src/Test/Integration --no-build -v q --nologo",
+      "filter": "--filter \"{tests}\"",
+      "test": "FullyQualifiedName~{name}",
+      "separator": "|"
+    }
   }
 }

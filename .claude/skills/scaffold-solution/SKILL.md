@@ -45,7 +45,9 @@ A name outside BR-11 is not passed to the script: say why and ask again. In a jo
 3. Run `node scripts/scaffold.mjs apply` with the same arguments only on the owner's go. Without a go, nothing is written, and the skill ends there. In a job, `apply` runs without a go.
 4. A refusal or a failed `dotnet` command: stop, show the script's message, the failed command and its output, and what was already written. Do not run the script again over a half-written folder: what it wrote is the owner's to remove.
 
-Keep the script's report: what it wrote, what it kept, what it did not expect, the missing `.gitignore` lines, and, with sign-in, the server key's setting.
+5. After `apply`, when the folder already had a `.gitignore`, the `.gitignore` lines the script lists as missing (its kept line, "lines of BR-3 missing: …") are added to the end of the existing `.gitignore`, each once, in the template's order, and nothing else of that file is changed; the script itself only lists them.
+
+Keep the script's report: what it wrote, what it kept, what it did not expect, the missing `.gitignore` lines, an https address it did not find in the launch settings (its Not found list), and, with sign-in, the server key's setting.
 
 ## 4. Prove the result
 
@@ -60,7 +62,7 @@ A failure the skill cannot repair in what it wrote is reported with its output, 
 
 Write into `CLAUDE.md` § Project settings, keeping every value the project already has and asking before replacing one (in a job: keep it, and name it in the final answer):
 
-- **Verification Commands**: in `.claude/spec-driven.json` under `verify.commands`, as the section says, in its order: `dotnet build -v q -nologo`; the Unit and the Architecture projects with `dotnet test`; the Integration project with `dotnet test`, named in `verify.integration` with its filter by class; the format check `dotnet format --verify-no-changes`. Every path with forward slashes.
+- **Verification Commands**: in `.claude/spec-driven.json` under `verify.commands`, as the section says, in its order: `dotnet build -v q -nologo`; the Unit and the Architecture projects with `dotnet test`; the Integration project with `dotnet test`, named in `verify.integration` with its filter by class; the format check `dotnet format --verify-no-changes`. Every path with forward slashes. **In a port** (`P-000`), also `verify.reference` from the template `.claude/templates/porting-dotnet/verify-reference.json` of the `porting-dotnet` pack: the reference run's Build, the build, the Integration project's command (the same as `verify.integration`'s), its filter, and `PARITY_TARGET` `original` in its env; never Start or Stop as a command, the parity fixture starts and stops the application.
 - **Test levels**: the Outer test and the Integration test are the API tests and the page tests of `src/Test/Integration/`, on the real container, the real database and bUnit, as the guideline's BR-13 says; the Unit test is `src/Test/Unit/`; the architecture tests are `src/Test/Architecture/`; the Integration test location is `src/Test/Integration/<Module>/`. Under Pack values, **Test projects** names the three `.csproj` files.
 - **Reference feature**: `Samples`; with `--no-sample` and sign-in, `Identity`; with neither, none yet, the first feature built becomes the reference.
 - **Human check**: how the developer starts the API and the client, and the client's local address from its launch settings; with sign-in, that the code of a sign-in is read in the API's log in Development.
@@ -70,7 +72,7 @@ Write into `CLAUDE.md` § Project settings, keeping every value the project alre
 
 ## 6. Final answer
 
-- What the script wrote and kept, and what it did not expect; the `.gitignore` lines it listed as missing.
+- What the script wrote and kept, and what it did not expect; the `.gitignore` lines it listed as missing, each named, and that they were added to the end of the existing `.gitignore`; an https address it did not find, with the fallback the client's settings name.
 - What the build and the tests said: each command with its result; for the integration tests, their result or that they did not run and why.
 - The values taken without asking (in a job: every recommended value that was taken), and the Project settings written or kept.
 - With sign-in: the setting `Identity:ServerKey` and the user secrets the developer sets, as the script's report says.

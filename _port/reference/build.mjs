@@ -9,7 +9,9 @@ import { ORIGINAL, COMMIT, RUN, SOLUTION, STATE, WEB_PROJECT, msbuild, run } fro
 // N-1: the copy. git clone only reads the original's repository.
 if (!existsSync(join(RUN, '.git'))) run('git', ['clone', '--no-checkout', '--quiet', ORIGINAL, RUN]);
 run('git', ['-C', RUN, 'checkout', '--quiet', '--detach', '--force', COMMIT]);
-run('git', ['-C', RUN, 'clean', '-fdxq', '-e', 'TicketDesk/packages/']);
+// The state folder (the Start's pid file and the IIS Express log) survives the clean, so Stop can still end an IIS
+// Express started before this Build (P-001: a clean that removed the pid file left the original running unseen).
+run('git', ['-C', RUN, 'clean', '-fdxq', '-e', 'TicketDesk/packages/', '-e', '.reference/']);
 const head = execFileSync('git', ['-C', RUN, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 if (head !== COMMIT) throw new Error(`the copy is at ${head}, not at ${COMMIT}`);
 mkdirSync(STATE, { recursive: true });

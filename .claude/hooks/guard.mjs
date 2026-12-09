@@ -14,7 +14,10 @@
 //   4. git commit and git push: refused on a protected branch (the project's list, and always
 //      main, master, dev and release/*); a force-push and a tag deletion are refused always;
 //      otherwise the user is asked in an attended session, and an unattended job (ZYGGY_JOB set,
-//      nobody there to answer) passes them on to the job's own permissions.
+//      nobody there to answer) passes them on to the job's own permissions. The owner's standing grants
+//      (ownerGrants in .claude/spec-driven.json, a grant only when it is the literal true) pass a commit or a
+//      push that would be asked without a prompt; what is refused stays refused. The base branch (baseBranch,
+//      main when absent) is protected too.
 //   5. The read-only folders (readOnlyDirs: the original of a port): no Edit, Write or NotebookEdit of a file under
 //      one, from any session or agent, on any branch; a git command (git or git.exe, any letter case) that reaches one
 //      passes only with a reading subcommand, without a setting that names a program (-c, --config-env; PROGRAM_SETTINGS),
@@ -24,6 +27,9 @@
 //      compared in their real form (links followed); letter case is ignored on Windows only, where a drive path in its
 //      MSYS form (/d/..., /cygdrive/d/..., /mnt/d/...) is the same path, also for the protected-branch check. A path in a
 //      variable, eval, bash -c, a script, xargs, GIT_DIR or GIT_WORK_TREE and a plain shell write cannot be seen by a hook.
+//   6. The owner's grants: no Edit, Write or NotebookEdit of .claude/spec-driven.json that would change ownerGrants
+//      (compared as granted or not) or leave the file invalid JSON, from any session or agent, on any branch. A shell
+//      write to the file cannot be seen by a hook.
 //
 // With a process in the config (a process pack such as porting), every message that cites a rule file cites the
 // process's rule and names its unit of work; without one, a project without the spec-driven rules file is cited none.
@@ -77,6 +83,21 @@ const LEADING_WORDS = /^(\{|\}|!|if|then|elif|else|do|while|until|time)$/;
 const CHANGE_DIR = /^(cd|pushd|push-location|set-location|sl|chdir)$/i;
 /** The rules file the spec-driven workflow installs at level 3. */
 const RULES_FILE = '.claude/rules/spec-driven.md';
+/** The project's config, the file that holds the owner's grants (BR-7). */
+const CONFIG_FILE = '.claude/spec-driven.json';
+/** The owner's grants (BR-1). */
+const GRANTS = ['commit', 'push', 'mergeByPullRequest'];
+
+/** The grants of a config, each true only when its value is the JSON literal true (BR-1). */
+export function grantsOf(config) {
+  const recorded = config && typeof config === 'object' ? config.ownerGrants : null;
+  return Object.fromEntries(GRANTS.map((grant) => [grant, Boolean(recorded && typeof recorded === 'object' && recorded[grant] === true)]));
+}
+
+/** The base branch of a config (BR-2): baseBranch when it is a name, main otherwise. */
+export function baseBranchOf(config) {
+  return typeof config?.baseBranch === 'string' && config.baseBranch.trim() ? config.baseBranch.trim() : 'main';
+}
 const HOW_TO_BRANCH = '(git fetch, then git switch -c <branch> origin/<base>)';
 
 const SPEC_DRIVEN_WORDING = {
@@ -361,12 +382,16 @@ function pushTarget(refspec) {
 
 /**
  * What the guard does with a shell command, as { action: 'block' | 'ask' | 'pass', reason }.
- * context: { branch, protectedBranches, unattended, wording, shell } (wording from wordingFor, today's texts without it;
- * shell 'powershell' for the PowerShell tool, Bash's rules otherwise).
+ * context: { branch, protectedBranches, baseBranch, grants, unattended, wording, shell } (wording from wordingFor, today's
+ * texts without it; shell 'powershell' for the PowerShell tool, Bash's rules otherwise; grants from grantsOf, none without them).
+ * A commit or push that would be asked passes when its grant holds; a command of several is asked once, with the first
+ * reason not granted (BR-3, BR-4).
  */
 export function judgeGitCommand(command, context) {
-  const protectedBranches = [...new Set([...ALWAYS_PROTECTED, ...(context.protectedBranches ?? [])])];
+  const protectedBranches = [...new Set([...ALWAYS_PROTECTED, ...(context.protectedBranches ?? []), ...(context.baseBranch ? [context.baseBranch] : [])])];
   const wording = context.wording ?? SPEC_DRIVEN_WORDING;
+  const grants = context.grants ?? {};
+  let judged = false;
   let confirm = null;
   for (const line of commandLines(command)) {
     for (const tokens of simpleCommands(line, context.shell)) {
@@ -396,12 +421,49 @@ export function judgeGitCommand(command, context) {
           reason: `"${context.branch}" is a protected branch: no git ${subcommand} there. ${wording.protectedGit(subcommand)}`,
         };
       }
-      confirm ??= subcommand === 'push' ? wording.push : wording.commit;
+      judged = true;
+      if (!grants[subcommand]) confirm ??= subcommand === 'push' ? wording.push : wording.commit;
     }
   }
-  if (confirm === null) return { action: 'pass', reason: null };
+  if (!judged) return { action: 'pass', reason: null };
+  if (confirm === null) return { action: 'pass', reason: "the owner's standing grant in .claude/spec-driven.json" };
   if (context.unattended) return { action: 'pass', reason: 'unattended job: the job\'s own permissions decide' };
   return { action: 'ask', reason: confirm };
+}
+
+/** The config text an Edit or Write would leave, or null when it cannot be told (NotebookEdit). */
+function configAfter(current, tool, args) {
+  if (tool === 'Write') return String(args.content ?? '');
+  if (tool !== 'Edit') return null;
+  const oldText = String(args.old_string ?? '');
+  const newText = String(args.new_string ?? '');
+  if (!oldText || !current.includes(oldText)) return current; // the Edit tool changes nothing then
+  if (args.replace_all) return current.split(oldText).join(newText);
+  const at = current.indexOf(oldText);
+  return current.slice(0, at) + newText + current.slice(at + oldText.length);
+}
+
+const sameGrants = (a, b) => GRANTS.every((grant) => a[grant] === b[grant]);
+const GRANTS_MESSAGE = `ownerGrants in ${CONFIG_FILE} are the owner's standing permission and are never changed by Claude. Ask the owner to change them by hand or through /setup.`;
+
+/** BR-7: an Edit, Write or NotebookEdit of the config is blocked when it would change the grants or leave invalid JSON. */
+function judgeConfigEdit(file, tool, args) {
+  const current = existsSync(file) ? readFileSync(file, 'utf8') : '';
+  let before = {};
+  try {
+    before = current.trim() ? JSON.parse(current) : {};
+  } catch {
+    before = {};
+  }
+  const text = configAfter(current, tool, args);
+  if (text === null) block(GRANTS_MESSAGE);
+  let after;
+  try {
+    after = JSON.parse(text);
+  } catch {
+    block(`the edit would leave ${CONFIG_FILE} invalid JSON; the guard reads it. Write valid JSON.`);
+  }
+  if (!sameGrants(grantsOf(before), grantsOf(after))) block(GRANTS_MESSAGE);
 }
 
 function main() {
@@ -432,6 +494,8 @@ function main() {
     const verdict = judgeGitCommand(command, {
       branch: currentBranch(root),
       protectedBranches: config.protectedBranches ?? [],
+      baseBranch: baseBranchOf(config),
+      grants: grantsOf(config),
       unattended: Boolean(process.env.ZYGGY_JOB),
       wording,
       shell,
@@ -448,6 +512,7 @@ function main() {
   if (readOnly) block(readOnlyMessage(file, readOnly)); // first: before the outside-the-project return and the report channel
   const rel = relativePath(root, file);
   if (rel === null) return;
+  if (rel === CONFIG_FILE) judgeConfigEdit(join(root, CONFIG_FILE), tool, args); // the owner's grants (BR-7), before every other verdict
 
   if (inReviewAgent && report.pattern.test(rel)) return; // the report channel, on any branch; the parity reviewer's is narrower
   if (REPORT_ONLY_AGENTS.includes(agent)) {

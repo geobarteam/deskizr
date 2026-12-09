@@ -1,0 +1,153 @@
+// Goes to: src/Test/Integration/Parity/ParityFixture.cs (drop the .txt), written by P-000, the parity harness (port-item),
+// from this template of the porting-dotnet pack. Replace: <Solution> (the solution's namespace); <Original.Address> (the
+// original's address as the reference run's Start serves it, `http://localhost:<Original.Port>/`); <Port.Address> (the
+// port's client https address, from its launch settings); <Reference.Reset>, <Reference.Start>, <Reference.Stop> (the
+// reference run's commands, `_port/reference-run.md`, each a command line without quoted arguments, such as
+// `node _port/reference/reset.mjs`).
+// PortLessons BR-12: the application under test is chosen by the environment variable PARITY_TARGET: `original` (the
+// reference gate sets it in verify.reference.env) runs the original by the reference run's Reset and Start; anything else
+// runs the port by its run script, `_tools/port.mjs` (reset, start). Playwright's Chromium is installed and launched
+// headless; the default expect timeout is 30 s, since the original on IIS Express answers its first request slowly. Stop
+// of what this fixture started stands in its dispose, always, also after a red test and when the start itself fails:
+// verify.mjs stops at the first red command, so a Stop placed as a gate command would not run after a red test. Requires
+// the Microsoft.Playwright package in the Integration test project.
+
+using System.Diagnostics;
+using Microsoft.Playwright;
+
+namespace <Solution>.Test.Integration.Parity;
+
+/// <summary>The collection of every parity test: one fixture, so each application is reset, started and stopped once per run.</summary>
+/// <remarks>Named ParityGroup, never …Collection: CA1711 refuses that suffix on a type that is not a collection.</remarks>
+[CollectionDefinition(Name)]
+public sealed class ParityGroup : ICollectionFixture<ParityFixture>
+{
+    public const string Name = "Parity";
+}
+
+/// <summary>Resets and starts the application PARITY_TARGET names, gives the tests its address, its selectors and a browser, and stops it.</summary>
+public sealed class ParityFixture : IAsyncLifetime
+{
+    /// <summary>The environment variable that chooses the application: `original`, or the port.</summary>
+    private const string TargetVariable = "PARITY_TARGET";
+
+    private const string OriginalTarget = "original";
+
+    /// <summary>The default expect timeout of the assertions, in milliseconds (30 s).</summary>
+    private const int ExpectTimeoutMilliseconds = 30_000;
+
+    /// <summary>How long one reset, start or stop command may take.</summary>
+    private static readonly TimeSpan CommandTimeout = TimeSpan.FromMinutes(5);
+
+    private IPlaywright? playwright;
+    private IBrowser? browser;
+    private bool startRequested;
+    private bool stopped;
+
+    /// <summary>True when the parity tests run against the original (the reference gate).</summary>
+    public bool IsOriginal { get; } = string.Equals(Environment.GetEnvironmentVariable(TargetVariable), OriginalTarget, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The address of the application under test.</summary>
+    public Uri BaseAddress => IsOriginal ? new Uri("<Original.Address>") : new Uri("<Port.Address>");
+
+    /// <summary>The selector map of the application under test: the original's page and the port's name their fields differently.</summary>
+    public ParitySelectors Selectors => IsOriginal ? ParitySelectors.Original : ParitySelectors.Port;
+
+    /// <summary>The headless Chromium the tests open their pages in.</summary>
+    public IBrowser Browser => browser ?? throw new InvalidOperationException("The parity fixture has not started.");
+
+    public async Task InitializeAsync()
+    {
+        try
+        {
+            await RunAsync(IsOriginal ? "<Reference.Reset>" : "node _tools/port.mjs reset");
+            startRequested = true;
+            await RunAsync(IsOriginal ? "<Reference.Start>" : "node _tools/port.mjs start");
+
+            var installed = Microsoft.Playwright.Program.Main(["install", "chromium"]);
+            if (installed != 0)
+            {
+                throw new InvalidOperationException($"playwright install chromium ended with exit code {installed}.");
+            }
+
+            Assertions.SetDefaultExpectTimeout(ExpectTimeoutMilliseconds);
+            playwright = await Playwright.CreateAsync();
+            browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = true });
+        }
+        catch
+        {
+            await StopAsync();
+            throw;
+        }
+    }
+
+    public async Task DisposeAsync()
+    {
+        try
+        {
+            if (browser is not null)
+            {
+                await browser.DisposeAsync();
+            }
+
+            playwright?.Dispose();
+        }
+        finally
+        {
+            await StopAsync();
+        }
+    }
+
+    /// <summary>Stops what this fixture started, once; a start that failed halfway is stopped too.</summary>
+    private async Task StopAsync()
+    {
+        if (!startRequested || stopped)
+        {
+            return;
+        }
+
+        stopped = true;
+        await RunAsync(IsOriginal ? "<Reference.Stop>" : "node _tools/port.mjs stop");
+    }
+
+    /// <summary>Runs a command line from the repository's root and fails with its output when it ends non-zero.</summary>
+    private static async Task RunAsync(string commandLine)
+    {
+        var parts = commandLine.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var start = new ProcessStartInfo(parts[0])
+        {
+            WorkingDirectory = RepositoryRoot(),
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+        };
+        foreach (var argument in parts.Skip(1))
+        {
+            start.ArgumentList.Add(argument);
+        }
+
+        using var process = Process.Start(start) ?? throw new InvalidOperationException($"{commandLine} did not start.");
+        var output = process.StandardOutput.ReadToEndAsync();
+        var error = process.StandardError.ReadToEndAsync();
+        using var timeout = new CancellationTokenSource(CommandTimeout);
+        await process.WaitForExitAsync(timeout.Token);
+        if (process.ExitCode != 0)
+        {
+            throw new InvalidOperationException($"{commandLine} ended with exit code {process.ExitCode}:{Environment.NewLine}{await output}{await error}");
+        }
+    }
+
+    /// <summary>The folder that holds `_port/`: the repository's root, where the reference run's and the port's scripts run from.</summary>
+    private static string RepositoryRoot()
+    {
+        for (var folder = new DirectoryInfo(AppContext.BaseDirectory); folder is not null; folder = folder.Parent)
+        {
+            if (Directory.Exists(Path.Combine(folder.FullName, "_port")))
+            {
+                return folder.FullName;
+            }
+        }
+
+        throw new InvalidOperationException("No folder above the test's output holds _port/.");
+    }
+}
