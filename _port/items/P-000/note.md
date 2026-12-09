@@ -67,8 +67,9 @@ The mutation check's base is `52eeb2e`, the scaffold's commit. P-000's own produ
 
 ## Review
 
-- **Verdict**: <PARITY, DIFFERENCES (n) or NOT WALKED>, <YYYY-MM-DD>, <report path>
-- **Walk-through**: <n> flows EQUIVALENT, <YYYY-MM-DD> <!-- only for an item with flows; after the owner's manual validation it ends with ", by the owner", and the next port-item run on the item sets it reviewed -->
+- **Verdict**: DIFFERENCES (1), 2026-12-09, artifacts/P-000-parity-report.md
+
+The difference: the reference gate failed on every second run in a row. Build's `git clean` empties the copy's App_Data while LocalDB still knows the database, so Reset's `ALTER DATABASE` failed with Msg 5120. Repaired in `_port/reference/reset.mjs`: a database whose files are gone is dropped without the `ALTER`. The reference gate then ran green twice in a row, and the item gate and the mutation check ran again with the same lines as above. Sent back to the parity reviewer.
 
 ## Questions
 
@@ -90,4 +91,5 @@ Q-6 (the roadmap's): how the mutation check proves an item's client code.
 - `scripts/scaffold.mjs` wrote a client `appsettings.Development.json` pointing at `https://localhost:5001`, and an API `AllowedOrigins` of `https://localhost:7070`. Neither matches the two `http` launch profiles it creates (API 5037, client 5178), and there is no `wwwroot/appsettings.json`. It should write the local ports of the launch profiles.
 - Stryker.NET cannot compile a Blazor WebAssembly client project (`CS8805`, "Program using top-level statements must be an executable", in its mutated `Program.cs`). Parity tests that drive the port in a browser out of process never load a mutant in any case. The porting pack's mutation step should say how a WebAssembly client's code is proved (roadmap Q-6).
 - `scripts/port.mjs` accepted no Mutation proof line for an item that changed no mutable line. `scripts/mutation-check.mjs` prints "mutation: no production file or line changed since the base; nothing to mutate" and exits 0. Patched in this project, on the owner's go of 2026-12-09, to accept that line; the pack should do the same.
+- The reference run's Reset must survive its own Build: `git clean -fdx` removes a LocalDB database's files while the instance still knows it. The porting guideline's Data row could say that Reset drops such a database without opening it.
 - The reference gate stops at its first red command, so the original's Stop is called from the test fixture's dispose, not as a gate command. Otherwise a red parity test would leave IIS Express running.

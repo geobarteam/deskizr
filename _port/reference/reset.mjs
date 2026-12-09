@@ -27,7 +27,11 @@ DECLARE c CURSOR FOR SELECT DISTINCT DB_NAME(database_id) FROM sys.master_files 
 OPEN c; FETCH NEXT FROM c INTO @n;
 WHILE @@FETCH_STATUS = 0 BEGIN
   SET @s = N'ALTER DATABASE ' + QUOTENAME(@n) + N' SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE ' + QUOTENAME(@n) + N';';
-  EXEC (@s); PRINT N'dropped ' + @n; FETCH NEXT FROM c INTO @n;
+  BEGIN TRY EXEC (@s); END TRY
+  -- Its files are gone (Build's git clean empties App_Data while LocalDB still knows the database: Msg 5120):
+  -- the ALTER cannot open it, a DROP alone takes it off the instance.
+  BEGIN CATCH SET @s = N'DROP DATABASE ' + QUOTENAME(@n) + N';'; EXEC (@s); END CATCH;
+  PRINT N'dropped ' + @n; FETCH NEXT FROM c INTO @n;
 END; CLOSE c; DEALLOCATE c;`;
 execFileSync('sqllocaldb', ['start', 'MSSQLLocalDB'], { stdio: 'ignore' });
 execFileSync('sqlcmd', ['-S', LOCALDB, '-E', '-b', '-Q', sql], { stdio: 'inherit' });
