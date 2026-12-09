@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using Microsoft.Playwright;
 
@@ -27,8 +28,11 @@ public sealed class ParityFixture : IAsyncLifetime
 
     private static readonly TimeSpan ScriptTimeout = TimeSpan.FromMinutes(15);
 
+    private readonly ConcurrentBag<IBrowserContext> contexts = [];
     private IPlaywright? playwright;
     private IBrowser? browser;
+    private bool startRequested;
+    private bool stopped;
 
     /// <summary>The application of this run.</summary>
     public ParityApplication Application { get; } =
@@ -44,36 +48,84 @@ public sealed class ParityFixture : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        if (Application == ParityApplication.Original)
+        try
         {
-            await RunNodeAsync("_port/reference/reset.mjs", "--demo");
-            await RunNodeAsync("_port/reference/start.mjs");
-        }
-        else
-        {
-            await RunNodeAsync("_tools/port.mjs", "reset");
-            await RunNodeAsync("_tools/port.mjs", "start");
-        }
+            // The original's Reset stops what its Start began before; the port's start refuses to start when something already
+            // answers on its addresses, so a run never tests an application it did not start. A start that fails halfway is
+            // stopped below.
+            if (Application == ParityApplication.Original)
+            {
+                await RunNodeAsync("_port/reference/reset.mjs", "--demo");
+                startRequested = true;
+                await RunNodeAsync("_port/reference/start.mjs");
+            }
+            else
+            {
+                await RunNodeAsync("_tools/port.mjs", "reset");
+                startRequested = true;
+                await RunNodeAsync("_tools/port.mjs", "start");
+            }
 
-        var installed = Microsoft.Playwright.Program.Main(["install", "chromium"]);
-        if (installed != 0)
-        {
-            throw new InvalidOperationException($"playwright install chromium ended with {installed}");
-        }
+            var installed = Microsoft.Playwright.Program.Main(["install", "chromium"]);
+            if (installed != 0)
+            {
+                throw new InvalidOperationException($"playwright install chromium ended with {installed}");
+            }
 
-        playwright = await Playwright.CreateAsync();
-        browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = true });
-        Assertions.SetDefaultExpectTimeout(30_000);
+            playwright = await Playwright.CreateAsync();
+            browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = true });
+            Assertions.SetDefaultExpectTimeout(30_000);
+        }
+        catch
+        {
+            await StopAsync();
+            throw;
+        }
     }
 
     public async Task DisposeAsync()
     {
-        if (browser is not null)
+        try
         {
-            await browser.DisposeAsync();
+            foreach (var context in contexts)
+            {
+                await context.DisposeAsync();
+            }
+
+            if (browser is not null)
+            {
+                await browser.DisposeAsync();
+            }
+
+            playwright?.Dispose();
+        }
+        finally
+        {
+            await StopAsync();
+        }
+    }
+
+    /// <summary>
+    /// A page of a new browser context: no cookie, no storage, an anonymous visitor; relative URLs go to <see cref="BaseUrl"/>.
+    /// The port's development certificate is accepted; the context is disposed when the run ends.
+    /// </summary>
+    public async Task<IPage> NewPageAsync()
+    {
+        var context = await (browser ?? throw new InvalidOperationException("The parity fixture is not initialized."))
+            .NewContextAsync(new BrowserNewContextOptions { BaseURL = BaseUrl.ToString(), IgnoreHTTPSErrors = true });
+        contexts.Add(context);
+        return await context.NewPageAsync();
+    }
+
+    /// <summary>Stops what this fixture started, once; a start that failed halfway is stopped too.</summary>
+    private async Task StopAsync()
+    {
+        if (!startRequested || stopped)
+        {
+            return;
         }
 
-        playwright?.Dispose();
+        stopped = true;
         if (Application == ParityApplication.Original)
         {
             await RunNodeAsync("_port/reference/stop.mjs");
@@ -82,14 +134,6 @@ public sealed class ParityFixture : IAsyncLifetime
         {
             await RunNodeAsync("_tools/port.mjs", "stop");
         }
-    }
-
-    /// <summary>A page of a new browser context: no cookie, no storage, an anonymous visitor; relative URLs go to <see cref="BaseUrl"/>.</summary>
-    public async Task<IPage> NewPageAsync()
-    {
-        var context = await (browser ?? throw new InvalidOperationException("The parity fixture is not initialized."))
-            .NewContextAsync(new BrowserNewContextOptions { BaseURL = BaseUrl.ToString() });
-        return await context.NewPageAsync();
     }
 
     private static async Task RunNodeAsync(string script, params string[] arguments)

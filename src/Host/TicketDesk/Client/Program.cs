@@ -1,11 +1,22 @@
-using Deskizr.Host.TicketDesk.Client;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 
-var builder = WebAssemblyHostBuilder.CreateDefault(args);
-builder.RootComponents.Add<App>("#app");
-builder.RootComponents.Add<HeadOutlet>("head::after");
+namespace Deskizr.Host.TicketDesk.Client;
 
-builder.Services.AddClient(builder.Configuration);
+/// <summary>
+/// The client's composition: it calls the client's one registration method and registers nothing itself. An explicit
+/// Program.Main, not top-level statements, so that Stryker.NET can compile the client for the mutation check (roadmap Q-6).
+/// </summary>
+public static class Program
+{
+    public static async Task Main(string[] args)
+    {
+        var builder = WebAssemblyHostBuilder.CreateDefault(args);
+        builder.RootComponents.Add<App>("#app");
+        builder.RootComponents.Add<HeadOutlet>("head::after");
 
-await builder.Build().RunAsync();
+        builder.Services.AddClient(builder.Configuration);
+
+        await builder.Build().RunAsync();
+    }
+}
