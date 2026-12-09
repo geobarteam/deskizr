@@ -29,9 +29,12 @@
       }
     ]
   },
+    "enabledMcpjsonServers": [
+    "playwright"
+  ],
   "permissions": {
     "allow": [
-      "mcp__playwright"
+      "mcp__playwright__*"
     ]
   }
 }
