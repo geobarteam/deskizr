@@ -69,8 +69,22 @@ public sealed class ApiFixture<TEntryPoint, TTestClass> : WebApplicationFactory<
         });
     }
 
-    private static Task DropAsync() => ExecuteOnMasterAsync(
-        $"IF DB_ID(N'{DatabaseName}') IS NOT NULL BEGIN ALTER DATABASE [{DatabaseName}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{DatabaseName}]; END;");
+    /// <summary>
+    /// Drops the database of this test class when it exists: a plain DROP first, so a database whose files are gone (ALTER
+    /// fails on it with Msg 5120) still drops; single-user mode, which rolls open connections back, only when that fails.
+    /// </summary>
+    private static async Task DropAsync()
+    {
+        try
+        {
+            await ExecuteOnMasterAsync($"IF DB_ID(N'{DatabaseName}') IS NOT NULL DROP DATABASE [{DatabaseName}];");
+        }
+        catch (SqlException)
+        {
+            await ExecuteOnMasterAsync(
+                $"IF DB_ID(N'{DatabaseName}') IS NOT NULL BEGIN ALTER DATABASE [{DatabaseName}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{DatabaseName}]; END;");
+        }
+    }
 
     private static async Task ExecuteOnMasterAsync(string sql)
     {

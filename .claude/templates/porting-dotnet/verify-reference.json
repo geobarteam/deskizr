@@ -5,10 +5,10 @@
       "commands": [
         "<Reference.Build>",
         "dotnet build -v q -nologo",
-        "dotnet test <Integration.Project> --no-build"
+        "dotnet test <Integration.Project> --no-build -v q --nologo"
       ],
       "integration": {
-        "command": "dotnet test <Integration.Project> --no-build",
+        "command": "dotnet test <Integration.Project> --no-build -v q --nologo",
         "filter": "--filter \"{tests}\"",
         "test": "FullyQualifiedName~{name}",
         "separator": "|"
@@ -18,7 +18,7 @@
       }
     },
     "integration": {
-      "command": "dotnet test <Integration.Project> --no-build",
+      "command": "dotnet test <Integration.Project> --no-build -v q --nologo",
       "filter": "--filter \"{tests}\"",
       "test": "FullyQualifiedName~{name}",
       "separator": "|"

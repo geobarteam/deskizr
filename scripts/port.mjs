@@ -17,7 +17,9 @@
 //     (<port folder>items/<id>/note.md: its sections, source paths in the original, target paths in the project, each
 //     behaviour with its source and parity test, its flows (a table # | Flow | Outcome, each id W-<n> used once with
 //     its steps and its outcome, or the line "- **None**: <why>" in its place, never both), its deviations known and
-//     approved, and from `ported` on the four Proof lines; from `reviewed` on (`reviewed`, `accepted`) its Review: the
+//     approved, and from `ported` on the four Proof lines (Seen red on the port: a failure's message, or "not seen red:
+//     DEV-<n> keeps behaviour the port already has (`<test>`)" for a test never seen failing, its DEV in the note's
+//     Deviations, kit 3.24.0); from `reviewed` on (`reviewed`, `accepted`) its Review: the
 //     Verdict line "- **Verdict**: <verdict>, <date>, <report path>" says PARITY, or NOT WALKED with the owner's Walk-through
 //     line (BR-29), and for a note with flows the Walk-through line "- **Walk-through**: <n> flows EQUIVALENT, <date>" for
 //     all of them, ", by the owner" at its end when the owner wrote it after a manual validation);
@@ -53,6 +55,10 @@
 // Green prints "port check: green". A green check is about form: when the reference run is not green, green prints one
 // more line, "port check: the reference run is not green, waiting: <ids>", and still exits 0 (kit 3.4.0). The original is
 // only read: git log, rev-parse and status, and file existence.
+// PortLessons BR-23 (kit 3.22.0): an item `in progress` with an open deviation (one found mid-way, proposed with Decision
+// `open`) is no fault: check prints "port check: <id> is in progress, waiting for the owner on <DEV ids>" and still exits
+// 0; from `ported` on it is a fault as before. An empty Decision is a fault that says to write `open`. An empty cost cell
+// of an item beyond `todo` names its repair, `pending`.
 // Exit codes: 0 green; 1 red; 2 a usage error.
 //
 //   node scripts/port.mjs check --close
@@ -85,6 +91,8 @@
 // back, then "first in line: <id> <item>" with what that item waits for; or an item waits for the owner's manual
 // validation); 4 no item is `todo` and none waits for the owner's manual validation ("nothing left to port"). An item
 // waits for each deviation it lists or that names it, for a port-wide one, and for an undecided question its row names.
+// PortLessons BR-23 (kit 3.22.0): an open deviation also holds back each item `in progress` that it concerns, named as
+// "<id> (in progress)"; with no item `todo` and such an item, it exits 3 with those deviations, not 4.
 //
 //   node scripts/port.mjs cost
 //
@@ -668,7 +676,8 @@ function checkRoadmap(text, inventory, deviationTable, original = null) {
     for (const { column, pattern, what } of COST_CELLS) {
       const figure = at(row, column);
       if (!figure) {
-        if (state !== 'todo') faults.push(`${id}: ${column} is empty while the state is ${state}`);
+        // PortLessons BR-24 (kit 3.22.0): the fault names its repair; port-item writes pending when the item leaves todo.
+        if (state !== 'todo') faults.push(`${id}: ${column} is empty while the state is ${state}: write pending until the figure is known`);
       } else if (!pattern.test(figure)) faults.push(`${id}: ${column} \`${figure}\` is not ${what}`);
     }
     if (state === 'todo') continue;
@@ -678,6 +687,9 @@ function checkRoadmap(text, inventory, deviationTable, original = null) {
     // A port-wide deviation concerns every item that ports something: a dropped item ports nothing.
     const concerned = state === 'dropped' ? [...new Set([...concern.listed, ...concern.named])] : concern.all;
     for (const dev of concerned) {
+      // PortLessons BR-23 (kit 3.22.0): an item in progress that found a deviation mid-way waits for the owner on it while
+      // it is open (waitingOnOwner reports it); from ported on, and for a rejected one, it is a fault.
+      if (state === 'in progress' && deviations.get(dev)?.decision === 'open') continue;
       if (deviations.has(dev) && deviations.get(dev).decision !== 'approved') faults.push(`${id}: state ${state} with deviation ${dev} not approved`);
     }
     const approvedDrop = devs.some((dev) => deviations.get(dev)?.kind === 'Drop' && deviations.get(dev).decision === 'approved');
@@ -689,6 +701,19 @@ function checkRoadmap(text, inventory, deviationTable, original = null) {
   }
   faults.push(...placeholderFaults(text, ROADMAP_TEMPLATE));
   return faults;
+}
+
+/**
+ * PortLessons BR-23 (kit 3.22.0): the items `in progress` that wait for the owner on a deviation found mid-way, as
+ * [{ id, devs }]: each open deviation the item lists, that names it, or that is port-wide. Such an item finishes what does
+ * not depend on the deviation and stops before `ported`; check reports the wait, next names the item it holds back.
+ */
+function waitingOnOwner(roadmap, deviations) {
+  const rows = sectionTables(roadmap, ROADMAP).tables.get('Items')?.rows ?? [];
+  const at = (row, name) => row[ITEM_COLUMNS.indexOf(name)] ?? '';
+  return rows.filter((row) => ITEM_ID.test(row[0] ?? '') && at(row, 'State') === 'in progress')
+    .map((row) => ({ id: row[0], devs: itemDeviations(row[0], at(row, 'Deviations'), deviations).all.filter((dev) => deviations.get(dev)?.decision === 'open') }))
+    .filter(({ devs }) => devs.length);
 }
 
 /** The item ids of a roadmap's Items table; kit 3.5.1: null when the table cannot be read. */
@@ -758,7 +783,9 @@ function checkDeviations(text, items, original) {
       }
     }
     if (kind && !KINDS.includes(kind)) faults.push(`${id}: kind ${kind} is not Drop, Replace, Redesign or Change`);
-    if (!DECISIONS.includes(decision)) faults.push(`${id}: decision ${decision} is not open, approved or rejected`);
+    // PortLessons BR-23 (kit 3.22.0): `open` is the one way to write an undecided decision; an empty cell says so.
+    if (!decision) faults.push(`${id}: the decision is empty: write open while the owner has not decided`);
+    else if (!DECISIONS.includes(decision)) faults.push(`${id}: decision ${decision} is not open, approved or rejected`);
     else if (decision !== 'open' && !column(row, 'Date')) faults.push(`${id}: decision ${decision} without a date`);
   });
   faults.push(...placeholderFaults(text, DEVIATIONS_TEMPLATE));
@@ -779,10 +806,32 @@ const NOTE = [
   { name: 'Cost' },
   { name: 'Lessons for the pack' },
 ];
+/**
+ * Kit 3.24.0 (PortLessons BR-34): a test that pins an approved deviation keeping behaviour the port already has is never
+ * seen failing; the Seen red line records it in exactly this form, alone or after a failure's message and "; ".
+ */
+const NOT_SEEN_RED = /(?:^|; )not seen red: (DEV-\d+) keeps behaviour the port already has \(`[^`]+`(?:, `[^`]+`)*\)$/;
+/**
+ * A Seen red text that claims no failure without the recorded form: it starts with "none", "n/a", "never", "not red",
+ * "no failure" or a dash, or says anywhere that a test was never or not (seen) red or failing.
+ */
+const claimsNoRed = (text) => /^(?:none|n\/a|never|not red|no failure|-+)(?![\w/])/i.test(text.trim())
+  || /\b(?:never|not)\s+(?:been\s+)?(?:seen\s+)?(?:red|fail\w*)\b/i.test(text);
+/** The Seen red line: a failure's message, or the recorded form of BR-34 (after a message or alone), never a bare claim. */
+const SEEN_RED = {
+  test(value) {
+    const at = value.search(/not seen red/i);
+    if (at === -1) return /\S/.test(value) && !claimsNoRed(value);
+    const form = NOT_SEEN_RED.exec(value);
+    if (!form || value.indexOf(form[0]) + (form[0].startsWith('; ') ? 2 : 0) !== at) return false;
+    const message = value.slice(0, form.index);
+    return message === '' || (/\S/.test(message) && !claimsNoRed(message));
+  },
+};
 /** The Proof lines an item needs from `ported` on, and the grammar of each (Data, Formats the checker reads). */
 const PROOF = [
   { label: 'Reference gate', pattern: /^Verification green:/ },
-  { label: 'Seen red on the port', pattern: /\S/ },
+  { label: 'Seen red on the port', pattern: SEEN_RED },
   { label: 'Item gate', pattern: /^Verification green:/ },
   // The mutation check's score line; its own line when the item changed no mutable line (scripts/mutation-check.mjs,
   // exit 0), exactly; or a stack without a mutation check (BR-7 of PortLessons, kit 3.17.0).
@@ -821,9 +870,19 @@ function flowFaults(lines) {
 }
 
 /** The faults of the paths in backticks of a text under base: each exists (a folder ends in /), and so do the lines it names (kit 3.5.0). */
-function pathFaults(text, base, where) {
-  return [...text.matchAll(/`([^`]+)`/g)].map((m) => referenceFault(m[1].trim(), base, where)).filter(Boolean);
+function pathFaults(text, base, where, read = () => true) {
+  return [...text.matchAll(/`([^`]+)`/g)].map((m) => m[1].trim()).filter(read).map((written) => referenceFault(written, base, where)).filter(Boolean);
 }
+
+/**
+ * PortLessons BR-26 (kit 3.22.0): a code span of a note's Source paths or Target paths that looks like a path, the only
+ * ones read there as paths: no space, not starting with a slash (a path is relative to the original's or the project's
+ * root; a route such as `/about` is none), and either holding a slash or a file name with a lower-case extension
+ * (`Web.config`, `Global.asax.cs:12`), its lines allowed. A keyword (`finally`), a setting (`ticketdesk:HomeEnabled`), a
+ * namespace or a member (`Deskizr.Contracts`, `HomeController.Index`) and a file kind (`.resx`) are not read.
+ */
+const looksLikePath = (written) => !/\s/.test(written) && !written.startsWith('/')
+  && /^(?:[^/]+\/.*|[^./][^/]*\.[a-z][a-z0-9]*)(?::\d+(?:-\d+)?)?$/.test(written);
 
 /** The states that need the reviewer's verdict (AC-32): `reviewed` and what follows it. */
 const REVIEWED = ['reviewed', 'accepted'];
@@ -878,9 +937,9 @@ function checkNote(text, state, original, deviations) {
   const found = sections(text);
   const body = (name) => (found.find((s) => s.name === name)?.lines ?? []).join('\n');
   if (original !== null) {
-    for (const fault of pathFaults(body('Source paths'), original, 'in the original')) faults.push(`Source paths: ${fault}`);
+    for (const fault of pathFaults(body('Source paths'), original, 'in the original', looksLikePath)) faults.push(`Source paths: ${fault}`);
   }
-  for (const fault of pathFaults(body('Target paths'), ROOT, 'in the project')) faults.push(`Target paths: ${fault}`);
+  for (const fault of pathFaults(body('Target paths'), ROOT, 'in the project', looksLikePath)) faults.push(`Target paths: ${fault}`);
   (tables.get('Behaviour')?.rows ?? []).forEach((row, i) => {
     ['behaviour', 'source', 'parity test'].forEach((word, at) => {
       if (!row[at]) faults.push(`Behaviour: row ${i + 1} has no ${word}`);
@@ -898,6 +957,8 @@ function checkNote(text, state, original, deviations) {
   // Kit 3.6.0: deviations is null when the deviation table cannot be read: nothing to judge the note's ids on.
   for (const dev of deviations === null ? [] : new Set(body('Deviations').match(/DEV-\d+/g) ?? [])) {
     if (!deviations.has(dev)) faults.push(`deviation ${dev} is not in the deviation list`);
+    // PortLessons BR-23 (kit 3.22.0): an item in progress waits for the owner on an open deviation; it is no fault yet.
+    else if (state === 'in progress' && deviations.get(dev).decision === 'open') continue;
     else if (deviations.get(dev).decision !== 'approved') faults.push(`deviation ${dev} is not approved`);
   }
   if (PROVEN.includes(state)) {
@@ -908,6 +969,11 @@ function checkNote(text, state, original, deviations) {
       if (value === undefined || !pattern.test(value) || templateText.some((placeholder) => value.includes(placeholder))) {
         faults.push(`state ${state} without the Proof line ${label}`);
       }
+    }
+    // BR-34: the deviation a test never seen failing carries is one the note lists (its approval is checked above).
+    const notRed = NOT_SEEN_RED.exec(lines.get('Seen red on the port') ?? '');
+    if (notRed && !(body('Deviations').match(/DEV-\d+/g) ?? []).includes(notRed[1])) {
+      faults.push(`Proof line Seen red on the port: ${notRed[1]} is not in the note's Deviations`);
     }
   }
   return faults;
@@ -1338,14 +1404,21 @@ function check(...options) {
       faults.push(...referenceFaults(scanned, homes, questions).map((text) => ({ file: noteRel, fault: text })));
     }
   }
+  // PortLessons BR-23 (kit 3.22.0): an item in progress that waits for the owner on an open deviation is a wait, not a fault.
+  const ownerWaits = roadmap === null || deviationTable === null ? [] : waitingOnOwner(roadmap, deviationTable);
+  const reportWaits = () => {
+    for (const { id, devs } of ownerWaits) console.log(`port check: ${id} is in progress, waiting for the owner on ${devs.join(', ')}`);
+  };
   if (!faults.length) {
     console.log('port check: green');
     // Kit 3.4.0: a green check is about form; it says when the reference run is not green yet.
     const runWaits = referenceRunWaits(folder, original);
     if (runWaits.length) console.log(`port check: the reference run is not green, waiting: ${runWaitIds(runWaits).join(', ')}`);
+    reportWaits();
     return 0;
   }
   for (const { file, fault } of faults) console.log(`port check: ${file}: ${fault}`);
+  reportWaits();
   return 1;
 }
 
@@ -1382,10 +1455,20 @@ function next() {
   const validations = (existsSync(itemsDir) ? readdirSync(itemsDir).sort() : [])
     .filter((id) => { const note = readOrNull(`${folder}items/${id}/note.md`); return note !== null && waitsForOwner(note); });
   const ownerLines = () => validations.map((id) => `- ${id}: NOT WALKED: the owner walks its flows in both applications and writes the Walk-through line, by the owner`);
+  // PortLessons BR-23 (kit 3.22.0): the items in progress an open deviation holds back, named with the deviation.
+  const progressing = waitingOnOwner(roadmap, deviations);
+  const inProgressHeld = (dev) => progressing.filter(({ devs }) => devs.includes(dev)).map(({ id }) => `${id} (in progress)`);
   if (!todo.length) {
     if (validations.length) {
       console.log(`waiting: ${validations.map((id) => `${id} manual validation of its flows`).join(', ')}`);
       for (const line of ownerLines()) console.log(line);
+      return 3;
+    }
+    if (progressing.length) {
+      const devs = [...new Set(progressing.flatMap(({ devs: open }) => open))].sort((a, b) => idNumber(a) - idNumber(b));
+      console.log(`waiting: ${devs.join(', ')}`);
+      console.log('to decide by the owner:');
+      for (const dev of devs) console.log(`- ${dev}: open, holds back ${inProgressHeld(dev).join(', ')}`);
       return 3;
     }
     console.log('nothing left to port');
@@ -1443,7 +1526,7 @@ function next() {
   const decide = [];
   for (const [dev, { decision, items: named }] of [...deviations].sort(([a], [b]) => idNumber(a) - idNumber(b))) {
     if (decision !== 'open') continue;
-    const held = named === PORT_WIDE ? 'every item' : heldBack(dev).join(', ');
+    const held = named === PORT_WIDE ? 'every item' : [...heldBack(dev), ...inProgressHeld(dev)].join(', ');
     decide.push({ id: dev, line: `- ${dev}: open${held ? `, holds back ${held}` : ''}` });
   }
   for (const question of undecided) {

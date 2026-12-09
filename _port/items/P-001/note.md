@@ -86,7 +86,7 @@ DEV-3 (approved): the error page, port only, in the in-process tests named above
 ## Proof
 
 - **Reference gate**: Verification green: reference gate (against the original; tests: AnonymousPagesParityTests, AboutParityTests).
-- **Seen red on the port**: `Microsoft.Playwright.PlaywrightAssertionException : Locator expected to have text` / `Error: element(s) not found 'Access Denied'` (`Locator("main fieldset legend")`, timeout 30000 ms; the port answered with its Not Found page), and alike on 20 more: 21 of 24 red. The three rows of `The_layout_offers_an_anonymous_visitor_no_link_of_a_signed_in_user_nor_registration` were green on the port before its code, because an absence holds on a port without a layout. They are kept as the guard of the anonymous branch, and the register switch is proven in-process (`TicketDeskSettingsTests`).
+- **Seen red on the port**: `Microsoft.Playwright.PlaywrightAssertionException : Locator expected to have text` / `Error: element(s) not found 'Access Denied'` (`Locator("main fieldset legend")`, timeout 30000 ms; the port answered with its Not Found page), and alike on 20 more: 21 of 24 red. The three rows of `The_layout_offers_an_anonymous_visitor_no_link_of_a_signed_in_user_nor_registration` were green on the port before its code, because an absence holds on a port without a layout. They are kept as the guard of the anonymous branch, and the register switch is proven in-process (`TicketDeskSettingsTests`); not seen red: DEV-28 keeps behaviour the port already has (`TicketDeskNotFoundTests`)
 - **Item gate**: Verification green: roadmap item gate (integration tests: AnonymousPagesParityTests, AboutParityTests, TicketDeskHomeApiTests, TicketDeskHomePageTests).
 - **Mutation**: mutation: score 100% (killed 32, survived 0, no coverage 0, timeout 0)
 
@@ -122,6 +122,8 @@ After the parity review, 2026-12-09 (job on `port/P-001-review`, base `7fafc91`)
 ## Review
 
 - **Verdict**: DIFFERENCES, 2026-12-09, artifacts/P-001-parity-report.md
+- **Difference 1**: Active menu item. The original highlights the current page's menu entry (IsActiveRoute adds "active" to the li and the small-screen buttons, `TicketDesk/TicketDesk.Web.Client/Views/Shared/_Layout.cshtml:62-117`). The port's MainLayout never sets "active". A user loses the "which page am I on" indication; no deviation covers it and no parity test pins it.
+- **Difference 2**: Menu closing. In the original a Bootstrap dropdown also closes when the user clicks anywhere outside it. The port closes a menu only on another toggle or a link click (MainLayout.razor, LayoutViewModel). The note's behaviour row said menus "open one at a time, a link closes them", which omits outside-click. No deviation, no test.
 
 The reviewer found two differences, and no deviation or test covers either. (1) The active menu item: the original marks the current page's menu entry "active" through `IsActiveRoute` (`TicketDesk/TicketDesk.Web.Client/Views/Shared/_Layout.cshtml:66-117`): Home, Ticket Center, New Ticket, About, and the small-screen buttons. The port's `MainLayout.razor` never sets it. (2) Closing a menu: in the original, Bootstrap's dropdown also closes on a click outside the menu. The port closes a menu only on a link or another toggle. The reviewer did not walk the flows W-1 to W-6 in a browser, because no Playwright MCP tool was available in its session. It compared them by reading the code, so there is no Walk-through line. The item went back to `in progress`. Per this job's instruction, the differences are not repaired in this run.
 

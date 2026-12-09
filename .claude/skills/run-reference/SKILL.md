@@ -49,6 +49,8 @@ No secret is written into the reference run, a script or any file of the project
 
 Attended only (see Unattended above). When no need is `waiting`: build the copy, reset its data to the first state, start the original from the copy, run the smoke check (one request or command the original answers), and stop it. Each step is a script under `_port/reference/`, run from the project's root.
 
+Start refuses when its address already answers: an original left running from an earlier run, or started by hand to read its pages, would otherwise answer in place of the one Start begins, and Reset would drop its data under it. Start records the pid of what it began, and Build keeps the reference state folder with that pid file through its clean (or the folder stands outside the copy), so Stop still finds it. A process is never ended by the port it listens on: on Windows a web server may listen through http.sys, so the port's owner is the System process, PID 4. Stop ends it by the recorded pid or, when the pid file is lost, by its process name and its command line, the one that names the run copy.
+
 Record the five commands (Build, Reset, Start, Smoke check, Stop) and, under Proof, the smoke check's last output line with the date, only when they ran.
 
 Reset is repeatable: the reference gate wraps Reset, Start and Stop around the parity tests, so once the parity harness exists the reference gate is run twice in a row, both green: first when `P-000` sets the harness up, and again whenever a reference script changes (this skill runs it twice when it changes one on a run again). A second red run is a fault of the reference scripts (a database, a file or a process the first run left behind), repaired in them before any item is `ported`.
