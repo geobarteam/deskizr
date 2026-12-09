@@ -80,6 +80,10 @@ Size has one scale, the same in the inventory and the roadmap: S fits in one ses
 
 The mutation evidence of an item stands next to its note, as `mutation-<id>.md`. The parity reviewer's report is `artifacts/<id>-parity-report.md` (not committed); its one line goes into the note.
 
+The note's Mutation Proof line is one of three, as its run printed it: the mutation check's score line (`mutation: score…`); the mutation check's own line when the item changed no mutable line, `mutation: no production file or line changed since the base; nothing to mutate`, exactly; or `no mutation check for this stack`. `node scripts/port.mjs check` accepts no other.
+
+An edit of a port artefact or a kit file by exact text reads both LF and CRLF line endings: Git on Windows checks the kit's LF files out as CRLF, so a text matched with one ending alone may not be found.
+
 ## Porting an item
 
 An item is ported with the `port-item` skill, which holds the procedure: the parity tests in the order of BR-4, the port note with the item's flows (BR-28), the state set from the proof, the hand-off to the parity reviewer, and the record. The rules above hold for it; BR-4 says when an item is `ported` and when it is `reviewed`.

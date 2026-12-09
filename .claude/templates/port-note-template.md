@@ -43,7 +43,7 @@ When no behaviour of the item is seen in a browser, this line stands in the plac
 - **Reference gate**: <the reference gate's last line>
 - **Seen red on the port**: <the failure's message>
 - **Item gate**: <the item gate's last line>
-- **Mutation**: <the mutation check's score line, or: no mutation check for this stack>
+- **Mutation**: <the mutation check's score line; or its own line when the item changed no mutable line: mutation: no production file or line changed since the base; nothing to mutate; or: no mutation check for this stack>
 
 ## Review
 

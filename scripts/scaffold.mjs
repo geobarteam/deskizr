@@ -9,7 +9,11 @@
 // templates of .claude/templates/dotnet-scaffold/ and the five of .claude/templates/blazor-wasm-azure/ with the names
 // filled in, the files dotnet new adds that the layout does not have removed. It then prints what it wrote, what it kept
 // and the two commands that prove the result. A file that exists is kept and listed; for .gitignore the lines of BR-3 that
-// are missing are listed, not added.
+// are missing are listed, not added (the skill scaffold-solution adds them).
+// The local pair (kit 3.19.0, PortLessons BR-10): from the https profiles of the launch settings (read with a leading byte
+// order mark stripped), the API's AllowedOrigins names the client's origin, and the client's wwwroot/appsettings.json and
+// wwwroot/appsettings.Development.json name the API's address under Api:BaseAddress; an https address that is not there
+// leaves the fallback and is listed under Not found.
 // Without --no-sample it writes the sample slice (the templates under sample/): the module Samples in its four folders,
 // its command and DTO in Contracts, its controller in every API, its migration script, the client's page with its view
 // model and service delegate, the navigation link to the page, and a test at each level. It is the project's reference
@@ -457,6 +461,7 @@ function apply(options, root, dir, { sdk, major }) {
   const written = [];
   const kept = [];
   const notExpected = [];
+  const notFound = [];
   const write = (path, text) => {
     const full = join(dir, path);
     mkdirSync(dirname(full), { recursive: true });
@@ -571,7 +576,10 @@ function apply(options, root, dir, { sdk, major }) {
     write(f.path, text);
   }
 
-  // 6. The generated settings: the API's development settings name the database and the client's origin; the client's name the API.
+  // 6. The generated settings (PortLessons BR-10): the API's development settings name the database and the client's https
+  //    origin; the client's wwwroot/appsettings.Development.json and wwwroot/appsettings.json name the API's https address
+  //    under Api:BaseAddress. An https address the launch settings do not hold is named under Not found.
+  const FALLBACK_API = 'https://localhost:5001';
   for (const api of plan.projects.filter((p) => p.key.startsWith('Api:'))) {
     const s = api.key.split(':')[1];
     const client = plan.projects.find((p) => p.key === `Client:${s}`);
@@ -579,16 +587,22 @@ function apply(options, root, dir, { sdk, major }) {
     if (existsSync(join(dir, settingsPath)) && !existed.has(slash(join(dir, settingsPath)))) {
       const settings = readJson(join(dir, settingsPath)) ?? {};
       settings.ConnectionStrings = { ...(settings.ConnectionStrings ?? {}), Database: `Server=.;Database=${options.name};Integrated Security=True;TrustServerCertificate=True` };
-      const origin = client ? httpsUrl(join(dir, client.path, 'Properties/launchSettings.json')) : null;
+      const launch = client ? `${client.path}/Properties/launchSettings.json` : null;
+      const origin = launch ? httpsUrl(join(dir, launch)) : null;
+      if (launch && !origin) notFound.push(`${launch}: no https address in an https profile; the API's AllowedOrigins is empty`);
       settings.AllowedOrigins = origin ? [origin] : [];
       writeFileSync(join(dir, settingsPath), `${JSON.stringify(settings, null, 2)}\n`);
       written.push(settingsPath);
     } else if (!existed.has(slash(join(dir, settingsPath)))) notExpected.push(`${settingsPath} (dotnet new wrote no development settings)`);
     if (client) {
-      const clientSettings = `${client.path}/wwwroot/appsettings.Development.json`;
-      if (existed.has(slash(join(dir, clientSettings)))) { kept.push(clientSettings); continue; }
-      const apiUrl = httpsUrl(join(dir, api.path, 'Properties/launchSettings.json'));
-      write(clientSettings, `${JSON.stringify({ Api: { BaseAddress: apiUrl ?? 'https://localhost:5001' } }, null, 2)}\n`);
+      const launch = `${api.path}/Properties/launchSettings.json`;
+      const apiUrl = httpsUrl(join(dir, launch));
+      if (!apiUrl) notFound.push(`${launch}: no https address in an https profile; the client's settings name ${FALLBACK_API}`);
+      const text = `${JSON.stringify({ Api: { BaseAddress: apiUrl ?? FALLBACK_API } }, null, 2)}\n`;
+      for (const clientSettings of [`${client.path}/wwwroot/appsettings.Development.json`, `${client.path}/wwwroot/appsettings.json`]) {
+        if (existed.has(slash(join(dir, clientSettings)))) kept.push(clientSettings);
+        else write(clientSettings, text);
+      }
     }
   }
   for (const rel of unexpectedFiles(dir, plan, existed)) notExpected.push(rel);
@@ -604,6 +618,10 @@ function apply(options, root, dir, { sdk, major }) {
   console.log('Not expected:');
   for (const n of notExpected) console.log(`  ${n}`);
   if (notExpected.length === 0) console.log('  (nothing)');
+  if (notFound.length) {
+    console.log('Not found:');
+    for (const n of notFound) console.log(`  ${n}`);
+  }
   console.log(`Audit: ${raised.length ? `a direct reference to the current version added for ${raised.join(', ')}` : 'no vulnerable package reported'}`);
   if (plan.signIn) {
     // The server key of BR-15 is the one secret the solution needs: the setting's name and how to set it, never a value.
@@ -654,7 +672,8 @@ export function vulnerableTransitives(output, dir = '') {
 
 function readJson(path) {
   try {
-    return JSON.parse(readFileSync(path, 'utf8'));
+    // The SDK writes some files with a UTF-8 byte order mark, which JSON.parse refuses (PortLessons BR-10, kit 3.19.0).
+    return JSON.parse(readFileSync(path, 'utf8').replace(/^﻿/, ''));
   } catch {
     return null;
   }

@@ -1,0 +1,20 @@
+// Goes to: src/Test/Integration/Parity/ParitySelectors.cs (drop the .txt), written by P-000, the parity harness (port-item),
+// from this template of the porting-dotnet pack. Replace: <Solution>; <Original.Selector.Heading> and
+// <Port.Selector.Heading> (the selector of the first parity test's heading on each application, read in the original's view
+// and in the port's page).
+// PortLessons BR-12: one selector map per application. The original's page and the port's name their fields and buttons
+// differently, so a parity test names an element by its role in the flow (Heading) and the fixture gives it the map of the
+// application under test. Each later item adds the selectors its flows need, on both maps.
+
+namespace <Solution>.Test.Integration.Parity;
+
+/// <summary>The selectors of one application, by the element's role in a flow.</summary>
+/// <param name="Heading">The heading of the first page a parity test opens.</param>
+public sealed record ParitySelectors(string Heading)
+{
+    /// <summary>The original's selectors, as its views render them.</summary>
+    public static ParitySelectors Original { get; } = new(Heading: "<Original.Selector.Heading>");
+
+    /// <summary>The port's selectors, as its pages render them.</summary>
+    public static ParitySelectors Port { get; } = new(Heading: "<Port.Selector.Heading>");
+}

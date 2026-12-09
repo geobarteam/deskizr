@@ -784,7 +784,8 @@ const PROOF = [
   { label: 'Reference gate', pattern: /^Verification green:/ },
   { label: 'Seen red on the port', pattern: /\S/ },
   { label: 'Item gate', pattern: /^Verification green:/ },
-  // The second form is what scripts/mutation-check.mjs prints, exit 0, when the item changed no mutable line (Deskizr P-000).
+  // The mutation check's score line; its own line when the item changed no mutable line (scripts/mutation-check.mjs,
+  // exit 0), exactly; or a stack without a mutation check (BR-7 of PortLessons, kit 3.17.0).
   { label: 'Mutation', pattern: /^(mutation: score|mutation: no production file or line changed since the base; nothing to mutate$|no mutation check for this stack$)/ },
 ];
 const PROVEN = ['ported', 'reviewed', 'accepted'];
