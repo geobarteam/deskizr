@@ -1,0 +1,29 @@
+// Goes to: src/Application/Samples/Queries/GetSamples/GetSamplesQuery.cs (drop the .txt), written by scripts/scaffold.mjs unless --no-sample.
+// Replace: <Solution>, <Application.Namespace>. The reference feature's query that lists (BR-6): one use case that reads, one
+// method Execute returning Either<Error, T>. It reads through the read-only view of the data store, projects to the DTO of
+// Contracts, and never saves and never touches a repository (BR-4).
+
+using LanguageExt;
+using Microsoft.EntityFrameworkCore;
+using <Application.Namespace>.Samples.Domain;
+using <Application.Namespace>.Shared.Domain;
+using <Solution>.Contracts.Samples;
+
+namespace <Application.Namespace>.Samples.Queries.GetSamples;
+
+public interface IGetSamplesQuery
+{
+    Task<Either<Error, IReadOnlyList<SampleDto>>> Execute(CancellationToken cancellationToken);
+}
+
+public sealed class GetSamplesQuery(IReadOnlyDataStore store) : IGetSamplesQuery
+{
+    public async Task<Either<Error, IReadOnlyList<SampleDto>>> Execute(CancellationToken cancellationToken)
+    {
+        IReadOnlyList<SampleDto> samples = await store.Query<Sample>()
+            .OrderBy(sample => sample.AddedAt)
+            .Select(sample => new SampleDto(sample.Id, sample.Name, sample.AddedAt))
+            .ToListAsync(cancellationToken);
+        return Prelude.Right<Error, IReadOnlyList<SampleDto>>(samples);
+    }
+}

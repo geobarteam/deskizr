@@ -1,0 +1,264 @@
+// Goes to: src/Test/Unit/Identity/IdentityDomainTests.cs (drop the .txt), written by scripts/scaffold.mjs unless --no-auth.
+// Replace: <Solution>, <Application.Namespace>. The sign-in's rules as unit tests (BR-13; the testing guideline's R-3): the
+// challenge of BR-15 (the code and the token, their hashes, one use, five attempts, ten minutes, ended by a newer request) and
+// the session of BR-17 (its token's hash, 30 days without use, 90 days at most, revoked), each case its own test.
+
+using System.Globalization;
+using Shouldly;
+using <Application.Namespace>.Identity.Domain;
+
+namespace <Solution>.Test.Unit.Identity;
+
+public sealed class IdentityDomainTests
+{
+    private const string Address = "ALICE@DEMO.TEST";
+
+    private static readonly DateTimeOffset Now = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
+
+    private static readonly byte[] ServerKey = Enumerable.Range(0, 32).Select(i => (byte)i).ToArray();
+
+    private static readonly byte[] OtherServerKey = Enumerable.Range(100, 32).Select(i => (byte)i).ToArray();
+
+    [Fact]
+    [Trait("Rule", "BR-15")]
+    public void A_challenge_has_a_six_digit_code_and_a_token_and_stores_only_their_hashes()
+    {
+        var (challenge, code, token) = SignInChallenge.Create(Address, Now, ServerKey);
+
+        code.Length.ShouldBe(SignInChallenge.CodeLength);
+        code.ShouldAllBe(c => char.IsAsciiDigit(c));
+        token.Length.ShouldBeGreaterThanOrEqualTo(40);
+        challenge.CodeHash.ShouldNotContain(code);
+        challenge.CodeHash.Length.ShouldBe(64);
+        challenge.TokenHash.ShouldNotBe(token);
+        challenge.TokenHash.ShouldBe(Tokens.HashOf(token));
+        challenge.ExpiresAt.ShouldBe(Now + SignInChallenge.Lifetime);
+        challenge.IsOpenAt(Now).ShouldBeTrue();
+    }
+
+    [Fact]
+    [Trait("Rule", "BR-15")]
+    public void Two_challenges_draw_different_codes_and_tokens()
+    {
+        var (first, firstCode, firstToken) = SignInChallenge.Create(Address, Now, ServerKey);
+        var (second, secondCode, secondToken) = SignInChallenge.Create(Address, Now, ServerKey);
+
+        (firstCode != secondCode || firstToken != secondToken).ShouldBeTrue();
+        first.Id.ShouldNotBe(second.Id);
+    }
+
+    [Fact]
+    [Trait("Rule", "BR-15")]
+    public void The_right_code_verifies_once_and_marks_the_challenge_used()
+    {
+        var (challenge, code, _) = SignInChallenge.Create(Address, Now, ServerKey);
+
+        challenge.VerifyCode(code, Now.AddMinutes(1), ServerKey).ShouldBeTrue();
+
+        challenge.UsedAt.ShouldBe(Now.AddMinutes(1));
+        challenge.IsOpenAt(Now.AddMinutes(2)).ShouldBeFalse();
+        challenge.VerifyCode(code, Now.AddMinutes(2), ServerKey).ShouldBeFalse();
+    }
+
+    [Fact]
+    [Trait("Rule", "BR-15")]
+    public void A_wrong_code_counts_an_attempt_and_fails()
+    {
+        var (challenge, code, _) = SignInChallenge.Create(Address, Now, ServerKey);
+
+        challenge.VerifyCode(WrongCodeFor(code), Now, ServerKey).ShouldBeFalse();
+
+        challenge.Attempts.ShouldBe(1);
+        challenge.UsedAt.ShouldBeNull();
+        challenge.IsOpenAt(Now).ShouldBeTrue();
+    }
+
+    [Fact]
+    [Trait("Rule", "BR-15")]
+    public void After_five_wrong_codes_the_sixth_attempt_fails_even_with_the_right_code()
+    {
+        var (challenge, code, _) = SignInChallenge.Create(Address, Now, ServerKey);
+        for (var attempt = 0; attempt < SignInChallenge.MaximumAttempts; attempt += 1)
+        {
+            challenge.VerifyCode(WrongCodeFor(code), Now, ServerKey).ShouldBeFalse();
+        }
+
+        challenge.VerifyCode(code, Now, ServerKey).ShouldBeFalse();
+
+        challenge.Attempts.ShouldBe(SignInChallenge.MaximumAttempts);
+        challenge.UsedAt.ShouldBeNull();
+    }
+
+    [Fact]
+    [Trait("Rule", "BR-15")]
+    public void The_right_code_on_the_fifth_attempt_still_signs_in()
+    {
+        var (challenge, code, _) = SignInChallenge.Create(Address, Now, ServerKey);
+        for (var attempt = 0; attempt < SignInChallenge.MaximumAttempts - 1; attempt += 1)
+        {
+            challenge.VerifyCode(WrongCodeFor(code), Now, ServerKey).ShouldBeFalse();
+        }
+
+        challenge.VerifyCode(code, Now, ServerKey).ShouldBeTrue();
+    }
+
+    [Fact]
+    [Trait("Rule", "BR-15")]
+    public void A_code_after_ten_minutes_fails()
+    {
+        var (challenge, code, _) = SignInChallenge.Create(Address, Now, ServerKey);
+
+        challenge.VerifyCode(code, Now + SignInChallenge.Lifetime, ServerKey).ShouldBeFalse();
+        challenge.VerifyCode(code, Now + SignInChallenge.Lifetime - TimeSpan.FromSeconds(1), ServerKey).ShouldBeTrue();
+    }
+
+    [Fact]
+    [Trait("Rule", "BR-15")]
+    public void An_ended_challenge_fails_with_the_right_code_and_the_right_token()
+    {
+        var (challenge, code, token) = SignInChallenge.Create(Address, Now, ServerKey);
+
+        challenge.End(Now);
+
+        challenge.EndedAt.ShouldBe(Now);
+        challenge.VerifyCode(code, Now, ServerKey).ShouldBeFalse();
+        challenge.VerifyToken(token, Now).ShouldBeFalse();
+    }
+
+    [Fact]
+    [Trait("Rule", "BR-15")]
+    public void The_right_token_verifies_once_and_a_used_one_fails()
+    {
+        var (challenge, _, token) = SignInChallenge.Create(Address, Now, ServerKey);
+
+        challenge.VerifyToken(token, Now).ShouldBeTrue();
+
+        challenge.UsedAt.ShouldBe(Now);
+        challenge.VerifyToken(token, Now).ShouldBeFalse();
+    }
+
+    [Fact]
+    [Trait("Rule", "BR-15")]
+    public void A_wrong_token_fails_and_a_token_after_ten_minutes_fails()
+    {
+        var (challenge, _, token) = SignInChallenge.Create(Address, Now, ServerKey);
+
+        challenge.VerifyToken(Tokens.Create(challenge.Id), Now).ShouldBeFalse();
+        challenge.VerifyToken(token, Now + SignInChallenge.Lifetime).ShouldBeFalse();
+    }
+
+    [Fact]
+    [Trait("Rule", "BR-15")]
+    public void A_token_names_its_row_by_id_so_the_row_is_never_found_by_its_hash()
+    {
+        var (challenge, _, token) = SignInChallenge.Create(Address, Now, ServerKey);
+
+        Tokens.IdOf(token).ShouldBe(challenge.Id);
+        Tokens.IdOf(token[..32]).ShouldBeNull();
+        Tokens.IdOf("not-a-token-of-this-solution-at-all-not-a-token").ShouldBeNull();
+        Tokens.IdOf(null).ShouldBeNull();
+    }
+
+    [Fact]
+    [Trait("Rule", "BR-15")]
+    public void A_code_is_hashed_under_the_server_key_so_another_key_does_not_verify_it()
+    {
+        var (challenge, code, _) = SignInChallenge.Create(Address, Now, ServerKey);
+
+        challenge.VerifyCode(code, Now, OtherServerKey).ShouldBeFalse();
+        challenge.VerifyCode(code, Now, ServerKey).ShouldBeTrue();
+    }
+
+    [Theory]
+    [Trait("Rule", "BR-15")]
+    [InlineData("alice@demo.test", "ALICE@DEMO.TEST")]
+    [InlineData("  Alice@Demo.test ", "ALICE@DEMO.TEST")]
+    [InlineData("", "")]
+    public void An_address_is_looked_up_and_counted_in_one_form_whatever_its_case_and_spaces(string address, string expected)
+    {
+        Emails.Normalize(address).ShouldBe(expected);
+    }
+
+    [Fact]
+    [Trait("Rule", "BR-17")]
+    public void A_new_session_is_active_keeps_the_hash_of_its_token_and_expires_ninety_days_after_it_was_created()
+    {
+        var userId = Guid.CreateVersion7(Now);
+
+        var (session, token) = Session.Create(userId, Now);
+
+        session.UserId.ShouldBe(userId);
+        session.TokenHash.ShouldNotBe(token);
+        session.TokenHash.ShouldBe(Tokens.HashOf(token));
+        session.CreatedAt.ShouldBe(Now);
+        session.LastUsedAt.ShouldBe(Now);
+        session.ExpiresAt.ShouldBe(Now + Session.MaximumLifetime);
+        session.RevokedAt.ShouldBeNull();
+        session.IsActiveAt(Now).ShouldBeTrue();
+        Tokens.IdOf(token).ShouldBe(session.Id);
+    }
+
+    [Fact]
+    [Trait("Rule", "BR-17")]
+    public void A_session_accepts_its_own_token_and_no_other_with_its_id()
+    {
+        var (session, token) = Session.Create(Guid.CreateVersion7(Now), Now);
+
+        session.HasToken(token).ShouldBeTrue();
+        session.HasToken(Tokens.Create(session.Id)).ShouldBeFalse();
+        session.HasToken(string.Empty).ShouldBeFalse();
+    }
+
+    [Fact]
+    [Trait("Rule", "BR-17")]
+    public void A_session_unused_for_thirty_days_is_not_active()
+    {
+        var (session, _) = Session.Create(Guid.CreateVersion7(Now), Now);
+
+        session.IsActiveAt(Now + Session.IdleLifetime - TimeSpan.FromMinutes(1)).ShouldBeTrue();
+        session.IsActiveAt(Now + Session.IdleLifetime).ShouldBeFalse();
+    }
+
+    [Fact]
+    [Trait("Rule", "BR-17")]
+    public void A_session_ninety_days_old_is_not_active_though_used_the_day_before()
+    {
+        var (session, _) = Session.Create(Guid.CreateVersion7(Now), Now);
+        var dayBefore = Now + Session.MaximumLifetime - TimeSpan.FromDays(1);
+
+        session.Touch(dayBefore).ShouldBeTrue();
+
+        session.LastUsedAt.ShouldBe(dayBefore);
+        session.IsActiveAt(dayBefore).ShouldBeTrue();
+        session.IsActiveAt(Now + Session.MaximumLifetime).ShouldBeFalse();
+    }
+
+    [Fact]
+    [Trait("Rule", "BR-17")]
+    public void A_use_within_a_minute_of_the_last_changes_nothing_and_a_later_one_is_recorded()
+    {
+        var (session, _) = Session.Create(Guid.CreateVersion7(Now), Now);
+
+        session.Touch(Now.AddSeconds(30)).ShouldBeFalse();
+        session.LastUsedAt.ShouldBe(Now);
+        session.Touch(Now.AddMinutes(1)).ShouldBeTrue();
+        session.LastUsedAt.ShouldBe(Now.AddMinutes(1));
+    }
+
+    [Fact]
+    [Trait("Rule", "BR-17")]
+    public void A_revoked_session_is_not_active_and_stays_revoked()
+    {
+        var (session, _) = Session.Create(Guid.CreateVersion7(Now), Now);
+
+        session.Revoke(Now.AddMinutes(5));
+        session.Revoke(Now.AddMinutes(9));
+
+        session.RevokedAt.ShouldBe(Now.AddMinutes(5));
+        session.IsActiveAt(Now.AddMinutes(6)).ShouldBeFalse();
+    }
+
+    /// <summary>A code that is certainly not the right one: the next number, in six digits.</summary>
+    private static string WrongCodeFor(string code) =>
+        ((int.Parse(code, CultureInfo.InvariantCulture) + 1) % 1_000_000).ToString("D6", CultureInfo.InvariantCulture);
+}

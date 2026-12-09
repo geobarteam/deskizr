@@ -1,0 +1,70 @@
+// Goes to: src/Host/<SubSystem>/Client/Samples/SamplesViewModel.cs (drop the .txt), written by scripts/scaffold.mjs unless --no-sample.
+// Replace: <Solution>, <Client.Namespace>. The page's view model (the blazor-wasm-azure guideline): an interface and a class,
+// registered scoped in the client's one registration method. It holds what the page shows and calls the service delegate,
+// never a Refit client or an HttpClient; the delegate's message is shown as it is.
+
+using <Client.Namespace>.Shared.Services;
+using <Solution>.Contracts.Samples;
+
+namespace <Client.Namespace>.Samples;
+
+public interface ISamplesViewModel
+{
+    IReadOnlyList<SampleDto> Samples { get; }
+
+    string NewName { get; set; }
+
+    string? Message { get; }
+
+    bool IsBusy { get; }
+
+    Task LoadAsync(CancellationToken cancellationToken);
+
+    Task AddAsync(CancellationToken cancellationToken);
+}
+
+public sealed class SamplesViewModel(ISamplesServiceDelegate samples) : ISamplesViewModel
+{
+    public IReadOnlyList<SampleDto> Samples { get; private set; } = [];
+
+    public string NewName { get; set; } = string.Empty;
+
+    public string? Message { get; private set; }
+
+    public bool IsBusy { get; private set; }
+
+    public async Task LoadAsync(CancellationToken cancellationToken)
+    {
+        IsBusy = true;
+        try
+        {
+            var result = await samples.GetAsync(cancellationToken);
+            Samples = result.Value ?? Samples;
+            Message = result.Error;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    public async Task AddAsync(CancellationToken cancellationToken)
+    {
+        IsBusy = true;
+        try
+        {
+            var result = await samples.AddAsync(new AddSampleCommand(NewName), cancellationToken);
+            if (result.Value is { } added)
+            {
+                Samples = [.. Samples, added];
+                NewName = string.Empty;
+            }
+
+            Message = result.Error;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+}

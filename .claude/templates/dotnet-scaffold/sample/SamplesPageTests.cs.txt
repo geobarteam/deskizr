@@ -1,0 +1,96 @@
+// Goes to: src/Test/Integration/Samples/<SubSystem>SamplesPageTests.cs (drop the .txt), written by scripts/scaffold.mjs unless --no-sample,
+// once per client. Replace: <Solution>, <SubSystem>, <Client.Namespace>. The reference feature's page rendered with bUnit on
+// the client's real registrations (BR-13): the real view model and the real service delegate, with only the API client faked
+// (this page uses neither the clock nor the browser). It enters through the page, so the page's own wiring is under test.
+
+using System.Net;
+using System.Text;
+using Bunit;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using NSubstitute;
+using NSubstitute.ExceptionExtensions;
+using Refit;
+using Shouldly;
+using <Client.Namespace>;
+using <Client.Namespace>.Samples.Pages;
+using <Solution>.Contracts.Samples;
+
+namespace <Solution>.Test.Integration.Samples;
+
+public sealed class <SubSystem>SamplesPageTests : BunitContext
+{
+    private static readonly DateTimeOffset Now = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
+
+    private readonly ISamplesApi api = Substitute.For<ISamplesApi>();
+
+    public <SubSystem>SamplesPageTests()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["Api:BaseAddress"] = "https://localhost:5001/" })
+            .Build();
+        Services.AddClient(configuration);
+        Services.RemoveAll<ISamplesApi>();
+        Services.AddSingleton(api);
+    }
+
+    [Fact]
+    [Trait("Rule", "BR-13")]
+    public void The_page_lists_the_samples_the_API_answers_in_their_order()
+    {
+        api.GetAsync(Arg.Any<CancellationToken>()).Returns([new SampleDto(Guid.NewGuid(), "Alpha", Now), new SampleDto(Guid.NewGuid(), "Beta", Now.AddMinutes(1))]);
+
+        var cut = Render<SamplesPage>();
+
+        cut.WaitForAssertion(() =>
+        {
+            var rows = cut.FindAll("li");
+            rows.Count.ShouldBe(2);
+            rows[0].TextContent.ShouldContain("Alpha");
+            rows[1].TextContent.ShouldContain("Beta");
+        });
+        cut.FindAll("[role=alert]").ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("Rule", "BR-13")]
+    public void Adding_a_sample_sends_its_name_to_the_API_and_shows_it_in_the_list()
+    {
+        api.GetAsync(Arg.Any<CancellationToken>()).Returns(Array.Empty<SampleDto>());
+        api.AddAsync(Arg.Is<AddSampleCommand>(command => command.Name == "Gamma"), Arg.Any<CancellationToken>()).Returns(new SampleDto(Guid.NewGuid(), "Gamma", Now));
+        var cut = Render<SamplesPage>();
+
+        cut.Find("input").Change("Gamma");
+        cut.Find("button").Click();
+
+        cut.WaitForAssertion(() => cut.FindAll("li").ShouldHaveSingleItem().TextContent.ShouldContain("Gamma"));
+        cut.FindAll("[role=alert]").ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("Rule", "BR-13")]
+    public async Task A_sample_the_API_refuses_shows_the_API_s_message_and_adds_nothing()
+    {
+        api.GetAsync(Arg.Any<CancellationToken>()).Returns(Array.Empty<SampleDto>());
+        api.AddAsync(Arg.Any<AddSampleCommand>(), Arg.Any<CancellationToken>()).ThrowsAsync(await Refused("A sample's name has between 3 and 100 characters."));
+        var cut = Render<SamplesPage>();
+
+        cut.Find("input").Change("ab");
+        cut.Find("button").Click();
+
+        cut.WaitForAssertion(() => cut.Find("[role=alert]").TextContent.ShouldBe("A sample's name has between 3 and 100 characters."));
+        cut.FindAll("li").ShouldBeEmpty();
+    }
+
+    /// <summary>The failure the Refit client throws for a 400 with problem details, as the API answers it (BR-9), on the client's own JSON context.</summary>
+    private static async Task<ApiException> Refused(string title)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri("https://localhost:5001/api/samples"));
+        using var response = new HttpResponseMessage(HttpStatusCode.BadRequest)
+        {
+            Content = new StringContent($$"""{"title":"{{title}}","status":400}""", Encoding.UTF8, "application/problem+json"),
+        };
+        return await ApiException.Create(request, HttpMethod.Post, response, RefitSettings.ForJsonContext(ApiJsonContext.Default));
+    }
+}

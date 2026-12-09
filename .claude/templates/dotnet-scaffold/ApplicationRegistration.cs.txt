@@ -1,0 +1,40 @@
+// Goes to: src/Application/ApplicationRegistration.cs (drop the .txt), written by scripts/scaffold.mjs. Replace: <Application.Namespace>.
+// BR-7: the one extension method of Application. It registers every handler, query, repository, gateway and service by
+// convention from this assembly, on the built-in container, and names none of them. Each API calls it and registers only
+// what is the host's (the current user, the session, the mail sender). The integration test of BR-7 resolves every handler
+// and query interface from the API's real container, so a class the convention misses is found there.
+
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using <Application.Namespace>.Shared.Domain;
+using <Application.Namespace>.Shared.Infrastructure;
+
+namespace <Application.Namespace>;
+
+public static class ApplicationRegistration
+{
+    /// <summary>The suffixes in use (BR-8): a class with one of them is registered, scoped, against every interface of this assembly it implements.</summary>
+    private static readonly string[] Suffixes = ["Handler", "Query", "Repository", "Gateway", "Service"];
+
+    public static IServiceCollection AddApplication(this IServiceCollection services, Action<DbContextOptionsBuilder> dataStore)
+    {
+        services.AddDbContext<DataStore>(dataStore);
+        services.AddScoped<IUnitOfWork>(provider => provider.GetRequiredService<DataStore>());
+        services.AddScoped<IReadOnlyDataStore>(provider => provider.GetRequiredService<DataStore>());
+        services.AddSingleton<IClock, SystemClock>();
+
+        var assembly = typeof(ApplicationRegistration).Assembly;
+        var implementations = assembly.GetTypes()
+            .Where(type => type.IsClass && !type.IsAbstract && !type.IsNested)
+            .Where(type => Suffixes.Any(suffix => type.Name.EndsWith(suffix, StringComparison.Ordinal)));
+        foreach (var implementation in implementations)
+        {
+            foreach (var contract in implementation.GetInterfaces().Where(contract => contract.Assembly == assembly))
+            {
+                services.AddScoped(contract, implementation);
+            }
+        }
+
+        return services;
+    }
+}

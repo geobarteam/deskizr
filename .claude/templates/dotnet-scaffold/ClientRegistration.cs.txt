@@ -1,0 +1,94 @@
+// Goes to: src/Host/<SubSystem>/Client/ClientRegistration.cs (drop the .txt), written by scripts/scaffold.mjs. Replace: <Solution>,
+// <Client.Namespace>. The client's one registration method, as the blazor-wasm-azure guideline asks: every Refit client,
+// service delegate, service and view model is registered here and nowhere else. Every client gets its base address from
+// configuration and the cookie handler; no client is created without it. The JSON of what crosses the API is source-generated
+// (ApiJsonContext: nothing is serialized by reflection in the browser), so every DTO and command is listed there. The lines of
+// the reference feature stand between the markers `// <sample>` and `// </sample>`: the script drops them with --no-sample. The
+// lines of the sign-in (the session in the browser, the authentication state from the API, the sign-in's client, delegate and
+// view model) stand between `// <sign-in>` and `// </sign-in>`: the script drops them with --no-auth.
+
+using System.Text.Json.Serialization;
+// <sign-in>
+using Microsoft.AspNetCore.Components.Authorization;
+// </sign-in>
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Refit;
+// <sign-in>
+using <Client.Namespace>.Identity;
+// </sign-in>
+// <sample>
+using <Client.Namespace>.Samples;
+// </sample>
+using <Client.Namespace>.Shared.Services;
+// <sign-in>
+using <Solution>.Contracts.Identity;
+// </sign-in>
+// <sample>
+using <Solution>.Contracts.Samples;
+// </sample>
+
+namespace <Client.Namespace>;
+
+/// <summary>The JSON of every type that crosses the API, source-generated: each command, each DTO and the problem details of a failure. A type not listed here cannot be sent or read.</summary>
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, PropertyNameCaseInsensitive = true)]
+[JsonSerializable(typeof(ProblemDetails))]
+// <sign-in>
+[JsonSerializable(typeof(RequestSignInCodeCommand))]
+[JsonSerializable(typeof(VerifySignInCodeCommand))]
+[JsonSerializable(typeof(VerifySignInLinkCommand))]
+[JsonSerializable(typeof(SignInRequestedDto))]
+[JsonSerializable(typeof(SignedInDto))]
+[JsonSerializable(typeof(CurrentUserDto))]
+// </sign-in>
+// <sample>
+[JsonSerializable(typeof(AddSampleCommand))]
+[JsonSerializable(typeof(SampleDto))]
+[JsonSerializable(typeof(IReadOnlyList<SampleDto>))]
+// </sample>
+public sealed partial class ApiJsonContext : JsonSerializerContext;
+
+public static class ClientRegistration
+{
+    /// <summary>The name of the API's HttpClient. A Refit client is added beside it with AddRefitGeneratedClient, the same base address and the same handler.</summary>
+    public const string ApiClient = "Api";
+
+    public static IServiceCollection AddClient(this IServiceCollection services, IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+        var api = new Uri(configuration["Api:BaseAddress"]
+            ?? throw new InvalidOperationException("Api:BaseAddress is not configured: set it in wwwroot/appsettings.json."));
+
+        // <sign-in>
+        // The session as the browser keeps it (the token and its expiry, nothing else), handed to the cookie handler as the
+        // bearer value; the authentication state from GET /api/auth/me, cascaded to the pages for [Authorize].
+        services.AddSingleton(TimeProvider.System);
+        services.AddScoped<IClientSession, BrowserSession>();
+        services.AddScoped<ISessionTokenStore>(provider => provider.GetRequiredService<IClientSession>());
+        services.AddAuthorizationCore();
+        services.AddCascadingAuthenticationState();
+        services.AddScoped<ApiAuthenticationStateProvider>();
+        services.AddScoped<AuthenticationStateProvider>(provider => provider.GetRequiredService<ApiAuthenticationStateProvider>());
+        // </sign-in>
+        // Every request to the API carries the session: the cookie handler goes on every client.
+        services.AddTransient<CookieHandler>();
+        services.AddHttpClient(ApiClient, client => client.BaseAddress = api).AddHttpMessageHandler<CookieHandler>();
+
+        // The Refit clients (source-generated from the interfaces of Contracts, on the JSON context above), the service delegates
+        // and the view models of each feature are registered here, in this order:
+        // services.AddRefitGeneratedClient<I...Api>(ApiJsonContext.Default).ConfigureHttpClient(client => client.BaseAddress = api).AddHttpMessageHandler<CookieHandler>();
+        // <sign-in>
+        // The sign-in: its Refit client, its service delegate and its view model.
+        services.AddRefitGeneratedClient<IAuthApi>(ApiJsonContext.Default).ConfigureHttpClient(client => client.BaseAddress = api).AddHttpMessageHandler<CookieHandler>();
+        services.AddScoped<IAuthServiceDelegate, AuthServiceDelegate>();
+        services.AddScoped<ISignInViewModel, SignInViewModel>();
+        // </sign-in>
+        // <sample>
+        // The reference feature: its Refit client, its service delegate and its view model.
+        services.AddRefitGeneratedClient<ISamplesApi>(ApiJsonContext.Default).ConfigureHttpClient(client => client.BaseAddress = api).AddHttpMessageHandler<CookieHandler>();
+        services.AddScoped<ISamplesServiceDelegate, SamplesServiceDelegate>();
+        services.AddScoped<ISamplesViewModel, SamplesViewModel>();
+        // </sample>
+        return services;
+    }
+}

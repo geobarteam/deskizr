@@ -1,0 +1,17 @@
+// Goes to: src/Host/<SubSystem>/Client/Samples/Pages/SamplesPage.razor.cs (drop the .txt), written by scripts/scaffold.mjs unless --no-sample.
+// Replace: <Client.Namespace>. The page's code-behind (the blazor-wasm-azure guideline): it injects the view model and passes
+// the page's events to it, and holds no logic of its own.
+
+using Microsoft.AspNetCore.Components;
+
+namespace <Client.Namespace>.Samples.Pages;
+
+public partial class SamplesPage
+{
+    [Inject]
+    public required ISamplesViewModel ViewModel { get; set; }
+
+    protected override Task OnInitializedAsync() => ViewModel.LoadAsync(CancellationToken.None);
+
+    private Task AddAsync() => ViewModel.AddAsync(CancellationToken.None);
+}

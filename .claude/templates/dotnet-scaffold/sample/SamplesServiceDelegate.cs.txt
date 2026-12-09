@@ -1,0 +1,25 @@
+// Goes to: src/Host/<SubSystem>/Client/Samples/SamplesServiceDelegate.cs (drop the .txt), written by scripts/scaffold.mjs unless --no-sample.
+// Replace: <Solution>, <Client.Namespace>. The service delegate (the blazor-wasm-azure guideline): it wraps the Refit client
+// and answers a ServiceResult through the client's one failure handling (Shared/Services/ServiceResult.cs): the value, or the
+// title of the API's problem details (BR-9), or that the API could not be reached. A view model calls it and never the Refit client.
+
+using <Client.Namespace>.Shared.Services;
+using <Solution>.Contracts.Samples;
+
+namespace <Client.Namespace>.Samples;
+
+public interface ISamplesServiceDelegate
+{
+    Task<ServiceResult<IReadOnlyList<SampleDto>>> GetAsync(CancellationToken cancellationToken);
+
+    Task<ServiceResult<SampleDto>> AddAsync(AddSampleCommand command, CancellationToken cancellationToken);
+}
+
+public sealed class SamplesServiceDelegate(ISamplesApi api) : ISamplesServiceDelegate
+{
+    public Task<ServiceResult<IReadOnlyList<SampleDto>>> GetAsync(CancellationToken cancellationToken) =>
+        ServiceCalls.CallAsync(() => api.GetAsync(cancellationToken));
+
+    public Task<ServiceResult<SampleDto>> AddAsync(AddSampleCommand command, CancellationToken cancellationToken) =>
+        ServiceCalls.CallAsync(() => api.AddAsync(command, cancellationToken));
+}

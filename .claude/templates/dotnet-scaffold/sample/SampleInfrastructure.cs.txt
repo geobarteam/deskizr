@@ -1,0 +1,32 @@
+// Goes to: src/Application/Samples/Infrastructure/SampleInfrastructure.cs (drop the .txt), written by scripts/scaffold.mjs unless --no-sample.
+// Replace: <Application.Namespace>. The reference feature's Infrastructure: the EF mapping of the entity to the table the
+// migration script made (BR-12: the data store creates nothing) and the repository (BR-8), found by the registration
+// convention through its suffix (BR-7). The repository adds and never saves on its own: the handler saves once (BR-6).
+
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using <Application.Namespace>.Samples.Domain;
+using <Application.Namespace>.Shared.Infrastructure;
+
+namespace <Application.Namespace>.Samples.Infrastructure;
+
+/// <summary>The mapping of Sample to dbo.Samples, as the script 2026120702_Samples.sql made it; the data store finds it by convention.</summary>
+public sealed class SampleConfiguration : IEntityTypeConfiguration<Sample>
+{
+    public void Configure(EntityTypeBuilder<Sample> builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        builder.ToTable("Samples");
+        builder.HasKey(sample => sample.Id);
+        builder.Property(sample => sample.Id).ValueGeneratedNever();
+        builder.Property(sample => sample.Name).HasMaxLength(Sample.MaximumNameLength).IsRequired();
+        builder.Property(sample => sample.AddedAt).IsRequired();
+    }
+}
+
+/// <summary>The repository of the module (BR-8): it adds to the data store; the handler saves once through the unit of work.</summary>
+public sealed class SampleRepository(DataStore store) : ISampleRepository
+{
+    public async Task AddAsync(Sample sample, CancellationToken cancellationToken) =>
+        await store.Set<Sample>().AddAsync(sample, cancellationToken);
+}

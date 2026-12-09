@@ -1,0 +1,34 @@
+@* Goes to: src/Host/<SubSystem>/Client/Samples/Pages/SamplesPage.razor (drop the .txt), written by scripts/scaffold.mjs unless --no-sample. Replace: nothing. *@
+@* The reference feature's page, as the blazor-wasm-azure guideline structures a client: its code-behind injects the view model, *@
+@* and the page shows what the view model holds and passes its events to it; it holds no logic and no client of its own. With *@
+@* sign-in the page requires a signed-in user (the line between the sign-in markers): an anonymous visitor is sent to sign in. *@
+
+@page "/samples"
+@using System.Globalization
+// <sign-in>
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+// </sign-in>
+
+<PageTitle>Samples</PageTitle>
+
+<h1>Samples</h1>
+
+<p>
+  <label>
+    Name
+    <input @bind="ViewModel.NewName" disabled="@ViewModel.IsBusy" />
+  </label>
+  <button type="button" @onclick="AddAsync" disabled="@ViewModel.IsBusy">Add</button>
+</p>
+
+@if (ViewModel.Message is { } message)
+{
+  <p role="alert">@message</p>
+}
+
+<ul>
+  @foreach (var sample in ViewModel.Samples)
+  {
+    <li>@sample.Name <small>@sample.AddedAt.ToString("u", CultureInfo.InvariantCulture)</small></li>
+  }
+</ul>

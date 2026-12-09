@@ -1,0 +1,40 @@
+# Goes to: <root>/.gitignore (drop the .txt; it carries .txt so that no tool reads it where it lies), written by scripts/scaffold.mjs
+# when the folder has none; when it has one, the lines below that are missing are listed, not added. Replace: nothing.
+# BR-3: build output, logs, test results, user files, local emulator data and local settings files are never tracked.
+
+# Build output
+bin/
+obj/
+artifacts/
+*.nupkg
+
+# Logs
+*.log
+logs/
+
+# Test results and coverage
+TestResults/
+coverage/
+*.trx
+*.coverage
+
+# User and editor files
+*.user
+*.suo
+*.swp
+.vs/
+.idea/
+*.DotSettings.user
+.claude/spec-driven.state.json
+
+# Local emulator data (Azurite, local storage)
+__azurite_db*__.json
+__blobstorage__/
+__queuestorage__/
+__tablestorage__/
+
+# Local settings: a developer's own values, never shared (secrets go to user secrets)
+appsettings.*.local.json
+local.settings.json
+.env
+*.local.env

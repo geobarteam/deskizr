@@ -1,13 +1,18 @@
 // Goes to: <client-project>/Shared/Services/CookieHandler.cs (drop the .txt). Replace: <Client.Namespace>; implement
 // ISessionTokenStore over the browser's storage. Register the handler as transient and add it to every Refit client
 // and every named HttpClient in the client's one registration method: no client is created without it.
-// For an application without sign-in: leave out the store and the bearer value; the two request settings stay.
+// For an application without sign-in: leave out the store and the bearer value; the two request settings stay. Those parts
+// stand between the markers `// <sign-in>` and `// </sign-in>`; the commented lines after `// <without sign-in>` take their
+// place (the dotnet-scaffold pack's script writes either form from this one text).
 
+// <sign-in>
 using System.Net.Http.Headers;
+// </sign-in>
 using Microsoft.AspNetCore.Components.WebAssembly.Http;
 
 namespace <Client.Namespace>.Shared.Services;
 
+// <sign-in>
 /// <summary>
 /// What the browser's storage holds of the session: the session token and its expiry, and nothing else. No name, no
 /// e-mail address, no other personal data: those come from the API (GET /api/auth/me) and live in memory.
@@ -18,12 +23,17 @@ public interface ISessionTokenStore
     ValueTask<string?> GetTokenAsync(CancellationToken cancellationToken);
 }
 
+// </sign-in>
 /// <summary>
 /// Every request to the API is cross-origin: the client is served by the Static Web App, the API by the App Service.
 /// This handler makes the browser send the API's session cookie with it, and adds the session token as the bearer
 /// value for a browser that blocks third-party cookies.
 /// </summary>
+// <sign-in>
 public sealed class CookieHandler(ISessionTokenStore sessionTokens) : DelegatingHandler
+// <without sign-in>
+// public sealed class CookieHandler : DelegatingHandler
+// </sign-in>
 {
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
@@ -31,6 +41,7 @@ public sealed class CookieHandler(ISessionTokenStore sessionTokens) : Delegating
         request.SetBrowserRequestCredentials(BrowserRequestCredentials.Include);
         request.SetBrowserRequestMode(BrowserRequestMode.Cors);
 
+        // <sign-in>
         // The bearer value is the session token only: random, with an expiry, revocable on the server. Never a user
         // id, a customer id or any other value that does not expire and cannot be revoked.
         var sessionToken = await sessionTokens.GetTokenAsync(cancellationToken);
@@ -39,6 +50,7 @@ public sealed class CookieHandler(ISessionTokenStore sessionTokens) : Delegating
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", sessionToken);
         }
 
+        // </sign-in>
         return await base.SendAsync(request, cancellationToken);
     }
 }

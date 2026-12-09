@@ -1,0 +1,30 @@
+// Goes to: src/Test/Integration/<SubSystem>RegistrationTests.cs (drop the .txt), written by scripts/scaffold.mjs, once per API.
+// Replace: <Solution>, <SubSystem>, <Api.Namespace>, <Application.Namespace>. BR-7: the API's real container resolves every
+// handler and query interface of Application, so nothing is registered by hand in the host and nothing the convention
+// missed goes unseen. It runs on the real database of its fixture (BR-13).
+
+using Microsoft.Extensions.DependencyInjection;
+using Shouldly;
+using <Application.Namespace>;
+
+namespace <Solution>.Test.Integration;
+
+public sealed class <SubSystem>RegistrationTests(ApiFixture<<Api.Namespace>.Program, <SubSystem>RegistrationTests> api)
+    : IClassFixture<ApiFixture<<Api.Namespace>.Program, <SubSystem>RegistrationTests>>
+{
+    [Fact]
+    [Trait("Rule", "BR-7")]
+    public void Every_handler_and_query_interface_of_Application_resolves_from_the_API_s_container()
+    {
+        var contracts = typeof(ApplicationRegistration).Assembly.GetTypes()
+            .Where(type => type.IsInterface)
+            .Where(type => type.Name.EndsWith("Handler", StringComparison.Ordinal) || type.Name.EndsWith("Query", StringComparison.Ordinal))
+            .ToList();
+
+        using var scope = api.Services.CreateScope();
+        foreach (var contract in contracts)
+        {
+            scope.ServiceProvider.GetService(contract).ShouldNotBeNull($"{contract.Name} is not registered: the convention of ApplicationRegistration found no class for it");
+        }
+    }
+}

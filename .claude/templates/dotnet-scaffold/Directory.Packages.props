@@ -1,0 +1,17 @@
+<!-- Goes to: <root>/Directory.Packages.props, written by scripts/scaffold.mjs. Replace: <package-versions> with one PackageVersion
+     line per package the SDK's templates put in a project file; dotnet add package adds every other package here. BR-2: every
+     package version stands here and in no project file. -->
+<Project>
+
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <CentralPackageTransitivePinningEnabled>false</CentralPackageTransitivePinningEnabled>
+    <!-- Only while the scaffold adds the packages that follow the runtime as <major>.*; it pins them and takes this line out. -->
+    <CentralPackageFloatingVersionsEnabled>true</CentralPackageFloatingVersionsEnabled>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- <package-versions> -->
+  </ItemGroup>
+
+</Project>

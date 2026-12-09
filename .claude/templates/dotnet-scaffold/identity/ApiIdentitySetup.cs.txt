@@ -1,0 +1,299 @@
+// Goes to: src/Host/<SubSystem>/Api/Identity/ApiIdentitySetup.cs (drop the .txt), written by scripts/scaffold.mjs unless --no-auth,
+// once per API. Replace: <Solution>, <Api.Namespace>, <Application.Namespace>. The API's part of the sign-in, what is the host's
+// (BR-7): the server key from configuration (the API does not start without it outside Development, BR-15); the current user
+// and session from the request; the session validator the blazor-wasm-azure cross-site setup asks for, and the same check on
+// the cookie's path, so a revoked or expired session is refused on either path (BR-17); the fallback policy (BR-18); the rate
+// limiter per client address (BR-16); the mail sender of Development, which writes the mail to the log, and the start-up
+// check that refuses it elsewhere (BR-18); and the answers the controller returns: the cookie signed in, the 202, the 429.
+// Program.cs calls builder.AddApiIdentity() after AddApiCrossSite() and app.UseApiIdentity() after UseApiCrossSite().
+
+using System.Globalization;
+using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using <Api.Namespace>.CrossSite;
+using <Application.Namespace>.Identity.Domain;
+using <Application.Namespace>.Identity.Handlers.RequestSignInCode;
+using <Application.Namespace>.Shared.Domain;
+using <Solution>.Contracts.Identity;
+
+namespace <Api.Namespace>.Identity;
+
+public static partial class ApiIdentitySetup
+{
+    /// <summary>The rate limit of the three anonymous endpoints together, per client address (BR-16).</summary>
+    public const string AnonymousPolicy = "anonymous-sign-in";
+    public const int AnonymousCallsPerHour = 20;
+
+    /// <summary>The server key of BR-15: 32 random bytes, base64, kept as a secret of the environment (user secrets in Development).</summary>
+    public const string ServerKeySetting = "Identity:ServerKey";
+
+    /// <summary>The address of the client's sign-in page the link in the mail points to; without it, the first allowed origin's /sign-in.</summary>
+    public const string SignInLinkSetting = "Identity:SignInLink";
+
+    private const int ServerKeyBytes = 32;
+
+    public static WebApplicationBuilder AddApiIdentity(this WebApplicationBuilder builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        var services = builder.Services;
+
+        services.AddSingleton<IServerKey>(ServerKeyOf(builder.Configuration, builder.Environment));
+        services.AddSingleton(SignInLinkOf(builder.Configuration));
+
+        // What is the host's: the current user and session from the request, the session validator, the mail sender of Development.
+        services.AddHttpContextAccessor();
+        services.AddSingleton<ICurrentUser, HttpCurrentUser>();
+        services.AddSingleton<ICurrentSession, HttpCurrentSession>();
+        services.AddScoped<SessionTokenValidator>();
+        services.AddScoped<ISessionTokenValidator>(provider => provider.GetRequiredService<SessionTokenValidator>());
+        if (builder.Environment.IsDevelopment())
+        {
+            builder.Services.AddSingleton<IMailSender, LogMailSender>();
+        }
+
+        // The cookie's path checks the session row too, as the token's does (BR-17).
+        services.PostConfigure<CookieAuthenticationOptions>(CookieAuthenticationDefaults.AuthenticationScheme, options => options.Events.OnValidatePrincipal = ValidateCookieSessionAsync);
+
+        // The fallback policy (BR-18): an endpoint is public only when it says so.
+        services.AddAuthorizationBuilder()
+            .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+
+        // The limit per client address on the anonymous endpoints (BR-16), by the framework's rate limiter; over it, 429 as problem details.
+        // Behind a proxy that sets X-Forwarded-For (Azure App Service does), the forwarded headers middleware the platform turns on gives the client's address.
+        services.AddRateLimiter(options =>
+        {
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.OnRejected = async (context, cancellationToken) =>
+            {
+                var problems = context.HttpContext.RequestServices.GetRequiredService<IProblemDetailsService>();
+                await problems.WriteAsync(new ProblemDetailsContext
+                {
+                    HttpContext = context.HttpContext,
+                    ProblemDetails = new ProblemDetails { Status = StatusCodes.Status429TooManyRequests, Title = "Too many calls from this address; wait an hour." },
+                });
+            };
+            options.AddPolicy(AnonymousPolicy, context => RateLimitPartition.GetFixedWindowLimiter(
+                context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = AnonymousCallsPerHour, Window = TimeSpan.FromHours(1), QueueLimit = 0 }));
+        });
+
+        return builder;
+    }
+
+    public static WebApplication UseApiIdentity(this WebApplication app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+
+        // The start-up checks of BR-18: a mail sender is registered, and the one of Development only there.
+        var sender = app.Services.GetService<IMailSender>() ?? throw new InvalidOperationException("No IMailSender is registered: register the project's mail sender in Program.cs (BR-18).");
+        if (sender is LogMailSender && !app.Environment.IsDevelopment())
+        {
+            throw new InvalidOperationException("The mail sender of Development is registered outside Development: it writes every sign-in mail to the log (BR-18). Register the project's mail sender.");
+        }
+
+        if (!app.Services.GetRequiredService<SignInLinkAddress>().Address.IsAbsoluteUri)
+        {
+            LogRelativeSignInLink(app.Logger);
+        }
+
+        app.UseRateLimiter();
+        return app;
+    }
+
+    private static ServerKey ServerKeyOf(ConfigurationManager configuration, IHostEnvironment environment)
+    {
+        var configured = configuration[ServerKeySetting];
+        if (!string.IsNullOrWhiteSpace(configured))
+        {
+            byte[] bytes;
+            try
+            {
+                bytes = Convert.FromBase64String(configured);
+            }
+            catch (FormatException exception)
+            {
+                throw new InvalidOperationException($"{ServerKeySetting} is not base64: set it to {ServerKeyBytes} random bytes, base64.", exception);
+            }
+
+            if (bytes.Length < ServerKeyBytes)
+            {
+                throw new InvalidOperationException($"{ServerKeySetting} holds fewer than {ServerKeyBytes} bytes: set it to {ServerKeyBytes} random bytes, base64.");
+            }
+
+            return new ServerKey(bytes);
+        }
+
+        if (!environment.IsDevelopment())
+        {
+            throw new InvalidOperationException($"{ServerKeySetting} is not configured: outside Development the API does not start without the server key (BR-15). Set it as a secret of the environment: {ServerKeyBytes} random bytes, base64.");
+        }
+
+        // Development without the setting: a key for this run only, so a code lives as long as the process. Nothing is skipped.
+        return new ServerKey(RandomNumberGenerator.GetBytes(32));
+    }
+
+    private static SignInLinkAddress SignInLinkOf(ConfigurationManager configuration)
+    {
+        var configured = configuration[SignInLinkSetting];
+        if (!string.IsNullOrWhiteSpace(configured))
+        {
+            return new SignInLinkAddress(new Uri(configured, UriKind.Absolute));
+        }
+
+        var origin = configuration.GetSection("AllowedOrigins").Get<string[]>()?.FirstOrDefault();
+        return new SignInLinkAddress(origin is null ? new Uri("/sign-in", UriKind.Relative) : new Uri($"{origin.TrimEnd('/')}/sign-in", UriKind.Absolute));
+    }
+
+    /// <summary>The cookie's path (BR-17): the session the cookie names must still be active, otherwise the cookie is refused and removed.</summary>
+    private static async Task ValidateCookieSessionAsync(CookieValidatePrincipalContext context)
+    {
+        var validator = context.HttpContext.RequestServices.GetRequiredService<SessionTokenValidator>();
+        var claims = SessionClaims.SessionIdOf(context.Principal) is { } sessionId
+            ? await validator.ValidateSessionAsync(sessionId, context.HttpContext.RequestAborted)
+            : null;
+        if (claims is null)
+        {
+            context.RejectPrincipal();
+            await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Identity:SignInLink is not configured and AllowedOrigins names no client: the link in the sign-in mail is relative. Set Identity:SignInLink to the client's sign-in page.")]
+    private static partial void LogRelativeSignInLink(ILogger logger);
+}
+
+/// <summary>The server key, read once at start-up.</summary>
+public sealed record ServerKey(ReadOnlyMemory<byte> Bytes) : IServerKey;
+
+/// <summary>The claims a session gives a request, on the cookie's path and on the token's: the user's id and the session's id, nothing else.</summary>
+public static class SessionClaims
+{
+    public const string SessionIdClaim = "sid";
+
+    public static IReadOnlyCollection<Claim> For(Guid userId, Guid sessionId) =>
+    [
+        new Claim(ClaimTypes.NameIdentifier, userId.ToString("D", CultureInfo.InvariantCulture)),
+        new Claim(SessionIdClaim, sessionId.ToString("D", CultureInfo.InvariantCulture)),
+    ];
+
+    public static ClaimsPrincipal PrincipalFor(Guid userId, Guid sessionId, string scheme) => new(new ClaimsIdentity(For(userId, sessionId), scheme));
+
+    public static Guid? UserIdOf(ClaimsPrincipal? principal) => Guid.TryParse(principal?.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
+
+    public static Guid? SessionIdOf(ClaimsPrincipal? principal) => Guid.TryParse(principal?.FindFirstValue(SessionIdClaim), out var id) ? id : null;
+}
+
+/// <summary>
+/// The session store the cross-site setup asks for (BR-17): a session is found by its id, which the token starts with (the bearer
+/// path, the token then checked against the stored hash in constant time) or the cookie carries (the cookie path); it must be
+/// active, and its use is recorded. The session row is the truth on both paths; no hash is ever compared with ==.
+/// </summary>
+public sealed class SessionTokenValidator(ISessionRepository sessions, IClock clock, IUnitOfWork unitOfWork) : ISessionTokenValidator
+{
+    public async Task<IReadOnlyCollection<Claim>?> ValidateAsync(string sessionToken, CancellationToken cancellationToken)
+    {
+        var session = Tokens.IdOf(sessionToken) is { } id ? await sessions.FindByIdAsync(id, cancellationToken) : null;
+        return await ClaimsOfAsync(session is not null && session.HasToken(sessionToken) ? session : null, cancellationToken);
+    }
+
+    public async Task<IReadOnlyCollection<Claim>?> ValidateSessionAsync(Guid sessionId, CancellationToken cancellationToken) =>
+        await ClaimsOfAsync(await sessions.FindByIdAsync(sessionId, cancellationToken), cancellationToken);
+
+    private async Task<IReadOnlyCollection<Claim>?> ClaimsOfAsync(Session? session, CancellationToken cancellationToken)
+    {
+        var now = clock.Now;
+        if (session is null || !session.IsActiveAt(now))
+        {
+            return null;
+        }
+
+        if (session.Touch(now))
+        {
+            await unitOfWork.SaveAsync(cancellationToken);
+        }
+
+        return SessionClaims.For(session.UserId, session.Id);
+    }
+}
+
+/// <summary>The user of the request, from its claims; null for an anonymous call.</summary>
+public sealed class HttpCurrentUser(IHttpContextAccessor accessor) : ICurrentUser
+{
+    public Guid? Id => SessionClaims.UserIdOf(accessor.HttpContext?.User);
+}
+
+/// <summary>The session of the request, from its claims; null for an anonymous call.</summary>
+public sealed class HttpCurrentSession(IHttpContextAccessor accessor) : ICurrentSession
+{
+    public Guid? Id => SessionClaims.SessionIdOf(accessor.HttpContext?.User);
+}
+
+/// <summary>
+/// The mail sender of Development (BR-18): it sends nothing and writes the mail to the log, so a developer can sign in. The
+/// start-up check refuses it in every other environment. It logs the subject and the body, not the address.
+/// </summary>
+public sealed partial class LogMailSender(ILogger<LogMailSender> logger) : IMailSender
+{
+    public Task SendAsync(Mail mail, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(mail);
+        LogMail(logger, mail.Subject, mail.Body);
+        return Task.CompletedTask;
+    }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "A mail that would be sent (Development only): {Subject}\n{Body}")]
+    private static partial void LogMail(ILogger logger, string subject, string body);
+}
+
+/// <summary>The answers of the sign-in that are the host's: the cookie signed in beside the token, the cookie signed out, the 202 and the 429.</summary>
+public static class IdentityAnswers
+{
+    public static IActionResult Requested(this ControllerBase controller, RequestSignInCodeOutcome outcome)
+    {
+        ArgumentNullException.ThrowIfNull(controller);
+        return outcome == RequestSignInCodeOutcome.OverLimit
+            ? controller.Problem(statusCode: StatusCodes.Status429TooManyRequests, title: RequestSignInCodeHandler.LimitMessage)
+            : controller.Accepted(new SignInRequestedDto(RequestSignInCodeHandler.AcceptedMessage));
+    }
+
+    public static IActionResult SignedIn(this ControllerBase controller, SignedInDto signedIn)
+    {
+        ArgumentNullException.ThrowIfNull(controller);
+        return new SignedInResult(signedIn);
+    }
+
+    public static IActionResult SignedOut(this ControllerBase controller)
+    {
+        ArgumentNullException.ThrowIfNull(controller);
+        return new SignedOutResult();
+    }
+}
+
+/// <summary>Signs the caller in on the cookie's path (the cookie carries the session's id) and answers the session's token once (BR-17).</summary>
+public sealed class SignedInResult(SignedInDto signedIn) : IActionResult
+{
+    public async Task ExecuteResultAsync(ActionContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var principal = SessionClaims.PrincipalFor(signedIn.UserId, signedIn.SessionId, CookieAuthenticationDefaults.AuthenticationScheme);
+        await context.HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal, new AuthenticationProperties { IsPersistent = true });
+        await new OkObjectResult(signedIn).ExecuteResultAsync(context);
+    }
+}
+
+/// <summary>Removes the cookie; the session row was revoked by the handler, so the token is refused from now on too.</summary>
+public sealed class SignedOutResult : IActionResult
+{
+    public async Task ExecuteResultAsync(ActionContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        context.HttpContext.Response.StatusCode = StatusCodes.Status204NoContent;
+    }
+}

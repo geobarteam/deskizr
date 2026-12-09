@@ -1,0 +1,335 @@
+// Goes to: src/Application/Identity/Domain/IdentityDomain.cs (drop the .txt), written by scripts/scaffold.mjs unless --no-auth.
+// Replace: <Application.Namespace>. The sign-in's Domain (BR-4, BR-15, BR-17): the user, the challenge (a six-digit code and a
+// link token, both from the cryptographic generator, stored only as an HMAC-SHA-256 under the server key and as a SHA-256 hash,
+// compared in constant time; 10 minutes, used once, 5 wrong codes, ended by a newer request), the session (a token of 32 random
+// bytes stored as its hash; 30 days without use, 90 days at most, revocable), the count of requests per address, the sign-in
+// mail with the token in the fragment of the link, and the interfaces of what the module needs from outside. Nothing here
+// references a framework; the time comes in as a value, from the clock. The lifetimes and limits are the defaults of the
+// architecture guideline; a project that changes one writes the new value and its reason in its own rules.
+
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using <Application.Namespace>.Shared.Domain;
+
+namespace <Application.Namespace>.Identity.Domain;
+
+/// <summary>The form an e-mail address is looked up and counted by. The address itself is kept as the user gave it.</summary>
+public static class Emails
+{
+    public static string Normalize(string address) => (address ?? string.Empty).Trim().ToUpperInvariant();
+}
+
+/// <summary>
+/// The random values of the sign-in: a token of 32 bytes from the cryptographic generator, and the hash the server keeps of it.
+/// A token starts with the id of its row (32 hex digits, not secret), so the row is found by its id and never by a comparison
+/// on a hash; the whole token is then checked against the stored hash in constant time (BR-15, BR-17).
+/// </summary>
+public static class Tokens
+{
+    public const int Bytes = 32;
+
+    private const int IdLength = 32;
+
+    /// <summary>A new token for the row <paramref name="id"/>: its id, then 32 random bytes, base64url. It is given to its holder once and never stored as it is.</summary>
+    public static string Create(Guid id) =>
+        id.ToString("N", CultureInfo.InvariantCulture) + Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+
+    /// <summary>The id of the row a token names, or null when the token has no id in front.</summary>
+    public static Guid? IdOf(string? token) =>
+        token is { Length: > IdLength } && Guid.TryParseExact(token.AsSpan(0, IdLength), "N", out var id) ? id : null;
+
+    /// <summary>What the server stores: the SHA-256 hash of the token, as hex.</summary>
+    public static string HashOf(string token) => Convert.ToHexString(HashBytesOf(token));
+
+    public static byte[] HashBytesOf(string token) => SHA256.HashData(Encoding.UTF8.GetBytes(token ?? string.Empty));
+
+    /// <summary>Whether the token is the one whose hash is stored, compared in constant time.</summary>
+    public static bool Matches(string storedHash, string? token) =>
+        CryptographicOperations.FixedTimeEquals(Convert.FromHexString(storedHash), HashBytesOf(token ?? string.Empty));
+}
+
+/// <summary>A user who may sign in. An address without a user is not given one: how users come to exist is the project's.</summary>
+public sealed class User
+{
+    public const int MaximumNameLength = 200;
+    public const int MaximumEmailLength = 320;
+
+    private User(Guid id, string name, string email, string normalizedEmail)
+    {
+        Id = id;
+        Name = name;
+        Email = email;
+        NormalizedEmail = normalizedEmail;
+    }
+
+    public Guid Id { get; private set; }
+
+    public string Name { get; private set; }
+
+    public string Email { get; private set; }
+
+    public string NormalizedEmail { get; private set; }
+
+    public static User Create(string name, string email, DateTimeOffset now)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentException.ThrowIfNullOrWhiteSpace(email);
+        return new User(Guid.CreateVersion7(now), name.Trim(), email.Trim(), Emails.Normalize(email));
+    }
+}
+
+/// <summary>
+/// A challenge (BR-15): one request for a code. The code and the token are drawn here and never stored: the code as an HMAC-SHA-256
+/// under the server key over the challenge's id and the code, the token as its SHA-256 hash. It expires after 10 minutes, is used
+/// once, allows 5 wrong codes and is ended by a newer request. Hashes are compared in constant time.
+/// </summary>
+public sealed class SignInChallenge
+{
+    public const int CodeLength = 6;
+    public const int MaximumAttempts = 5;
+    public const string FailureMessage = "The code is not valid or has expired.";
+    public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
+
+    private SignInChallenge(Guid id, string normalizedEmail, string codeHash, string tokenHash, DateTimeOffset createdAt, DateTimeOffset expiresAt, int attempts, DateTimeOffset? usedAt, DateTimeOffset? endedAt)
+    {
+        Id = id;
+        NormalizedEmail = normalizedEmail;
+        CodeHash = codeHash;
+        TokenHash = tokenHash;
+        CreatedAt = createdAt;
+        ExpiresAt = expiresAt;
+        Attempts = attempts;
+        UsedAt = usedAt;
+        EndedAt = endedAt;
+    }
+
+    public Guid Id { get; private set; }
+
+    public string NormalizedEmail { get; private set; }
+
+    /// <summary>The HMAC-SHA-256 under the server key over the id and the code, as hex; never the code.</summary>
+    public string CodeHash { get; private set; }
+
+    /// <summary>The SHA-256 hash of the link token, as hex; never the token.</summary>
+    public string TokenHash { get; private set; }
+
+    public DateTimeOffset CreatedAt { get; private set; }
+
+    public DateTimeOffset ExpiresAt { get; private set; }
+
+    /// <summary>The wrong codes tried so far; at MaximumAttempts the challenge is dead.</summary>
+    public int Attempts { get; private set; }
+
+    public DateTimeOffset? UsedAt { get; private set; }
+
+    /// <summary>Set when a newer request for the address ended this challenge.</summary>
+    public DateTimeOffset? EndedAt { get; private set; }
+
+    /// <summary>A new challenge with its code and token, which exist only in the returned values: the challenge keeps their hashes.</summary>
+    public static (SignInChallenge Challenge, string Code, string Token) Create(string normalizedEmail, DateTimeOffset now, ReadOnlySpan<byte> serverKey)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(normalizedEmail);
+        var id = Guid.CreateVersion7(now);
+        var code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6", CultureInfo.InvariantCulture);
+        var token = Tokens.Create(id);
+        var challenge = new SignInChallenge(id, normalizedEmail, Convert.ToHexString(CodeHashOf(id, code, serverKey)), Tokens.HashOf(token), now, now + Lifetime, 0, null, null);
+        return (challenge, code, token);
+    }
+
+    /// <summary>Whether a code or a token can still be verified: not used, not ended, not expired, not dead.</summary>
+    public bool IsOpenAt(DateTimeOffset now) => UsedAt is null && EndedAt is null && now < ExpiresAt && Attempts < MaximumAttempts;
+
+    /// <summary>True when the code is the challenge's and the challenge is open; the challenge is then used. A wrong code counts an attempt.</summary>
+    public bool VerifyCode(string code, DateTimeOffset now, ReadOnlySpan<byte> serverKey)
+    {
+        if (!IsOpenAt(now))
+        {
+            return false;
+        }
+
+        if (!CryptographicOperations.FixedTimeEquals(Convert.FromHexString(CodeHash), CodeHashOf(Id, (code ?? string.Empty).Trim(), serverKey)))
+        {
+            Attempts += 1;
+            return false;
+        }
+
+        UsedAt = now;
+        return true;
+    }
+
+    /// <summary>True when the token is the challenge's and the challenge is open; the challenge is then used.</summary>
+    public bool VerifyToken(string token, DateTimeOffset now)
+    {
+        if (!IsOpenAt(now) || !Tokens.Matches(TokenHash, token))
+        {
+            return false;
+        }
+
+        UsedAt = now;
+        return true;
+    }
+
+    /// <summary>A newer request for the address ends this challenge: its code and token no longer work (BR-15).</summary>
+    public void End(DateTimeOffset now) => EndedAt ??= now;
+
+    private static byte[] CodeHashOf(Guid id, string code, ReadOnlySpan<byte> serverKey) =>
+        HMACSHA256.HashData(serverKey, Encoding.UTF8.GetBytes($"{id:N}:{code}"));
+}
+
+/// <summary>
+/// A session (BR-17): created by a successful verification, with the SHA-256 hash of a token of 32 random bytes. It ends after
+/// 30 days without use and at the latest 90 days after it was created, or when it is revoked. Both the cookie and the token
+/// are checked against it on a request.
+/// </summary>
+public sealed class Session
+{
+    public static readonly TimeSpan IdleLifetime = TimeSpan.FromDays(30);
+    public static readonly TimeSpan MaximumLifetime = TimeSpan.FromDays(90);
+
+    /// <summary>A use within a minute of the last is not written, so a burst of requests is one row update, not many.</summary>
+    private static readonly TimeSpan TouchInterval = TimeSpan.FromMinutes(1);
+
+    private Session(Guid id, Guid userId, string tokenHash, DateTimeOffset createdAt, DateTimeOffset lastUsedAt, DateTimeOffset expiresAt, DateTimeOffset? revokedAt)
+    {
+        Id = id;
+        UserId = userId;
+        TokenHash = tokenHash;
+        CreatedAt = createdAt;
+        LastUsedAt = lastUsedAt;
+        ExpiresAt = expiresAt;
+        RevokedAt = revokedAt;
+    }
+
+    public Guid Id { get; private set; }
+
+    public Guid UserId { get; private set; }
+
+    /// <summary>The SHA-256 hash of the session token, as hex; never the token.</summary>
+    public string TokenHash { get; private set; }
+
+    public DateTimeOffset CreatedAt { get; private set; }
+
+    public DateTimeOffset LastUsedAt { get; private set; }
+
+    /// <summary>The latest end: 90 days after the session was created.</summary>
+    public DateTimeOffset ExpiresAt { get; private set; }
+
+    public DateTimeOffset? RevokedAt { get; private set; }
+
+    /// <summary>A new session with its token, which exists only in the returned value: the session keeps its hash.</summary>
+    public static (Session Session, string Token) Create(Guid userId, DateTimeOffset now)
+    {
+        var id = Guid.CreateVersion7(now);
+        var token = Tokens.Create(id);
+        return (new Session(id, userId, Tokens.HashOf(token), now, now, now + MaximumLifetime, null), token);
+    }
+
+    public bool IsActiveAt(DateTimeOffset now) => RevokedAt is null && now < ExpiresAt && now - LastUsedAt < IdleLifetime;
+
+    /// <summary>Whether the token is this session's, compared in constant time.</summary>
+    public bool HasToken(string token) => Tokens.Matches(TokenHash, token);
+
+    /// <summary>Records a use. True when the row changed and must be saved.</summary>
+    public bool Touch(DateTimeOffset now)
+    {
+        if (now - LastUsedAt < TouchInterval)
+        {
+            return false;
+        }
+
+        LastUsedAt = now;
+        return true;
+    }
+
+    public void Revoke(DateTimeOffset now) => RevokedAt ??= now;
+}
+
+/// <summary>One request for a code, counted per address over every request, known address or not (BR-16): at most 5 per 15 minutes.</summary>
+public sealed class SignInRequestEntry
+{
+    public const int RequestsPerWindow = 5;
+    public static readonly TimeSpan Window = TimeSpan.FromMinutes(15);
+
+    private SignInRequestEntry(Guid id, string normalizedEmail, DateTimeOffset requestedAt)
+    {
+        Id = id;
+        NormalizedEmail = normalizedEmail;
+        RequestedAt = requestedAt;
+    }
+
+    public Guid Id { get; private set; }
+
+    public string NormalizedEmail { get; private set; }
+
+    public DateTimeOffset RequestedAt { get; private set; }
+
+    public static SignInRequestEntry Create(string normalizedEmail, DateTimeOffset now) => new(Guid.CreateVersion7(now), normalizedEmail, now);
+}
+
+/// <summary>The sign-in mail: the code, and the link with the token in its fragment, so no server on the way logs it (BR-15).</summary>
+public static class SignInMail
+{
+    public const string Subject = "Your sign-in code";
+
+    public static Mail For(string to, string code, string token, Uri signInLink) =>
+        new(to, Subject, $"Your code is {code}. It is valid for {Lifetime} minutes.\n\nOr open this link: {signInLink}#token={token}\n\nIf you did not ask to sign in, ignore this mail.");
+
+    private static int Lifetime => (int)SignInChallenge.Lifetime.TotalMinutes;
+}
+
+/// <summary>The address of the client's sign-in page, which the link in the mail points to; the host supplies it from configuration.</summary>
+public sealed record SignInLinkAddress(Uri Address);
+
+/// <summary>The answer of a request for a code: accepted (the same whether or not the address has an account), or over the limit per address.</summary>
+public enum RequestSignInCodeOutcome
+{
+    Accepted,
+    OverLimit,
+}
+
+/// <summary>The server key of BR-15, under which the code is hashed; the host reads it from configuration and does not start without it outside Development.</summary>
+public interface IServerKey
+{
+    ReadOnlyMemory<byte> Bytes { get; }
+}
+
+/// <summary>The session of the request, as the host knows it from the cookie or the token (BR-17).</summary>
+public interface ICurrentSession
+{
+    Guid? Id { get; }
+}
+
+public interface IUserRepository
+{
+    Task<User?> FindByEmailAsync(string normalizedEmail, CancellationToken cancellationToken);
+
+    Task<User?> FindByIdAsync(Guid id, CancellationToken cancellationToken);
+}
+
+public interface ISignInChallengeRepository
+{
+    Task AddAsync(SignInChallenge challenge, CancellationToken cancellationToken);
+
+    /// <summary>The challenges of the address that are neither used nor ended, newest first.</summary>
+    Task<IReadOnlyList<SignInChallenge>> FindOpenAsync(string normalizedEmail, CancellationToken cancellationToken);
+
+    Task<SignInChallenge?> FindByIdAsync(Guid id, CancellationToken cancellationToken);
+}
+
+public interface ISessionRepository
+{
+    Task AddAsync(Session session, CancellationToken cancellationToken);
+
+    Task<Session?> FindByIdAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>The sessions of the user that are not revoked.</summary>
+    Task<IReadOnlyList<Session>> FindOpenOfUserAsync(Guid userId, CancellationToken cancellationToken);
+}
+
+public interface ISignInRequestEntryRepository
+{
+    Task<int> CountSinceAsync(string normalizedEmail, DateTimeOffset since, CancellationToken cancellationToken);
+
+    Task AddAsync(SignInRequestEntry entry, CancellationToken cancellationToken);
+}

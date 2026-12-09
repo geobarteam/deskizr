@@ -1,0 +1,41 @@
+// Goes to: src/Application/Identity/Queries/GetCurrentUser/GetCurrentUserQuery.cs (drop the .txt), written by scripts/scaffold.mjs unless --no-auth.
+// Replace: <Solution>, <Application.Namespace>. The user of the request (BR-17, GET /api/auth/me): read through the read-only
+// view for the id the host knows from the session; never a repository, never a save (BR-4). An anonymous call never reaches
+// it (the fallback policy of BR-18 answers 401 first); the forbidden answer here is the safety net.
+
+using LanguageExt;
+using Microsoft.EntityFrameworkCore;
+using <Application.Namespace>.Identity.Domain;
+using <Application.Namespace>.Shared.Domain;
+using <Solution>.Contracts.Identity;
+
+namespace <Application.Namespace>.Identity.Queries.GetCurrentUser;
+
+public interface IGetCurrentUserQuery
+{
+    Task<Either<Error, CurrentUserDto>> Execute(CancellationToken cancellationToken);
+}
+
+public sealed class GetCurrentUserQuery(ICurrentUser currentUser, IReadOnlyDataStore store) : IGetCurrentUserQuery
+{
+    public const string NotSignedInMessage = "No user is signed in.";
+
+    public async Task<Either<Error, CurrentUserDto>> Execute(CancellationToken cancellationToken)
+    {
+        if (currentUser.Id is not { } id)
+        {
+            return Error.Forbidden(NotSignedInMessage);
+        }
+
+        var found = await store.Query<User>()
+            .Where(user => user.Id == id)
+            .Select(user => new CurrentUserDto(user.Id, user.Name, user.Email))
+            .SingleOrDefaultAsync(cancellationToken);
+        if (found is null)
+        {
+            return Error.Forbidden(NotSignedInMessage);
+        }
+
+        return found;
+    }
+}

@@ -4,8 +4,10 @@
 // and app.UseApiCrossSite() before it maps the controllers; it adds no CORS, authentication or health call of its own.
 // Needs the package Azure.Extensions.AspNetCore.DataProtection.Blobs.
 // For an application without sign-in: leave out the authentication, the session token and the Data Protection keys;
-// the CORS policy, the refusal of other origins and the health endpoints stay.
+// the CORS policy, the refusal of other origins and the health endpoints stay. Those parts stand between the markers
+// `// <sign-in>` and `// </sign-in>` (the dotnet-scaffold pack's script writes either form from this one text).
 
+// <sign-in>
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
@@ -13,17 +15,22 @@ using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
+// </sign-in>
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+// <sign-in>
 using Microsoft.Extensions.Options;
+// </sign-in>
 
 namespace <Api.Namespace>.CrossSite;
 
 public static class ApiCrossSiteSetup
 {
     public const string CorsPolicy = "Client";
+    // <sign-in>
     public const string PolicyScheme = "CookieOrSessionToken";
     public const string SessionTokenScheme = "SessionToken";
+    // </sign-in>
 
     /// <summary>The tag of a health check of something the API depends on (the database, the storage).</summary>
     public const string ReadyTag = "ready";
@@ -43,6 +50,7 @@ public static class ApiCrossSiteSetup
             .WithHeaders(Headers)
             .AllowCredentials()));
 
+        // <sign-in>
         // The session: the cookie where the browser keeps it, the session token as bearer value where it does not.
         builder.Services
             .AddAuthentication(options =>
@@ -90,6 +98,7 @@ public static class ApiCrossSiteSetup
             dataProtection.PersistKeysToAzureBlobStorage(connectionString, containerName, "keys.xml");
         }
 
+        // </sign-in>
         // A check of something the API depends on is added by the project, with the tag ReadyTag.
         builder.Services.AddHealthChecks();
         return builder;
@@ -97,11 +106,13 @@ public static class ApiCrossSiteSetup
 
     public static WebApplication UseApiCrossSite(this WebApplication app)
     {
+        // <sign-in>
         if (DataProtectionStorage(app.Configuration) is null)
         {
             app.Logger.LogWarning("No Data Protection container is configured (DataProtection:ContainerName and the BlobStorage connection string): the default key ring is used, and the session cookie does not survive a deployment or a second instance.");
         }
 
+        // </sign-in>
         // The order: CORS, HTTPS redirection, the refusal of other origins, authentication, authorization.
         app.UseCors(CorsPolicy);
         app.UseHttpsRedirection();
@@ -129,9 +140,11 @@ public static class ApiCrossSiteSetup
             await next(context);
         });
 
+        // <sign-in>
         app.UseAuthentication();
         app.UseAuthorization();
 
+        // </sign-in>
         // Health: every check, the checks of what the API depends on, and no check; each answers as JSON.
         app.MapHealthChecks("/health", new HealthCheckOptions { ResponseWriter = WriteHealth }).AllowAnonymous();
         app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains(ReadyTag), ResponseWriter = WriteHealth }).AllowAnonymous();
@@ -142,6 +155,7 @@ public static class ApiCrossSiteSetup
     private static string[] AllowedOrigins(IConfiguration configuration) =>
         configuration.GetSection("AllowedOrigins").Get<string[]>() ?? [];
 
+    // <sign-in>
     private static (string ConnectionString, string ContainerName)? DataProtectionStorage(IConfiguration configuration)
     {
         var containerName = configuration["DataProtection:ContainerName"];
@@ -151,6 +165,7 @@ public static class ApiCrossSiteSetup
             : (connectionString, containerName);
     }
 
+    // </sign-in>
     private static Task WriteHealth(HttpContext context, HealthReport report) =>
         context.Response.WriteAsJsonAsync(new
         {
@@ -159,6 +174,7 @@ public static class ApiCrossSiteSetup
         });
 }
 
+// <sign-in>
 /// <summary>
 /// The session token: issued on sign-in beside the cookie, for a browser that blocks third-party cookies. Random,
 /// stored on the server only as its hash, with an expiry, revocable, and revoked on sign-out.
@@ -207,3 +223,4 @@ public sealed class SessionTokenAuthenticationHandler(
         return AuthenticateResult.Success(new AuthenticationTicket(principal, Scheme.Name));
     }
 }
+// </sign-in>

@@ -1,0 +1,136 @@
+// Goes to: src/Host/<SubSystem>/Client/Identity/ClientAuthentication.cs (drop the .txt), written by scripts/scaffold.mjs unless --no-auth.
+// Replace: <Solution>, <Client.Namespace>. The client's part of the sign-in, as the blazor-wasm-azure guideline asks: the browser
+// holds the session token and its expiry and nothing else (no name, no e-mail address) and hands it to the cookie handler as the
+// bearer value; the authentication state comes from GET /api/auth/me and is anonymous when that call fails; the service
+// delegate wraps the Refit client. All three are registered in the client's one registration method.
+
+using System.Globalization;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.JSInterop;
+using <Client.Namespace>.Shared.Services;
+using <Solution>.Contracts.Identity;
+
+namespace <Client.Namespace>.Identity;
+
+/// <summary>The session as the browser keeps it: the token the cookie handler sends, and what the sign-in writes and clears.</summary>
+public interface IClientSession : ISessionTokenStore
+{
+    ValueTask SaveAsync(string sessionToken, DateTimeOffset expiresAt, CancellationToken cancellationToken);
+
+    ValueTask ClearAsync(CancellationToken cancellationToken);
+}
+
+/// <summary>The session in the browser's local storage: the token and its expiry, nothing else. A browser that refuses storage gives no token.</summary>
+public sealed class BrowserSession(IJSRuntime js, TimeProvider clock) : IClientSession
+{
+    private const string TokenKey = "session.token";
+    private const string ExpiresKey = "session.expires";
+
+    public async ValueTask<string?> GetTokenAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var expires = await js.InvokeAsync<string?>("localStorage.getItem", cancellationToken, ExpiresKey);
+            if (!DateTimeOffset.TryParse(expires, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var expiresAt) || expiresAt <= clock.GetUtcNow())
+            {
+                return null;
+            }
+
+            return await js.InvokeAsync<string?>("localStorage.getItem", cancellationToken, TokenKey);
+        }
+        catch (JSException)
+        {
+            return null;
+        }
+    }
+
+    public async ValueTask SaveAsync(string sessionToken, DateTimeOffset expiresAt, CancellationToken cancellationToken)
+    {
+        await js.InvokeVoidAsync("localStorage.setItem", cancellationToken, TokenKey, sessionToken);
+        await js.InvokeVoidAsync("localStorage.setItem", cancellationToken, ExpiresKey, expiresAt.ToString("O", CultureInfo.InvariantCulture));
+    }
+
+    public async ValueTask ClearAsync(CancellationToken cancellationToken)
+    {
+        await js.InvokeVoidAsync("localStorage.removeItem", cancellationToken, TokenKey);
+        await js.InvokeVoidAsync("localStorage.removeItem", cancellationToken, ExpiresKey);
+    }
+}
+
+public interface IAuthServiceDelegate
+{
+    Task<ServiceResult<SignInRequestedDto>> RequestCodeAsync(string email, CancellationToken cancellationToken);
+
+    Task<ServiceResult<SignedInDto>> VerifyCodeAsync(string email, string code, CancellationToken cancellationToken);
+
+    Task<ServiceResult<SignedInDto>> VerifyLinkAsync(string token, CancellationToken cancellationToken);
+
+    Task<ServiceResult<bool>> SignOutAsync(CancellationToken cancellationToken);
+
+    Task<ServiceResult<bool>> SignOutEverywhereAsync(CancellationToken cancellationToken);
+
+    Task<ServiceResult<CurrentUserDto>> MeAsync(CancellationToken cancellationToken);
+}
+
+public sealed class AuthServiceDelegate(IAuthApi api) : IAuthServiceDelegate
+{
+    public Task<ServiceResult<SignInRequestedDto>> RequestCodeAsync(string email, CancellationToken cancellationToken) =>
+        ServiceCalls.CallAsync(() => api.RequestCodeAsync(new RequestSignInCodeCommand(email), cancellationToken));
+
+    public Task<ServiceResult<SignedInDto>> VerifyCodeAsync(string email, string code, CancellationToken cancellationToken) =>
+        ServiceCalls.CallAsync(() => api.VerifyCodeAsync(new VerifySignInCodeCommand(email, code), cancellationToken));
+
+    public Task<ServiceResult<SignedInDto>> VerifyLinkAsync(string token, CancellationToken cancellationToken) =>
+        ServiceCalls.CallAsync(() => api.VerifyLinkAsync(new VerifySignInLinkCommand(token), cancellationToken));
+
+    public Task<ServiceResult<bool>> SignOutAsync(CancellationToken cancellationToken) =>
+        ServiceCalls.CallAsync(() => api.SignOutAsync(cancellationToken));
+
+    public Task<ServiceResult<bool>> SignOutEverywhereAsync(CancellationToken cancellationToken) =>
+        ServiceCalls.CallAsync(() => api.SignOutEverywhereAsync(cancellationToken));
+
+    public Task<ServiceResult<CurrentUserDto>> MeAsync(CancellationToken cancellationToken) =>
+        ServiceCalls.CallAsync(() => api.MeAsync(cancellationToken));
+}
+
+/// <summary>
+/// The client's authentication state: what GET /api/auth/me answers, anonymous when that call fails. The user's name and
+/// address live here, in memory, and never in the browser's storage. A sign-in keeps the token and tells the pages; a sign-out
+/// clears it and tells them.
+/// </summary>
+public sealed class ApiAuthenticationStateProvider(IAuthServiceDelegate auth, IClientSession session) : AuthenticationStateProvider
+{
+    private const string AuthenticationType = "api";
+
+    public override async Task<AuthenticationState> GetAuthenticationStateAsync()
+    {
+        var me = await auth.MeAsync(CancellationToken.None);
+        if (me.Value is not { } user)
+        {
+            return new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity()));
+        }
+
+        var identity = new ClaimsIdentity(
+            [
+                new Claim(ClaimTypes.NameIdentifier, user.Id.ToString("D", CultureInfo.InvariantCulture)),
+                new Claim(ClaimTypes.Name, user.Name),
+                new Claim(ClaimTypes.Email, user.Email),
+            ],
+            AuthenticationType);
+        return new AuthenticationState(new ClaimsPrincipal(identity));
+    }
+
+    public async Task SignedInAsync(SignedInDto signedIn, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(signedIn);
+        await session.SaveAsync(signedIn.SessionToken, signedIn.ExpiresAt, cancellationToken);
+        NotifyAuthenticationStateChanged(GetAuthenticationStateAsync());
+    }
+
+    public async Task SignedOutAsync(CancellationToken cancellationToken)
+    {
+        await session.ClearAsync(cancellationToken);
+        NotifyAuthenticationStateChanged(GetAuthenticationStateAsync());
+    }
+}

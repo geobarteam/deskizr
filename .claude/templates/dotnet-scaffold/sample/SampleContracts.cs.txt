@@ -1,0 +1,26 @@
+// Goes to: src/Contracts/Samples/SampleContracts.cs (drop the .txt), written by scripts/scaffold.mjs unless --no-sample. Replace: <Solution>.
+// The reference feature's contract (BR-6): the command, the DTO and the Refit interface, each route equal to the controller's,
+// in Contracts and nowhere else. Everything here is public: the client ships it to the browser.
+
+using Refit;
+
+namespace <Solution>.Contracts.Samples;
+
+/// <summary>Add a sample. The shape (a name is given) is checked at the API boundary; the rule on the name is Domain's (BR-9).</summary>
+public sealed record AddSampleCommand(string Name);
+
+/// <summary>A sample as the API answers it.</summary>
+public sealed record SampleDto(Guid Id, string Name, DateTimeOffset AddedAt);
+
+/// <summary>The samples API as the client calls it; each route equals the controller's.</summary>
+public interface ISamplesApi
+{
+    [Get("/api/samples")]
+    Task<IReadOnlyList<SampleDto>> GetAsync(CancellationToken cancellationToken);
+
+    [Get("/api/samples/{id}")]
+    Task<SampleDto> GetByIdAsync(Guid id, CancellationToken cancellationToken);
+
+    [Post("/api/samples")]
+    Task<SampleDto> AddAsync([Body] AddSampleCommand command, CancellationToken cancellationToken);
+}

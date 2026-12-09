@@ -1,0 +1,45 @@
+@* Goes to: src/Host/<SubSystem>/Client/Identity/Pages/SignInPage.razor (drop the .txt), written by scripts/scaffold.mjs unless --no-auth. Replace: nothing. *@
+@* The sign-in page, as the blazor-wasm-azure guideline structures a client: its code-behind injects the view model and reads the *@
+@* link's fragment; the page shows what the view model holds (the address, then the code; the signed-in user with sign-out) and *@
+@* passes its events to it; it holds no logic and no client of its own. *@
+
+@page "/sign-in"
+
+<PageTitle>Sign in</PageTitle>
+
+<h1>Sign in</h1>
+
+@if (ViewModel.User is { } user)
+{
+  <p>You are signed in as <strong>@user.Name</strong> (@user.Email).</p>
+  <p>
+    <button type="button" @onclick="SignOutAsync" disabled="@ViewModel.IsBusy">Sign out</button>
+    <button type="button" @onclick="SignOutEverywhereAsync" disabled="@ViewModel.IsBusy">Sign out everywhere</button>
+  </p>
+}
+else if (!ViewModel.CodeRequested)
+{
+  <p>
+    <label>
+      E-mail address
+      <input type="email" autocomplete="email" @bind="ViewModel.Email" disabled="@ViewModel.IsBusy" />
+    </label>
+    <button type="button" @onclick="RequestCodeAsync" disabled="@ViewModel.IsBusy">Send me a code</button>
+  </p>
+}
+else
+{
+  <p>
+    <label>
+      The code from the mail
+      <input type="text" inputmode="numeric" autocomplete="one-time-code" @bind="ViewModel.Code" disabled="@ViewModel.IsBusy" />
+    </label>
+    <button type="button" @onclick="VerifyCodeAsync" disabled="@ViewModel.IsBusy">Sign in</button>
+    <button type="button" @onclick="ViewModel.UseAnotherAddress" disabled="@ViewModel.IsBusy">Use another address</button>
+  </p>
+}
+
+@if (ViewModel.Message is { } message)
+{
+  <p role="alert">@message</p>
+}

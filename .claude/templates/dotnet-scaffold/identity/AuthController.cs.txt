@@ -1,0 +1,60 @@
+// Goes to: src/Host/<SubSystem>/Api/Controllers/AuthController.cs (drop the .txt), written by scripts/scaffold.mjs unless --no-auth,
+// once per API. Replace: <Solution>, <Api.Namespace>, <Application.Namespace>. The sign-in's controller (BR-14): it takes the use
+// cases' interfaces and nothing else, holds none of the flow, and answers through the API's one error mapping (BR-9) and the
+// identity answers of the host (the cookie, the 202 and the 429). The three anonymous endpoints say so and carry the rate limit
+// of BR-16; every other one falls under the fallback policy of BR-18. A second subsystem's API gets this same controller.
+
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using <Api.Namespace>.Identity;
+using <Application.Namespace>.Identity.Handlers.RequestSignInCode;
+using <Application.Namespace>.Identity.Handlers.SignOut;
+using <Application.Namespace>.Identity.Handlers.SignOutEverywhere;
+using <Application.Namespace>.Identity.Handlers.VerifySignInCode;
+using <Application.Namespace>.Identity.Handlers.VerifySignInLink;
+using <Application.Namespace>.Identity.Queries.GetCurrentUser;
+using <Solution>.Contracts.Identity;
+
+namespace <Api.Namespace>.Controllers;
+
+[ApiController]
+[Route("api/auth")]
+public sealed class AuthController(
+    IRequestSignInCodeHandler requestCode,
+    IVerifySignInCodeHandler verifyCode,
+    IVerifySignInLinkHandler verifyLink,
+    ISignOutHandler signOut,
+    ISignOutEverywhereHandler signOutEverywhere,
+    IGetCurrentUserQuery currentUser) : ControllerBase
+{
+    [HttpPost("request-code")]
+    [AllowAnonymous]
+    [EnableRateLimiting(ApiIdentitySetup.AnonymousPolicy)]
+    public async Task<IActionResult> RequestCode(RequestSignInCodeCommand command, CancellationToken cancellationToken) =>
+        (await requestCode.Handle(command, cancellationToken)).ToActionResult(this, outcome => this.Requested(outcome));
+
+    [HttpPost("verify-code")]
+    [AllowAnonymous]
+    [EnableRateLimiting(ApiIdentitySetup.AnonymousPolicy)]
+    public async Task<IActionResult> VerifyCode(VerifySignInCodeCommand command, CancellationToken cancellationToken) =>
+        (await verifyCode.Handle(command, cancellationToken)).ToActionResult(this, signedIn => this.SignedIn(signedIn));
+
+    [HttpPost("verify-link")]
+    [AllowAnonymous]
+    [EnableRateLimiting(ApiIdentitySetup.AnonymousPolicy)]
+    public async Task<IActionResult> VerifyLink(VerifySignInLinkCommand command, CancellationToken cancellationToken) =>
+        (await verifyLink.Handle(command, cancellationToken)).ToActionResult(this, signedIn => this.SignedIn(signedIn));
+
+    [HttpPost("sign-out")]
+    public async Task<IActionResult> SignOutSession(CancellationToken cancellationToken) =>
+        (await signOut.Handle(new SignOutCommand(), cancellationToken)).ToActionResult(this, _ => this.SignedOut());
+
+    [HttpPost("sign-out-everywhere")]
+    public async Task<IActionResult> SignOutEverywhere(CancellationToken cancellationToken) =>
+        (await signOutEverywhere.Handle(new SignOutEverywhereCommand(), cancellationToken)).ToActionResult(this, _ => this.SignedOut());
+
+    [HttpGet("me")]
+    public async Task<IActionResult> Me(CancellationToken cancellationToken) =>
+        (await currentUser.Execute(cancellationToken)).ToActionResult(this, Ok);
+}

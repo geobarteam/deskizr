@@ -1,0 +1,36 @@
+// Goes to: src/Application/Samples/Queries/GetSampleById/GetSampleByIdQuery.cs (drop the .txt), written by scripts/scaffold.mjs unless --no-sample.
+// Replace: <Solution>, <Application.Namespace>. The reference feature's query by id (BR-6), the one behind the location a
+// created sample answers with: it reads through the read-only view and comes back not found for an unknown id, which the
+// API's one mapping answers as 404 problem details (BR-9). It never saves and never touches a repository (BR-4).
+
+using LanguageExt;
+using Microsoft.EntityFrameworkCore;
+using <Application.Namespace>.Samples.Domain;
+using <Application.Namespace>.Shared.Domain;
+using <Solution>.Contracts.Samples;
+
+namespace <Application.Namespace>.Samples.Queries.GetSampleById;
+
+public interface IGetSampleByIdQuery
+{
+    Task<Either<Error, SampleDto>> Execute(Guid id, CancellationToken cancellationToken);
+}
+
+public sealed class GetSampleByIdQuery(IReadOnlyDataStore store) : IGetSampleByIdQuery
+{
+    public const string NotFoundMessage = "There is no sample with that id.";
+
+    public async Task<Either<Error, SampleDto>> Execute(Guid id, CancellationToken cancellationToken)
+    {
+        var found = await store.Query<Sample>()
+            .Where(sample => sample.Id == id)
+            .Select(sample => new SampleDto(sample.Id, sample.Name, sample.AddedAt))
+            .SingleOrDefaultAsync(cancellationToken);
+        if (found is null)
+        {
+            return Error.NotFound(NotFoundMessage);
+        }
+
+        return found;
+    }
+}

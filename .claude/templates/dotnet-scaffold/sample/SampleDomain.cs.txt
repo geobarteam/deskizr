@@ -1,0 +1,47 @@
+// Goes to: src/Application/Samples/Domain/Sample.cs (drop the .txt), written by scripts/scaffold.mjs unless --no-sample. Replace: <Application.Namespace>.
+// The reference feature's Domain (BR-4, BR-5): the entity with its one business rule, and the interface of what the module
+// needs from outside, its repository. Nothing here references a framework; the time comes in as a value, from the clock.
+
+using LanguageExt;
+using <Application.Namespace>.Shared.Domain;
+
+namespace <Application.Namespace>.Samples.Domain;
+
+/// <summary>A sample, the one entity of the reference feature. It is made through Create, which applies the rule; EF Core binds the constructor.</summary>
+public sealed class Sample
+{
+    public const int MinimumNameLength = 3;
+    public const int MaximumNameLength = 100;
+    public const string NameRule = "A sample's name has between 3 and 100 characters.";
+
+    private Sample(Guid id, string name, DateTimeOffset addedAt)
+    {
+        Id = id;
+        Name = name;
+        AddedAt = addedAt;
+    }
+
+    public Guid Id { get; private set; }
+
+    public string Name { get; private set; }
+
+    public DateTimeOffset AddedAt { get; private set; }
+
+    /// <summary>The one rule (BR-9): the name, without surrounding spaces, has between 3 and 100 characters; otherwise the result is invalid.</summary>
+    public static Either<Error, Sample> Create(string name, DateTimeOffset now)
+    {
+        var trimmed = name?.Trim() ?? string.Empty;
+        if (trimmed.Length is < MinimumNameLength or > MaximumNameLength)
+        {
+            return Error.Invalid(NameRule);
+        }
+
+        return new Sample(Guid.CreateVersion7(now), trimmed, now);
+    }
+}
+
+/// <summary>What the module needs from outside to add a sample; Infrastructure implements it (BR-4). It never saves: the handler saves once (BR-6).</summary>
+public interface ISampleRepository
+{
+    Task AddAsync(Sample sample, CancellationToken cancellationToken);
+}

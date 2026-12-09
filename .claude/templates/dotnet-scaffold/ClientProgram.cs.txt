@@ -1,0 +1,16 @@
+// Goes to: src/Host/<SubSystem>/Client/Program.cs (drop the .txt), written by scripts/scaffold.mjs in the place of the SDK's.
+// Replace: <Client.Namespace>. The client's composition, as the blazor-wasm-azure guideline asks: Program.cs calls the
+// client's one registration method and registers nothing of the Refit clients, service delegates, services and view
+// models itself.
+
+using Microsoft.AspNetCore.Components.Web;
+using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
+using <Client.Namespace>;
+
+var builder = WebAssemblyHostBuilder.CreateDefault(args);
+builder.RootComponents.Add<App>("#app");
+builder.RootComponents.Add<HeadOutlet>("head::after");
+
+builder.Services.AddClient(builder.Configuration);
+
+await builder.Build().RunAsync();

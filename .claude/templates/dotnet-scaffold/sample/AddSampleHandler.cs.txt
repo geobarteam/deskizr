@@ -1,0 +1,33 @@
+// Goes to: src/Application/Samples/Handlers/AddSample/AddSampleHandler.cs (drop the .txt), written by scripts/scaffold.mjs unless --no-sample.
+// Replace: <Solution>, <Application.Namespace>. The reference feature's handler (BR-6): one use case, one folder, one interface,
+// one class, one method Handle returning Either<Error, T>. It takes the command, applies the rule through Domain, adds through
+// the repository and saves once through the unit of work; it catches nothing (BR-9) and depends on no framework (BR-4). The
+// registration convention finds it by its suffix (BR-7): nothing is added anywhere for it.
+
+using LanguageExt;
+using <Application.Namespace>.Samples.Domain;
+using <Application.Namespace>.Shared.Domain;
+using <Solution>.Contracts.Samples;
+
+namespace <Application.Namespace>.Samples.Handlers.AddSample;
+
+public interface IAddSampleHandler
+{
+    Task<Either<Error, SampleDto>> Handle(AddSampleCommand command, CancellationToken cancellationToken);
+}
+
+public sealed class AddSampleHandler(ISampleRepository repository, IUnitOfWork unitOfWork, IClock clock) : IAddSampleHandler
+{
+    public async Task<Either<Error, SampleDto>> Handle(AddSampleCommand command, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        return await Sample.Create(command.Name, clock.Now).Match<Task<Either<Error, SampleDto>>>(
+            Right: async sample =>
+            {
+                await repository.AddAsync(sample, cancellationToken);
+                await unitOfWork.SaveAsync(cancellationToken);
+                return new SampleDto(sample.Id, sample.Name, sample.AddedAt);
+            },
+            Left: error => Task.FromResult<Either<Error, SampleDto>>(error));
+    }
+}

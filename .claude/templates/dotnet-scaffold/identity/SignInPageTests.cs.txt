@@ -1,0 +1,175 @@
+// Goes to: src/Test/Integration/Identity/<SubSystem>SignInPageTests.cs (drop the .txt), written by scripts/scaffold.mjs unless --no-auth,
+// once per client. Replace: <Solution>, <SubSystem>, <Client.Namespace>, <Application.Namespace>. The sign-in page rendered with
+// bUnit on the client's real registrations (BR-13): the real view model, the real service delegate and the real authentication
+// state, with only the API client and the browser (the session in its storage) faked. It enters through the page, so the page's
+// own wiring is under test: the address, then the code; the link's fragment; the signed-in user and the sign-out.
+
+using System.Net;
+using System.Text;
+using Bunit;
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using NSubstitute;
+using NSubstitute.ExceptionExtensions;
+using Refit;
+using Shouldly;
+using <Application.Namespace>.Identity.Domain;
+using <Client.Namespace>;
+using <Client.Namespace>.Identity;
+using <Client.Namespace>.Identity.Pages;
+using <Client.Namespace>.Shared.Services;
+using <Solution>.Contracts.Identity;
+
+namespace <Solution>.Test.Integration.Identity;
+
+public sealed class <SubSystem>SignInPageTests : BunitContext
+{
+    private const string Address = "alice@demo.test";
+
+    private static readonly DateTimeOffset Now = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
+
+    private readonly IAuthApi api = Substitute.For<IAuthApi>();
+    private readonly IClientSession session = Substitute.For<IClientSession>();
+    private readonly CurrentUserDto user = new(Guid.CreateVersion7(Now), "Alice", Address);
+    private readonly SignedInDto signedIn;
+
+    /// <summary>What the API answers to me: null for an anonymous visitor (the call fails with 401), the user once signed in.</summary>
+    private CurrentUserDto? me;
+
+    public <SubSystem>SignInPageTests()
+    {
+        signedIn = new SignedInDto(user.Id, Guid.CreateVersion7(Now), "a-session-token", Now + Session.MaximumLifetime);
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["Api:BaseAddress"] = "https://localhost:5001/" })
+            .Build();
+        Services.AddClient(configuration);
+        Services.RemoveAll<IAuthApi>();
+        Services.AddSingleton(api);
+        Services.RemoveAll<IClientSession>();
+        Services.RemoveAll<ISessionTokenStore>();
+        Services.AddSingleton(session);
+        Services.AddSingleton<ISessionTokenStore>(session);
+    }
+
+    [Fact]
+    [Trait("Rule", "BR-13")]
+    public async Task The_page_asks_the_address_and_after_sending_it_asks_the_code()
+    {
+        await AnonymousUntilSignedInAsync();
+        api.RequestCodeAsync(Arg.Is<RequestSignInCodeCommand>(command => command.Email == Address), Arg.Any<CancellationToken>()).Returns(new SignInRequestedDto("If the address has an account, a mail with a code is on its way."));
+        var cut = Render<SignInPage>();
+
+        cut.Find("input[type=email]").Change(Address);
+        cut.Find("button").Click();
+
+        cut.WaitForAssertion(() => cut.Find("input[autocomplete=one-time-code]"));
+        cut.FindAll("input[type=email]").ShouldBeEmpty();
+        cut.Find("[role=alert]").TextContent.ShouldContain("on its way");
+    }
+
+    [Fact]
+    [Trait("Rule", "BR-13")]
+    public async Task A_right_code_signs_in_keeps_the_token_in_the_browser_and_shows_the_user()
+    {
+        await AnonymousUntilSignedInAsync();
+        api.RequestCodeAsync(Arg.Any<RequestSignInCodeCommand>(), Arg.Any<CancellationToken>()).Returns(new SignInRequestedDto("sent"));
+        api.VerifyCodeAsync(Arg.Is<VerifySignInCodeCommand>(command => command.Email == Address && command.Code == "123456"), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                me = user;
+                return signedIn;
+            });
+        var cut = Render<SignInPage>();
+        cut.Find("input[type=email]").Change(Address);
+        cut.Find("button").Click();
+        cut.WaitForAssertion(() => cut.Find("input[autocomplete=one-time-code]"));
+
+        cut.Find("input[autocomplete=one-time-code]").Change("123456");
+        cut.FindAll("button").Single(button => button.TextContent == "Sign in").Click();
+
+        cut.WaitForAssertion(() => cut.Find("strong").TextContent.ShouldBe("Alice"));
+        await session.Received(1).SaveAsync(signedIn.SessionToken, signedIn.ExpiresAt, Arg.Any<CancellationToken>());
+        cut.FindAll("[role=alert]").ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("Rule", "BR-13")]
+    public async Task A_refused_code_shows_the_one_answer_and_stays_on_the_code_step()
+    {
+        await AnonymousUntilSignedInAsync();
+        api.RequestCodeAsync(Arg.Any<RequestSignInCodeCommand>(), Arg.Any<CancellationToken>()).Returns(new SignInRequestedDto("sent"));
+        api.VerifyCodeAsync(Arg.Any<VerifySignInCodeCommand>(), Arg.Any<CancellationToken>()).ThrowsAsync(await Refused(HttpStatusCode.BadRequest, HttpMethod.Post, "verify-code", SignInChallenge.FailureMessage));
+        var cut = Render<SignInPage>();
+        cut.Find("input[type=email]").Change(Address);
+        cut.Find("button").Click();
+        cut.WaitForAssertion(() => cut.Find("input[autocomplete=one-time-code]"));
+
+        cut.Find("input[autocomplete=one-time-code]").Change("000000");
+        cut.FindAll("button").Single(button => button.TextContent == "Sign in").Click();
+
+        cut.WaitForAssertion(() => cut.Find("[role=alert]").TextContent.ShouldBe(SignInChallenge.FailureMessage));
+        cut.FindAll("input[autocomplete=one-time-code]").ShouldHaveSingleItem();
+        await session.DidNotReceive().SaveAsync(Arg.Any<string>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    [Trait("Rule", "BR-13")]
+    public async Task A_link_token_in_the_fragment_signs_in_on_load_and_leaves_to_the_home_page()
+    {
+        await AnonymousUntilSignedInAsync();
+        api.VerifyLinkAsync(Arg.Is<VerifySignInLinkCommand>(command => command.Token == "the-link-token"), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                me = user;
+                return signedIn;
+            });
+        var navigation = Services.GetRequiredService<NavigationManager>();
+        navigation.NavigateTo("/sign-in#token=the-link-token");
+
+        var cut = Render<SignInPage>();
+
+        cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/"));
+        await session.Received(1).SaveAsync(signedIn.SessionToken, signedIn.ExpiresAt, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    [Trait("Rule", "BR-13")]
+    public async Task Sign_out_clears_the_browser_session_and_asks_the_address_again()
+    {
+        await AnonymousUntilSignedInAsync();
+        me = user;
+        api.SignOutAsync(Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            me = null;
+            return Task.CompletedTask;
+        });
+        var cut = Render<SignInPage>();
+        cut.WaitForAssertion(() => cut.Find("strong").TextContent.ShouldBe("Alice"));
+
+        cut.FindAll("button").Single(button => button.TextContent == "Sign out").Click();
+
+        cut.WaitForAssertion(() => cut.Find("input[type=email]"));
+        await session.Received(1).ClearAsync(Arg.Any<CancellationToken>());
+        cut.FindAll("strong").ShouldBeEmpty();
+    }
+
+    /// <summary>GET /api/auth/me fails with 401 for an anonymous visitor (the state is then anonymous) and answers the user once signed in.</summary>
+    private async Task AnonymousUntilSignedInAsync()
+    {
+        var unauthorized = await Refused(HttpStatusCode.Unauthorized, HttpMethod.Get, "me", null);
+        api.MeAsync(Arg.Any<CancellationToken>()).Returns(_ => me ?? throw unauthorized);
+    }
+
+    /// <summary>The failure the Refit client throws for an answer of the API, as problem details (BR-9) or without a body, on the client's own JSON context.</summary>
+    private static async Task<ApiException> Refused(HttpStatusCode status, HttpMethod method, string route, string? title)
+    {
+        using var request = new HttpRequestMessage(method, new Uri($"https://localhost:5001/api/auth/{route}"));
+        using var response = new HttpResponseMessage(status)
+        {
+            Content = title is null ? null : new StringContent($$"""{"title":"{{title}}","status":{{(int)status}}}""", Encoding.UTF8, "application/problem+json"),
+        };
+        return await ApiException.Create(request, method, response, RefitSettings.ForJsonContext(ApiJsonContext.Default));
+    }
+}

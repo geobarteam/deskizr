@@ -1,0 +1,465 @@
+// Goes to: src/Test/Integration/Identity/<SubSystem>SignInApiTests.cs (drop the .txt), written by scripts/scaffold.mjs unless --no-auth,
+// once per API. Replace: <Solution>, <SubSystem>, <Api.Namespace>, <Application.Namespace>. The sign-in through the API's real
+// entry point and real container on the real database (BR-13), one test per case of BR-15 (AC-16), BR-16 (AC-17), BR-17 and
+// BR-18 (AC-18). Nothing of Application is faked but the fixture's mail sender (the tests read the code and the link from
+// what it kept) and clock. Each test runs its own host of the fixture (its own rate limiter and its own server key for this run)
+// on the fixture's one database; a user is made for each test by a row of its own, with an address of its own.
+
+using System.Globalization;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization.Infrastructure;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.DependencyInjection;
+using Shouldly;
+using <Api.Namespace>.Identity;
+using <Application.Namespace>.Identity.Domain;
+using <Application.Namespace>.Shared.Domain;
+using <Solution>.Contracts.Identity;
+
+namespace <Solution>.Test.Integration.Identity;
+
+public sealed class <SubSystem>SignInApiTests(ApiFixture<<Api.Namespace>.Program, <SubSystem>SignInApiTests> api)
+    : IClassFixture<ApiFixture<<Api.Namespace>.Program, <SubSystem>SignInApiTests>>
+{
+    private const string ProblemJson = "application/problem+json";
+
+    private static readonly Uri RequestCodeRoute = new("/api/auth/request-code", UriKind.Relative);
+    private static readonly Uri VerifyCodeRoute = new("/api/auth/verify-code", UriKind.Relative);
+    private static readonly Uri VerifyLinkRoute = new("/api/auth/verify-link", UriKind.Relative);
+    private static readonly Uri SignOutRoute = new("/api/auth/sign-out", UriKind.Relative);
+    private static readonly Uri SignOutEverywhereRoute = new("/api/auth/sign-out-everywhere", UriKind.Relative);
+    private static readonly Uri MeRoute = new("/api/auth/me", UriKind.Relative);
+
+    // ---- BR-15: the challenge (AC-16) ----
+
+    [Fact]
+    [Trait("Rule", "BR-15")]
+    [Trait("AC", "AC-16")]
+    public async Task Request_code_answers_the_same_status_and_body_for_a_known_and_an_unknown_address_and_mail_only_for_the_known_one()
+    {
+        using var host = Host();
+        using var client = ClientOf(host);
+        var known = await KnownAddressAsync("Alice");
+        var unknown = UnknownAddress();
+
+        var forKnown = await client.PostAsJsonAsync(RequestCodeRoute, new RequestSignInCodeCommand(known));
+        var forUnknown = await client.PostAsJsonAsync(RequestCodeRoute, new RequestSignInCodeCommand(unknown));
+
+        forKnown.StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        forUnknown.StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        (await forUnknown.Content.ReadAsStringAsync()).ShouldBe(await forKnown.Content.ReadAsStringAsync());
+        api.Mail.Sent.Count(mail => mail.To == known).ShouldBe(1);
+        api.Mail.Sent.ShouldNotContain(mail => mail.To == unknown);
+        var mail = LastMailTo(known);
+        CodeOf(mail).Length.ShouldBe(SignInChallenge.CodeLength);
+        mail.Body.ShouldContain("#token=");
+    }
+
+    [Fact]
+    [Trait("Rule", "BR-15")]
+    [Trait("AC", "AC-16")]
+    public async Task A_right_code_signs_in_with_the_cookie_and_with_the_session_token()
+    {
+        using var host = Host();
+        var (client, signedIn, address) = await SignedInAsync(host);
+        using var bearer = BearerClientOf(host, signedIn.SessionToken);
+
+        var byCookie = await client.GetAsync(MeRoute);
+        var byToken = await bearer.GetAsync(MeRoute);
+
+        byCookie.StatusCode.ShouldBe(HttpStatusCode.OK);
+        byToken.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var me = await byCookie.Content.ReadFromJsonAsync<CurrentUserDto>();
+        me.ShouldNotBeNull();
+        me.Id.ShouldBe(signedIn.UserId);
+        me.Email.ShouldBe(address);
+        (await byToken.Content.ReadFromJsonAsync<CurrentUserDto>()).ShouldBe(me);
+        signedIn.SessionToken.ShouldNotBeNullOrEmpty();
+        signedIn.ExpiresAt.ShouldBe(api.Clock.Now + Session.MaximumLifetime);
+        client.Dispose();
+    }
+
+    [Fact]
+    [Trait("Rule", "BR-15")]
+    [Trait("AC", "AC-16")]
+    public async Task A_wrong_code_fails_with_the_one_answer()
+    {
+        using var host = Host();
+        using var client = ClientOf(host);
+        var address = await KnownAddressAsync("Alice");
+        var code = await RequestCodeAsync(client, address);
+
+        var response = await client.PostAsJsonAsync(VerifyCodeRoute, new VerifySignInCodeCommand(address, WrongCodeFor(code)));
+
+        await ShouldBeTheOneAnswerAsync(response);
+    }
+
+    [Fact]
+    [Trait("Rule", "BR-15")]
+    [Trait("AC", "AC-16")]
+    public async Task The_sixth_attempt_fails_even_with_the_right_code()
+    {
+        using var host = Host();
+        using var client = ClientOf(host);
+        var address = await KnownAddressAsync("Alice");
+        var code = await RequestCodeAsync(client, address);
+        for (var attempt = 0; attempt < SignInChallenge.MaximumAttempts; attempt += 1)
+        {
+            await ShouldBeTheOneAnswerAsync(await client.PostAsJsonAsync(VerifyCodeRoute, new VerifySignInCodeCommand(address, WrongCodeFor(code))));
+        }
+
+        var response = await client.PostAsJsonAsync(VerifyCodeRoute, new VerifySignInCodeCommand(address, code));
+
+        await ShouldBeTheOneAnswerAsync(response);
+    }
+
+    [Fact]
+    [Trait("Rule", "BR-15")]
+    [Trait("AC", "AC-16")]
+    public async Task A_code_after_ten_minutes_fails()
+    {
+        using var host = Host();
+        using var client = ClientOf(host);
+        var address = await KnownAddressAsync("Alice");
+        var code = await RequestCodeAsync(client, address);
+        api.Clock.Advance(SignInChallenge.Lifetime + TimeSpan.FromMinutes(1));
+
+        var response = await client.PostAsJsonAsync(VerifyCodeRoute, new VerifySignInCodeCommand(address, code));
+
+        await ShouldBeTheOneAnswerAsync(response);
+    }
+
+    [Fact]
+    [Trait("Rule", "BR-15")]
+    [Trait("AC", "AC-16")]
+    public async Task A_code_used_twice_fails()
+    {
+        using var host = Host();
+        using var client = ClientOf(host);
+        var address = await KnownAddressAsync("Alice");
+        var code = await RequestCodeAsync(client, address);
+        (await client.PostAsJsonAsync(VerifyCodeRoute, new VerifySignInCodeCommand(address, code))).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        var again = await client.PostAsJsonAsync(VerifyCodeRoute, new VerifySignInCodeCommand(address, code));
+
+        await ShouldBeTheOneAnswerAsync(again);
+    }
+
+    [Fact]
+    [Trait("Rule", "BR-15")]
+    [Trait("AC", "AC-16")]
+    public async Task After_a_second_request_the_first_code_fails_and_the_second_works()
+    {
+        using var host = Host();
+        using var client = ClientOf(host);
+        var address = await KnownAddressAsync("Alice");
+        var first = await RequestCodeAsync(client, address);
+        var second = await RequestCodeAsync(client, address);
+
+        var withFirst = await client.PostAsJsonAsync(VerifyCodeRoute, new VerifySignInCodeCommand(address, first));
+        var withSecond = await client.PostAsJsonAsync(VerifyCodeRoute, new VerifySignInCodeCommand(address, second));
+
+        await ShouldBeTheOneAnswerAsync(withFirst);
+        withSecond.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    [Trait("Rule", "BR-15")]
+    [Trait("AC", "AC-16")]
+    public async Task A_right_link_token_signs_in_and_a_used_one_fails()
+    {
+        using var host = Host();
+        using var client = ClientOf(host);
+        var address = await KnownAddressAsync("Alice");
+        await RequestCodeAsync(client, address);
+        var token = TokenOf(LastMailTo(address));
+
+        var first = await client.PostAsJsonAsync(VerifyLinkRoute, new VerifySignInLinkCommand(token));
+        var again = await client.PostAsJsonAsync(VerifyLinkRoute, new VerifySignInLinkCommand(token));
+
+        first.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var signedIn = await first.Content.ReadFromJsonAsync<SignedInDto>();
+        signedIn.ShouldNotBeNull();
+        (await client.GetAsync(MeRoute)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        await ShouldBeTheOneAnswerAsync(again);
+    }
+
+    [Fact]
+    [Trait("Rule", "BR-15")]
+    [Trait("AC", "AC-16")]
+    public async Task An_unknown_address_with_any_code_gets_the_one_answer()
+    {
+        using var host = Host();
+        using var client = ClientOf(host);
+        var unknown = UnknownAddress();
+        (await client.PostAsJsonAsync(RequestCodeRoute, new RequestSignInCodeCommand(unknown))).StatusCode.ShouldBe(HttpStatusCode.Accepted);
+
+        var response = await client.PostAsJsonAsync(VerifyCodeRoute, new VerifySignInCodeCommand(unknown, "000000"));
+
+        await ShouldBeTheOneAnswerAsync(response);
+    }
+
+    // ---- BR-16: the limits (AC-17) ----
+
+    [Fact]
+    [Trait("Rule", "BR-16")]
+    [Trait("AC", "AC-17")]
+    public async Task The_sixth_request_for_one_address_within_fifteen_minutes_answers_429()
+    {
+        using var host = Host();
+        using var client = ClientOf(host);
+        var address = await KnownAddressAsync("Alice");
+
+        await ShouldLimitTheSixthRequestAsync(client, address);
+    }
+
+    [Fact]
+    [Trait("Rule", "BR-16")]
+    [Trait("AC", "AC-17")]
+    public async Task The_sixth_request_for_an_unknown_address_within_fifteen_minutes_answers_429()
+    {
+        using var host = Host();
+        using var client = ClientOf(host);
+
+        await ShouldLimitTheSixthRequestAsync(client, UnknownAddress());
+    }
+
+    [Fact]
+    [Trait("Rule", "BR-16")]
+    [Trait("AC", "AC-17")]
+    public async Task The_twenty_first_anonymous_call_from_one_client_address_within_the_hour_answers_429()
+    {
+        using var host = Host();
+        using var client = ClientOf(host);
+        for (var call = 0; call < ApiIdentitySetup.AnonymousCallsPerHour; call += 1)
+        {
+            (await client.PostAsJsonAsync(RequestCodeRoute, new RequestSignInCodeCommand(UnknownAddress()))).StatusCode.ShouldBe(HttpStatusCode.Accepted, $"call {call + 1}");
+        }
+
+        var overTheLimit = await client.PostAsJsonAsync(VerifyCodeRoute, new VerifySignInCodeCommand(UnknownAddress(), "000000"));
+
+        overTheLimit.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
+        (await ProblemOf(overTheLimit)).Status.ShouldBe(StatusCodes.Status429TooManyRequests);
+    }
+
+    // ---- BR-17, BR-18: the session and around it (AC-18) ----
+
+    [Fact]
+    [Trait("Rule", "BR-17")]
+    [Trait("AC", "AC-18")]
+    public async Task After_sign_out_the_cookie_is_refused_and_the_token_is_refused()
+    {
+        using var host = Host();
+        var (client, signedIn, _) = await SignedInAsync(host);
+        using var bearer = BearerClientOf(host, signedIn.SessionToken);
+        (await client.GetAsync(MeRoute)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        // Signed out through the token's path, so the cookie's jar still holds its cookie: the row is what refuses it.
+        (await bearer.PostAsync(SignOutRoute, null)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        (await client.GetAsync(MeRoute)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await bearer.GetAsync(MeRoute)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        client.Dispose();
+    }
+
+    [Fact]
+    [Trait("Rule", "BR-17")]
+    [Trait("AC", "AC-18")]
+    public async Task After_sign_out_everywhere_a_second_session_of_the_same_user_is_refused_on_both_paths()
+    {
+        using var host = Host();
+        var (first, firstSignedIn, address) = await SignedInAsync(host);
+        using var firstBearer = BearerClientOf(host, firstSignedIn.SessionToken);
+        using var second = ClientOf(host);
+        var secondSignedIn = await SignInAsync(second, address, await RequestCodeAsync(second, address));
+        using var secondBearer = BearerClientOf(host, secondSignedIn.SessionToken);
+        (await first.GetAsync(MeRoute)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        (await second.PostAsync(SignOutEverywhereRoute, null)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        (await first.GetAsync(MeRoute)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await firstBearer.GetAsync(MeRoute)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await second.GetAsync(MeRoute)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await secondBearer.GetAsync(MeRoute)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        first.Dispose();
+    }
+
+    [Fact]
+    [Trait("Rule", "BR-17")]
+    [Trait("AC", "AC-18")]
+    public async Task A_session_unused_for_thirty_days_is_refused()
+    {
+        using var host = Host();
+        var (client, signedIn, _) = await SignedInAsync(host);
+        using var bearer = BearerClientOf(host, signedIn.SessionToken);
+
+        api.Clock.Advance(Session.IdleLifetime + TimeSpan.FromMinutes(1));
+
+        (await client.GetAsync(MeRoute)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await bearer.GetAsync(MeRoute)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        client.Dispose();
+    }
+
+    [Fact]
+    [Trait("Rule", "BR-17")]
+    [Trait("AC", "AC-18")]
+    public async Task A_session_ninety_days_old_is_refused_though_used_the_day_before()
+    {
+        using var host = Host();
+        var (client, signedIn, _) = await SignedInAsync(host);
+        using var bearer = BearerClientOf(host, signedIn.SessionToken);
+
+        // Used often enough never to go idle, the last time the day before the ninetieth: still active then.
+        var dayBefore = Session.MaximumLifetime - TimeSpan.FromDays(1);
+        var elapsed = TimeSpan.Zero;
+        while (elapsed < dayBefore)
+        {
+            var step = TimeSpan.FromTicks(Math.Min((Session.IdleLifetime - TimeSpan.FromDays(1)).Ticks, (dayBefore - elapsed).Ticks));
+            api.Clock.Advance(step);
+            elapsed += step;
+            (await client.GetAsync(MeRoute)).StatusCode.ShouldBe(HttpStatusCode.OK, $"after {elapsed.TotalDays} days");
+            (await bearer.GetAsync(MeRoute)).StatusCode.ShouldBe(HttpStatusCode.OK, $"after {elapsed.TotalDays} days");
+        }
+
+        api.Clock.Advance(TimeSpan.FromDays(1) + TimeSpan.FromMinutes(1));
+
+        (await client.GetAsync(MeRoute)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await bearer.GetAsync(MeRoute)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        client.Dispose();
+    }
+
+    [Fact]
+    [Trait("Rule", "BR-17")]
+    [Trait("AC", "AC-18")]
+    public async Task Me_answers_401_without_a_session()
+    {
+        using var host = Host();
+        using var client = ClientOf(host);
+
+        var response = await client.GetAsync(MeRoute);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    [Trait("Rule", "BR-18")]
+    [Trait("AC", "AC-18")]
+    public async Task An_endpoint_without_an_attribute_answers_401_to_an_anonymous_call()
+    {
+        using var host = Host();
+        using var client = ClientOf(host);
+
+        // sign-out carries no attribute: the fallback policy is what refuses the anonymous call.
+        var response = await client.PostAsync(SignOutRoute, null);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        var fallback = await host.Services.GetRequiredService<IAuthorizationPolicyProvider>().GetFallbackPolicyAsync();
+        fallback.ShouldNotBeNull().Requirements.ShouldContain(requirement => requirement is DenyAnonymousAuthorizationRequirement);
+    }
+
+    // ---- helpers ----
+
+    /// <summary>A host of its own for the test: its own rate limiter and server key for this run, on the fixture's database, clock and mail sender.</summary>
+    private WebApplicationFactory<<Api.Namespace>.Program> Host() => api.WithWebHostBuilder(_ => { });
+
+    /// <summary>A client with a cookie jar, as a browser that keeps the API's cookie.</summary>
+    private static HttpClient ClientOf(WebApplicationFactory<<Api.Namespace>.Program> host) =>
+        host.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost"), HandleCookies = true });
+
+    /// <summary>A client without a cookie jar that sends the session token as the bearer value, as a browser that blocks third-party cookies would.</summary>
+    private static HttpClient BearerClientOf(WebApplicationFactory<<Api.Namespace>.Program> host, string sessionToken)
+    {
+        var client = host.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost"), HandleCookies = false });
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", sessionToken);
+        return client;
+    }
+
+    /// <summary>A user of this test, with an address of its own, by a row of its own (how users come to exist is the project's). The values are the test's own, not a caller's.</summary>
+    private async Task<string> KnownAddressAsync(string name)
+    {
+        var address = UnknownAddress();
+        await using var connection = new SqlConnection(api.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = $"INSERT INTO dbo.Users (Id, Name, Email, NormalizedEmail) VALUES ('{Guid.CreateVersion7()}', '{name}', '{address}', '{Emails.Normalize(address)}');";
+        await command.ExecuteNonQueryAsync();
+        return address;
+    }
+
+    /// <summary>An address of this test's own, under a domain that is nobody's.</summary>
+    private static string UnknownAddress() => $"{Guid.NewGuid():N}@{MailDomain}";
+
+    private const string MailDomain = "demo.test";
+
+    private Mail LastMailTo(string address) => api.Mail.Sent.Last(mail => mail.To == address);
+
+    private static string CodeOf(Mail mail) => Regex.Match(mail.Body, @"\b\d{6}\b").Value;
+
+    private static string TokenOf(Mail mail) => Regex.Match(mail.Body, "#token=([A-Za-z0-9_-]+)").Groups[1].Value;
+
+    /// <summary>A code that is certainly not the right one: the next number, in six digits.</summary>
+    private static string WrongCodeFor(string code) =>
+        ((int.Parse(code, CultureInfo.InvariantCulture) + 1) % 1_000_000).ToString("D6", CultureInfo.InvariantCulture);
+
+    private async Task<string> RequestCodeAsync(HttpClient client, string address)
+    {
+        (await client.PostAsJsonAsync(RequestCodeRoute, new RequestSignInCodeCommand(address))).StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        return CodeOf(LastMailTo(address));
+    }
+
+    private static async Task<SignedInDto> SignInAsync(HttpClient client, string address, string code)
+    {
+        var response = await client.PostAsJsonAsync(VerifyCodeRoute, new VerifySignInCodeCommand(address, code));
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var signedIn = await response.Content.ReadFromJsonAsync<SignedInDto>();
+        return signedIn.ShouldNotBeNull();
+    }
+
+    /// <summary>A client signed in with the cookie, the sign-in's answer with the session token, and the user's address.</summary>
+    private async Task<(HttpClient Client, SignedInDto SignedIn, string Address)> SignedInAsync(WebApplicationFactory<<Api.Namespace>.Program> host)
+    {
+        var address = await KnownAddressAsync("Alice");
+        var client = ClientOf(host);
+        var signedIn = await SignInAsync(client, address, await RequestCodeAsync(client, address));
+        return (client, signedIn, address);
+    }
+
+    private async Task ShouldLimitTheSixthRequestAsync(HttpClient client, string address)
+    {
+        for (var request = 0; request < SignInRequestEntry.RequestsPerWindow; request += 1)
+        {
+            (await client.PostAsJsonAsync(RequestCodeRoute, new RequestSignInCodeCommand(address))).StatusCode.ShouldBe(HttpStatusCode.Accepted, $"request {request + 1}");
+        }
+
+        var sixth = await client.PostAsJsonAsync(RequestCodeRoute, new RequestSignInCodeCommand(address));
+
+        sixth.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
+        (await ProblemOf(sixth)).Status.ShouldBe(StatusCodes.Status429TooManyRequests);
+        api.Clock.Advance(SignInRequestEntry.Window + TimeSpan.FromMinutes(1));
+        (await client.PostAsJsonAsync(RequestCodeRoute, new RequestSignInCodeCommand(address))).StatusCode.ShouldBe(HttpStatusCode.Accepted, "after the window");
+    }
+
+    /// <summary>The one answer of a failed verification (BR-15): 400 as problem details with the one title, whatever the cause.</summary>
+    private static async Task ShouldBeTheOneAnswerAsync(HttpResponseMessage response)
+    {
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        var problem = await ProblemOf(response);
+        problem.Status.ShouldBe(StatusCodes.Status400BadRequest);
+        problem.Title.ShouldBe(SignInChallenge.FailureMessage);
+    }
+
+    private static async Task<ProblemDetails> ProblemOf(HttpResponseMessage response)
+    {
+        response.Content.Headers.ContentType.ShouldNotBeNull().MediaType.ShouldBe(ProblemJson);
+        var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>();
+        problem.ShouldNotBeNull();
+        return problem;
+    }
+}

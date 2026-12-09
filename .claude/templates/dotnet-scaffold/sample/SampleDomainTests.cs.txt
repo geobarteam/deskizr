@@ -1,0 +1,62 @@
+// Goes to: src/Test/Unit/Samples/SampleDomainTests.cs (drop the .txt), written by scripts/scaffold.mjs unless --no-sample.
+// Replace: <Solution>, <Application.Namespace>. The reference feature's rule as a data-driven unit test (BR-13; the testing
+// guideline's R-3): one row per distinct case, the rule's message as the outcome.
+
+using Shouldly;
+using <Application.Namespace>.Samples.Domain;
+using <Application.Namespace>.Shared.Domain;
+
+namespace <Solution>.Test.Unit.Samples;
+
+public sealed class SampleDomainTests
+{
+    private static readonly DateTimeOffset Now = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
+
+    [Theory]
+    [Trait("Rule", "BR-9")]
+    [InlineData("Alpha", "Alpha")]
+    [InlineData("  Beta  ", "Beta")]
+    [InlineData("abc", "abc")]
+    public void A_name_within_the_rule_makes_a_sample_with_the_name_trimmed_and_the_time_of_the_clock(string name, string expected)
+    {
+        var sample = Created(name);
+
+        sample.Name.ShouldBe(expected);
+        sample.AddedAt.ShouldBe(Now);
+        sample.Id.ShouldNotBe(Guid.Empty);
+    }
+
+    [Fact]
+    [Trait("Rule", "BR-9")]
+    public void A_name_of_one_hundred_characters_is_within_the_rule()
+    {
+        Created(new string('a', Sample.MaximumNameLength)).Name.Length.ShouldBe(Sample.MaximumNameLength);
+    }
+
+    [Theory]
+    [Trait("Rule", "BR-9")]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("ab")]
+    [InlineData(" ab ")]
+    public void A_name_outside_the_rule_is_invalid_with_the_rule_as_the_message(string name)
+    {
+        var error = Refused(name);
+
+        error.Kind.ShouldBe(ErrorKind.Invalid);
+        error.Message.ShouldBe(Sample.NameRule);
+    }
+
+    [Fact]
+    [Trait("Rule", "BR-9")]
+    public void A_name_of_one_hundred_and_one_characters_is_invalid()
+    {
+        Refused(new string('a', Sample.MaximumNameLength + 1)).Kind.ShouldBe(ErrorKind.Invalid);
+    }
+
+    private static Sample Created(string name) =>
+        Sample.Create(name, Now).Match(Right: sample => sample, Left: error => throw new InvalidOperationException(error.Message));
+
+    private static Error Refused(string name) =>
+        Sample.Create(name, Now).Match(Right: sample => throw new InvalidOperationException($"{sample.Name} was accepted"), Left: error => error);
+}

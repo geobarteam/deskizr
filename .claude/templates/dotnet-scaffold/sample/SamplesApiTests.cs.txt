@@ -1,0 +1,147 @@
+// Goes to: src/Test/Integration/Samples/<SubSystem>SamplesApiTests.cs (drop the .txt), written by scripts/scaffold.mjs unless --no-sample,
+// once per API. Replace: <Solution>, <SubSystem>, <Api.Namespace>, <Application.Namespace>. The reference feature through the
+// API's real entry point and real container on the real database (BR-13): the four answers of BR-9, one test each: 201 for a
+// valid sample, 400 as problem details for the broken business rule, 404 as problem details for an unknown id, and 500 as
+// problem details without exception text when the handler's repository throws. Nothing of Application is faked: for the last
+// one the repository's table is renamed away on this class's own database, and put back, so the data access under the
+// handler throws for real. With sign-in the sample's endpoints require a signed-in user: the client of each test signs in as
+// a user made for the test (the part between the sign-in markers); without sign-in the client is anonymous.
+
+using System.Net;
+using System.Net.Http.Json;
+// <sign-in>
+using System.Text.RegularExpressions;
+// </sign-in>
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Data.SqlClient;
+using Shouldly;
+using <Application.Namespace>.Samples.Domain;
+using <Application.Namespace>.Samples.Queries.GetSampleById;
+// <sign-in>
+using <Solution>.Contracts.Identity;
+// </sign-in>
+using <Solution>.Contracts.Samples;
+
+namespace <Solution>.Test.Integration.Samples;
+
+public sealed class <SubSystem>SamplesApiTests(ApiFixture<<Api.Namespace>.Program, <SubSystem>SamplesApiTests> api)
+    : IClassFixture<ApiFixture<<Api.Namespace>.Program, <SubSystem>SamplesApiTests>>
+{
+    private const string ProblemJson = "application/problem+json";
+
+    /// <summary>The repository's table renamed away and back, for the one test that makes the data access throw.</summary>
+    private const string HideTable = "EXEC sp_rename 'dbo.Samples', 'Samples_Gone';";
+
+    private const string RestoreTable = "EXEC sp_rename 'dbo.Samples_Gone', 'Samples';";
+
+    private static readonly Uri SamplesRoute = new("/api/samples", UriKind.Relative);
+
+    [Fact]
+    [Trait("Rule", "BR-9")]
+    public async Task Add_answers_201_with_the_sample_and_its_location_for_a_valid_name()
+    {
+        using var client = await ClientAsync();
+
+        var response = await client.PostAsJsonAsync(SamplesRoute, new AddSampleCommand("Alpha"));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
+        var added = await response.Content.ReadFromJsonAsync<SampleDto>();
+        added.ShouldNotBeNull();
+        added.Name.ShouldBe("Alpha");
+        added.AddedAt.ShouldBe(api.Clock.Now);
+        response.Headers.Location.ShouldNotBeNull();
+        (await client.GetFromJsonAsync<SampleDto>(response.Headers.Location)).ShouldBe(added);
+        (await client.GetFromJsonAsync<List<SampleDto>>(SamplesRoute)).ShouldNotBeNull().ShouldContain(added);
+    }
+
+    [Fact]
+    [Trait("Rule", "BR-9")]
+    public async Task Add_answers_400_as_problem_details_for_the_broken_business_rule()
+    {
+        using var client = await ClientAsync();
+
+        var response = await client.PostAsJsonAsync(SamplesRoute, new AddSampleCommand("ab"));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        var problem = await ProblemOf(response);
+        problem.Status.ShouldBe(StatusCodes.Status400BadRequest);
+        problem.Title.ShouldBe(Sample.NameRule);
+    }
+
+    [Fact]
+    [Trait("Rule", "BR-9")]
+    public async Task Get_by_id_answers_404_as_problem_details_for_an_unknown_id()
+    {
+        using var client = await ClientAsync();
+
+        var response = await client.GetAsync(new Uri($"/api/samples/{Guid.NewGuid()}", UriKind.Relative));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        var problem = await ProblemOf(response);
+        problem.Status.ShouldBe(StatusCodes.Status404NotFound);
+        problem.Title.ShouldBe(GetSampleByIdQuery.NotFoundMessage);
+    }
+
+    [Fact]
+    [Trait("Rule", "BR-9")]
+    public async Task Add_answers_500_as_problem_details_without_exception_text_when_the_handler_s_repository_throws()
+    {
+        using var client = await ClientAsync();
+        await ExecuteAsync(HideTable);
+        try
+        {
+            var response = await client.PostAsJsonAsync(SamplesRoute, new AddSampleCommand("Gamma"));
+
+            response.StatusCode.ShouldBe(HttpStatusCode.InternalServerError);
+            var body = await response.Content.ReadAsStringAsync();
+            body.ShouldNotContain("SqlException");
+            body.ShouldNotContain("Invalid object name");
+            body.ShouldNotContain("   at ");
+            var problem = await ProblemOf(response);
+            problem.Status.ShouldBe(StatusCodes.Status500InternalServerError);
+            problem.Detail.ShouldBeNull();
+        }
+        finally
+        {
+            await ExecuteAsync(RestoreTable);
+        }
+    }
+
+    // <sign-in>
+    private const string MailDomain = "demo.test";
+
+    /// <summary>A client signed in as a user made for this test, by a row of its own and the sign-in flow (the sample's endpoints require a signed-in user).</summary>
+    private async Task<HttpClient> ClientAsync()
+    {
+        var client = api.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+        var address = $"{Guid.NewGuid():N}@{MailDomain}";
+        await ExecuteAsync($"INSERT INTO dbo.Users (Id, Name, Email, NormalizedEmail) VALUES ('{Guid.CreateVersion7()}', 'Sample user', '{address}', '{address.ToUpperInvariant()}');");
+        (await client.PostAsJsonAsync(new Uri("/api/auth/request-code", UriKind.Relative), new RequestSignInCodeCommand(address))).StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        var code = Regex.Match(api.Mail.Sent.Last(mail => mail.To == address).Body, @"\b\d{6}\b").Value;
+        (await client.PostAsJsonAsync(new Uri("/api/auth/verify-code", UriKind.Relative), new VerifySignInCodeCommand(address, code))).StatusCode.ShouldBe(HttpStatusCode.OK);
+        return client;
+    }
+    // <without sign-in>
+    // private Task<HttpClient> ClientAsync() =>
+    //     Task.FromResult(api.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") }));
+    // </sign-in>
+
+    private static async Task<ProblemDetails> ProblemOf(HttpResponseMessage response)
+    {
+        response.Content.Headers.ContentType.ShouldNotBeNull().MediaType.ShouldBe(ProblemJson);
+        var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>();
+        problem.ShouldNotBeNull();
+        return problem;
+    }
+
+    private async Task ExecuteAsync(string sql)
+    {
+        await using var connection = new SqlConnection(api.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        await command.ExecuteNonQueryAsync();
+    }
+}
