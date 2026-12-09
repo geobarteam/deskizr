@@ -23,7 +23,14 @@ export const APP_DATA = join(WEB, 'App_Data');
 export const STATE = join(RUN, '.reference');            // pid file and logs, inside the disposable copy only
 export const PORT = 52771;                               // DevelopmentServerPort of TicketDesk.Web.Client.csproj
 export const BASE_URL = `http://localhost:${PORT}/`;
-export const LOCALDB = '(localdb)\\MSSQLLocalDB';        // the instance the original's connection string names
+// The original's database stands on the local SQL Server, not on the LocalDB its Web.config names (the owner's answer to
+// reference run Q-6): Reset writes this connection string into the copy's Web.config. REFERENCE_SQLSERVER names another
+// instance; Windows sign-in, so no credential stands anywhere (BR-24).
+export const SQLSERVER = process.env.REFERENCE_SQLSERVER || 'localhost';
+export const DATABASE = 'TicketDeskReference';
+export const CONNECTION_STRING = `data source=${SQLSERVER};initial catalog=${DATABASE};Integrated Security=SSPI`;
+/** sqlcmd on the reference run's SQL Server: Windows sign-in, the local server's certificate trusted. */
+export const SQLCMD = ['-S', SQLSERVER, '-E', '-C', '-b'];
 export const IIS_EXPRESS = ['C:/Program Files/IIS Express/iisexpress.exe', 'C:/Program Files (x86)/IIS Express/iisexpress.exe']
   .find((p) => existsSync(p));
 
