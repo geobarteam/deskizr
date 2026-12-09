@@ -30,6 +30,12 @@ public interface ILayoutViewModel
 
     /// <summary>Closes every menu, as a click on one of their links does.</summary>
     void CloseAll();
+
+    /// <summary>Closes the open menu and leaves the small-screen menu as it is, as a click outside the menus does.</summary>
+    void CloseMenus();
+
+    /// <summary>True when <paramref name="entry"/> is the current page's menu entry at <paramref name="path"/>, the address relative to the base.</summary>
+    bool IsActive(string entry, string path);
 }
 
 public sealed class LayoutViewModel(TicketDeskSettings settings, TimeProvider time) : ILayoutViewModel
@@ -37,6 +43,11 @@ public sealed class LayoutViewModel(TicketDeskSettings settings, TimeProvider ti
     public const string AccountMenu = "account";
     public const string SettingsMenu = "settings";
     public const string LanguageMenu = "language";
+
+    public const string HomeEntry = "home";
+    public const string TicketCenterEntry = "ticket-center";
+    public const string NewTicketEntry = "new-ticket";
+    public const string AboutEntry = "about";
 
     private string? open;
 
@@ -61,4 +72,8 @@ public sealed class LayoutViewModel(TicketDeskSettings settings, TimeProvider ti
         open = null;
         Expanded = false;
     }
+
+    public void CloseMenus() => throw new NotImplementedException();
+
+    public bool IsActive(string entry, string path) => throw new NotImplementedException();
 }

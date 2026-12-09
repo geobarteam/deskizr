@@ -17,7 +17,8 @@ public sealed record ParitySelectors(
     string AccountMenuToggle,
     string SignInLink,
     string SignedInBar,
-    string Footer)
+    string Footer,
+    string ActiveMenuEntries)
 {
     /// <summary>
     /// The original's markup: <c>TicketDesk.Web.Client/Views/Home/About.cshtml</c>, <c>Index.cshtml</c>, <c>AccessDenied.cshtml</c>
@@ -36,7 +37,8 @@ public sealed record ParitySelectors(
         AccountMenuToggle: "#main-menu-collapse a.dropdown-toggle:has-text('Account')",
         SignInLink: "#loginLink",
         SignedInBar: "#mainNav > .container-fluid",
-        Footer: "footer p");
+        Footer: "footer p",
+        ActiveMenuEntries: "#mainNav .active");
 
     /// <summary>The port's markup, which keeps the original's.</summary>
     private static readonly ParitySelectors Port = Original;

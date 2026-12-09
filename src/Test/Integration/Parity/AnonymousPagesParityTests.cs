@@ -143,6 +143,60 @@ public sealed class AnonymousPagesParityTests(ParityFixture fixture)
         await Assertions.Expect(page).ToHaveURLAsync(new Uri(fixture.BaseUrl, "about").ToString());
     }
 
+    /// <summary>
+    /// The current page's menu entry is marked active (<c>Views/Shared/_Layout.cshtml:80, 117</c> through
+    /// <c>HtmlHelperExtensions.IsActiveRoute</c>, which compares the route's action and controller): Home on <c>/</c> and
+    /// <c>/index</c> (both <c>HomeController.Index</c>), About on <c>/about</c>, and no other entry.
+    /// </summary>
+    [Theory]
+    [Trait("Item", "P-001")]
+    [InlineData("", "Home")]
+    [InlineData("index", "Home")]
+    [InlineData("about", "About")]
+    public async Task The_current_pages_menu_entry_is_marked_active(string route, string entry)
+    {
+        var page = await fixture.NewPageAsync();
+
+        await page.GotoAsync(route);
+
+        await Assertions.Expect(page.Locator(fixture.Selectors.ActiveMenuEntries)).ToHaveCountAsync(1);
+        await Assertions.Expect(page.Locator(fixture.Selectors.ActiveMenuEntries)).ToHaveTextAsync(entry);
+    }
+
+    /// <summary>
+    /// A page of the home controller that no menu entry names marks none active (<c>HomeController.AccessDenied</c>: the
+    /// action differs from Index and About), so no entry is marked for being merely on the home controller or under <c>/</c>.
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-001")]
+    public async Task No_menu_entry_is_marked_active_on_the_access_denied_page()
+    {
+        var page = await fixture.NewPageAsync();
+
+        await page.GotoAsync("access-denied");
+
+        await Assertions.Expect(page.Locator(fixture.Selectors.AccessDeniedLegend)).ToHaveTextAsync("Access Denied");
+        await Assertions.Expect(page.Locator(fixture.Selectors.ActiveMenuEntries)).ToHaveCountAsync(0);
+    }
+
+    /// <summary>
+    /// An open menu closes on a click anywhere outside it, as Bootstrap's dropdown does in the original (its document-wide
+    /// click handler <c>clearMenus</c>, <c>Scripts/bootstrap.js:781-800, 903</c>).
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-001")]
+    public async Task An_open_menu_closes_on_a_click_outside_it()
+    {
+        var page = await fixture.NewPageAsync();
+        await page.GotoAsync("about");
+        await page.Locator(fixture.Selectors.AccountMenuToggle).ClickAsync();
+        await Assertions.Expect(page.Locator(fixture.Selectors.SignInLink)).ToBeVisibleAsync();
+
+        await page.Locator(fixture.Selectors.AboutHeading).ClickAsync();
+
+        await Assertions.Expect(page.Locator(fixture.Selectors.SignInLink)).ToBeHiddenAsync();
+    }
+
     /// <summary>The menu link whose whole text, an icon aside, is <paramref name="text"/>.</summary>
     private ILocator MenuLink(IPage page, string text) =>
         page.Locator(fixture.Selectors.MenuLinks, new() { HasTextRegex = new Regex($"^\\s*{Regex.Escape(text)}\\s*$") });

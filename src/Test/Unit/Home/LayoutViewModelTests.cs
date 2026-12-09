@@ -48,6 +48,54 @@ public sealed class LayoutViewModelTests
 
     [Fact]
     [Trait("Item", "P-001")]
+    public void A_click_outside_closes_the_open_menu_but_leaves_the_small_screen_menu_shown()
+    {
+        layout.ToggleExpanded();
+        layout.Toggle(LayoutViewModel.AccountMenu);
+
+        layout.CloseMenus();
+
+        layout.IsOpen(LayoutViewModel.AccountMenu).ShouldBeFalse();
+        layout.Expanded.ShouldBeTrue();
+    }
+
+    /// <summary>
+    /// The original's <c>IsActiveRoute(action, controller)</c> (<c>Infrastructure/Extensions/HtmlHelperExtensions.cs:20-26</c>)
+    /// on the routes of <c>HomeController</c>, <c>TicketCenterController</c> and <c>TicketController</c>: the entry is active
+    /// only on the addresses its action answers, whatever their case, a trailing slash, a query or a fragment.
+    /// </summary>
+    [Theory]
+    [Trait("Item", "P-001")]
+    [InlineData(LayoutViewModel.HomeEntry, "", true)]
+    [InlineData(LayoutViewModel.HomeEntry, "index", true)]
+    [InlineData(LayoutViewModel.HomeEntry, "Index/?x=1#top", true)]
+    [InlineData(LayoutViewModel.HomeEntry, "about", false)]
+    [InlineData(LayoutViewModel.HomeEntry, "access-denied", false)]
+    [InlineData(LayoutViewModel.HomeEntry, "tickets", false)]
+    [InlineData(LayoutViewModel.AboutEntry, "about", true)]
+    [InlineData(LayoutViewModel.AboutEntry, "ABOUT/", true)]
+    [InlineData(LayoutViewModel.AboutEntry, "about/more", false)]
+    [InlineData(LayoutViewModel.AboutEntry, "", false)]
+    [InlineData(LayoutViewModel.TicketCenterEntry, "tickets", true)]
+    [InlineData(LayoutViewModel.TicketCenterEntry, "tickets/opentickets", true)]
+    [InlineData(LayoutViewModel.TicketCenterEntry, "tickets/opentickets/2", true)]
+    [InlineData(LayoutViewModel.TicketCenterEntry, "tickets/opentickets/two", false)]
+    [InlineData(LayoutViewModel.TicketCenterEntry, "tickets/reset-user-lists", false)]
+    [InlineData(LayoutViewModel.TicketCenterEntry, "tickets/pageList/mytickets", false)]
+    [InlineData(LayoutViewModel.TicketCenterEntry, "tickets/filterList", false)]
+    [InlineData(LayoutViewModel.TicketCenterEntry, "tickets/sortList/opentickets/1", false)]
+    [InlineData(LayoutViewModel.TicketCenterEntry, "ticket/new", false)]
+    [InlineData(LayoutViewModel.NewTicketEntry, "ticket/new", true)]
+    [InlineData(LayoutViewModel.NewTicketEntry, "ticket/12", false)]
+    [InlineData(LayoutViewModel.NewTicketEntry, "ticket", false)]
+    [InlineData(LayoutViewModel.NewTicketEntry, "tickets", false)]
+    public void A_menu_entry_is_active_only_on_the_addresses_of_its_action(string entry, string path, bool active)
+    {
+        layout.IsActive(entry, path).ShouldBe(active);
+    }
+
+    [Fact]
+    [Trait("Item", "P-001")]
     public void The_small_screen_menu_collapses_on_its_second_toggle()
     {
         layout.ToggleExpanded();

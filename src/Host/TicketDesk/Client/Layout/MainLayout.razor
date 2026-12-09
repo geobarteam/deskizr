@@ -114,4 +114,7 @@
     protected override void OnParametersSet() => errorBoundary?.Recover();
 
     private string Open(string menu) => Layout.IsOpen(menu) ? "open" : string.Empty;
+
+    [Microsoft.JSInterop.JSInvokable]
+    public Task CloseMenusAsync() => throw new NotImplementedException();
 }
