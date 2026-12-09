@@ -24,4 +24,11 @@ public sealed class TicketDeskSettingsTests
 
         settings.ShouldBe(new TicketDeskSettings(HomeEnabled: on, RegisterEnabled: on));
     }
+
+    [Fact]
+    [Trait("Item", "P-001")]
+    public void Settings_without_a_configuration_are_refused_by_name()
+    {
+        Should.Throw<ArgumentNullException>(() => TicketDeskSettings.From(null!)).ParamName.ShouldBe("configuration");
+    }
 }
