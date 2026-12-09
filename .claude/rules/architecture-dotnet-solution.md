@@ -24,6 +24,7 @@ Each statement below is one a finding can quote. Each rule ends with **Enforced 
 ```
 <Solution>.sln or .slnx          Directory.Build.props   Directory.Packages.props
 global.json   .editorconfig   .gitignore   README.md   CLAUDE.md
+.mcp.json                                       the project's MCP server configuration (Claude Code reads it only at the root)
 _specs/   _docs/   _tools/                     not shipped: for the people and agents who work here
 infrastructure/                                 shipped: the azure-deploy pack's
 src/
@@ -77,7 +78,7 @@ The references between the projects, and no other:
 
 ## BR-3: A clean root
 
-- The root holds the solution file, the build files, `README.md`, `CLAUDE.md`, the agent and editor configuration, and the folders of BR-1 and of the layout.
+- The root holds the solution file, the build files, `README.md`, `CLAUDE.md`, the agent and editor configuration (`.mcp.json`, the project's MCP server configuration, among it), and the folders of BR-1 and of the layout.
 - `.gitignore` covers build output, logs, test results, user files, local emulator data and local settings files.
 - No image, log, database file, key or credential file is tracked at the root.
 

@@ -9,7 +9,7 @@ public sealed partial class RootEntriesTests
     private static readonly string[] AllowedFiles =
     [
         "Directory.Build.props", "Directory.Packages.props", "global.json", ".editorconfig", ".gitignore", ".gitattributes",
-        "README.md", "CLAUDE.md", "LICENSE", "LICENSE.md", "LICENSE.txt", "nuget.config", "NuGet.config", "NuGet.Config", ".dockerignore",
+        "README.md", "CLAUDE.md", "LICENSE", "LICENSE.md", "LICENSE.txt", "nuget.config", "NuGet.config", "NuGet.Config", ".dockerignore", ".mcp.json",
     ];
 
     private static readonly string[] AllowedFolders = [".claude", ".github", ".config", ".vscode", ".idea", "_specs", "_docs", "_tools", "_port", "infrastructure", "src", "scripts"];
