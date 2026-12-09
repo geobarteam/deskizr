@@ -1,3 +1,117 @@
 ﻿@inherits LayoutComponentBase
+@using Deskizr.Contracts.Localization.Views.Shared
+@inject ILayoutViewModel Layout
 
-@Body
+@* The original's shared layout as an anonymous visitor sees it (TicketDesk.Web.Client/Views/Shared/_Layout.cshtml with
+   _UserMenu, _AdminMenuItems, _LanguageOptions and _QuickSearch): the same menus, links and footer. The signed-in user's menu
+   items and the bar under the menu come with roadmap item P-004. Bootstrap's dropdown and collapse script is replaced by the
+   layout's view model. A page that throws shows the original's error page in place of its body (DEV-3). *@
+
+<nav id="mainNav" class="navbar navbar-default " role="navigation">
+    <div class="navbar-header">
+        <button type="button" class="navbar-toggle @(Layout.Expanded ? string.Empty : "collapsed")" @onclick="Layout.ToggleExpanded">
+            <span class="sr-only">@_Layout.Toggle</span>
+            <span class="icon-bar"></span>
+            <span class="icon-bar"></span>
+            <span class="icon-bar"></span>
+        </button>
+
+        <div class="pull-right" style="margin: 0 5px;">
+            <a href="/tickets" title="@_Layout.TicketCenter" class="btn btn-default navbar-btn hidden-sm hidden-md hidden-lg"><i class="fa fa-ticket"></i></a>
+            <a href="/ticket/new" title="@_Layout.NewTicket" class="btn btn-default navbar-btn hidden-sm hidden-md hidden-lg "><i class="fa fa-plus"></i></a>
+        </div>
+        <a class="navbar-brand" href="/"> </a>
+    </div>
+    <div>
+        <div id="main-menu-collapse" class="collapse navbar-collapse @(Layout.Expanded ? "in" : string.Empty)">
+            <ul class="nav navbar-nav">
+                @if (Layout.HomeEnabled)
+                {
+                    <li>
+                        <a href="/" @onclick="Layout.CloseAll"><i class="fa fa-home"></i> @_Layout.Home</a>
+                    </li>
+                }
+                <li>
+                    <a href="/tickets" @onclick="Layout.CloseAll"><i class="fa fa-ticket"></i> @_Layout.TicketCenter</a>
+                </li>
+                <li>
+                    <a href="/ticket/new" @onclick="Layout.CloseAll"><i class="fa fa-plus"></i> @_Layout.NewTicket</a>
+                </li>
+                <li role="separator" class="nav-divider"></li>
+            </ul>
+            <ul class="nav navbar-nav navbar-right" style="margin-right: 5px;">
+                <li class="dropdown hidden-sm hidden-md hidden-lg" style="padding: 10px 15px;">
+                    <QuickSearch />
+                </li>
+                <li class="dropdown @Open(LayoutViewModel.AccountMenu)">
+                    <a href="#" class="dropdown-toggle" @onclick="() => Layout.Toggle(LayoutViewModel.AccountMenu)" @onclick:preventDefault>
+                        <i class="fa fa-user"></i><span class="">
+                            @_Layout.Account
+                        </span>
+                        <span class="caret"></span>
+                    </a>
+                    <ul class="dropdown-menu" role="menu">
+                        @if (Layout.RegisterEnabled)
+                        {
+                            <li><a href="/user/register" id="registerLink" @onclick="Layout.CloseAll">@_Layout.Register</a></li>
+                        }
+                        <li><a href="/user/sign-in" id="loginLink" @onclick="Layout.CloseAll">@_Layout.SignIn</a></li>
+                    </ul>
+                </li>
+                <li class="dropdown hidden-sm hidden-md hidden-lg @Open(LayoutViewModel.SettingsMenu)">
+                    <a href="#" class="dropdown-toggle" @onclick="() => Layout.Toggle(LayoutViewModel.SettingsMenu)" @onclick:preventDefault>
+                        <i class="fa fa-gears"></i>
+                        <span class="">@_Layout.Settings</span>
+                        <span class="caret"></span>
+                    </a>
+                    <ul class="dropdown-menu" role="menu">
+                        <li><a href="/admin/users" @onclick="Layout.CloseAll">@_Layout.ManageUsers</a></li>
+                        <li><a href="/admin/projects" @onclick="Layout.CloseAll">@_Layout.ManageProjects</a></li>
+                        <li><a href="/admin/application-settings" @onclick="Layout.CloseAll">@_Layout.ApplicationSettings</a></li>
+                        <li><a href="/admin/push-notification-settings" @onclick="Layout.CloseAll">@_Layout.PushNotificationSettings</a></li>
+                        <li><a href="/admin/data-management/demo" @onclick="Layout.CloseAll">@_Layout.DemoDataManagement</a></li>
+                        <li><a href="/admin/search-manager" @onclick="Layout.CloseAll">@_Layout.SearchManagement</a></li>
+                    </ul>
+                </li>
+                <li class="dropdown @Open(LayoutViewModel.LanguageMenu)">
+                    <a href="#" class="dropdown-toggle" @onclick="() => Layout.Toggle(LayoutViewModel.LanguageMenu)" @onclick:preventDefault>
+                        <i class="fa fa-language"></i>
+                        <span class="">@_Layout.Language</span>
+                        <span class="caret"></span>
+                    </a>
+                    <ul class="dropdown-menu" role="menu">
+                        @foreach (var culture in Layout.Cultures)
+                        {
+                            <li>
+                                <a href="@($"/language?name={culture.Key}")" @onclick="Layout.CloseAll">@culture.Value</a>
+                            </li>
+                        }
+                    </ul>
+                </li>
+                <li>
+                    <a href="/about" @onclick="Layout.CloseAll"><i class="fa fa-info-circle fa-lg"></i> <span class="hidden-sm">@_Layout.About</span></a>
+                </li>
+            </ul>
+        </div>
+    </div>
+</nav>
+<div class="body-content">
+    <ErrorBoundary @ref="errorBoundary">
+        <ChildContent>@Body</ChildContent>
+        <ErrorContent><ErrorView /></ErrorContent>
+    </ErrorBoundary>
+    <footer>
+        <p class="text-muted">
+            <a href="https://github.com/NullDesk/TicketDesk">TicketDesk</a> v2.5 | &copy; 2008 - @Layout.Year | NullDesk Solutions (Stephen M. Redd)
+        </p>
+    </footer>
+</div>
+
+@code {
+    private ErrorBoundary? errorBoundary;
+
+    // A new page after an error shows again: the boundary recovers on every navigation.
+    protected override void OnParametersSet() => errorBoundary?.Recover();
+
+    private string Open(string menu) => Layout.IsOpen(menu) ? "open" : string.Empty;
+}

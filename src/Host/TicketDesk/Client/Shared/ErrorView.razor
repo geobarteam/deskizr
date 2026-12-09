@@ -1,0 +1,11 @@
+@using ErrorText = Deskizr.Contracts.Localization.Views.Shared.Error
+
+@* The original's error page (TicketDesk.Web.Client/Views/Shared/Error.cshtml), shown when the API fails or a page throws
+   (DEV-3): its title, its header and its description, never the exception. *@
+
+<PageTitle>@ErrorText.Title</PageTitle>
+
+<hgroup>
+    <h1>@ErrorText.Header</h1>
+    <h2>@ErrorText.Description</h2>
+</hgroup>
