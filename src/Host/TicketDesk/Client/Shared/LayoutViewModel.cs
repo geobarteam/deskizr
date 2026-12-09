@@ -1,3 +1,4 @@
+using System.Globalization;
 using Deskizr.Contracts.Localization;
 
 namespace Deskizr.Host.TicketDesk.Client.Shared;
@@ -73,7 +74,41 @@ public sealed class LayoutViewModel(TicketDeskSettings settings, TimeProvider ti
         Expanded = false;
     }
 
-    public void CloseMenus() => throw new NotImplementedException();
+    public void CloseMenus() => open = null;
 
-    public bool IsActive(string entry, string path) => throw new NotImplementedException();
+    /// <summary>
+    /// The original's <c>IsActiveRoute(action, controller)</c>: an entry is active on the addresses its action answers,
+    /// matched as MVC matches a route, whatever the case, a trailing slash, a query or a fragment.
+    /// </summary>
+    public bool IsActive(string entry, string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        var segments = path.Split('?', '#')[0].ToUpperInvariant().Split('/', StringSplitOptions.RemoveEmptyEntries);
+        return entry switch
+        {
+            // HomeController.Index: [Route("")] and [Route("index")].
+            HomeEntry => segments is [] or ["INDEX"],
+
+            // HomeController.About: [Route("about")].
+            AboutEntry => segments is ["ABOUT"],
+
+            // TicketController.New: [Route("new")] under the prefix "ticket".
+            NewTicketEntry => segments is ["TICKET", "NEW"],
+
+            // TicketCenterController.Index: [Route("{listName?}/{page:int?}")] under the prefix "tickets", apart from the
+            // addresses its other actions answer.
+            TicketCenterEntry => segments switch
+            {
+                ["TICKETS"] => true,
+                ["TICKETS", var list] => !TicketCenterOtherActions.Contains(list),
+                ["TICKETS", var list, var page] => !TicketCenterOtherActions.Contains(list)
+                    && int.TryParse(page, NumberStyles.Integer, CultureInfo.InvariantCulture, out _),
+                _ => false,
+            },
+            _ => false,
+        };
+    }
+
+    /// <summary>The first segments of the ticket center's other actions (<c>TicketCenterController.cs:34, 56, 63, 84</c>).</summary>
+    private static readonly string[] TicketCenterOtherActions = ["RESET-USER-LISTS", "PAGELIST", "FILTERLIST", "SORTLIST"];
 }

@@ -89,6 +89,7 @@ public sealed class LayoutViewModelTests
     [InlineData(LayoutViewModel.NewTicketEntry, "ticket/12", false)]
     [InlineData(LayoutViewModel.NewTicketEntry, "ticket", false)]
     [InlineData(LayoutViewModel.NewTicketEntry, "tickets", false)]
+    [InlineData("an-entry-the-layout-does-not-have", "", false)]
     public void A_menu_entry_is_active_only_on_the_addresses_of_its_action(string entry, string path, bool active)
     {
         layout.IsActive(entry, path).ShouldBe(active);

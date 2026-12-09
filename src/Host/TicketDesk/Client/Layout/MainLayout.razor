@@ -1,6 +1,9 @@
 ﻿@inherits LayoutComponentBase
 @using Deskizr.Contracts.Localization.Views.Shared
+@implements IAsyncDisposable
 @inject ILayoutViewModel Layout
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
 
 @* The original's shared layout as an anonymous visitor sees it (TicketDesk.Web.Client/Views/Shared/_Layout.cshtml with
    _UserMenu, _AdminMenuItems, _LanguageOptions and _QuickSearch): the same menus, links and footer. The signed-in user's menu
@@ -17,8 +20,8 @@
         </button>
 
         <div class="pull-right" style="margin: 0 5px;">
-            <a href="/tickets" title="@_Layout.TicketCenter" class="btn btn-default navbar-btn hidden-sm hidden-md hidden-lg"><i class="fa fa-ticket"></i></a>
-            <a href="/ticket/new" title="@_Layout.NewTicket" class="btn btn-default navbar-btn hidden-sm hidden-md hidden-lg "><i class="fa fa-plus"></i></a>
+            <a href="/tickets" title="@_Layout.TicketCenter" class="@Active(LayoutViewModel.TicketCenterEntry) btn btn-default navbar-btn hidden-sm hidden-md hidden-lg"><i class="fa fa-ticket"></i></a>
+            <a href="/ticket/new" title="@_Layout.NewTicket" class="@Active(LayoutViewModel.NewTicketEntry) btn btn-default navbar-btn hidden-sm hidden-md hidden-lg "><i class="fa fa-plus"></i></a>
         </div>
         <a class="navbar-brand" href="/"> </a>
     </div>
@@ -27,14 +30,14 @@
             <ul class="nav navbar-nav">
                 @if (Layout.HomeEnabled)
                 {
-                    <li>
+                    <li class="@Active(LayoutViewModel.HomeEntry)">
                         <a href="/" @onclick="Layout.CloseAll"><i class="fa fa-home"></i> @_Layout.Home</a>
                     </li>
                 }
-                <li>
+                <li class="@Active(LayoutViewModel.TicketCenterEntry)">
                     <a href="/tickets" @onclick="Layout.CloseAll"><i class="fa fa-ticket"></i> @_Layout.TicketCenter</a>
                 </li>
-                <li>
+                <li class="@Active(LayoutViewModel.NewTicketEntry)">
                     <a href="/ticket/new" @onclick="Layout.CloseAll"><i class="fa fa-plus"></i> @_Layout.NewTicket</a>
                 </li>
                 <li role="separator" class="nav-divider"></li>
@@ -88,7 +91,7 @@
                         }
                     </ul>
                 </li>
-                <li>
+                <li class="@Active(LayoutViewModel.AboutEntry)">
                     <a href="/about" @onclick="Layout.CloseAll"><i class="fa fa-info-circle fa-lg"></i> <span class="hidden-sm">@_Layout.About</span></a>
                 </li>
             </ul>
@@ -109,12 +112,40 @@
 
 @code {
     private ErrorBoundary? errorBoundary;
+    private DotNetObjectReference<MainLayout>? self;
+    private IJSObjectReference? module;
 
     // A new page after an error shows again: the boundary recovers on every navigation.
     protected override void OnParametersSet() => errorBoundary?.Recover();
 
+    // The browser reports a click outside the menus (wwwroot/js/layout.js), as Bootstrap's dropdown script does in the original.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            self = DotNetObjectReference.Create(this);
+            module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/layout.js");
+            await module.InvokeVoidAsync("closeMenusOnOutsideClick", self);
+        }
+    }
+
     private string Open(string menu) => Layout.IsOpen(menu) ? "open" : string.Empty;
 
-    [Microsoft.JSInterop.JSInvokable]
-    public Task CloseMenusAsync() => throw new NotImplementedException();
+    private string Active(string entry) => Layout.IsActive(entry, Navigation.ToBaseRelativePath(Navigation.Uri)) ? "active" : string.Empty;
+
+    [JSInvokable]
+    public Task CloseMenusAsync() => InvokeAsync(() =>
+    {
+        Layout.CloseMenus();
+        StateHasChanged();
+    });
+
+    public async ValueTask DisposeAsync()
+    {
+        self?.Dispose();
+        if (module is not null)
+        {
+            await module.DisposeAsync();
+        }
+    }
 }
