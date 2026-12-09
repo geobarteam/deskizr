@@ -67,9 +67,10 @@ The mutation check's base is `52eeb2e`, the scaffold's commit. P-000's own produ
 
 ## Review
 
-- **Verdict**: DIFFERENCES (1), 2026-12-09, artifacts/P-000-parity-report.md
+- **Verdict**: PARITY, 2026-12-09, artifacts/P-000-parity-report.md
+- **Walk-through**: 1 flows EQUIVALENT, 2026-12-09
 
-The difference: the reference gate failed on every second run in a row. Build's `git clean` empties the copy's App_Data while LocalDB still knows the database, so Reset's `ALTER DATABASE` failed with Msg 5120. Repaired in `_port/reference/reset.mjs`: a database whose files are gone is dropped without the `ALTER`. The reference gate then ran green twice in a row, and the item gate and the mutation check ran again with the same lines as above. Sent back to the parity reviewer.
+The earlier review answered DIFFERENCES (1), 2026-12-09: the reference gate failed on every second run in a row. Build's `git clean` empties the copy's App_Data while LocalDB still knows the database, so Reset's `ALTER DATABASE` failed with Msg 5120. Repaired in `_port/reference/reset.mjs`: a database whose files are gone is dropped without the `ALTER`. The reference gate then ran green twice in a row, and the item gate and the mutation check ran again with the same lines as above. The second review answered PARITY.
 
 ## Questions
 
@@ -80,8 +81,8 @@ Q-6 (the roadmap's): how the mutation check proves an item's client code.
 ## Cost
 
 - **Start**: 2026-12-09 09:43
-- **End**: 2026-12-09 10:07
-- **Elapsed**: 0h 24m
+- **End**: 2026-12-09 10:23
+- **Elapsed**: 0h 40m
 - **Agent cost**: pending
 - **Owner time**: pending
 
