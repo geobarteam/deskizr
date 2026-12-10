@@ -18,9 +18,21 @@ namespace Deskizr.Test.Integration.Parity;
 /// menu of the signed-in bar is roadmap item P-009's.
 /// </summary>
 [Collection(ParityGroup.Name)]
-public sealed class SignInParityTests(ParityFixture fixture)
+public sealed class SignInParityTests(ParityFixture fixture) : IAsyncLifetime
 {
     private const string DemoPassword = "123456";
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    /// <summary>The users a test added leave with it (their roles and sessions go with them), so the other parity tests see the demo data only.</summary>
+    public async Task DisposeAsync()
+    {
+        await using var connection = new SqlConnection(fixture.DatabaseConnectionString);
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM dbo.IdentityUsers WHERE UserName LIKE N'p004-%'";
+        await command.ExecuteNonQueryAsync();
+    }
 
     [Fact]
     [Trait("Item", "P-004")]
