@@ -5,6 +5,8 @@
 // brought to the current schema by the migration runner (BR-12) and dropped when the class ends, so nothing else on the
 // instance is ever touched. Faked: the mail sender (it keeps what was sent) and the clock, and nothing else of Application.
 // A test class takes it as IClassFixture<ApiFixture<<Api namespace>.Program, TheTestClass>>.
+// TEST_DATABASE_LANE (kit 3.27.0): the mutation check's runs side by side (--parallel) each set it to their lane; its letters
+// and digits end the database's name, <Solution>_Test_<TestClass>_<lane>, so two lanes never share, nor drop, one database.
 
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -24,7 +26,11 @@ public sealed class ApiFixture<TEntryPoint, TTestClass> : WebApplicationFactory<
     /// <summary>The environment variable that names the SQL Server of the tests; without it the local instance `.` is used.</summary>
     private const string ServerVariable = "TEST_SQLSERVER";
 
-    private static readonly string DatabaseName = $"<Solution>_Test_{new string(typeof(TTestClass).Name.Where(c => char.IsLetterOrDigit(c) || c == '_').ToArray())}";
+    /// <summary>The environment variable that names a lane of runs side by side (the mutation check's --parallel).</summary>
+    private const string LaneVariable = "TEST_DATABASE_LANE";
+
+    private static readonly string DatabaseName =
+        $"<Solution>_Test_{Clean(typeof(TTestClass).Name)}{(Environment.GetEnvironmentVariable(LaneVariable) is { Length: > 0 } lane ? $"_{Clean(lane)}" : string.Empty)}";
 
     public FakeClock Clock { get; } = new();
 
@@ -93,6 +99,9 @@ public sealed class ApiFixture<TEntryPoint, TTestClass> : WebApplicationFactory<
                 $"IF DB_ID(N'{DatabaseName}') IS NOT NULL BEGIN ALTER DATABASE [{DatabaseName}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{DatabaseName}]; END;");
         }
     }
+
+    /// <summary>The letters, digits and underscores of a name: what a database's name takes from a class or a lane.</summary>
+    private static string Clean(string name) => new(name.Where(c => char.IsLetterOrDigit(c) || c == '_').ToArray());
 
     private static async Task ExecuteOnMasterAsync(string sql)
     {

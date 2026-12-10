@@ -5,17 +5,20 @@
 //   node scripts/mutation-check.mjs --slice <name> --base <commit> [--feature <FeatureName> | --evidence <folder>] [--files <path>...]
 //          [--test-project <csproj>...] [--test-filter <expression>] [--runner vstest|mtp] [--parallel <n>]
 //
-// Changed in this project (2026-12-10, perf/fast-gates):
-// --parallel <n>: the Stryker.NET runs, one per production project, run n at a time; without it one per project, at most 3.
-//   With more than one at a time each run works in a copy of its own, artifacts/mutation/<slice>/lane-<k>/ (Stryker.NET
-//   builds the test projects in place), and its integration tests name their databases after the lane
-//   (TEST_DATABASE_LANE); each run keeps its own report folder and the summary is merged exactly as before.
-// The Parity tests of a browser-driven port (a test project with a Parity folder) are never part of a Stryker.NET run: they
-//   drive applications out of process and can kill no mutant. Without --test-filter the check uses
-//   --test-filter "FullyQualifiedName!~Parity"; a --test-filter given replaces it.
-// A data table whose entries no test can tell apart (such as a list of culture names) may be left out of the mutants in the
-//   code itself, with Stryker.NET's comments and a one-line reason: `// Stryker disable once all : <reason>` before one
-//   statement, or `// Stryker disable all : <reason>` … `// Stryker restore all` around the table.
+// Kit 3.27.0 (PortLessons BR-43, from Deskizr's fast gates):
+// --parallel <n>: the Stryker.NET runs, one per production project, run n at a time; without it one per project, at most
+//   MAX_PARALLEL, when a C# file of a test project names TEST_DATABASE_LANE, and one at a time otherwise (the tests would
+//   share their databases; the check says so). With more than one at a time each run works in a copy of its own, artifacts/mutation/<slice>/lane-<k>/
+//   (Stryker.NET builds the test projects in place, so two runs in one tree would build under each other): the root's
+//   files and the folders that hold the test projects, the changed files and .config, without build output or history;
+//   its tests get TEST_DATABASE_LANE=mutation<k>, which the scaffold's ApiFixture adds to its databases' names, so two
+//   lanes never share a database. Each run keeps its own report folder; the summary and the evidence are merged as before.
+//   One run at a time works in the project itself, as before.
+// The Parity tests of a browser-driven port (a test project with a Parity folder) drive applications out of process and
+//   can kill no mutant: without --test-filter the check uses --test-filter "FullyQualifiedName!~Parity" and says so; a
+//   --test-filter given replaces it.
+// A mutant Stryker.NET leaves out for a `// Stryker disable` comment (status Ignored) is neither scored nor listed, like
+//   any mutant without a verdict.
 //
 // --evidence <folder> (kit 3.2.0, PortingPack BR-21): the evidence goes to <folder>/mutation-<slice>.md, the folder relative to
 // the project; no spec is looked for and --feature is not needed. For a port --slice takes the roadmap item's id and the folder
@@ -57,9 +60,9 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:pat
 import { fileURLToPath } from 'node:url';
 
 export const DEFAULT_THRESHOLD = 80;
-/** At most this many Stryker.NET runs at a time without --parallel. */
+/** At most this many Stryker.NET runs at a time without --parallel (BR-43). */
 export const MAX_PARALLEL = 3;
-/** The test filter of a browser-driven port when none is given: every test but the Parity tests. */
+/** The test filter of a browser-driven port when none is given: every test but the Parity tests (BR-43). */
 export const PARITY_EXCLUDED = 'FullyQualifiedName!~Parity';
 export const TOOL = 'dotnet-stryker';
 const NOT_AVAILABLE = `${TOOL} not available: run dotnet tool restore (the tool comes from nuget.org), see README`;
@@ -307,13 +310,20 @@ export function parseArgs(argv) {
     } else if (arg === '--test-filter') {
       options.testFilter = argv[++i];
       if (!options.testFilter) throw new Error('--test-filter takes a dotnet test --filter expression');
-    } else if (arg === '--files') [options.files, i] = list(i);
-    else if (arg === '--test-project') {
-      [options.testProjects, i] = list(i);
-      options.testProjects = options.testProjects.map(slash);
-      if (options.testProjects.length === 0 || options.testProjects.some((p) => !p.endsWith('.csproj'))) {
+    } else if (arg === '--files') {
+      // Kit 3.25.0 (PortLessons BR-40): a repeated flag adds to the list, never replaces it.
+      let files;
+      [files, i] = list(i);
+      options.files = [...(options.files ?? []), ...files];
+    } else if (arg === '--test-project') {
+      let projects;
+      [projects, i] = list(i);
+      projects = projects.map(slash);
+      if (projects.length === 0 || projects.some((p) => !p.endsWith('.csproj'))) {
         throw new Error('--test-project takes one or more .csproj paths, relative to the project root');
       }
+      // Kit 3.25.0 (PortLessons BR-40): each --test-project adds its projects; before, the last one alone was kept.
+      options.testProjects = [...new Set([...(options.testProjects ?? []), ...projects])];
     } else throw new Error(`unknown option ${arg}`);
   }
   if (!options.slice || !/^[\w.-]+$/.test(options.slice)) throw new Error('--slice <name> is required (letters, digits, _ . - only)');
@@ -434,6 +444,7 @@ function dotnet(args, cwd) {
   return { status: run.error ? -1 : run.status, output: `${run.stdout ?? ''}${run.stderr ?? ''}${run.error ? run.error.message : ''}` };
 }
 
+/** dotnet without blocking: the Stryker.NET runs of the lanes run at the same time (BR-43). */
 function dotnetAsync(args, cwd, env) {
   const command = process.env.MUTATION_CHECK_DOTNET || 'dotnet';
   const [exe, all] = /\.m?js$/.test(command) ? [process.execPath, [command, ...args]] : [command, args];
@@ -447,17 +458,29 @@ function dotnetAsync(args, cwd, env) {
   });
 }
 
-/** The number of Stryker.NET runs at a time: --parallel, else one per production project, at most MAX_PARALLEL; never more than the projects. */
-export function lanesFor(parallel, projects) {
-  return Math.max(1, Math.min(parallel ?? MAX_PARALLEL, projects));
+/**
+ * The number of Stryker.NET runs at a time: --parallel, else one per production project up to MAX_PARALLEL when the tests
+ * read their lane (laneAware), and one when they do not (two runs would share their databases); never more than the
+ * projects, never none.
+ */
+export function lanesFor(parallel, projects, laneAware) {
+  return Math.max(1, Math.min(parallel ?? (laneAware ? MAX_PARALLEL : 1), projects));
 }
 
-/** Runs work(job, lane) for every job, at most `lanes` at a time; the results in the jobs' order. */
+/** True when a C# file of a test project's folder names TEST_DATABASE_LANE: its tests name their databases after the lane. */
+function readsLane(root, testProjects) {
+  const found = (dir) => existsSync(dir) && readdirSync(dir, { withFileTypes: true }).some((entry) => {
+    if (entry.isDirectory()) return !NOT_COPIED.has(entry.name) && found(join(dir, entry.name));
+    return entry.name.endsWith('.cs') && readFileSync(join(dir, entry.name), 'utf8').includes('TEST_DATABASE_LANE');
+  });
+  return testProjects.some((p) => found(join(root, dirname(p))));
+}
+
+/** Runs work(job, lane) for every job, at most `lanes` at a time, lane 0 to lanes-1; the results in the jobs' order. */
 export async function pool(jobs, lanes, work) {
   const results = new Array(jobs.length);
   let next = 0;
-  const free = Array.from({ length: lanes }, (_, i) => i);
-  await Promise.all(free.map(async (lane) => {
+  await Promise.all(Array.from({ length: lanes }, async (_, lane) => {
     while (next < jobs.length) {
       const index = next;
       next += 1;
@@ -467,20 +490,19 @@ export async function pool(jobs, lanes, work) {
   return results;
 }
 
-/** Folders a lane's copy of the project never needs: build output, history, test and run output. */
-const NOT_COPIED = new Set(['.git', 'artifacts', 'bin', 'obj', '.vs', 'node_modules', 'TestResults', '.playwright-mcp', 'StrykerOutput']);
+/** What a lane's copy never holds: build output, history, the test and run output, the browser tool's folder. */
+const NOT_COPIED = new Set(['.git', 'artifacts', 'bin', 'obj', '.vs', 'node_modules', 'TestResults', 'StrykerOutput', '.playwright-mcp']);
 
-/** The folders of the project a lane's copy holds: the code and the local tools' manifest. */
-const LANE_FOLDERS = new Set(['src', '.config']);
-
-/** A copy of the project for one lane, without build output (each lane builds its own). */
-function copyTree(root, target) {
+/**
+ * A copy of the project for one lane: the root's files (the solution, the build files, global.json, .editorconfig) and the
+ * top folders named (those of the test projects, of the changed files, and .config), without NOT_COPIED; each lane builds
+ * its own. The lanes stand under artifacts/, which is never copied, so no folder is copied into itself.
+ */
+function copyTree(root, target, folders) {
   rmSync(target, { recursive: true, force: true });
   mkdirSync(target, { recursive: true });
-  // What a build needs: the root's files (the solution, the build files, global.json, .editorconfig) and the folders of
-  // LANE_FOLDERS; the lanes stand under artifacts/, inside the project, so a folder is never copied into itself.
   for (const entry of readdirSync(root, { withFileTypes: true })) {
-    if (entry.isDirectory() && !LANE_FOLDERS.has(entry.name)) continue;
+    if (NOT_COPIED.has(entry.name) || (entry.isDirectory() && !folders.has(entry.name))) continue;
     cpSync(join(root, entry.name), join(target, entry.name), { recursive: true, filter: (source) => !NOT_COPIED.has(basename(source)) });
   }
   return target;
@@ -575,8 +597,8 @@ async function main() {
     }
     return facts ?? { isTestingPlatform: 'true', packages: [] };
   });
-  // A browser-driven port: its Parity tests (a Parity folder in a test project) drive applications out of process, so they
-  // can kill no mutant and only slow every run; they are left out unless --test-filter says otherwise.
+  // BR-43: a browser-driven port's Parity tests (a Parity folder in a test project) drive applications out of process, so
+  // they can kill no mutant and only slow every run; they are left out unless --test-filter says otherwise.
   if (!options.testFilter && testProjects.some((p) => existsSync(join(root, dirname(p), 'Parity')))) {
     options.testFilter = PARITY_EXCLUDED;
     console.error(`mutation-check: the Parity tests are left out (--test-filter ${PARITY_EXCLUDED}; pass --test-filter to choose)`);
@@ -596,13 +618,17 @@ async function main() {
   }
   const out = join(root, 'artifacts', 'mutation', options.slice);
   rmSync(out, { recursive: true, force: true });
+  // BR-43: the runs of the production projects, `lanes` at a time. One at a time works in the project itself, as before;
+  // more each in a copy of its own (lane-<k>/), since Stryker.NET builds the test projects in place, with its tests'
+  // databases named after the lane (TEST_DATABASE_LANE), so two lanes never share one.
   const jobs = [...groups.values()];
-  const lanes = lanesFor(options.parallel, jobs.length);
+  const laneAware = options.parallel !== undefined || jobs.length < 2 || readsLane(root, testProjects);
+  const lanes = lanesFor(options.parallel, jobs.length, laneAware);
+  if (!laneAware) console.error('mutation-check: no test project reads TEST_DATABASE_LANE, so its databases are shared: one run at a time (pass --parallel <n> to run more)');
   console.error(`mutation-check: ${jobs.length} production project${jobs.length === 1 ? '' : 's'}, ${lanes} run${lanes === 1 ? '' : 's'} at a time`);
-  // One run in the project itself, as before; several at a time each in a copy of their own (lane-<n>/), since Stryker.NET
-  // builds the test projects in place and two runs in one tree would build, and swap mutated assemblies, under each other.
-  // A lane also names its tests' databases (TEST_DATABASE_LANE), so two lanes never share one.
-  const laneRoots = Array.from({ length: lanes }, (_, i) => (lanes === 1 ? root : copyTree(root, join(out, `lane-${i + 1}`))));
+  const top = (p) => slash(p).split('/')[0];
+  const folders = new Set(['.config', ...testProjects.map(top), ...files.map(top)]);
+  const laneRoots = Array.from({ length: lanes }, (_, k) => (lanes === 1 ? root : copyTree(root, join(out, `lane-${k + 1}`), folders)));
   const runOne = async ({ dir, csproj, files: mutate }, lane) => {
     const work = laneRoots[lane];
     const workDir = join(work, relative(root, dir));
@@ -619,7 +645,8 @@ async function main() {
       ...testProjects.flatMap((p) => ['--test-project', slash(relative(workDir, join(work, p)))]),
       ...mutate.flatMap((f) => mutatePatterns(slash(relative(dir, join(root, f))), read(f), ranges.get(f)).flatMap((p) => ['--mutate', p])),
       '--reporter', 'json', '--reporter', 'html', '--output', output];
-    const env = lanes === 1 ? process.env : { ...process.env, TEST_DATABASE_LANE: `mutation${lane + 1}` };
+    const env = { ...process.env };
+    if (lanes > 1) env.TEST_DATABASE_LANE = `mutation${lane + 1}`;
     const run = await dotnetAsync(args, workDir, env);
     writeFileSync(join(output, 'stryker-output.txt'), run.output);
     const reportFile = findReport(output);
@@ -628,10 +655,9 @@ async function main() {
     }
     return { report: JSON.parse(readFileSync(reportFile, 'utf8')), root: work, projectDir: workDir };
   };
-  const results = await pool(jobs, lanes, runOne);
-  const failed = results.find((r) => r.error);
+  const reports = await pool(jobs, lanes, runOne);
+  const failed = reports.find((r) => r.error);
   if (failed) fail(EXIT.stryker, failed.error);
-  const reports = results;
 
   const { inside: mutants, outside } = sliceMutants(reportMutants(reports), ranges);
   const s = score(mutants);

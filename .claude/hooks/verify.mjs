@@ -13,7 +13,7 @@
 // Kit 3.0.0: the format check (dotnet format --verify-no-changes) never runs in the slice gate; it runs once per feature,
 // in the final review (the feature gate, then the Analysis), like the analyzers.
 //   --verbose (with either gate)                      every command's full output; by default one line per command
-//                                                     and, for a failing one, its failing tests and at most 30 lines;
+//                                                     with the test count lines under it (3.25.0), and, for a failing one, its failing tests and at most 30 lines;
 //                                                     with either, for a red dotnet test that names no failing test
 //                                                     (a quiet one), the command that shows their messages (3.22.0)
 // Kit 2.6.4: no red check (2.6.1 and 2.6.2 removed); the slice's tests prove they can fail through the mutation check of
@@ -119,6 +119,32 @@ export function failingTests(output) {
     if (!found.some((t) => t.name === match[1])) found.push({ name: match[1], assertion });
   }
   return found;
+}
+
+/**
+ * PortLessons BR-41 (kit 3.25.0): the count lines a test runner prints even at quiet verbosity, one per test project:
+ * VSTest's `Passed!  - Failed: 0, Passed: 42, Skipped: 0, Total: 42, …` (spaces folded), and the Microsoft testing
+ * platform's `Test run summary: Passed! - <assembly>` with its total, failed, succeeded and skipped lines folded into it.
+ */
+export function testCounts(output) {
+  const lines = output.split(/\r?\n/);
+  const counts = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    const vstest = /^\s*((?:Passed|Failed)!\s+-\s+Failed:\s*\d+,\s*Passed:\s*\d+,\s*Skipped:\s*\d+,\s*Total:\s*\d+.*?)\s*$/.exec(lines[i]);
+    if (vstest) {
+      counts.push(vstest[1].replace(/\s+/g, ' '));
+      continue;
+    }
+    const mtp = /^\s*Test run summary:\s*(.+?)\s*$/.exec(lines[i]);
+    if (!mtp) continue;
+    const parts = [];
+    for (let j = i + 1; j < lines.length && j <= i + 8; j += 1) {
+      const part = /^\s*(total|failed|succeeded|skipped):\s*(\d+)\s*$/.exec(lines[j]);
+      if (part) parts.push(`${part[1]}: ${part[2]}`);
+    }
+    counts.push(`${mtp[1]}${parts.length ? ` (${parts.join(', ')})` : ''}`);
+  }
+  return counts;
 }
 
 /**
@@ -292,6 +318,8 @@ if (isMain) {
   const outcome = runVerify(root, config, (r) => {
     if (verbose && r.fullOutput.trim()) console.log(r.fullOutput.trimEnd());
     console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.command}${r.ok ? '' : `  (${r.reason})`}`);
+    // PortLessons BR-41 (kit 3.25.0): the counts a quiet test run prints, so a report needs no second, verbose run.
+    if (!verbose) for (const count of testCounts(r.fullOutput)) console.log(`      ${count}`);
     if (r.ok) return;
     const failed = failingTests(r.fullOutput);
     // PortLessons BR-28 (kit 3.22.0): a quiet dotnet test names no failing test; say which command shows their messages.

@@ -1,6 +1,9 @@
 // Start: run the original from its copy on IIS Express (N-8), http://localhost:44771/ (roadmap Q-7), and wait until it answers.
 // /path mode: no applicationhost.config of the original is used or changed; HTTP, not the csproj's HTTPS IISUrl (Q-4).
-import { mkdirSync, openSync, writeFileSync } from 'node:fs';
+// The porting-dotnet guideline (kit 3.25.0): the log is written fresh per start; Start fails as soon as IIS Express ends,
+// prints the end of its log, and names the excluded-range check when the log shows 0x80070020. The port, 44771, lies below
+// 49152, outside the range where Windows reserves excluded port ranges at start-up.
+import { mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { BASE_URL, IIS_EXPRESS, PORT, STATE, WEB } from './env.mjs';
@@ -14,19 +17,34 @@ try {
   process.exit(1);
 } catch { /* nothing answers: start */ }
 mkdirSync(STATE, { recursive: true });
-const log = openSync(join(STATE, 'iisexpress.log'), 'a');
+const logFile = join(STATE, 'iisexpress.log');
+const log = openSync(logFile, 'w');
 const child = spawn(IIS_EXPRESS, [`/path:${WEB}`, `/port:${PORT}`, '/clr:v4.0', '/systray:false'],
   { detached: true, stdio: ['ignore', log, log], windowsHide: true });
-writeFileSync(join(STATE, 'iisexpress.pid'), String(child.pid));
+let ended = null;
+child.on('exit', (code) => { ended = `exit code ${code}`; });
+child.on('error', (error) => { ended = error.message; });
+writeFileSync(join(STATE, 'iisexpress.pid'), String(child.pid ?? ''));
 child.unref();
+
+/** Prints the end of the log; names the excluded-range check when IIS Express could not register its address. */
+function failed(why) {
+  const text = (() => { try { return readFileSync(logFile, 'utf8'); } catch { return ''; } })();
+  console.error(`start: ${why}; the end of ${logFile}:`);
+  console.error(text.split(/\r?\n/).slice(-20).join('\n'));
+  if (/0x80070020/i.test(text)) {
+    console.error(`start: 0x80070020: port ${PORT} could not be registered; check whether it lies in an excluded range: netsh interface ipv4 show excludedportrange protocol=tcp`);
+  }
+  process.exit(1);
+}
 
 const deadline = Date.now() + 180_000;               // the first request compiles the site and runs EF6
 while (Date.now() < deadline) {
+  if (ended) failed(`IIS Express ended before it answered (${ended})`);
   try {
     const res = await fetch(BASE_URL, { redirect: 'manual', signal: AbortSignal.timeout(60_000) });
     console.log(`start: answering at ${BASE_URL} (${res.status})`);
     process.exit(0);
   } catch { await new Promise((r) => setTimeout(r, 2000)); }
 }
-console.error(`start: no answer at ${BASE_URL} within 180 s; see ${join(STATE, 'iisexpress.log')}`);
-process.exit(1);
+failed(`no answer at ${BASE_URL} within 180 s`);

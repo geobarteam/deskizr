@@ -23,7 +23,7 @@ Read the original only through its folder in the Pack value **Reference source**
 Read, in this order, and note each finding with the source path it comes from:
 
 1. **Projects**: every buildable unit and what it builds.
-2. **Dependencies**: every library and service the original uses, with its version and its state on the target platform: available, successor or none.
+2. **Dependencies**: every library and service the original uses, with its version and its state on the target platform: available, successor or none. The port uses, for each, the latest stable version that supports the target, whose framework the Project settings fix (BR-30): a library with a maintained version on the target is noted as available, to be upgraded, whatever its version in the original; one with no maintained version on the target is noted with its maintained successor, for `plan-roadmap` to propose as a Replace recommended Approve; one with neither is a question. Parity is in behaviour, never in versions: no row is ever noted to keep an old version, and never proposed to keep an old version for parity's sake.
 3. **Entry points**: everything from which behaviour starts: routes and pages, services, background jobs, scheduled tasks, commands, message handlers.
 4. **Data model**: every entity or table and what it holds, with its migrations or schema.
 5. **Features**: what a user or the system can do, each one observable.
