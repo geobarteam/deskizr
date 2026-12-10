@@ -1,0 +1,103 @@
+using Deskizr.Application.Shared.Infrastructure;
+using Deskizr.Application.Tickets.Domain;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace Deskizr.Application.Tickets.Infrastructure;
+
+/// <summary><c>dbo.Projects</c> as the migration script makes it.</summary>
+public sealed class ProjectMapping : IEntityTypeConfiguration<Project>
+{
+    public void Configure(EntityTypeBuilder<Project> builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        builder.ToTable("Projects", "dbo");
+        builder.HasKey(project => project.ProjectId);
+        builder.Property<byte[]>("Version").IsRowVersion();
+    }
+}
+
+/// <summary><c>dbo.Tickets</c>: the created date is the database's default, the status its number.</summary>
+public sealed class TicketMapping : IEntityTypeConfiguration<Ticket>
+{
+    public void Configure(EntityTypeBuilder<Ticket> builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        builder.ToTable("Tickets", "dbo");
+        builder.HasKey(ticket => ticket.TicketId);
+        builder.Property(ticket => ticket.CreatedDate).HasDefaultValueSql("sysdatetimeoffset()").ValueGeneratedOnAdd();
+        builder.Property(ticket => ticket.EstimatedDuration).HasPrecision(18, 2);
+        builder.Property(ticket => ticket.ActualDuration).HasPrecision(18, 2);
+        builder.Property<byte[]>("Version").IsRowVersion();
+        builder.HasOne(ticket => ticket.Project).WithMany().HasForeignKey(ticket => ticket.ProjectId);
+        builder.HasMany(ticket => ticket.TicketEvents).WithOne().HasForeignKey(ticketEvent => ticketEvent.TicketId);
+        builder.HasMany(ticket => ticket.TicketTags).WithOne().HasForeignKey(tag => tag.TicketId);
+    }
+}
+
+/// <summary><c>dbo.TicketEvents</c>, keyed by the ticket and its own identity.</summary>
+public sealed class TicketEventMapping : IEntityTypeConfiguration<TicketEvent>
+{
+    public void Configure(EntityTypeBuilder<TicketEvent> builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        builder.ToTable("TicketEvents", "dbo");
+        builder.HasKey(ticketEvent => new { ticketEvent.TicketId, ticketEvent.EventId });
+        builder.Property(ticketEvent => ticketEvent.EventId).UseIdentityColumn();
+        builder.Property<byte[]>("Version").IsRowVersion();
+    }
+}
+
+/// <summary><c>dbo.TicketTags</c>.</summary>
+public sealed class TicketTagMapping : IEntityTypeConfiguration<TicketTag>
+{
+    public void Configure(EntityTypeBuilder<TicketTag> builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        builder.ToTable("TicketTags", "dbo");
+        builder.HasKey(tag => tag.TicketTagId);
+    }
+}
+
+/// <summary><c>dbo.ApplicationSettings</c>, one row per application name.</summary>
+public sealed class ApplicationSettingMapping : IEntityTypeConfiguration<ApplicationSetting>
+{
+    public void Configure(EntityTypeBuilder<ApplicationSetting> builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        builder.ToTable("ApplicationSettings", "dbo");
+        builder.HasKey(settings => settings.ApplicationName);
+    }
+}
+
+/// <summary>The domain data on the data store.</summary>
+public sealed class TicketDataRepository(DataStore store) : ITicketDataRepository
+{
+    public async Task<bool> IsNewAsync(CancellationToken cancellationToken) => !await store.Set<Project>().AnyAsync(cancellationToken);
+
+    public async Task RemoveAllDataAsync(CancellationToken cancellationToken)
+    {
+        // In the order the original removes them (DemoDataManager.cs:26-33); the notifications before the subscribers they reference.
+        await store.Database.ExecuteSqlRawAsync(
+            """
+            DELETE FROM dbo.UserSettings;
+            DELETE FROM dbo.TicketTags;
+            DELETE FROM dbo.TicketEventNotifications;
+            DELETE FROM dbo.TicketSubscribers;
+            DELETE FROM dbo.TicketEvents;
+            DELETE FROM dbo.Tickets;
+            DELETE FROM dbo.Projects WHERE ProjectName <> N'Default';
+            DELETE FROM dbo.ApplicationSettings WHERE ApplicationName = N'TicketDesk';
+            """,
+            cancellationToken);
+    }
+
+    public Task<Project> FirstProjectAsync(CancellationToken cancellationToken) =>
+        store.Set<Project>().OrderBy(project => project.ProjectId).FirstAsync(cancellationToken);
+
+    public void Add(Project project) => store.Add(project);
+
+    public void Add(Ticket ticket) => store.Add(ticket);
+
+    public void Add(ApplicationSetting settings) => store.Add(settings);
+}

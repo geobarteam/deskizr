@@ -9,7 +9,7 @@ namespace Deskizr.Host.TicketDesk.Api;
 
 public sealed class Program
 {
-    public static void Main(string[] args)
+    public static async Task Main(string[] args)
     {
         var builder = WebApplication.CreateBuilder(args);
         builder.AddApiCrossSite();
@@ -29,6 +29,7 @@ public sealed class Program
         app.UseApiCrossSite();
         app.UseRequestLocalization();
         app.MapControllers();
-        app.Run();
+        await app.SeedDatabaseAsync();
+        await app.RunAsync();
     }
 }
