@@ -13,7 +13,7 @@ In this repository the porting process leads, as `.claude/rules/porting.md` says
 - **Spec branch**: `feature/<short-name>` from `main`; one per spec, created by Claude when the spec starts, merged through a pull request
 - **Commit format**: `<type>(<scope>): <desc>`
 - **Guidelines**: testing, porting, architecture
-- **Models** (recommended since kit 2.6.5): `build-slice` on Sonnet 5.5 (benchmark exp18: the same quality floor as Opus at 3.22 against 5.78 USD); spec writing (`investigate`, `write-spec`, `amend-spec`) and review (`spec-critic`, `spec-reviewer`, the final review) stay on the stronger model, Opus 5.5
+- **Models** (recommended since kit 2.6.5): `build-slice` and `port-item` on Opus 5.5 at low effort (the owner's choice, 2026-12-10; kit 2.6.5 recommended `build-slice` on Sonnet 5.5, benchmark exp18: the same quality floor as Opus at 3.22 against 5.78 USD); spec writing (`investigate`, `write-spec`, `amend-spec`) and review (`spec-critic`, `spec-reviewer`, the final review) stay on the stronger model, Opus 5.5
 
 ### Test levels
 

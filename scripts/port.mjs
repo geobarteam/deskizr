@@ -20,7 +20,11 @@
 //     approved, and from `ported` on the four Proof lines (Seen red on the port: a failure's message, or "not seen red:
 //     DEV-<n> keeps behaviour the port already has (`<test>`)" for a test never seen failing, its DEV in the note's
 //     Deviations, kit 3.24.0; or, last, "not seen red: `<test>` had no run on the port before its code; its in-process
-//     twin `<test>` failed with <message>", kit 3.25.0); from `reviewed` on (`reviewed`, `accepted`) its Review: the
+//     twin `<test>` failed with <message>", kit 3.25.0; kit 3.28.0: in a note with a Tests section, a table Parity test |
+//     In-process twin | Behaviour, the Seen red line names every test it lists, joined by "; ", each exactly once as
+//     "`<test>` assertion failed: <message>" (the only form for a twin), "`<test>` red because the page is missing:
+//     <message>", "... the route is missing: <message>", or in the deviation form; anything else is a fault; a note
+//     without a Tests section is read in the older forms and named on one line); from `reviewed` on (`reviewed`, `accepted`) its Review: the
 //     Verdict line "- **Verdict**: <verdict>, <date>, <report path>" says PARITY, or NOT WALKED with the owner's Walk-through
 //     line (BR-29), and for a note with flows the Walk-through line "- **Walk-through**: <n> flows EQUIVALENT, <date>" for
 //     all of them, ", by the owner" at its end when the owner wrote it after a manual validation);
@@ -411,7 +415,7 @@ function sectionTables(text, expectedSections) {
   for (const expected of expectedSections) {
     const section = found.find((s) => s.name === expected.name);
     if (!section) {
-      faults.push(`section ## ${expected.name} is missing`);
+      if (!expected.optional) faults.push(`section ## ${expected.name} is missing`);
       continue;
     }
     if (!expected.columns) continue;
@@ -809,6 +813,8 @@ const NOTE = [
   { name: 'Source paths' },
   { name: 'Target paths' },
   { name: 'Behaviour', columns: ['Behaviour', 'Source', 'Parity test'] },
+  // Kit 3.28.0 (PortLessons BR-48): the item's tests; optional, a note from before 3.28.0 has none.
+  { name: 'Tests', columns: ['Parity test', 'In-process twin', 'Behaviour'], optional: true },
   { name: 'Flows' },
   { name: 'Deviations' },
   { name: 'Proof' },
@@ -869,6 +875,74 @@ function seenRedForms(value) {
   if (message !== '' && !(message.endsWith('; ') && /\S/.test(message.slice(0, -2)) && !claimsNoRed(message.slice(0, -2)))) return null;
   return recordedForms(value.slice(at));
 }
+/**
+ * Kit 3.28.0 (PortLessons BR-48): in a note with a Tests section the Seen red line is a list, joined by "; ", of exactly
+ * these forms: "`<test>` assertion failed: <message>" (any test, the only form for an in-process twin), "`<test>` red
+ * because the page is missing: <message>" or "... the route is missing: <message>" (an out-of-process parity test), and
+ * the deviation form of BR-34. A new entry starts only where "; " is followed by a test in backticks or "not seen red:",
+ * so a message may hold "; ".
+ */
+const ENTRY_START = /; (?=`[^`]+` |not seen red:)/;
+const ASSERTION_FORM = /^`([^`]+)` assertion failed:(.*)$/;
+const MISSING_FORM = /^`([^`]+)` red because the (?:page|route) is missing:(.*)$/;
+const DEV_ENTRY = /^not seen red: (DEV-\d+) keeps behaviour the port already has \(((?:`[^`]+`)(?:, `[^`]+`)*)\)$/;
+const ONE_CODE_SPAN = /^`([^`]+)`$/;
+
+/** The Tests table's rows as { parity, twin, behaviour }, and its faults (BR-48). */
+function testsOf(parsed, listed) {
+  const faults = [];
+  const rows = (parsed?.rows ?? []).map((row, i) => {
+    const parity = ONE_CODE_SPAN.exec(row[0] ?? '')?.[1] ?? null;
+    const twin = ONE_CODE_SPAN.exec(row[1] ?? '')?.[1] ?? null;
+    if (!parity) faults.push(`Tests: row ${i + 1} has no parity test`);
+    if (!twin) faults.push(`Tests: row ${i + 1} has no in-process twin`);
+    if (!row[2]) faults.push(`Tests: row ${i + 1} has no behaviour`);
+    for (const dev of new Set((row[2] ?? '').match(/DEV-\d+/g) ?? [])) {
+      if (!listed.includes(dev)) faults.push(`Tests: row ${i + 1} names ${dev}, which is not in the note's Deviations`);
+    }
+    return { parity, twin };
+  });
+  return { rows, faults };
+}
+
+/** The faults of a Seen red line in a note with a Tests section, and the deviations its forms name (BR-48). */
+function seenRedFaults(value, rows) {
+  const faults = [];
+  const devs = [];
+  const roles = new Map();
+  for (const { parity, twin } of rows) {
+    if (parity) roles.set(parity, 'parity');
+    if (twin) roles.set(twin, 'twin');
+  }
+  const seen = new Map();
+  const mark = (test, how) => {
+    if (seen.has(test)) faults.push(`\`${test}\` stands twice`);
+    else seen.set(test, how);
+    if (!roles.has(test)) faults.push(`\`${test}\` is not in the note's Tests`);
+  };
+  for (const entry of value.split(ENTRY_START)) {
+    const dev = DEV_ENTRY.exec(entry);
+    if (dev) {
+      devs.push(dev[1]);
+      for (const test of dev[2].match(/`[^`]+`/g).map((span) => span.slice(1, -1))) mark(test, 'dev');
+      continue;
+    }
+    const form = ASSERTION_FORM.exec(entry) ?? MISSING_FORM.exec(entry);
+    if (!form) {
+      faults.push(`"${entry}" is none of its forms (BR-48)`);
+      continue;
+    }
+    mark(form[1], ASSERTION_FORM.test(entry) ? 'assertion' : 'missing');
+    if (!/\S/.test(form[2]) || claimsNoRed(form[2])) faults.push(`\`${form[1]}\`: the message is empty or claims no failure`);
+  }
+  for (const [test, role] of roles) {
+    const how = seen.get(test);
+    if (!how) faults.push(`the ${role === 'twin' ? 'in-process twin' : 'parity test'} \`${test}\` was not seen red`);
+    else if (role === 'twin' && how === 'missing') faults.push(`the in-process twin \`${test}\` must fail on an assertion, not on a missing page or route`);
+  }
+  return { faults: faults.map((fault) => `Proof line Seen red on the port: ${fault}`), devs };
+}
+
 /** The Proof lines an item needs from `ported` on, and the grammar of each (Data, Formats the checker reads). */
 const PROOF = [
   { label: 'Reference gate', pattern: /^Verification green:/ },
@@ -1002,23 +1076,39 @@ function checkNote(text, state, original, deviations) {
     else if (state === 'in progress' && deviations.get(dev).decision === 'open') continue;
     else if (deviations.get(dev).decision !== 'approved') faults.push(`deviation ${dev} is not approved`);
   }
+  const listed = body('Deviations').match(/DEV-\d+/g) ?? [];
+  // Kit 3.28.0 (PortLessons BR-48): a note with a Tests section lists its tests, and its Seen red line names each of them.
+  const hasTests = found.some((s) => s.name === 'Tests');
+  const tests = testsOf(tables.get('Tests'), listed);
+  if (hasTests) faults.push(...tests.faults);
   if (PROVEN.includes(state)) {
     const lines = new Map([...body('Proof').matchAll(/^- \*\*(.+?)\*\*:[ \t]*(.*?)\s*$/gm)].map((m) => [m[1], m[2]]));
-    const templateText = [...placeholders(NOTE_TEMPLATE)];
+    // Kit 3.28.0: the Seen red placeholder of the templates before 3.28.0 still counts as one in an older note.
+    const templateText = [...placeholders(NOTE_TEMPLATE), '<the failure\'s message>'];
     for (const { label, pattern } of PROOF) {
       const value = lines.get(label);
-      if (value === undefined || !pattern.test(value) || templateText.some((placeholder) => value.includes(placeholder))) {
+      const strict = hasTests && label === 'Seen red on the port';
+      if (value === undefined || (strict ? !/\S/.test(value) : !pattern.test(value)) || templateText.some((placeholder) => value.includes(placeholder))) {
         faults.push(`state ${state} without the Proof line ${label}`);
       }
     }
+    const seenRed = lines.get('Seen red on the port') ?? '';
+    let devs;
+    if (hasTests) {
+      const strict = /\S/.test(seenRed) ? seenRedFaults(seenRed, tests.rows) : { faults: [], devs: [] };
+      faults.push(...strict.faults);
+      devs = strict.devs;
+    } else devs = seenRedForms(seenRed)?.devs ?? [];
     // BR-34: the deviation a test never seen failing carries is one the note lists (its approval is checked above).
-    const listed = body('Deviations').match(/DEV-\d+/g) ?? [];
-    for (const dev of new Set(seenRedForms(lines.get('Seen red on the port') ?? '')?.devs ?? [])) {
+    for (const dev of new Set(devs)) {
       if (!listed.includes(dev)) faults.push(`Proof line Seen red on the port: ${dev} is not in the note's Deviations`);
     }
   }
   return faults;
 }
+
+/** Kit 3.28.0 (PortLessons BR-48): true for a note from `ported` on without a Tests section, read in the older forms. */
+const olderNote = (text, state) => PROVEN.includes(state) && !sections(text).some((s) => s.name === 'Tests');
 
 /** The items' states by id, from the roadmap's Items table. */
 function itemStates(text) {
@@ -1493,6 +1583,7 @@ function check(...options) {
     faults.push(...referenceFaults(scanned, homes, homes.roadmap).map((text) => ({ file: deviationsRel, fault: text })));
   }
   const itemsDir = join(ROOT, `${folder}items`);
+  const olderNotes = [];
   if (existsSync(itemsDir)) {
     const states = roadmap === null ? new Map() : itemStates(roadmap);
     for (const id of readdirSync(itemsDir).sort()) {
@@ -1500,6 +1591,7 @@ function check(...options) {
       const note = readOrNull(noteRel);
       if (note === null) continue;
       faults.push(...checkNote(note, states.get(id), original, deviationTable).map((text) => ({ file: noteRel, fault: text })));
+      if (olderNote(note, states.get(id))) olderNotes.push(noteRel);
       // Kit 3.5.0: a note's questions are its own or the roadmap's; its Deviations section has its own rule.
       // Kit 3.6.0: an id in code (the template's own example) or of another artefact (`inventory Q-12`) is none of the note's.
       const own = ownQuestionIds(withoutCode((sections(note).find((s) => s.name === 'Questions')?.lines ?? []).join('\n')));
@@ -1523,6 +1615,8 @@ function check(...options) {
   const ownerWaits = roadmap === null || deviationTable === null ? [] : waitingOnOwner(roadmap, deviationTable);
   const reportWaits = () => {
     for (const { id, devs } of ownerWaits) console.log(`port check: ${id} is in progress, waiting for the owner on ${devs.join(', ')}`);
+    // Kit 3.28.0 (PortLessons BR-48): a note without a Tests section is read in the older Seen red forms, and named.
+    for (const rel of olderNotes) console.log(`port check: ${rel}: no ## Tests section (a note from before kit 3.28.0): its Seen red line is read in the older forms`);
   };
   if (!faults.length) {
     console.log('port check: green');
