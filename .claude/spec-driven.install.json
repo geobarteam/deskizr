@@ -1,8 +1,8 @@
 {
-  "kitVersion": "3.27.1",
-  "updatedFrom": "3.24.0",
+  "kitVersion": "3.28.0",
+  "updatedFrom": "3.27.1",
   "kit": {
-    "commit": "00a843960fc2dd463f79e6fcc5f16c5e3b94b64f"
+    "commit": "61ddb7dbdb06584e5efac01b0e50bb4f18d58202"
   },
   "level": 2,
   "manualSkills": false,
@@ -28,19 +28,19 @@
     ".claude/templates/spec-driven.json": "ee620fb0b723c2ac6ff0c8ac312216588497de42cd6337d1b75f4280410619fa",
     ".claude/skills/analyse-source/SKILL.md": "6877e809c645adbdfe9132abd64422f3b34393457dbfccc81d80fd5814d6d95d",
     ".claude/skills/plan-roadmap/SKILL.md": "22ee2d11fe6c8e619474edbe76c5e6ed0d1a16bc3541c40ada14a0bff9831630",
-    ".claude/rules/porting.md": "64960f1c261096c5311e5127eaa5bc0e9314d912243ec9dbc8e303abdce8233c",
+    ".claude/rules/porting.md": "4dbeb8c662278a30701005e7f17bf6febd3db2818f514121a8a9850509ede327",
     ".claude/templates/port-deviations-template.md": "b99f8c6c75aed5527cc34656808466598a9f5c3571e0dfac3d03ca99c6b8f622",
     ".claude/templates/port-inventory-template.md": "7162bf354ebc30b45b7952529de2c72b214c736e5b89332bd868b75efa0849bd",
-    ".claude/templates/port-note-template.md": "e898671d0b76f15c84fb16fbf0f6f3302d003db3a41bdc62c4104afdbeaf85f5",
+    ".claude/templates/port-note-template.md": "49775b0893b6e47c5dc70eaca01c4186880222378e7d4a498c450cdf29e969f5",
     ".claude/templates/port-reference-run-template.md": "84052f58ff251eeafcc4653275afb7e0e90f1a72b077b5e519a6e3fa61a6bf65",
     ".claude/templates/port-roadmap-template.md": "d9f7092e8a23f273ff1baabd6678fe6456bce007ba47161955f0390388c6542f",
-    "scripts/port.mjs": "a91c247a937e558cf4f8f122b3202ed9b4c40f86c9bffbc81f0a1c23a4c2e7f5",
+    "scripts/port.mjs": "0dab6c29710ceac82fbd422fcf80bf7c0e6ca7873f6c5fd1f52ca7d0ed8839a7",
     ".claude/rules/porting-dotnet-framework.md": "fbe0b64bc2a576bee1850239e1a85aa18acdf9d9c9e2582f21a5dd517f683d4c",
     ".claude/rules/testing-for-agents.md": "7a32a29dbb849cfd1a5b3b2b5294b6db18aeef69a4f8420920daa0665c728119",
     "scripts/mutation-check.mjs": "0c7a92f5432b55127ac800d174025433670160b0e98007a01da2370397ede85f",
     ".claude/skills/run-reference/SKILL.md": "8370f8c4e1f46f3d37913609990037c44ffb85b0a54e206e182b8b192e0dee77",
     ".claude/agents/parity-reviewer.md": "9171944e4188c9d22df381b09df8b788b83d2c816e0780bb01513c1081575cbf",
-    ".claude/skills/port-item/SKILL.md": "6dc9bb6c944e530083a94b0656cea8bb6e288034fa3e9268ff12a999f2dc4870",
+    ".claude/skills/port-item/SKILL.md": "f303f244f6dfaeb76d161b91ea3b4d57e466e1f211123aa3b167e4dc769bb9d3",
     ".claude/skills/setup-azure-deploy/SKILL.md": "ea7a63da0452c0fbaf66855800550d660a59364d1f6332830bc0b45fab00f8e3",
     ".claude/rules/deployment-azure.md": "4465b05861c7451e1d4fbf73028894a514f545dd9068ae125191a4aa7c435966",
     ".claude/templates/azure-deploy/infrastructure/main.bicep": "488c3166b488426029c6a12e03e617a583a0eec0e50169698269386233fe8ca3",
@@ -131,7 +131,8 @@
     ".claude/templates/porting-dotnet/port-run.mjs.txt": "9817b379af718d12289263665c08d39b5aacee396983a49119bbc3939a74ba1c",
     ".claude/templates/porting-dotnet/verify-reference.json": "9a97b52f154c936471475a22ec16509a1c10da89286e3f095bb5e2eb90e9368a",
     "scripts/reference-cache.mjs": "d82915edb6193d1a17cddd340afca7d315fc246dc55a9a2e085adef8e6201b93",
-    "scripts/port-versions.mjs": "ea9da4484be793319d29cf85b6c4495e6e2c677745b25378bb049c36896f24c8"
+    "scripts/port-versions.mjs": "ea9da4484be793319d29cf85b6c4495e6e2c677745b25378bb049c36896f24c8",
+    ".claude/skills/build-slice/SKILL.md": "7da7b25014d75a18ccdc5faf23e3b92363cd9d0807ef5f26e9bc6b9fcfe481a6"
   },
   "addedAsk": [],
   "addedTools": {

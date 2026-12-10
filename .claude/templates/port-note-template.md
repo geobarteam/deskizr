@@ -24,6 +24,14 @@ Each observable behaviour of the source, with the parity test that pins it.
 |---|---|---|
 | <what the original does> | `<path:line>` | `<test name>` |
 
+## Tests
+
+Every test of the item: each parity test, its in-process twin, and the behaviour both pin, with its DEV-n when it carries one (the DEV listed under Deviations). The Seen red line names each of them.
+
+| Parity test | In-process twin | Behaviour |
+|---|---|---|
+| `<parity test>` | `<in-process twin>` | <the behaviour it pins, and its DEV-n if any> |
+
 ## Flows
 
 Each flow a user walks in a browser to use a behaviour of the item, from the page it starts on to its outcome, as the original does it (BR-28). The parity reviewer walks them on the original and on the port.
@@ -43,7 +51,7 @@ When no behaviour of the item is seen in a browser, this line stands in the plac
 ## Proof
 
 - **Reference gate**: <the reference gate's last line>
-- **Seen red on the port**: <the failure's message> <!-- a test that pins an approved deviation keeping behaviour the port already has is never seen failing: for it write, alone or after the message and "; ", exactly not seen red: DEV-n keeps behaviour the port already has (`test`), with the DEV listed under Deviations; a parity test that had no run on the port before its code is written last as not seen red: `test` had no run on the port before its code; its in-process twin `test` failed with message -->
+- **Seen red on the port**: <each test of Tests with its failure, joined by "; "> <!-- each test of Tests once, in one of these forms: `test` assertion failed: message (each in-process twin fails on an assertion, never on a build error or an exception); `test` red because the page is missing: message, or `test` red because the route is missing: message (only an out-of-process parity test, driven in a browser or over HTTP); a test that pins an approved deviation keeping behaviour the port already has is never seen failing: not seen red: DEV-n keeps behaviour the port already has (`test`), more tests separated by ", ", with the DEV listed under Deviations; node scripts/port.mjs check refuses any other text -->
 - **Item gate**: <the item gate's last line>
 - **Mutation**: <the mutation check's score line; or its own line when the item changed no mutable line: mutation: no production file or line changed since the base; nothing to mutate; or: no mutation check for this stack>
 
