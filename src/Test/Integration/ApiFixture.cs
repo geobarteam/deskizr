@@ -16,7 +16,14 @@ public sealed class ApiFixture<TEntryPoint, TTestClass> : WebApplicationFactory<
     /// <summary>The environment variable that names the SQL Server of the tests; without it the local instance `.` is used.</summary>
     private const string ServerVariable = "TEST_SQLSERVER";
 
-    private static readonly string DatabaseName = $"Deskizr_Test_{new string(typeof(TTestClass).Name.Where(c => char.IsLetterOrDigit(c) || c == '_').ToArray())}";
+    /// <summary>
+    /// The environment variable that names a lane of runs side by side (the mutation check's parallel Stryker runs): its letters
+    /// and digits end the database's name, so two lanes running the same test class never share, nor drop, one database.
+    /// </summary>
+    private const string LaneVariable = "TEST_DATABASE_LANE";
+
+    private static readonly string DatabaseName =
+        $"Deskizr_Test_{Clean(typeof(TTestClass).Name)}{(Environment.GetEnvironmentVariable(LaneVariable) is { Length: > 0 } lane ? $"_{Clean(lane)}" : string.Empty)}";
 
     public FakeClock Clock { get; } = new();
 
@@ -85,6 +92,8 @@ public sealed class ApiFixture<TEntryPoint, TTestClass> : WebApplicationFactory<
                 $"IF DB_ID(N'{DatabaseName}') IS NOT NULL BEGIN ALTER DATABASE [{DatabaseName}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{DatabaseName}]; END;");
         }
     }
+
+    private static string Clean(string name) => new(name.Where(c => char.IsLetterOrDigit(c) || c == '_').ToArray());
 
     private static async Task ExecuteOnMasterAsync(string sql)
     {
