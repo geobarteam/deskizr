@@ -90,7 +90,8 @@
 //
 // next (BR-19): names the first item in roadmap order that is `todo`, whose dependencies are all `reviewed`, `accepted`
 // or `dropped`, and whose deviations are all approved ("next: <id> <item>"); an item that waits is skipped. An item
-// whose deviation is an approved Drop is reported as to be set `dropped`, not ported. An item is named only when the
+// whose own class is Drop, with its approved Drop, is reported as to be set `dropped`, not ported; an approved Drop an
+// item of another class lists drops that part of it, and the item is named to port without it. An item is named only when the
 // reference run is green (BR-27): when it is not, and an item is `todo`, it exits 3 with what the reference run waits
 // for (its needs that are `waiting`, its undecided questions, `reference run` when the artefact is missing or its
 // commands or smoke check are not recorded), and after it the roadmap's own waits when no item is free. While an item's
@@ -709,6 +710,8 @@ function checkRoadmap(text, inventory, deviationTable, original = null) {
     }
     const approvedDrop = devs.some((dev) => deviations.get(dev)?.kind === 'Drop' && deviations.get(dev).decision === 'approved');
     if (state === 'dropped' && !approvedDrop && devKnown) faults.push(`${id}: state dropped without an approved Drop`);
+    // Kit 3.28.1: only an item whose own class is Drop is dropped.
+    if (state === 'dropped' && CLASSES.includes(cls) && cls !== 'Drop') faults.push(`${id}: state dropped while its class is ${cls}: only an item whose own class is Drop is dropped; its Drop deviation drops that part, and the item is ported without it`);
   }
   // Kit 3.5.1: an Items table that cannot be read covers nothing it can be judged on: its own fault says so.
   if (inventory !== null && tables.has('Items')) {
@@ -1635,7 +1638,8 @@ function check(...options) {
 
 /**
  * next (BR-19): the first item in roadmap order that is todo, whose dependencies are all reviewed, accepted or dropped,
- * and whose deviations are all approved; an approved Drop is reported as to be set dropped, not ported. When items are
+ * and whose deviations are all approved; an item of class Drop with its approved Drop is reported as to be set dropped,
+ * not ported; an item of another class is ported without the part its approved Drop drops. When items are
  * todo and none is free, exit 3 with what they wait for and every undecided question; when none is todo, exit 4, unless an
  * item waits for the owner's manual validation (BR-29): then exit 3 naming it.
  */
@@ -1712,7 +1716,9 @@ function next() {
       break;
     }
     if (!reasons.length) {
-      const drop = [...concern.listed, ...concern.named].find((dev) => deviations.get(dev)?.kind === 'Drop');
+      // Kit 3.28.1: an item is dropped only when its own class is Drop; an approved Drop an item of another class lists
+      // drops that part of it, and the item is ported without it.
+      const drop = at(row, 'Class') === 'Drop' && [...concern.listed, ...concern.named].find((dev) => deviations.get(dev)?.kind === 'Drop');
       console.log(drop
         ? `next: ${id} ${at(row, 'Item')}: Drop ${drop} is approved: set it \`dropped\`, do not port it`
         : `next: ${id} ${at(row, 'Item')}`);
