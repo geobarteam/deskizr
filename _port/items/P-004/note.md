@@ -107,8 +107,9 @@ Seen red: the parity tests ran on the port before its code, 45 tests with a 30-s
 ## Review
 
 - **Verdict**: PARITY, 2026-12-10, artifacts/P-004-parity-report.md
+- **Walk-through**: 8 flows EQUIVALENT, 2026-12-10
 
-No Walk-through line: the report walked W-1 to W-5 and W-7 on both applications, equivalent, but did not walk the last step of W-6 (signing in from the redirect as the administrator, landing on `/admin/users`) or the last step of W-8 (the right password after the lockout) on the port. Every flow must be walked on both applications before the item can be `reviewed` (BR-28), so the item stays `ported` until those two steps are walked by a new review or by the owner.
+Two reviews, both by the parity reviewer: the first walked W-1 to W-5 and W-7 on both applications, equivalent, but not the last step of W-6 or of W-8 on the port; the second (the owner's instruction, 2026-12-10, the report above) walked W-6 and W-8 in full on the original and then on the port, equivalent, with the reference gate (45 of 45) and the item gate green. On the port the second "Invalid login attempt." of W-8 reads the same as the first; the reviewer saw a 400 answer for each attempt.
 
 ## Questions
 
