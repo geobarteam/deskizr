@@ -1,4 +1,6 @@
 using Deskizr.Host.TicketDesk.Client.Shared;
+using Deskizr.Host.TicketDesk.Client.Users;
+using Deskizr.Test.Unit.Users;
 using NSubstitute;
 using Shouldly;
 
@@ -7,7 +9,8 @@ namespace Deskizr.Test.Unit.Home;
 /// <summary>P-001: the layout's menus open one at a time, as Bootstrap's dropdowns do in the original, and the footer runs to the local year.</summary>
 public sealed class LayoutViewModelTests
 {
-    private readonly LayoutViewModel layout = new(new TicketDeskSettings(HomeEnabled: true, RegisterEnabled: false), TimeProvider.System);
+    private readonly LayoutViewModel layout = new(
+        new TicketDeskSettings(HomeEnabled: true, RegisterEnabled: false), TimeProvider.System, Substitute.For<ICurrentUserService>(), new FakeNavigationManager());
 
     [Fact]
     [Trait("Item", "P-001")]
@@ -122,6 +125,6 @@ public sealed class LayoutViewModelTests
         time.GetUtcNow().Returns(new DateTimeOffset(2030, 12, 31, 23, 30, 0, TimeSpan.Zero));
         time.LocalTimeZone.Returns(TimeZoneInfo.CreateCustomTimeZone("UTC+1", TimeSpan.FromHours(1), "UTC+1", "UTC+1"));
 
-        new LayoutViewModel(new TicketDeskSettings(true, false), time).Year.ShouldBe(2031);
+        new LayoutViewModel(new TicketDeskSettings(true, false), time, Substitute.For<ICurrentUserService>(), new FakeNavigationManager()).Year.ShouldBe(2031);
     }
 }
