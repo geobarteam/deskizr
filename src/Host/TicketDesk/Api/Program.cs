@@ -2,6 +2,7 @@ using Deskizr.Application;
 using Deskizr.Application.Home.Domain;
 using Deskizr.Host.TicketDesk.Api.CrossSite;
 using Deskizr.Host.TicketDesk.Api.Hosting;
+using Deskizr.Host.TicketDesk.Api.Localization;
 using Microsoft.EntityFrameworkCore;
 
 namespace Deskizr.Host.TicketDesk.Api;
@@ -21,10 +22,12 @@ public sealed class Program
         builder.Services.AddControllers();
         builder.Services.AddProblemDetails();
         builder.Services.AddExceptionHandler<UnexpectedExceptionHandler>();
+        builder.Services.AddApiLocalization();
 
         var app = builder.Build();
         app.UseExceptionHandler();
         app.UseApiCrossSite();
+        app.UseRequestLocalization();
         app.MapControllers();
         app.Run();
     }

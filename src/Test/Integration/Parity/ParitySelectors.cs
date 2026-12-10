@@ -19,7 +19,8 @@ public sealed record ParitySelectors(
     string SignedInBar,
     string Footer,
     string ActiveMenuEntries,
-    string BrandLink)
+    string BrandLink,
+    string LanguageMenuToggle)
 {
     /// <summary>
     /// The original's markup: <c>TicketDesk.Web.Client/Views/Home/About.cshtml</c>, <c>Index.cshtml</c>, <c>AccessDenied.cshtml</c>
@@ -40,7 +41,8 @@ public sealed record ParitySelectors(
         SignedInBar: "#mainNav > .container-fluid",
         Footer: "footer p",
         ActiveMenuEntries: "#mainNav .active",
-        BrandLink: "#mainNav .navbar-brand");
+        BrandLink: "#mainNav .navbar-brand",
+        LanguageMenuToggle: "#main-menu-collapse a.dropdown-toggle:has(.fa-language)");
 
     /// <summary>The port's markup, which keeps the original's.</summary>
     private static readonly ParitySelectors Port = Original;

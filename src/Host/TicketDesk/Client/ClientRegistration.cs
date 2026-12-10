@@ -27,20 +27,29 @@ public static class ClientRegistration
             ?? throw new InvalidOperationException("Api:BaseAddress is not configured: set it in wwwroot/appsettings.json."));
 
         // Every request to the API carries the session: the cookie handler goes on every client.
+        // Every request to the API carries the session and the visitor's culture: both handlers go on every client.
         services.AddTransient<CookieHandler>();
-        services.AddHttpClient(ApiClient, client => client.BaseAddress = api).AddHttpMessageHandler<CookieHandler>();
+        services.AddTransient<CultureHandler>();
+        services.AddHttpClient(ApiClient, client => client.BaseAddress = api).AddHttpMessageHandler<CookieHandler>().AddHttpMessageHandler<CultureHandler>();
 
         // The Refit clients (source-generated from the interfaces of Contracts, on the JSON context above), the service delegates
         // and the view models of each feature are registered here, in this order.
-        services.AddRefitGeneratedClient<IHomeApi>(ApiJsonContext.Default).ConfigureHttpClient(client => client.BaseAddress = api).AddHttpMessageHandler<CookieHandler>();
+        services.AddRefitGeneratedClient<IHomeApi>(ApiJsonContext.Default).ConfigureHttpClient(client => client.BaseAddress = api)
+            .AddHttpMessageHandler<CookieHandler>().AddHttpMessageHandler<CultureHandler>();
 
         services.AddSingleton(TicketDeskSettings.From(configuration));
         services.AddSingleton(TimeProvider.System);
+
+        // The browser's document and the page before the current one: one each for the client's life, since the client reads the
+        // culture cookie and starts following its navigations before its first page (Program.Main).
+        services.AddSingleton<IBrowserDocument, BrowserDocument>();
+        services.AddSingleton<NavigationReferrer>();
 
         services.AddScoped<IHomeServiceDelegate, HomeServiceDelegate>();
 
         services.AddScoped<ILayoutViewModel, LayoutViewModel>();
         services.AddScoped<IHomeViewModel, HomeViewModel>();
+        services.AddScoped<ILanguageViewModel, LanguageViewModel>();
         return services;
     }
 }

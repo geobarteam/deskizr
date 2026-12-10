@@ -1,11 +1,16 @@
+using System.Globalization;
+using Deskizr.Host.TicketDesk.Client.Shared;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Deskizr.Host.TicketDesk.Client;
 
 /// <summary>
 /// The client's composition: it calls the client's one registration method and registers nothing itself. An explicit
 /// Program.Main, not top-level statements, so that Stryker.NET can compile the client for the mutation check (roadmap Q-6).
+/// Before the first page, the client takes the culture of the <c>_culture</c> cookie (roadmap item P-002; the host then loads that
+/// culture's resources) and starts following its navigations, for the language address's way back.
 /// </summary>
 public static class Program
 {
@@ -17,6 +22,15 @@ public static class Program
 
         builder.Services.AddClient(builder.Configuration);
 
-        await builder.Build().RunAsync();
+        var host = builder.Build();
+        var cookies = await host.Services.GetRequiredService<IBrowserDocument>().GetCookiesAsync();
+        var culture = new CultureInfo(ClientCulture.FromCookies(cookies));
+        CultureInfo.DefaultThreadCurrentCulture = culture;
+        CultureInfo.DefaultThreadCurrentUICulture = culture;
+        CultureInfo.CurrentCulture = culture;
+        CultureInfo.CurrentUICulture = culture;
+        host.Services.GetRequiredService<NavigationReferrer>();
+
+        await host.RunAsync();
     }
 }
