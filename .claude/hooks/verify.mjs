@@ -13,7 +13,9 @@
 // Kit 3.0.0: the format check (dotnet format --verify-no-changes) never runs in the slice gate; it runs once per feature,
 // in the final review (the feature gate, then the Analysis), like the analyzers.
 //   --verbose (with either gate)                      every command's full output; by default one line per command
-//                                                     and, for a failing one, its failing tests and at most 30 lines
+//                                                     and, for a failing one, its failing tests and at most 30 lines;
+//                                                     with either, for a red dotnet test that names no failing test
+//                                                     (a quiet one), the command that shows their messages (3.22.0)
 // Kit 2.6.4: no red check (2.6.1 and 2.6.2 removed); the slice's tests prove they can fail through the mutation check of
 // the dotnet-shared pack (scripts/mutation-check.mjs), which build-slice runs after the slice gate.
 // Also imported by guard.mjs, which refuses a slice file (_specs/<Feature>/slice-<n>.md, written by builds before kit 2.6.0)
@@ -117,6 +119,21 @@ export function failingTests(output) {
     if (!found.some((t) => t.name === match[1])) found.push({ name: match[1], assertion });
   }
   return found;
+}
+
+/**
+ * PortLessons BR-28 (kit 3.22.0): the command that shows a red `dotnet test`'s failing tests with their messages, which a
+ * quiet run (`-v q`) leaves out: the same command without its quiet verbosity, with the gate's environment values as
+ * `-e NAME=value` right after `dotnet test` (the reference gate's PARITY_TARGET), and a console logger at normal
+ * verbosity. Null for a command that is no `dotnet test`.
+ */
+export function messagesCommand(command, env = {}) {
+  const at = /\bdotnet\s+test\b/.exec(command);
+  if (!at) return null;
+  const end = at.index + at[0].length;
+  const values = Object.entries(env ?? {}).map(([name, value]) => ` -e ${name}=${/\s/.test(String(value)) ? `"${value}"` : value}`).join('');
+  const rest = command.slice(end).replace(/\s(?:-v|--verbosity)\s+q(?:uiet)?\b/g, '');
+  return `${command.slice(0, end)}${values}${rest} --logger "console;verbosity=normal"`;
 }
 
 /** A test name the slice gate puts into a shell command: letters, digits, _ . : - only. */
@@ -275,8 +292,12 @@ if (isMain) {
   const outcome = runVerify(root, config, (r) => {
     if (verbose && r.fullOutput.trim()) console.log(r.fullOutput.trimEnd());
     console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.command}${r.ok ? '' : `  (${r.reason})`}`);
-    if (r.ok || verbose) return;
+    if (r.ok) return;
     const failed = failingTests(r.fullOutput);
+    // PortLessons BR-28 (kit 3.22.0): a quiet dotnet test names no failing test; say which command shows their messages.
+    const messages = failed.length === 0 ? messagesCommand(r.command, plan.env) : null;
+    if (messages) console.log(`The failing tests' messages: ${messages}`);
+    if (verbose) return;
     if (failed.length > 0) {
       console.log(`Failing tests (${failed.length}):`);
       for (const t of failed) console.log(`  ${t.name}${t.assertion ? `\n    ${t.assertion}` : ''}`);

@@ -1,4 +1,4 @@
-// Start: run the original from its copy on IIS Express (N-8), http://localhost:52771/, and wait until it answers.
+// Start: run the original from its copy on IIS Express (N-8), http://localhost:44771/ (roadmap Q-7), and wait until it answers.
 // /path mode: no applicationhost.config of the original is used or changed; HTTP, not the csproj's HTTPS IISUrl (Q-4).
 import { mkdirSync, openSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

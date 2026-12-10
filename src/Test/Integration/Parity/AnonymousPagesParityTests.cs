@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.Playwright;
+using Shouldly;
 
 namespace Deskizr.Test.Integration.Parity;
 
@@ -13,7 +14,7 @@ namespace Deskizr.Test.Integration.Parity;
 /// (<c>TicketDesk.Web.Client/Web.config:35-37</c>).
 /// </summary>
 [Collection(ParityGroup.Name)]
-public sealed class AnonymousPagesParityTests(ParityFixture fixture)
+public sealed partial class AnonymousPagesParityTests(ParityFixture fixture)
 {
     [Theory]
     [Trait("Item", "P-001")]
@@ -196,6 +197,47 @@ public sealed class AnonymousPagesParityTests(ParityFixture fixture)
 
         await Assertions.Expect(page.Locator(fixture.Selectors.SignInLink)).ToBeHiddenAsync();
     }
+
+    /// <summary>
+    /// The header's brand link shows the TicketDesk logo: the style sheet sets it as the link's background
+    /// (<c>Content/Site.css:47-52</c>, <c>url('Images/TicketDesk-2.5-mobile.png')</c>), and that image loads.
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-001")]
+    public async Task The_header_brand_shows_the_logo_and_the_logo_loads()
+    {
+        var page = await fixture.NewPageAsync();
+        await page.GotoAsync("");
+        var brand = page.Locator(fixture.Selectors.BrandLink);
+        await Assertions.Expect(brand).ToHaveCSSAsync("background-image", LogoBackground());
+
+        var background = await brand.EvaluateAsync<string>("element => getComputedStyle(element).backgroundImage");
+        var response = await page.APIRequest.GetAsync(LogoBackground().Match(background).Groups["url"].Value);
+
+        response.Status.ShouldBe(200);
+        response.Headers["content-type"].ShouldStartWith("image/");
+        (await response.BodyAsync()).ShouldNotBeEmpty();
+    }
+
+    /// <summary>
+    /// The site answers <c>/favicon.ico</c> with an icon, the one a browser asks for by itself: the original serves the file at
+    /// its root (<c>TicketDesk.Web.Client/favicon.ico</c>, a content file of <c>TicketDesk.Web.Client.csproj:317</c>).
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-001")]
+    public async Task The_site_serves_its_favicon()
+    {
+        var page = await fixture.NewPageAsync();
+
+        var response = await page.APIRequest.GetAsync(new Uri(fixture.BaseUrl, "favicon.ico").ToString());
+
+        response.Status.ShouldBe(200);
+        response.Headers["content-type"].ShouldStartWith("image/");
+        (await response.BodyAsync()).ShouldNotBeEmpty();
+    }
+
+    [GeneratedRegex("""url\("(?<url>[^"]*/Images/TicketDesk-2\.5-mobile\.png)"\)""", RegexOptions.IgnoreCase)]
+    private static partial Regex LogoBackground();
 
     /// <summary>The menu link whose whole text, an icon aside, is <paramref name="text"/>.</summary>
     private ILocator MenuLink(IPage page, string text) =>

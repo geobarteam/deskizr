@@ -18,7 +18,8 @@ public sealed record ParitySelectors(
     string SignInLink,
     string SignedInBar,
     string Footer,
-    string ActiveMenuEntries)
+    string ActiveMenuEntries,
+    string BrandLink)
 {
     /// <summary>
     /// The original's markup: <c>TicketDesk.Web.Client/Views/Home/About.cshtml</c>, <c>Index.cshtml</c>, <c>AccessDenied.cshtml</c>
@@ -38,7 +39,8 @@ public sealed record ParitySelectors(
         SignInLink: "#loginLink",
         SignedInBar: "#mainNav > .container-fluid",
         Footer: "footer p",
-        ActiveMenuEntries: "#mainNav .active");
+        ActiveMenuEntries: "#mainNav .active",
+        BrandLink: "#mainNav .navbar-brand");
 
     /// <summary>The port's markup, which keeps the original's.</summary>
     private static readonly ParitySelectors Port = Original;

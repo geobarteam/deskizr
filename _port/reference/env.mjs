@@ -21,7 +21,9 @@ export const WEB = join(RUN, 'TicketDesk', 'TicketDesk.Web.Client');
 export const WEB_PROJECT = join(WEB, 'TicketDesk.Web.Client.csproj');
 export const APP_DATA = join(WEB, 'App_Data');
 export const STATE = join(RUN, '.reference');            // pid file and logs, inside the disposable copy only
-export const PORT = 52771;                               // DevelopmentServerPort of TicketDesk.Web.Client.csproj
+// Not the csproj's DevelopmentServerPort 52771: Windows can reserve a range above 49152 at start-up that holds it
+// (roadmap Q-7), so the original runs on a fixed port below the dynamic range.
+export const PORT = 44771;
 export const BASE_URL = `http://localhost:${PORT}/`;
 // The original's database stands on the local SQL Server, not on the LocalDB its Web.config names (the owner's answer to
 // reference run Q-6): Reset writes this connection string into the copy's Web.config. REFERENCE_SQLSERVER names another

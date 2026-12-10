@@ -1,19 +1,28 @@
 // Goes to: _tools/port.mjs (drop the .txt), written by P-000, the parity harness (port-item), from this template of the
 // porting-dotnet pack. Replace: <Port.Database> (the port's database, the name in the API's development settings);
 // <Api.Project> and <Client.Project> (the paths of the API's and the client's .csproj, such as src/<Solution>.Api/<Solution>.Api.csproj);
-// <Api.Address> and <Client.Address> (their https addresses, from their launch settings' https profiles).
+// <Api.Address> and <Client.Address> (their https addresses, from their launch settings' https profiles);
+// <Client.Http.Address> (the client's http address, the http URL of the same https profile); <Api.Health> (the API's
+// health address on its http listener, such as `http://localhost:<port>/health/live`, the blazor-wasm-azure setup's).
 //
-//   node _tools/port.mjs reset   drops and creates the port's database, then runs the migration runner on it
+//   node _tools/port.mjs reset   stops the port, drops and creates its database, then runs the migration runner on it
 //   node _tools/port.mjs start   starts the API and the client on their https launch profiles, waits until both answer
 //   node _tools/port.mjs stop    stops what start began
 //
 // PortLessons BR-4, BR-5, BR-12: the port's data on the same local SQL Server as the original's, reached with Windows
 // sign-in: `.` (the default instance), or the instance the environment variable TEST_SQLSERVER names; no credential is
-// written anywhere. sqlcmd runs with -E -C -b (Windows sign-in, the local server's certificate trusted, a SQL error ends it
-// non-zero). The schema is the DbUp migration runner's (src/Migrations); EF Core creates nothing. Start writes a pid file
-// and a log per application under artifacts/port-run/; stop ends each process tree. The parity fixture calls reset and
-// start before the parity tests and stop in its dispose; none of them stands as a gate command. Needs the solution built
-// (the gate's dotnet build runs first): the applications and the runner run with --no-build.
+// written anywhere. sqlcmd runs on master with -E -C -b (Windows sign-in, the local server's certificate trusted, a SQL
+// error ends it non-zero). The database is dropped with a plain DROP first; only when that fails (open connections) is it
+// put in single-user mode and dropped again, so a database whose files are gone (ALTER fails with Msg 5120) still drops.
+// The schema is the DbUp migration runner's (src/Migrations); EF Core creates nothing. Start refuses when something
+// already answers on one of the port's addresses (the tests would run against a stale instance), writes a pid file and a
+// log per application under artifacts/port-run/, and waits for a real HTTP answer on each application's http listener
+// (not a TCP connect, which a starting process answers before it serves); an application that ends before it answers
+// fails the start at once. Stop ends each process tree by the recorded pid (PortLessons BR-25).
+// A process is never ended by the port it listens on: on Windows a server listening through http.sys has the System process, PID 4, as the port's owner;
+// without a pid file, end it by its process name and its command line. The parity fixture calls reset and start before the parity tests
+// and stop in its dispose; none of them stands as a gate command. Needs the solution built (the gate's dotnet build runs
+// first): the applications and the runner run with --no-build.
 
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -23,32 +32,43 @@ import { join } from 'node:path';
 const SERVER = process.env.TEST_SQLSERVER || '.';
 const DATABASE = '<Port.Database>';
 const CONNECTION_STRING = `Server=${SERVER};Database=${DATABASE};Integrated Security=True;TrustServerCertificate=True`;
-const SQLCMD = ['-S', SERVER, '-E', '-C', '-b'];
+const SQLCMD = ['-S', SERVER, '-d', 'master', '-E', '-C', '-b'];
 const RUN = join('artifacts', 'port-run');
 const APPS = [
-  { name: 'api', project: '<Api.Project>', address: '<Api.Address>' },
-  { name: 'client', project: '<Client.Project>', address: '<Client.Address>' },
+  { name: 'api', project: '<Api.Project>', addresses: ['<Api.Address>', '<Api.Health>'], ready: '<Api.Health>' },
+  { name: 'client', project: '<Client.Project>', addresses: ['<Client.Address>', '<Client.Http.Address>'], ready: '<Client.Http.Address>' },
 ];
 /** How long start waits for an application to answer, in milliseconds. */
 const START_TIMEOUT = 120_000;
 
 function run(command, args) {
-  const result = spawnSync(command, args, { stdio: 'inherit' });
+  const result = spawnSync(command, args, { stdio: 'inherit', windowsHide: true });
   if (result.status !== 0) {
     console.error(`port: ${command} ${args.join(' ')} ended with exit code ${result.status ?? result.error?.message}`);
     process.exit(1);
   }
 }
 
+/** Runs one query with sqlcmd on master and gives its exit code. */
+function sqlcmd(query) {
+  const result = spawnSync('sqlcmd', [...SQLCMD, '-Q', query], { stdio: 'inherit', windowsHide: true });
+  return result.status ?? 1;
+}
+
 function reset() {
-  run('sqlcmd', [...SQLCMD, '-d', 'master', '-Q',
-    `IF DB_ID(N'${DATABASE}') IS NOT NULL BEGIN ALTER DATABASE [${DATABASE}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [${DATABASE}]; END; CREATE DATABASE [${DATABASE}];`]);
+  stop();
+  const exists = `IF DB_ID(N'${DATABASE}') IS NOT NULL`;
+  if (sqlcmd(`${exists} DROP DATABASE [${DATABASE}];`) !== 0) {
+    console.log(`port: ${DATABASE} did not drop (open connections); single-user mode, then the drop`);
+    run('sqlcmd', [...SQLCMD, '-Q', `${exists} BEGIN ALTER DATABASE [${DATABASE}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [${DATABASE}]; END;`]);
+  }
+  run('sqlcmd', [...SQLCMD, '-Q', `CREATE DATABASE [${DATABASE}];`]);
   run('dotnet', ['run', '--project', 'src/Migrations', '--no-build', '--', CONNECTION_STRING]);
   console.log(`port: ${DATABASE} on ${SERVER} reset to the migrations' schema`);
 }
 
-/** Resolves when a TCP connection to the address's port succeeds; no TLS, so the development certificate is not in the way. */
-function answers(address) {
+/** Resolves true when something accepts a TCP connection on the address's port: a listener is there, whatever it is. */
+function listening(address) {
   const { hostname, port } = new URL(address);
   return new Promise((resolve) => {
     const socket = connect({ host: hostname, port: Number(port) }, () => { socket.end(); resolve(true); });
@@ -56,27 +76,57 @@ function answers(address) {
   });
 }
 
+/**
+ * Resolves true when the application answers an HTTP request on its http listener: any status below 500. A redirect to
+ * https is not followed (Node does not trust the development certificate) and counts as an answer.
+ */
+async function ready(address) {
+  try {
+    const response = await fetch(address, { redirect: 'manual', signal: AbortSignal.timeout(5_000) });
+    return response.status < 500;
+  } catch {
+    return false;
+  }
+}
+
 async function start() {
+  for (const app of APPS) {
+    for (const address of app.addresses) {
+      if (await listening(address)) {
+        console.error(`port: something already answers at ${address}; end it (node _tools/port.mjs stop) before a start`);
+        process.exit(1);
+      }
+    }
+  }
   mkdirSync(RUN, { recursive: true });
+  const ended = new Map();
   for (const app of APPS) {
     const log = openSync(join(RUN, `${app.name}.log`), 'w');
     const child = spawn('dotnet', ['run', '--project', app.project, '--no-build', '--launch-profile', 'https'], {
-      detached: true, stdio: ['ignore', log, log], env: { ...process.env, ConnectionStrings__Database: CONNECTION_STRING },
+      detached: true, windowsHide: true, stdio: ['ignore', log, log], env: { ...process.env, ConnectionStrings__Database: CONNECTION_STRING },
     });
-    writeFileSync(join(RUN, `${app.name}.pid`), String(child.pid));
+    child.on('exit', (code) => ended.set(app.name, `exit code ${code}`));
+    child.on('error', (error) => ended.set(app.name, error.message));
+    writeFileSync(join(RUN, `${app.name}.pid`), String(child.pid ?? ''));
     child.unref();
   }
   for (const app of APPS) {
     const until = Date.now() + START_TIMEOUT;
-    while (!(await answers(app.address))) {
+    while (!(await ready(app.ready))) {
+      const logFile = join(RUN, `${app.name}.log`);
+      if (ended.has(app.name)) {
+        console.error(`port: ${app.name} ended before it answered (${ended.get(app.name)}); see ${logFile}`);
+        stop();
+        process.exit(1);
+      }
       if (Date.now() > until) {
-        console.error(`port: ${app.name} did not answer at ${app.address}; see ${join(RUN, `${app.name}.log`)}`);
+        console.error(`port: ${app.name} did not answer at ${app.ready}; see ${logFile}`);
         stop();
         process.exit(1);
       }
       await new Promise((resolve) => setTimeout(resolve, 500));
     }
-    console.log(`port: ${app.name} answers at ${app.address}`);
+    console.log(`port: ${app.name} answers at ${app.ready}`);
   }
 }
 
@@ -85,8 +135,10 @@ function stop() {
     const file = join(RUN, `${app.name}.pid`);
     if (!existsSync(file)) continue;
     const pid = Number(readFileSync(file, 'utf8'));
-    if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore' });
-    else try { process.kill(-pid, 'SIGTERM'); } catch { /* already ended */ }
+    if (pid > 0) {
+      if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
+      else try { process.kill(-pid, 'SIGTERM'); } catch { /* already ended */ }
+    }
     rmSync(file);
     console.log(`port: ${app.name} stopped`);
   }

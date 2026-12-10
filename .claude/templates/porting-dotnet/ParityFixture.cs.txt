@@ -1,16 +1,22 @@
 // Goes to: src/Test/Integration/Parity/ParityFixture.cs (drop the .txt), written by P-000, the parity harness (port-item),
 // from this template of the porting-dotnet pack. Replace: <Solution> (the solution's namespace); <Original.Address> (the
 // original's address as the reference run's Start serves it, `http://localhost:<Original.Port>/`); <Port.Address> (the
-// port's client https address, from its launch settings); <Reference.Reset>, <Reference.Start>, <Reference.Stop> (the
-// reference run's commands, `_port/reference-run.md`, each a command line without quoted arguments, such as
-// `node _port/reference/reset.mjs`).
+// port's client https address, from its launch settings); "<Reference.Reset.Arguments>", "<Reference.Start.Arguments>",
+// "<Reference.Stop.Arguments>", quotes included (the reference run's commands, `_port/reference-run.md`, each as the
+// program and its arguments, one C# string each, such as "node", "_port/reference/reset.mjs", "--demo": a path with spaces
+// stays one argument, and no shell reads it).
 // PortLessons BR-12: the application under test is chosen by the environment variable PARITY_TARGET: `original` (the
 // reference gate sets it in verify.reference.env) runs the original by the reference run's Reset and Start; anything else
 // runs the port by its run script, `_tools/port.mjs` (reset, start). Playwright's Chromium is installed and launched
 // headless; the default expect timeout is 30 s, since the original on IIS Express answers its first request slowly. Stop
 // of what this fixture started stands in its dispose, always, also after a red test and when the start itself fails:
-// verify.mjs stops at the first red command, so a Stop placed as a gate command would not run after a red test. Requires
-// the Microsoft.Playwright package in the Integration test project.
+// verify.mjs stops at the first red command, so a Stop placed as a gate command would not run after a red test. When the
+// start fails and the Stop after it fails too, both errors are thrown together, the start's first. One command may take
+// 15 minutes (a first build of the original, a first restore); one that takes longer is killed with its process tree.
+// PortLessons BR-25: the reference run's Start refuses when its address already answers, and Stop ends the original by
+// the pid Start recorded (kept through Build's clean), never by its port: the original under test is the one this
+// fixture started, never one left running from before.
+// Requires the Microsoft.Playwright package in the Integration test project.
 
 using System.Diagnostics;
 using Microsoft.Playwright;
@@ -36,8 +42,22 @@ public sealed class ParityFixture : IAsyncLifetime
     /// <summary>The default expect timeout of the assertions, in milliseconds (30 s).</summary>
     private const int ExpectTimeoutMilliseconds = 30_000;
 
-    /// <summary>How long one reset, start or stop command may take.</summary>
-    private static readonly TimeSpan CommandTimeout = TimeSpan.FromMinutes(5);
+    /// <summary>How long one reset, start or stop command may take; a command that takes longer is killed.</summary>
+    private static readonly TimeSpan CommandTimeout = TimeSpan.FromMinutes(15);
+
+    /// <summary>The reference run's Reset, Start and Stop: the program and its arguments, one element each.</summary>
+    private static readonly string[] OriginalReset = ["<Reference.Reset.Arguments>"];
+
+    private static readonly string[] OriginalStart = ["<Reference.Start.Arguments>"];
+
+    private static readonly string[] OriginalStop = ["<Reference.Stop.Arguments>"];
+
+    /// <summary>The port's run script, `_tools/port.mjs`.</summary>
+    private static readonly string[] PortReset = ["node", "_tools/port.mjs", "reset"];
+
+    private static readonly string[] PortStart = ["node", "_tools/port.mjs", "start"];
+
+    private static readonly string[] PortStop = ["node", "_tools/port.mjs", "stop"];
 
     private IPlaywright? playwright;
     private IBrowser? browser;
@@ -60,9 +80,9 @@ public sealed class ParityFixture : IAsyncLifetime
     {
         try
         {
-            await RunAsync(IsOriginal ? "<Reference.Reset>" : "node _tools/port.mjs reset");
+            await RunAsync(IsOriginal ? OriginalReset : PortReset);
             startRequested = true;
-            await RunAsync(IsOriginal ? "<Reference.Start>" : "node _tools/port.mjs start");
+            await RunAsync(IsOriginal ? OriginalStart : PortStart);
 
             var installed = Microsoft.Playwright.Program.Main(["install", "chromium"]);
             if (installed != 0)
@@ -74,9 +94,17 @@ public sealed class ParityFixture : IAsyncLifetime
             playwright = await Playwright.CreateAsync();
             browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = true });
         }
-        catch
+        catch (Exception startError)
         {
-            await StopAsync();
+            try
+            {
+                await StopAsync();
+            }
+            catch (Exception stopError)
+            {
+                throw new AggregateException("The parity fixture's start failed, and so did the Stop after it.", startError, stopError);
+            }
+
             throw;
         }
     }
@@ -107,21 +135,25 @@ public sealed class ParityFixture : IAsyncLifetime
         }
 
         stopped = true;
-        await RunAsync(IsOriginal ? "<Reference.Stop>" : "node _tools/port.mjs stop");
+        await RunAsync(IsOriginal ? OriginalStop : PortStop);
     }
 
-    /// <summary>Runs a command line from the repository's root and fails with its output when it ends non-zero.</summary>
-    private static async Task RunAsync(string commandLine)
+    /// <summary>
+    /// Runs a command, the program and its arguments, from the repository's root; fails with its output when it ends
+    /// non-zero, and kills it with its process tree when it takes longer than the command timeout.
+    /// </summary>
+    private static async Task RunAsync(string[] command)
     {
-        var parts = commandLine.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        var start = new ProcessStartInfo(parts[0])
+        var commandLine = string.Join(' ', command);
+        var start = new ProcessStartInfo(command[0])
         {
             WorkingDirectory = RepositoryRoot(),
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             UseShellExecute = false,
+            CreateNoWindow = true,
         };
-        foreach (var argument in parts.Skip(1))
+        foreach (var argument in command.Skip(1))
         {
             start.ArgumentList.Add(argument);
         }
@@ -130,7 +162,16 @@ public sealed class ParityFixture : IAsyncLifetime
         var output = process.StandardOutput.ReadToEndAsync();
         var error = process.StandardError.ReadToEndAsync();
         using var timeout = new CancellationTokenSource(CommandTimeout);
-        await process.WaitForExitAsync(timeout.Token);
+        try
+        {
+            await process.WaitForExitAsync(timeout.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            process.Kill(entireProcessTree: true);
+            throw new TimeoutException($"{commandLine} did not end within {CommandTimeout.TotalMinutes} minutes and was killed:{Environment.NewLine}{await output}{await error}");
+        }
+
         if (process.ExitCode != 0)
         {
             throw new InvalidOperationException($"{commandLine} ended with exit code {process.ExitCode}:{Environment.NewLine}{await output}{await error}");

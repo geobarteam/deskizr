@@ -8,6 +8,8 @@
 
 ## Source paths
 
+Here and in Target paths a code span that looks like a path (it holds a / or ends in a file extension, such as Web.config, with its lines if any) is checked as one: it exists, and so do its lines; any other code span is not read as a path.
+
 `<path in the original>`
 
 ## Target paths
@@ -41,7 +43,7 @@ When no behaviour of the item is seen in a browser, this line stands in the plac
 ## Proof
 
 - **Reference gate**: <the reference gate's last line>
-- **Seen red on the port**: <the failure's message>
+- **Seen red on the port**: <the failure's message> <!-- a test that pins an approved deviation keeping behaviour the port already has is never seen failing: for it write, alone or after the message and "; ", exactly not seen red: DEV-n keeps behaviour the port already has (`test`), with the DEV listed under Deviations -->
 - **Item gate**: <the item gate's last line>
 - **Mutation**: <the mutation check's score line; or its own line when the item changed no mutable line: mutation: no production file or line changed since the base; nothing to mutate; or: no mutation check for this stack>
 

@@ -34,6 +34,9 @@ public sealed class TicketDeskHomePageTests : BunitContext
         time.LocalTimeZone.Returns(TimeZoneInfo.Utc);
         Services.RemoveAll<TimeProvider>();
         Services.AddSingleton(time);
+
+        // The browser is faked (BR-13): the layout's script module answers every call.
+        JSInterop.Mode = JSRuntimeMode.Loose;
     }
 
     [Fact]

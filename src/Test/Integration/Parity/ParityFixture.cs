@@ -41,7 +41,7 @@ public sealed class ParityFixture : IAsyncLifetime
             : ParityApplication.Port;
 
     /// <summary>Where the application answers in the browser.</summary>
-    public Uri BaseUrl => Application == ParityApplication.Original ? new Uri("http://localhost:52771/") : new Uri("https://localhost:7070/");
+    public Uri BaseUrl => Application == ParityApplication.Original ? new Uri("http://localhost:44771/") : new Uri("https://localhost:7070/");
 
     /// <summary>The selectors of the application of this run.</summary>
     public ParitySelectors Selectors => ParitySelectors.For(Application);
@@ -76,9 +76,17 @@ public sealed class ParityFixture : IAsyncLifetime
             browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = true });
             Assertions.SetDefaultExpectTimeout(30_000);
         }
-        catch
+        catch (Exception startError)
         {
-            await StopAsync();
+            try
+            {
+                await StopAsync();
+            }
+            catch (Exception stopError)
+            {
+                throw new AggregateException("The parity fixture's start failed, and so did the Stop after it.", startError, stopError);
+            }
+
             throw;
         }
     }
@@ -144,6 +152,7 @@ public sealed class ParityFixture : IAsyncLifetime
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             UseShellExecute = false,
+            CreateNoWindow = true,
         };
         start.ArgumentList.Add(script);
         foreach (var argument in arguments)
@@ -155,7 +164,16 @@ public sealed class ParityFixture : IAsyncLifetime
         var output = process.StandardOutput.ReadToEndAsync();
         var error = process.StandardError.ReadToEndAsync();
         using var timeout = new CancellationTokenSource(ScriptTimeout);
-        await process.WaitForExitAsync(timeout.Token);
+        try
+        {
+            await process.WaitForExitAsync(timeout.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            process.Kill(entireProcessTree: true);
+            throw new TimeoutException($"node {script} {string.Join(' ', arguments)} did not end within {ScriptTimeout.TotalMinutes} minutes and was killed:\n{await output}\n{await error}");
+        }
+
         if (process.ExitCode != 0)
         {
             throw new InvalidOperationException($"node {script} {string.Join(' ', arguments)} ended with {process.ExitCode}:\n{await output}\n{await error}");
