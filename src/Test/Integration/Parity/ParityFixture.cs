@@ -43,6 +43,22 @@ public sealed class ParityFixture : IAsyncLifetime
     /// <summary>Where the application answers in the browser.</summary>
     public Uri BaseUrl => Application == ParityApplication.Original ? new Uri("http://localhost:44771/") : new Uri("https://localhost:7070/");
 
+    /// <summary>
+    /// The database of the application of this run, for a parity test that reads what the application wrote with the same SQL on
+    /// both (roadmap item P-003): the original's <c>TicketDeskReference</c> on the reference run's SQL Server
+    /// (<c>REFERENCE_SQLSERVER</c>, else <c>localhost</c>), the port's <c>Deskizr</c> on the tests' (<c>TEST_SQLSERVER</c>, else
+    /// <c>.</c>), as <c>_port/reference/env.mjs</c> and <c>_tools/port.mjs</c> name them; Windows sign-in, no secret.
+    /// </summary>
+    public string DatabaseConnectionString => new Microsoft.Data.SqlClient.SqlConnectionStringBuilder
+    {
+        DataSource = Application == ParityApplication.Original
+            ? Environment.GetEnvironmentVariable("REFERENCE_SQLSERVER") is { Length: > 0 } reference ? reference : "localhost"
+            : Environment.GetEnvironmentVariable("TEST_SQLSERVER") is { Length: > 0 } test ? test : ".",
+        InitialCatalog = Application == ParityApplication.Original ? "TicketDeskReference" : "Deskizr",
+        IntegratedSecurity = true,
+        TrustServerCertificate = true,
+    }.ConnectionString;
+
     /// <summary>The selectors of the application of this run.</summary>
     public ParitySelectors Selectors => ParitySelectors.For(Application);
 
@@ -63,7 +79,7 @@ public sealed class ParityFixture : IAsyncLifetime
             {
                 await RunNodeAsync("_tools/port.mjs", "reset");
                 startRequested = true;
-                await RunNodeAsync("_tools/port.mjs", "start");
+                await RunNodeAsync("_tools/port.mjs", "start", "--demo");
             }
 
             var installed = Microsoft.Playwright.Program.Main(["install", "chromium"]);
