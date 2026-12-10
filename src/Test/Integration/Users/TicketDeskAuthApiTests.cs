@@ -7,6 +7,7 @@ using Deskizr.Host.TicketDesk.Api.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -23,6 +24,12 @@ public sealed class TicketDeskAuthApiTests(ApiFixture<Deskizr.Host.TicketDesk.Ap
     : IClassFixture<ApiFixture<Deskizr.Host.TicketDesk.Api.Program, TicketDeskAuthApiTests>>
 {
     private const string Password = "secret5";
+
+    /// <summary>An origin the API does not allow.</summary>
+    private const string ForeignOrigin = "https://elsewhere.example";
+
+    /// <summary>The local client's origin, which the API allows in Development.</summary>
+    private const string ClientOrigin = "https://localhost:7070";
 
     [Fact]
     [Trait("Item", "P-004")]
@@ -314,6 +321,81 @@ public sealed class TicketDeskAuthApiTests(ApiFixture<Deskizr.Host.TicketDesk.Ap
 
         result.Succeeded.ShouldBe(allowed);
     }
+
+    /// <summary>
+    /// DEV-7: a sign-in from another origin is refused with 403, and a sign-in posted as a form with 415, before it is handled: no
+    /// session and no cookie, although the credentials are right.
+    /// </summary>
+    [Theory]
+    [Trait("Item", "P-004")]
+    [InlineData("refused-origin-in", ForeignOrigin, false, HttpStatusCode.Forbidden)]
+    [InlineData("refused-form-in", ClientOrigin, true, HttpStatusCode.UnsupportedMediaType)]
+    public async Task A_sign_in_from_another_origin_or_as_a_form_post_is_refused(string userName, string origin, bool asForm, HttpStatusCode refused)
+    {
+        await AddUserAsync(userName, userName + "@example.com", "Refused User", TicketDeskRoles.InternalUsers);
+        using var client = api.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/sign-in") { Content = Body(asForm, userName) };
+        request.Headers.Add("Origin", origin);
+
+        using var response = await client.SendAsync(request);
+
+        response.StatusCode.ShouldBe(refused);
+        response.Headers.Contains("Set-Cookie").ShouldBeFalse();
+    }
+
+    /// <summary>
+    /// DEV-7: a sign-out from another origin is refused with 403, and a sign-out posted as a form with 415, before authentication:
+    /// the session goes on.
+    /// </summary>
+    [Theory]
+    [Trait("Item", "P-004")]
+    [InlineData("refused-origin-out", ForeignOrigin, false, HttpStatusCode.Forbidden)]
+    [InlineData("refused-form-out", ClientOrigin, true, HttpStatusCode.UnsupportedMediaType)]
+    public async Task A_sign_out_from_another_origin_or_as_a_form_post_is_refused_and_the_session_goes_on(
+        string userName, string origin, bool asForm, HttpStatusCode refused)
+    {
+        await AddUserAsync(userName, userName + "@example.com", "Staying User", TicketDeskRoles.InternalUsers);
+        var token = await TokenAsync(userName);
+        using var client = api.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/sign-out") { Content = Body(asForm, userName) };
+        request.Headers.Add("Origin", origin);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        using var response = await client.SendAsync(request);
+
+        response.StatusCode.ShouldBe(refused);
+        (await MeAsync(token, asBearer: true)).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    /// <summary>
+    /// An endpoint under a role list's policy (here the administrators', the administration's <c>TdAuthorize</c>) answers 403 to a
+    /// signed-in user without the role, never a redirect, and serves an administrator. No endpoint of the API carries a role list
+    /// yet (the administration is P-019 and P-020's), so the test adds one, under the API's own scheme and policy.
+    /// </summary>
+    [Theory]
+    [Trait("Item", "P-004")]
+    [InlineData("guarded-internal", TicketDeskRoles.InternalUsers, HttpStatusCode.Forbidden)]
+    [InlineData("guarded-helpdesk", TicketDeskRoles.HelpDeskUsers, HttpStatusCode.Forbidden)]
+    [InlineData("guarded-admin", TicketDeskRoles.Administrators, HttpStatusCode.NoContent)]
+    public async Task A_role_protected_endpoint_answers_403_to_a_user_without_the_role(string userName, string role, HttpStatusCode expected)
+    {
+        await AddUserAsync(userName, userName + "@example.com", "Guarded User", role);
+        var token = await TokenAsync(userName);
+        using var host = api.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddControllers().AddApplicationPart(typeof(AdministratorsOnlyController).Assembly)));
+        using var client = host.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, AdministratorsOnlyController.Route);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        using var response = await client.SendAsync(request);
+
+        response.StatusCode.ShouldBe(expected);
+        response.Headers.Location.ShouldBeNull();
+    }
+
+    private static HttpContent Body(bool asForm, string userName) => asForm
+        ? new FormUrlEncodedContent(new Dictionary<string, string> { ["UserNameOrEmail"] = userName, ["Password"] = Password })
+        : JsonContent.Create(new SignIn { UserNameOrEmail = userName, Password = Password });
 
     private async Task<HttpResponseMessage> SignInAsync(string userNameOrEmail, string password, bool rememberMe)
     {
