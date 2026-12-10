@@ -5,6 +5,7 @@ using System.Security.Claims;
 using Deskizr.Contracts.Users;
 using Deskizr.Host.TicketDesk.Api.Identity;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
@@ -238,13 +239,51 @@ public sealed class TicketDeskAuthApiTests(ApiFixture<Deskizr.Host.TicketDesk.Ap
         (await SignInAsync("legacy", Password, false)).StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
+    [Theory]
+    [Trait("Item", "P-004")]
+    [InlineData("false", false)]
+    [InlineData("true", true)]
+    public async Task The_sign_in_page_options_say_whether_the_api_runs_in_demo_mode(string setting, bool demoMode)
+    {
+        using var host = api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:DemoModeEnabled", setting));
+        using var client = host.CreateClient();
+
+        (await client.GetFromJsonAsync<SignInOptionsDto>("/api/auth/sign-in-options"))!.DemoMode.ShouldBe(demoMode);
+    }
+
+    /// <summary>A remembered session that slid is written again into its cookie, 14 days from now; a session sent as bearer value gets no cookie.</summary>
+    [Theory]
+    [Trait("Item", "P-004")]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task A_remembered_session_that_slid_renews_its_cookie(bool asBearer, bool renewed)
+    {
+        var userName = asBearer ? "renew-bearer" : "renew-cookie";
+        await AddUserAsync(userName, userName + "@example.com", "Renewing User", TicketDeskRoles.InternalUsers);
+        using var signedIn = await SignInAsync(userName, Password, rememberMe: true);
+        var token = (await signedIn.Content.ReadFromJsonAsync<SessionDto>())!.Token;
+        api.Clock.Advance(TimeSpan.FromMinutes(2));
+
+        using var response = await MeAsync(token, asBearer);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var cookie = response.Headers.TryGetValues("Set-Cookie", out var values) ? values.Single() : null;
+        (cookie?.Contains(
+            $"expires={api.Clock.Now.AddDays(14).ToString("R", System.Globalization.CultureInfo.InvariantCulture)}", StringComparison.OrdinalIgnoreCase) ?? false)
+            .ShouldBe(renewed);
+    }
+
     [Fact]
     [Trait("Item", "P-004")]
-    public async Task The_sign_in_page_options_say_whether_the_api_runs_in_demo_mode()
+    public async Task A_session_not_remembered_keeps_its_browser_session_cookie()
     {
-        using var client = api.CreateClient();
+        await AddUserAsync("not-renewed", "not-renewed@example.com", "Plain User", TicketDeskRoles.InternalUsers);
+        var token = await TokenAsync("not-renewed");
+        api.Clock.Advance(TimeSpan.FromMinutes(2));
 
-        (await client.GetFromJsonAsync<SignInOptionsDto>("/api/auth/sign-in-options"))!.DemoMode.ShouldBeFalse();
+        using var response = await MeAsync(token, asBearer: false);
+
+        response.Headers.Contains("Set-Cookie").ShouldBeFalse();
     }
 
     /// <summary>Every role against every role list of <c>TdAuthorize</c>, on the API's own policies, with the refused case of each.</summary>

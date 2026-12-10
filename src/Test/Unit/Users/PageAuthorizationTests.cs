@@ -39,6 +39,17 @@ public sealed class PageAuthorizationTests
         PageAuthorization.Decide(path, user).ShouldBe(expected);
     }
 
+    /// <summary>One role of the list is enough: a user also pending is still a ticket user (<c>AuthorizeAttribute</c>'s any-of roles).</summary>
+    [Fact]
+    [Trait("Item", "P-004")]
+    public void One_role_of_the_list_is_enough() =>
+        PageAuthorization.Decide("tickets", new CurrentUserDto("someone", "Someone", [TicketDeskRoles.PendingUsers, TicketDeskRoles.InternalUsers]))
+            .ShouldBe(PageAccess.Allowed);
+
+    [Fact]
+    [Trait("Item", "P-004")]
+    public void No_address_is_refused() => Should.Throw<ArgumentNullException>(() => PageAuthorization.Decide(null!, null));
+
     [Theory]
     [Trait("Item", "P-004")]
     [InlineData("tickets", "/user/sign-in?ReturnUrl=%2Ftickets")]

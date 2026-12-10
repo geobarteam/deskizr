@@ -104,6 +104,22 @@ public sealed class SignInViewModelTests
         await auth.Received(1).GetCurrentUserAsync(Arg.Any<CancellationToken>());
     }
 
+    [Fact]
+    [Trait("Item", "P-004")]
+    public async Task A_sign_in_ends_only_once_the_api_said_who_is_signed_in()
+    {
+        var answer = new TaskCompletionSource<CurrentUserDto?>();
+        auth.GetCurrentUserAsync(Arg.Any<CancellationToken>()).Returns(answer.Task);
+        var currentUser = new CurrentUserService(auth, tokens);
+
+        var signedIn = currentUser.SignedInAsync(Session, CancellationToken.None);
+        signedIn.IsCompleted.ShouldBeFalse();
+        answer.SetResult(Admin);
+        await signedIn;
+
+        currentUser.User.ShouldBe(Admin);
+    }
+
     [Theory]
     [Trait("Item", "P-004")]
     [InlineData("admin/users", null, "/user/sign-in?ReturnUrl=%2Fadmin%2Fusers")]

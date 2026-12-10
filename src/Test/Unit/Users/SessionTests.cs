@@ -40,6 +40,10 @@ public sealed class SessionTests
 
     [Fact]
     [Trait("Item", "P-004")]
+    public void A_session_needs_a_user() => Should.Throw<ArgumentNullException>(() => UserSession.Start(null!, "hash", persistent: false, Now));
+
+    [Fact]
+    [Trait("Item", "P-004")]
     public void A_session_is_not_valid_for_another_user()
     {
         var session = UserSession.Start(user, "hash", persistent: false, Now);
@@ -139,7 +143,7 @@ public sealed class SessionTests
     public async Task Sign_out_of_an_unknown_token_is_not_found()
     {
         (await new SignOutSessionHandler(sessions, tokens, clock, unitOfWork).Handle(new SignOutSession("unknown"), CancellationToken.None))
-            .ShouldBeLeft().Kind.ShouldBe(ErrorKind.NotFound);
+            .ShouldBeLeft().ShouldBe(Error.NotFound("No such session."));
         await unitOfWork.DidNotReceive().SaveAsync(Arg.Any<CancellationToken>());
     }
 

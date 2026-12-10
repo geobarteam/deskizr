@@ -1,10 +1,10 @@
 using System.Text.Json.Serialization;
 using Deskizr.Contracts.Home;
 using Deskizr.Contracts.Users;
-using Deskizr.Host.TicketDesk.Client.Users;
 using Deskizr.Host.TicketDesk.Client.Home;
 using Deskizr.Host.TicketDesk.Client.Shared;
 using Deskizr.Host.TicketDesk.Client.Shared.Services;
+using Deskizr.Host.TicketDesk.Client.Users;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Refit;
