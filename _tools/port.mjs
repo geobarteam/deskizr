@@ -28,8 +28,8 @@ const STATE = join('artifacts', 'port-run');
 const SERVER = process.env.TEST_SQLSERVER || '.';
 const DATABASE = 'Deskizr';
 const SQLCMD = ['-S', SERVER, '-d', 'master', '-E', '-C', '-b'];
-const MIGRATION_SCRIPTS = join('src', 'Migrations', 'Scripts');
-const MIGRATION_RUNNER = join('src', 'Migrations', 'bin', 'Debug', 'net10.0', 'Deskizr.Migrations.dll');
+/** The migration project: its scripts and the runner's build decide the migrated schema (the reset's stamp). */
+const MIGRATIONS = join('src', 'Migrations');
 const apps = [
   { name: 'api', project: 'src/Host/TicketDesk/Api', probe: new URL(API_PROBE), addresses: [API_URL, API_PROBE] },
   { name: 'client', project: 'src/Host/TicketDesk/Client', probe: new URL(CLIENT_PROBE), addresses: [CLIENT_URL, CLIENT_PROBE] },
@@ -54,49 +54,53 @@ function listening(address) {
   });
 }
 
-/** The folder SQL Server writes its backups to by default: its own service account can always write there. */
-function serverBackupFolder() {
-  const out = execFileSync('sqlcmd', [...SQLCMD, '-h', '-1', '-W', '-Q', "SET NOCOUNT ON; SELECT CAST(SERVERPROPERTY('InstanceDefaultBackupPath') AS nvarchar(4000));"],
-    { encoding: 'utf8', windowsHide: true }).trim().split(/\r?\n/).pop().trim();
-  if (!out || out === 'NULL') throw new Error('port reset: SQL Server names no default backup folder');
-  return out;
+/** The folder SQL Server writes its backups to by default (its own account can always write there), or null when it names none. */
+function backupFolder() {
+  const query = "SET NOCOUNT ON; SELECT CAST(SERVERPROPERTY('InstanceDefaultBackupPath') AS nvarchar(4000));";
+  const result = spawnSync('sqlcmd', [...SQLCMD, '-h', '-1', '-W', '-Q', query], { encoding: 'utf8', windowsHide: true });
+  const folder = result.status === 0 ? String(result.stdout ?? '').trim().split(/\r?\n/).pop().trim() : '';
+  return folder && folder !== 'NULL' ? folder : null;
 }
 
-/** A hash of what decides the migrated schema: every migration script and the migration runner's build. */
+/** The hash of the migration project's files (its scripts and the runner's build, without obj/), the server and the database; null before the runner's first build. */
 function migrationStamp() {
-  const hash = createHash('sha256');
+  if (!existsSync(join(MIGRATIONS, 'bin'))) return null;
   const files = [];
   const walk = (dir) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const path = join(dir, entry.name);
-      if (entry.isDirectory()) walk(path);
-      else files.push(path);
+      if (entry.isDirectory()) {
+        if (entry.name !== 'obj') walk(path);
+      } else files.push(path);
     }
   };
-  walk(MIGRATION_SCRIPTS);
-  files.push(MIGRATION_RUNNER);
-  for (const file of files.sort()) {
-    if (!existsSync(file)) return null; // no build yet: no backup can be trusted
-    hash.update(file.split('\\').join('/')).update('\0').update(readFileSync(file)).update('\0');
-  }
-  hash.update(`${SERVER}\0${DATABASE}`);
-  return hash.digest('hex');
+  walk(MIGRATIONS);
+  const hash = createHash('sha256');
+  for (const file of files.sort()) hash.update(file.split('\\').join('/')).update('\0').update(readFileSync(file)).update('\0');
+  return hash.update(`${SERVER}\0${DATABASE}`).digest('hex');
+}
+
+const sqlString = (text) => text.replace(/'/g, "''");
+
+/** Runs one query with sqlcmd on master and gives its exit code. */
+function sqlcmd(query) {
+  return spawnSync('sqlcmd', [...SQLCMD, '-Q', query], { stdio: 'inherit', windowsHide: true }).status ?? 1;
 }
 
 function reset() {
-  stop();
+  if (!stop()) throw new Error('port reset: stopped before the drop: a process start began may still hold the database');
   drop();
-  // The backup (2026-12-10, perf/fast-gates): a freshly migrated database is backed up into SQL Server's default backup
-  // folder (outside the project), stamped with the hash of the scripts and of the runner's build. A matching stamp restores
-  // it in place of the create and the migration run; any other stamp, or a failed restore, migrates as before and replaces it.
+  // The backup (kit 3.27.0, from Deskizr's fast gates): a freshly migrated database is backed up into SQL Server's default
+  // backup folder (outside the project), stamped with the hash of the migration project. A matching stamp restores it in
+  // place of the create and the migration run; any other stamp, or a failed restore, migrates as before and replaces it.
+  // A backup that cannot be written leaves no stamp and does not fail the reset.
   const stamp = migrationStamp();
   const stampFile = join(STATE, 'reset.stamp');
-  const backup = `${serverBackupFolder()}\\${DATABASE}-port-reset.bak`;
-  const sqlString = (s) => s.replace(/'/g, "''");
-  if (stamp && existsSync(stampFile) && readFileSync(stampFile, 'utf8').trim() === `${stamp} ${backup}`) {
-    const restored = spawnSync('sqlcmd', [...SQLCMD, '-Q', `SET NOCOUNT ON; RESTORE DATABASE [${DATABASE}] FROM DISK = N'${sqlString(backup)}' WITH REPLACE, RECOVERY;`],
-      { stdio: 'inherit', windowsHide: true });
-    if (restored.status === 0) {
+  const recorded = existsSync(stampFile) ? readFileSync(stampFile, 'utf8').trim() : '';
+  const at = recorded.indexOf(' ');
+  if (stamp && at > 0 && recorded.slice(0, at) === stamp) {
+    const backup = recorded.slice(at + 1);
+    if (sqlcmd(`SET NOCOUNT ON; RESTORE DATABASE [${DATABASE}] FROM DISK = N'${sqlString(backup)}' WITH REPLACE, RECOVERY;`) === 0) {
       console.log(`port reset: ${DATABASE} on ${SERVER} restored at the current schema (stamp ${stamp.slice(0, 12)})`);
       return;
     }
@@ -105,21 +109,27 @@ function reset() {
   }
   rmSync(stampFile, { force: true });
   migrate();
-  if (stamp) {
-    execFileSync('sqlcmd', [...SQLCMD, '-Q', `SET NOCOUNT ON; BACKUP DATABASE [${DATABASE}] TO DISK = N'${sqlString(backup)}' WITH INIT, FORMAT, COPY_ONLY;`],
-      { stdio: 'inherit', windowsHide: true });
-    mkdirSync(STATE, { recursive: true });
-    writeFileSync(stampFile, `${stamp} ${backup}`);
-    console.log(`port reset: backup written to ${backup} (stamp ${stamp.slice(0, 12)})`);
+  if (!stamp) return;
+  const folder = backupFolder();
+  if (!folder) {
+    console.log('port reset: no backup written (SQL Server names no default backup folder); the next reset migrates again');
+    return;
   }
+  const backup = `${folder}${/[\\/]$/.test(folder) ? '' : folder.includes('\\') ? '\\' : '/'}${DATABASE}-port-reset.bak`;
+  if (sqlcmd(`SET NOCOUNT ON; BACKUP DATABASE [${DATABASE}] TO DISK = N'${sqlString(backup)}' WITH INIT, FORMAT, COPY_ONLY;`) !== 0) {
+    console.log(`port reset: no backup written (the backup to ${backup} failed); the next reset migrates again`);
+    return;
+  }
+  mkdirSync(STATE, { recursive: true });
+  writeFileSync(stampFile, `${stamp} ${backup}`);
+  console.log(`port reset: backup written to ${backup} (stamp ${stamp.slice(0, 12)})`);
 }
 
 function drop() {
   // A plain DROP first; single-user mode only when it fails (open connections), so a database whose files are gone
   // (ALTER fails with Msg 5120) still drops.
   const exists = `IF DB_ID(N'${DATABASE}') IS NOT NULL`;
-  const dropped = spawnSync('sqlcmd', [...SQLCMD, '-Q', `${exists} DROP DATABASE [${DATABASE}];`], { stdio: 'inherit', windowsHide: true });
-  if (dropped.status !== 0) {
+  if (sqlcmd(`${exists} DROP DATABASE [${DATABASE}];`) !== 0) {
     console.log(`port reset: ${DATABASE} did not drop (open connections); single-user mode, then the drop`);
     execFileSync('sqlcmd', [...SQLCMD, '-Q', `${exists} BEGIN ALTER DATABASE [${DATABASE}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [${DATABASE}]; END;`], { stdio: 'inherit', windowsHide: true });
   }
@@ -168,21 +178,72 @@ async function start(demo) {
   console.log(`port start: the API answers at ${API_URL}, the client at ${CLIENT_URL}`);
 }
 
-function stop() {
-  for (const app of apps) {
-    const pidFile = join(STATE, `${app.name}.pid`);
-    if (!existsSync(pidFile)) continue;
-    const pid = readFileSync(pidFile, 'utf8').trim();
-    try { execFileSync('taskkill', ['/PID', pid, '/T', '/F'], { stdio: 'ignore', windowsHide: true }); } catch { /* already ended */ }
-    rmSync(pidFile, { force: true });
-    console.log(`port stop: ended the ${app.name} (${pid})`);
+/**
+ * The process that has this pid now: { name, commandLine } (the name lower case without .exe), { gone: true } when none
+ * has it, or { unknown: <why> } when the process list could not be read: then nothing is known about the pid, and it is
+ * neither ended nor called ended (kit 3.25.2, from .claude/templates/porting-dotnet/port-run.mjs.txt).
+ */
+function processOf(pid) {
+  if (process.platform === 'win32') {
+    // tasklist gives no command line; the CIM query gives both. No row (exit 0, no output) means no such process.
+    const query = `Get-CimInstance Win32_Process -Filter "ProcessId=${pid}" | Select-Object Name,CommandLine | ConvertTo-Json -Compress`;
+    const result = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', query], { encoding: 'utf8', windowsHide: true });
+    if (result.error || result.status !== 0 || result.stderr?.trim()) return { unknown: result.error?.message ?? (result.stderr?.trim() || `exit code ${result.status}`) };
+    if (!result.stdout.trim()) return { gone: true };
+    try {
+      const row = JSON.parse(result.stdout);
+      return { name: String(row.Name ?? '').replace(/\.exe$/i, '').toLowerCase(), commandLine: String(row.CommandLine ?? '') };
+    } catch (error) {
+      return { unknown: `unreadable process list: ${error.message}` };
+    }
   }
+  // ps -p exits 1 with no output when no process has the pid; anything else that is not a row is a failure.
+  const name = spawnSync('ps', ['-p', String(pid), '-o', 'comm='], { encoding: 'utf8', windowsHide: true });
+  if (name.error || (name.status !== 0 && (name.status !== 1 || name.stdout.trim() || name.stderr.trim()))) return { unknown: name.error?.message ?? (name.stderr.trim() || `exit code ${name.status}`) };
+  if (!name.stdout.trim()) return { gone: true };
+  const args = spawnSync('ps', ['-p', String(pid), '-o', 'args='], { encoding: 'utf8', windowsHide: true });
+  if (args.error || args.status !== 0) return { unknown: args.error?.message ?? (args.stderr.trim() || `exit code ${args.status}`) };
+  return { name: name.stdout.trim().split('/').pop().toLowerCase(), commandLine: args.stdout.trim() };
+}
+
+/** True when the command line names the project start ran (slashes either way, any case). */
+const namesProject = (commandLine, project) => commandLine.split('\\').join('/').toLowerCase().includes(project.split('\\').join('/').toLowerCase());
+
+/**
+ * Stop ends a recorded pid only when its process is dotnet and its command line names the project start ran
+ * (`dotnet run --project <project>`); a recorded pid that now belongs to another program, or another dotnet, is left
+ * running and its pid file removed, as is the pid file of a process that is gone. When it cannot check the process, it
+ * says so and leaves the pid file. Returns false in that case.
+ */
+function stop() {
+  let checked = true;
+  for (const app of apps) {
+    const file = join(STATE, `${app.name}.pid`);
+    if (!existsSync(file)) continue;
+    const pid = Number(readFileSync(file, 'utf8'));
+    const found = pid > 0 ? processOf(pid) : { gone: true };
+    if (found.unknown) {
+      console.log(`port stop: could not check the process of pid ${pid} (${found.unknown}); the ${app.name} pid file left: end it by hand if it is the ${app.name} start began`);
+      checked = false;
+      continue;
+    }
+    if (found.gone) console.log(`port stop: the ${app.name} had ended (pid ${pid}); its pid file removed`);
+    else if (found.name !== 'dotnet') console.log(`port stop: pid ${pid} is ${found.name}, not the ${app.name} start began; left running, its pid file removed`);
+    else if (!namesProject(found.commandLine, app.project)) console.log(`port stop: pid ${pid} is dotnet, but its command line does not name ${app.project}, not the ${app.name} start began; left running, its pid file removed`);
+    else {
+      if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
+      else try { process.kill(-pid, 'SIGTERM'); } catch { /* already ended */ }
+      console.log(`port stop: ended the ${app.name} (${pid})`);
+    }
+    rmSync(file);
+  }
+  return checked;
 }
 
 const command = process.argv[2];
 if (command === 'reset') reset();
 else if (command === 'start') await start(process.argv.includes('--demo'));
-else if (command === 'stop') stop();
+else if (command === 'stop') { if (!stop()) process.exit(1); }
 else {
   console.error('Usage: node _tools/port.mjs reset|start|stop');
   process.exit(2);

@@ -43,7 +43,7 @@ When no behaviour of the item is seen in a browser, this line stands in the plac
 ## Proof
 
 - **Reference gate**: <the reference gate's last line>
-- **Seen red on the port**: <the failure's message> <!-- a test that pins an approved deviation keeping behaviour the port already has is never seen failing: for it write, alone or after the message and "; ", exactly not seen red: DEV-n keeps behaviour the port already has (`test`), with the DEV listed under Deviations -->
+- **Seen red on the port**: <the failure's message> <!-- a test that pins an approved deviation keeping behaviour the port already has is never seen failing: for it write, alone or after the message and "; ", exactly not seen red: DEV-n keeps behaviour the port already has (`test`), with the DEV listed under Deviations; a parity test that had no run on the port before its code is written last as not seen red: `test` had no run on the port before its code; its in-process twin `test` failed with message -->
 - **Item gate**: <the item gate's last line>
 - **Mutation**: <the mutation check's score line; or its own line when the item changed no mutable line: mutation: no production file or line changed since the base; nothing to mutate; or: no mutation check for this stack>
 

@@ -19,7 +19,8 @@
 //     its steps and its outcome, or the line "- **None**: <why>" in its place, never both), its deviations known and
 //     approved, and from `ported` on the four Proof lines (Seen red on the port: a failure's message, or "not seen red:
 //     DEV-<n> keeps behaviour the port already has (`<test>`)" for a test never seen failing, its DEV in the note's
-//     Deviations, kit 3.24.0); from `reviewed` on (`reviewed`, `accepted`) its Review: the
+//     Deviations, kit 3.24.0; or, last, "not seen red: `<test>` had no run on the port before its code; its in-process
+//     twin `<test>` failed with <message>", kit 3.25.0); from `reviewed` on (`reviewed`, `accepted`) its Review: the
 //     Verdict line "- **Verdict**: <verdict>, <date>, <report path>" says PARITY, or NOT WALKED with the owner's Walk-through
 //     line (BR-29), and for a note with flows the Walk-through line "- **Walk-through**: <n> flows EQUIVALENT, <date>" for
 //     all of them, ", by the owner" at its end when the owner wrote it after a manual validation);
@@ -59,6 +60,16 @@
 // `open`) is no fault: check prints "port check: <id> is in progress, waiting for the owner on <DEV ids>" and still exits
 // 0; from `ported` on it is a fault as before. An empty Decision is a fault that says to write `open`. An empty cost cell
 // of an item beyond `todo` names its repair, `pending`.
+// PortLessons BR-30 (kit 3.26.0), the porting rule's BR-30: when the stack pack installs a version check,
+// scripts/port-versions.mjs, check runs it (it prints one JSON object: { checked, solution, faults: [{ where, kind, name,
+// current, latest, framework }], newer, unchecked } or { checked: false, reason }) and reports each library that is not at
+// the latest stable version its target supports, and each prerelease, as a fault of the solution, "port check: <solution>:
+// <where>: <what> (BR-30): <repair>", unless a line of the roadmap or of the Pack values reads "<name> <version> held back
+// by DEV-<n>" at the version found and the deviation is approved. The target itself is fixed by the Project settings and
+// never judged (kit 3.27.1): a library whose newer version needs a newer target is no fault, one line says so. When the
+// version check cannot run (no network to the feed, no tool chain), check prints "port check: versions not checked: <why>",
+// and for a library it cannot judge "port check: versions not checked: <where>: <name> <version>: <why>", and does not fail
+// on that alone.
 // Exit codes: 0 green; 1 red; 2 a usage error.
 //
 //   node scripts/port.mjs check --close
@@ -810,7 +821,34 @@ const NOTE = [
  * Kit 3.24.0 (PortLessons BR-34): a test that pins an approved deviation keeping behaviour the port already has is never
  * seen failing; the Seen red line records it in exactly this form, alone or after a failure's message and "; ".
  */
-const NOT_SEEN_RED = /(?:^|; )not seen red: (DEV-\d+) keeps behaviour the port already has \(`[^`]+`(?:, `[^`]+`)*\)$/;
+const DEV_FORM = /^not seen red: (DEV-\d+) keeps behaviour the port already has \(`[^`]+`(?:, `[^`]+`)*\)/;
+/**
+ * Kit 3.25.0 (PortLessons BR-38): a parity test that had no run on the port before its code (the port could not start, its
+ * build output was shared) is recorded with its in-process twin, written and seen red in the same step, and the twin's
+ * failure; the failure runs to the end of the line, so this form comes last.
+ */
+const TWIN_FORM = /^not seen red: `[^`]+`(?:, `[^`]+`)* had no run on the port before (?:its|their) code; (?:its|their) in-process twins? `[^`]+`(?:, `[^`]+`)* failed with (.*)$/;
+/**
+ * The recorded forms at the end of a Seen red line: zero or more deviation forms, each followed by "; " or the end, then at
+ * most one twin form. Returns { devs } when the whole rest is such forms, else null.
+ */
+function recordedForms(rest) {
+  const devs = [];
+  let text = rest;
+  for (;;) {
+    const dev = DEV_FORM.exec(text);
+    if (dev) {
+      devs.push(dev[1]);
+      text = text.slice(dev[0].length);
+      if (text === '') return { devs };
+      if (!text.startsWith('; ')) return null;
+      text = text.slice(2);
+      continue;
+    }
+    const twin = TWIN_FORM.exec(text);
+    return twin && /\S/.test(twin[1]) && !claimsNoRed(twin[1]) ? { devs } : null;
+  }
+}
 /**
  * A Seen red text that claims no failure without the recorded form: it starts with "none", "n/a", "never", "not red",
  * "no failure" or a dash, or says anywhere that a test was never or not (seen) red or failing.
@@ -820,14 +858,17 @@ const claimsNoRed = (text) => /^(?:none|n\/a|never|not red|no failure|-+)(?![\w/
 /** The Seen red line: a failure's message, or the recorded form of BR-34 (after a message or alone), never a bare claim. */
 const SEEN_RED = {
   test(value) {
-    const at = value.search(/not seen red/i);
-    if (at === -1) return /\S/.test(value) && !claimsNoRed(value);
-    const form = NOT_SEEN_RED.exec(value);
-    if (!form || value.indexOf(form[0]) + (form[0].startsWith('; ') ? 2 : 0) !== at) return false;
-    const message = value.slice(0, form.index);
-    return message === '' || (/\S/.test(message) && !claimsNoRed(message));
+    return seenRedForms(value) !== null;
   },
 };
+/** The deviations a Seen red line's recorded forms name ({ devs }), or null when the line is no failure and no recorded form. */
+function seenRedForms(value) {
+  const at = value.search(/not seen red/i);
+  if (at === -1) return /\S/.test(value) && !claimsNoRed(value) ? { devs: [] } : null;
+  const message = value.slice(0, at);
+  if (message !== '' && !(message.endsWith('; ') && /\S/.test(message.slice(0, -2)) && !claimsNoRed(message.slice(0, -2)))) return null;
+  return recordedForms(value.slice(at));
+}
 /** The Proof lines an item needs from `ported` on, and the grammar of each (Data, Formats the checker reads). */
 const PROOF = [
   { label: 'Reference gate', pattern: /^Verification green:/ },
@@ -971,9 +1012,9 @@ function checkNote(text, state, original, deviations) {
       }
     }
     // BR-34: the deviation a test never seen failing carries is one the note lists (its approval is checked above).
-    const notRed = NOT_SEEN_RED.exec(lines.get('Seen red on the port') ?? '');
-    if (notRed && !(body('Deviations').match(/DEV-\d+/g) ?? []).includes(notRed[1])) {
-      faults.push(`Proof line Seen red on the port: ${notRed[1]} is not in the note's Deviations`);
+    const listed = body('Deviations').match(/DEV-\d+/g) ?? [];
+    for (const dev of new Set(seenRedForms(lines.get('Seen red on the port') ?? '')?.devs ?? [])) {
+      if (!listed.includes(dev)) faults.push(`Proof line Seen red on the port: ${dev} is not in the note's Deviations`);
     }
   }
   return faults;
@@ -1305,6 +1346,72 @@ function closeFaults(roadmap, deviations, analysis = new Map()) {
   return faults;
 }
 
+const VERSION_CHECK = 'scripts/port-versions.mjs';
+const VERSION_KINDS = {
+  package: (f) => `${f.name} ${f.current} is not the latest stable version${f.framework ? ` that supports ${f.framework}` : ''}, ${f.latest}`,
+  prerelease: (f) => `${f.name} ${f.current} is a prerelease, not a stable version`,
+};
+const escaped = (text) => String(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** The lines that may hold a library back (BR-30): every line of the roadmap and every line under the Pack values. */
+function holdLines(claude, roadmap) {
+  const lines = (roadmap ?? '').split(/\r?\n/);
+  const claudeLines = (claude ?? '').split(/\r?\n/);
+  const start = claudeLines.findIndex((line) => /^### Pack values\s*$/.test(line));
+  if (start !== -1) {
+    for (const line of claudeLines.slice(start + 1)) {
+      if (/^#{1,3} /.test(line)) break;
+      lines.push(line);
+    }
+  }
+  return lines;
+}
+
+/**
+ * PortLessons BR-30 (kit 3.26.0), the porting rule's BR-30: the stack's version check, when the stack pack installs one
+ * (scripts/port-versions.mjs), as { faults, notices, infos }. Each library not at the latest stable version its target
+ * supports, and each prerelease, is a fault of the solution, unless a line of the roadmap or of the Pack values names it
+ * at the version it has, held back by an approved deviation: "<name> <version> held back by DEV-<n>" (backticks around the
+ * name or the version allowed). The target is never judged (kit 3.27.1). When the check cannot run, or cannot judge a
+ * library, a notice says why, and nothing fails on it; a library whose newer version needs a newer target is an info line.
+ */
+function versionFaults(claude, roadmap, deviationTable) {
+  const script = join(ROOT, VERSION_CHECK);
+  if (!existsSync(script)) return { faults: [], notices: [], infos: [] };
+  const run = spawnSync(process.execPath, [script], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 15 * 60 * 1000 });
+  let answer = null;
+  try {
+    answer = JSON.parse((run.stdout ?? '').trim().split(/\r?\n/).pop() ?? '');
+  } catch {
+    answer = null;
+  }
+  if (!answer || typeof answer !== 'object') {
+    const why = `${run.stderr ?? ''}${run.error?.message ?? ''}`.split(/\r?\n/).map((l) => l.trim()).find(Boolean);
+    return { faults: [], notices: [`${VERSION_CHECK} gave no answer${why ? `: ${why}` : ''}`], infos: [] };
+  }
+  if (answer.checked !== true) return { faults: [], notices: [String(answer.reason ?? 'no reason given').split(/\r?\n/)[0]], infos: [] };
+  const solution = answer.solution ?? 'the solution';
+  const oneLine = (text) => String(text ?? '').split(/\r?\n/)[0];
+  const notices = (answer.unchecked ?? []).map((u) => `${u.where}: ${u.name} ${u.current}: ${oneLine(u.reason)}`);
+  const infos = (answer.newer ?? []).map((n) => `${solution}: ${n.where}: ${n.name} ${n.current} is the latest stable version that supports ${n.framework}; ${n.latest} needs a newer target (BR-30, no fault)`);
+  const lines = holdLines(claude, roadmap);
+  const faults = [];
+  for (const found of answer.faults ?? []) {
+    if (!VERSION_KINDS[found.kind]) continue;
+    const what = VERSION_KINDS[found.kind](found);
+    const named = [found.name, found.current];
+    const label = named.join(' ');
+    const hold = new RegExp(`(?:^|[\\s\`|(])${named.map((part) => `\`?${escaped(part)}\`?`).join('\\s+')}\\s+held back by (DEV-\\d+)\\b`, 'i');
+    const devs = lines.map((line) => hold.exec(line)?.[1]).filter(Boolean);
+    if (devs.some((dev) => deviationTable?.get(dev)?.decision === 'approved')) continue;
+    const repair = devs.length
+      ? `held back by ${[...new Set(devs)].join(', ')}, which is not approved: the hold needs an approved deviation`
+      : `upgrade it, or hold it back with an approved deviation on its line in the roadmap or the Pack values: \`${label} held back by DEV-<n>\``;
+    faults.push({ file: solution, fault: `${found.where}: ${what} (BR-30): ${repair}` });
+  }
+  return { faults, notices, infos };
+}
+
 function check(...options) {
   const unknown = options.filter((option) => option !== '--close');
   if (unknown.length) return usage();
@@ -1404,6 +1511,14 @@ function check(...options) {
       faults.push(...referenceFaults(scanned, homes, questions).map((text) => ({ file: noteRel, fault: text })));
     }
   }
+  // PortLessons BR-30 (kit 3.26.0, 3.27.1): the stack's version check; when it cannot run, or cannot judge a library, one
+  // line each, and no fault for that alone; a library whose newer version needs a newer target, one line, no fault.
+  const versions = versionFaults(claude, roadmap, deviationTable);
+  faults.push(...versions.faults);
+  const reportVersions = () => {
+    for (const info of versions.infos) console.log(`port check: ${info}`);
+    for (const notice of versions.notices) console.log(`port check: versions not checked: ${notice}`);
+  };
   // PortLessons BR-23 (kit 3.22.0): an item in progress that waits for the owner on an open deviation is a wait, not a fault.
   const ownerWaits = roadmap === null || deviationTable === null ? [] : waitingOnOwner(roadmap, deviationTable);
   const reportWaits = () => {
@@ -1414,10 +1529,12 @@ function check(...options) {
     // Kit 3.4.0: a green check is about form; it says when the reference run is not green yet.
     const runWaits = referenceRunWaits(folder, original);
     if (runWaits.length) console.log(`port check: the reference run is not green, waiting: ${runWaitIds(runWaits).join(', ')}`);
+    reportVersions();
     reportWaits();
     return 0;
   }
   for (const { file, fault } of faults) console.log(`port check: ${file}: ${fault}`);
+  reportVersions();
   reportWaits();
   return 1;
 }

@@ -14,7 +14,7 @@
 //   4. Stop. The original is left stopped, its database holding the whole demo data.
 // Only the disposable copy is touched.
 //
-// The demo backup (2026-12-10, perf/fast-gates): after the seeding above, Reset takes a SQL Server BACKUP of the database
+// The demo backup (run-reference § 4, with the kit's scripts/reference-cache.mjs): after the seeding above, Reset takes a SQL Server BACKUP of the database
 // into the copy's state folder (.reference/demo.bak, in the reference run folder, never in the project) and a copy of
 // App_Data (the Lucene index the seeding built), with a stamp: the commit, the demo settings written into Web.config, the
 // seeding's version and the local date. A later `--demo` whose stamp matches RESTOREs the backup WITH REPLACE and puts
@@ -22,10 +22,10 @@
 // stamp because the original's demo tickets take their dates from the clock at seeding (DemoDataManager.cs:54, :60, :92):
 // a backup serves the day it was taken, so dates stay as close to "now" as a fresh seeding gives. A stamp that does not
 // match seeds again and replaces the backup. `--seed` always seeds (and replaces the backup). Without --demo nothing changes.
-import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { cached, forget, localDate, record, stampOf } from '../../scripts/reference-cache.mjs';
 import { APP_DATA, COMMIT, CONNECTION_STRING, DATABASE, RUN, SQLCMD, STATE, WEB, signInUnknownUser } from './env.mjs';
 import './stop.mjs';
 
@@ -65,17 +65,16 @@ if (demo) {
   const backup = resolve(STATE, 'demo.bak');
   const appDataCopy = join(STATE, 'demo-app_data');
   const stampFile = join(STATE, 'demo.stamp');
-  const today = new Date().toLocaleDateString('sv-SE'); // the local date, yyyy-mm-dd
-  const stamp = createHash('sha256').update(JSON.stringify({ commit: COMMIT, settings, connection: CONNECTION_STRING, seeding: 1, today })).digest('hex');
+  const stamp = stampOf({ commit: COMMIT, settings, connection: CONNECTION_STRING, seeding: 1, today: localDate() });
   const sqlString = (s) => s.replace(/'/g, "''");
-  const fresh = !process.argv.includes('--seed') && existsSync(backup) && existsSync(appDataCopy)
-    && existsSync(stampFile) && readFileSync(stampFile, 'utf8').trim() === stamp;
+  const { fresh, why } = cached(stampFile, stamp, { force: process.argv.includes('--seed'), needs: [backup, appDataCopy] });
   if (fresh) {
     execFileSync('sqlcmd', [...SQLCMD, '-Q', `SET NOCOUNT ON; RESTORE DATABASE [${DATABASE}] FROM DISK = N'${sqlString(backup)}' WITH REPLACE, RECOVERY;`], { stdio: 'inherit' });
     cpSync(appDataCopy, APP_DATA, { recursive: true });
     console.log(`reset: demo data restored from ${backup} (stamp ${stamp.slice(0, 12)}), App_Data restored, original stopped`);
   } else {
-    rmSync(stampFile, { force: true });
+    console.log(`reset: demo backup ${why}; the original seeds its demo data`);
+    forget(stampFile);
     const step = (script) => execFileSync(process.execPath, [join('_port', 'reference', script)], { stdio: 'inherit' });
     step('start.mjs');
     step('stop.mjs');
@@ -88,7 +87,7 @@ if (demo) {
     execFileSync('sqlcmd', [...SQLCMD, '-Q', `SET NOCOUNT ON; BACKUP DATABASE [${DATABASE}] TO DISK = N'${sqlString(backup)}' WITH INIT, FORMAT, COPY_ONLY;`], { stdio: 'inherit' });
     rmSync(appDataCopy, { recursive: true, force: true });
     cpSync(APP_DATA, appDataCopy, { recursive: true });
-    writeFileSync(stampFile, stamp);
+    record(stampFile, stamp);
     console.log(`reset: demo backup written to ${backup} (stamp ${stamp.slice(0, 12)})`);
   }
 } else {
