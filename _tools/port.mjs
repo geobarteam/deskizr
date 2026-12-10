@@ -3,7 +3,8 @@
 // Run from the project's root, after `dotnet build`:
 //
 //   node _tools/port.mjs reset   the port's own data in its first state: the local database Deskizr dropped,
-//                                created again and brought to the current schema by the migration runner
+//                                created again and brought to the current schema by the migration runner; later runs
+//                                restore a backup of that state while the scripts and the runner's build are unchanged
 //   node _tools/port.mjs start   the API on https://localhost:7028/ and the client on https://localhost:7070/ (their launch
 //                                profile "https", which also listens on http://localhost:5037/ and http://localhost:5178/),
 //                                started from the build output, and waits until both answer
@@ -11,7 +12,8 @@
 //
 // The SQL Server is the one TEST_SQLSERVER names, else the local instance `.` with Windows sign-in, as the integration
 // tests take it. Logs and process ids stand in artifacts/port-run/ (not committed). No secret stands here.
-import { existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { connect } from 'node:net';
@@ -25,6 +27,8 @@ const STATE = join('artifacts', 'port-run');
 const SERVER = process.env.TEST_SQLSERVER || '.';
 const DATABASE = 'Deskizr';
 const SQLCMD = ['-S', SERVER, '-d', 'master', '-E', '-C', '-b'];
+const MIGRATION_SCRIPTS = join('src', 'Migrations', 'Scripts');
+const MIGRATION_RUNNER = join('src', 'Migrations', 'bin', 'Debug', 'net10.0', 'Deskizr.Migrations.dll');
 const apps = [
   { name: 'api', project: 'src/Host/TicketDesk/Api', probe: new URL(API_PROBE), addresses: [API_URL, API_PROBE] },
   { name: 'client', project: 'src/Host/TicketDesk/Client', probe: new URL(CLIENT_PROBE), addresses: [CLIENT_URL, CLIENT_PROBE] },
@@ -49,8 +53,67 @@ function listening(address) {
   });
 }
 
+/** The folder SQL Server writes its backups to by default: its own service account can always write there. */
+function serverBackupFolder() {
+  const out = execFileSync('sqlcmd', [...SQLCMD, '-h', '-1', '-W', '-Q', "SET NOCOUNT ON; SELECT CAST(SERVERPROPERTY('InstanceDefaultBackupPath') AS nvarchar(4000));"],
+    { encoding: 'utf8', windowsHide: true }).trim().split(/\r?\n/).pop().trim();
+  if (!out || out === 'NULL') throw new Error('port reset: SQL Server names no default backup folder');
+  return out;
+}
+
+/** A hash of what decides the migrated schema: every migration script and the migration runner's build. */
+function migrationStamp() {
+  const hash = createHash('sha256');
+  const files = [];
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else files.push(path);
+    }
+  };
+  walk(MIGRATION_SCRIPTS);
+  files.push(MIGRATION_RUNNER);
+  for (const file of files.sort()) {
+    if (!existsSync(file)) return null; // no build yet: no backup can be trusted
+    hash.update(file.split('\\').join('/')).update('\0').update(readFileSync(file)).update('\0');
+  }
+  hash.update(`${SERVER}\0${DATABASE}`);
+  return hash.digest('hex');
+}
+
 function reset() {
   stop();
+  drop();
+  // The backup (2026-12-10, perf/fast-gates): a freshly migrated database is backed up into SQL Server's default backup
+  // folder (outside the project), stamped with the hash of the scripts and of the runner's build. A matching stamp restores
+  // it in place of the create and the migration run; any other stamp, or a failed restore, migrates as before and replaces it.
+  const stamp = migrationStamp();
+  const stampFile = join(STATE, 'reset.stamp');
+  const backup = `${serverBackupFolder()}\\${DATABASE}-port-reset.bak`;
+  const sqlString = (s) => s.replace(/'/g, "''");
+  if (stamp && existsSync(stampFile) && readFileSync(stampFile, 'utf8').trim() === `${stamp} ${backup}`) {
+    const restored = spawnSync('sqlcmd', [...SQLCMD, '-Q', `SET NOCOUNT ON; RESTORE DATABASE [${DATABASE}] FROM DISK = N'${sqlString(backup)}' WITH REPLACE, RECOVERY;`],
+      { stdio: 'inherit', windowsHide: true });
+    if (restored.status === 0) {
+      console.log(`port reset: ${DATABASE} on ${SERVER} restored at the current schema (stamp ${stamp.slice(0, 12)})`);
+      return;
+    }
+    console.log('port reset: the restore failed; the database is migrated again');
+    drop();
+  }
+  rmSync(stampFile, { force: true });
+  migrate();
+  if (stamp) {
+    execFileSync('sqlcmd', [...SQLCMD, '-Q', `SET NOCOUNT ON; BACKUP DATABASE [${DATABASE}] TO DISK = N'${sqlString(backup)}' WITH INIT, FORMAT, COPY_ONLY;`],
+      { stdio: 'inherit', windowsHide: true });
+    mkdirSync(STATE, { recursive: true });
+    writeFileSync(stampFile, `${stamp} ${backup}`);
+    console.log(`port reset: backup written to ${backup} (stamp ${stamp.slice(0, 12)})`);
+  }
+}
+
+function drop() {
   // A plain DROP first; single-user mode only when it fails (open connections), so a database whose files are gone
   // (ALTER fails with Msg 5120) still drops.
   const exists = `IF DB_ID(N'${DATABASE}') IS NOT NULL`;
@@ -59,6 +122,9 @@ function reset() {
     console.log(`port reset: ${DATABASE} did not drop (open connections); single-user mode, then the drop`);
     execFileSync('sqlcmd', [...SQLCMD, '-Q', `${exists} BEGIN ALTER DATABASE [${DATABASE}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [${DATABASE}]; END;`], { stdio: 'inherit', windowsHide: true });
   }
+}
+
+function migrate() {
   execFileSync('sqlcmd', [...SQLCMD, '-Q', `CREATE DATABASE [${DATABASE}];`], { stdio: 'inherit', windowsHide: true });
   const connection = `Server=${SERVER};Database=${DATABASE};Integrated Security=True;TrustServerCertificate=True`;
   execFileSync('dotnet', ['run', '--project', 'src/Migrations', '--no-build', '--', connection], { stdio: 'inherit', windowsHide: true });

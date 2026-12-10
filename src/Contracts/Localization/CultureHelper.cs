@@ -13,6 +13,7 @@ public static class CultureHelper
     /// </summary>
     public const string DefaultCulture = "en-US";
 
+    // Stryker disable all : a data table copied from the original; an entry of a language TicketDesk does not implement maps to en-US listed or not, so no test can tell a mutated entry apart
     /// <summary>The culture names the original accepts as valid (<c>CultureHelper.cs:26</c>), compared without case.</summary>
     private static readonly HashSet<string> ValidCultures = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -36,6 +37,7 @@ public static class CultureHelper
         "tzm-Latn-DZ", "ta", "ta-IN", "tt", "tt-RU", "te", "te-IN", "th", "th-TH", "bo-CN", "tr", "tr-TR", "tk-TM", "ug-CN", "uk",
         "uk-UA", "wen-DE", "ur", "ur-PK", "uz", "uz-Cyrl-UZ", "uz-Latn-UZ", "vi", "vi-VN", "cy-GB", "wo-SN", "sah-RU", "ii-CN", "yo-NG",
     };
+    // Stryker restore all
 
     /// <summary>The implemented cultures: the culture's name and the name the language menu shows, in the menu's order.</summary>
     public static IReadOnlyList<KeyValuePair<string, string>> Cultures { get; } =
