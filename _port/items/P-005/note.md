@@ -113,8 +113,9 @@ Written after their code (T-2: not seen red; the mutation check is their proof):
 
 ## Review
 
-- **Verdict**: <PARITY, DIFFERENCES (n) or NOT WALKED>, <YYYY-MM-DD>, <report path>
-- **Walk-through**: <n> flows EQUIVALENT, <YYYY-MM-DD>
+- **Verdict**: NOT WALKED, 2026-12-10, artifacts/P-005-parity-report.md
+
+The reviewer compared the original's code, the port's code and the tests, ran both gates green (reference 21 of 21, item 66 of 66) and found no difference, but did not walk W-1 to W-7 in the browser itself. The item stays `ported` until the owner walks the flows on both applications and writes the Walk-through line here, ending with ", by the owner" (BR-29).
 
 ## Questions
 
