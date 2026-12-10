@@ -1,0 +1,49 @@
+@* The original's validation summary (Html.ValidationSummary("", new { @class = "text-danger" })): every message of the form's own rules,
+   then the API's refusal, as list items; nothing while there is none. *@
+
+@implements IDisposable
+
+@if (Messages.Count > 0)
+{
+    <div class="text-danger validation-summary-errors">
+        <ul>
+            @foreach (var message in Messages)
+            {
+                <li>@message</li>
+            }
+        </ul>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public EditContext Form { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<string> Errors { get; set; } = [];
+
+    private EditContext? subscribed;
+
+    private List<string> Messages => [.. Form.GetValidationMessages(), .. Errors];
+
+    /// <summary>The summary follows the form's validation, as Blazor's own summary does.</summary>
+    protected override void OnParametersSet()
+    {
+        if (subscribed != Form)
+        {
+            Dispose();
+            subscribed = Form;
+            subscribed.OnValidationStateChanged += ValidationStateChanged;
+        }
+    }
+
+    public void Dispose()
+    {
+        if (subscribed is not null)
+        {
+            subscribed.OnValidationStateChanged -= ValidationStateChanged;
+        }
+    }
+
+    private void ValidationStateChanged(object? sender, ValidationStateChangedEventArgs e) => StateHasChanged();
+}

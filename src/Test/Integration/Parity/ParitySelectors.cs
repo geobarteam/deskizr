@@ -38,7 +38,19 @@ public sealed record ParitySelectors(
     string UserMenuLinks,
     string AdminMenuToggle,
     string AdminMenuLinks,
-    string SessionCookie)
+    string SessionCookie,
+    string AccountLegend,
+    string AccountHeader,
+    string AccountLinks,
+    string AccountStatusMessage,
+    string AccountLabels,
+    string AccountOldPassword,
+    string AccountNewPassword,
+    string AccountConfirmPassword,
+    string AccountEmail,
+    string AccountDisplayName,
+    string AccountSubmit,
+    string AccountBackLink)
 {
     /// <summary>
     /// The original's markup: <c>TicketDesk.Web.Client/Views/Home/About.cshtml</c>, <c>Index.cshtml</c>, <c>AccessDenied.cshtml</c>,
@@ -79,7 +91,19 @@ public sealed record ParitySelectors(
         UserMenuLinks: "#main-menu-collapse li.dropdown:has(.fa-user) .dropdown-menu a",
         AdminMenuToggle: "#mainNav > .container-fluid .dropdown-toggle:has(.fa-gears)",
         AdminMenuLinks: "#mainNav > .container-fluid .dropdown-menu-right a",
-        SessionCookie: ".AspNet.ApplicationCookie");
+        SessionCookie: ".AspNet.ApplicationCookie",
+        AccountLegend: "main fieldset legend",
+        AccountHeader: "main .panel-heading .panel-title",
+        AccountLinks: "main .container-fluid a.btn",
+        AccountStatusMessage: "main .alert-success",
+        AccountLabels: "main form label",
+        AccountOldPassword: "#OldPassword",
+        AccountNewPassword: "#NewPassword",
+        AccountConfirmPassword: "#ConfirmPassword",
+        AccountEmail: "#Email",
+        AccountDisplayName: "#DisplayName",
+        AccountSubmit: "main button[type=submit]",
+        AccountBackLink: "main .panel-footer a");
 
     /// <summary>
     /// The port's markup, which keeps the original's but for a field's validation message (Blazor's <c>ValidationMessage</c>); the
