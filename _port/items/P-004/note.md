@@ -94,7 +94,7 @@ The mutation check ran twice, from base `50efebd`, with the Unit and Integration
 
 Times (wall clock, 2026-12-10): reference gate 15:20:57-15:21:45 (44 of 45), 15:22:15-15:23:01 (45 of 45), 15:50:40-15:51:30 (45 of 45); red run on the port 15:23-15:43 (stopped at its time limit); item gate 15:46:52-15:49:30 (44 of 45), 15:51:30-15:53:46 (45 of 45); mutation check 15:54:01-15:58 and 16:01:10-16:06; feature gate 16:06:55-16:10:30, red.
 
-Where this run stopped (2026-12-10 16:12, the job's turn budget): the feature gate was red, 241 of 242: P-003's `DatabaseParityTests.The_three_demo_users_exist_in_their_roles` saw the users this item's parity tests add to the shared database of the run. Repair committed: `SignInParityTests` now deletes, after each test, the users it added (`p004-` user names, by the same SQL on both). Not run yet after that repair: the reference gate, the item gate and the feature gate (each once, BR-31), then `node scripts/port.mjs check` and the parity review. No production file changed, so the Mutation line stands. The item stays `in progress`.
+Where this run stopped (2026-12-10 16:12, the job's turn budget): the feature gate was red, 241 of 242: P-003's `DatabaseParityTests.The_three_demo_users_exist_in_their_roles` saw the users this item's parity tests add to the shared database of the run. Repair committed: `SignInParityTests` now deletes, after each test, the users it added (`p004-` user names, by the same SQL on both). Run again after that repair (2026-12-10, a second run): the reference gate, 45 of 45; the item gate, 45 of 45; the feature gate green, 242 of 242 integration tests with the format check; `node scripts/port.mjs check` green. No production file changed, so the Mutation line stands (not run again). The Proof lines above are these runs'.
 
 The reference gate ran three times, 45 of 45 green on the last two: the first run (44 of 45) showed that the selector of the bar's settings links also took the project menu's links (`.dropdown-menu a`; now `.dropdown-menu-right a`, the admin menu's own class); the third followed a correction of `Log_off_signs_out_and_goes_home`, which now waits for the signed-in name before it opens another page (on the port the sign-in is a request the page makes, and the next navigation had cut it off). The port's own selector of a field's validation message (`.validation-message`, Blazor's) changes nothing on the original. No reference script changed.
 
@@ -114,8 +114,8 @@ A bare `Q-3` is this note's own question or the roadmap's; a question of another
 ## Cost
 
 - **Start**: 2026-12-10 15:14
-- **End**: 2026-12-10 16:12 (this run; the item is not finished)
-- **Elapsed**: 0h 58m
+- **End**: 2026-12-10 17:20 (the second run, which finished the gates, added 0h 20m)
+- **Elapsed**: 1h 18m
 - **Agent cost**: pending
 - **Owner time**: pending
 
