@@ -87,7 +87,9 @@ Feature gate, once, 12:41:22-12:43:02 (1 min 40 s): "Verification green: feature
 
 ## Review
 
-- **Verdict**: <PARITY, DIFFERENCES (n) or NOT WALKED>, <YYYY-MM-DD>, <report path>
+- **Verdict**: PARITY, 2026-12-10, artifacts/P-003-parity-report.md
+
+First review, 2026-12-10 12:43-12:45 (job on `port/P-003-database`): the reviewer was started in the foreground with the item id only; it ran the reference gate and the item gate (the original and the port were started during the review), found no weak test, and accepted the None line of Flows after reading the original's start-up. Its report calls its own reading "reduced" (the note, `DatabaseParityTests` and `SeedTicketDataHandler` against `DemoDataManager.cs`): the identity seed and the schema script were not read line by line. The working tree was unchanged by the review.
 
 ## Questions
 
@@ -102,8 +104,8 @@ A bare `Q-3` is this note's own question or the roadmap's; a question of another
 ## Cost
 
 - **Start**: 2026-12-10 12:03
-- **End**: END_TIME
-- **Elapsed**: ELAPSED
+- **End**: 2026-12-10 12:47
+- **Elapsed**: 0h 44m
 - **Agent cost**: pending
 - **Owner time**: pending
 
