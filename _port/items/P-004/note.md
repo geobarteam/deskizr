@@ -102,8 +102,9 @@ Seen red: the parity tests ran on the port before its code, 45 tests with a 30-s
 
 ## Review
 
-- **Verdict**: <PARITY, DIFFERENCES (n) or NOT WALKED>, <YYYY-MM-DD>, <report path>
-- **Walk-through**: <n> flows EQUIVALENT, <YYYY-MM-DD>
+- **Verdict**: PARITY, 2026-12-10, artifacts/P-004-parity-report.md
+
+No Walk-through line: the report walked W-1 to W-5 and W-7 on both applications, equivalent, but did not walk the last step of W-6 (signing in from the redirect as the administrator, landing on `/admin/users`) or the last step of W-8 (the right password after the lockout) on the port. Every flow must be walked on both applications before the item can be `reviewed` (BR-28), so the item stays `ported` until those two steps are walked by a new review or by the owner.
 
 ## Questions
 
