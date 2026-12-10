@@ -4,7 +4,7 @@
      ('equivalent' only when no test could ever observe the change; else 'accepted', for the reviewer to approve) and one line why;
      the classifications are kept when the check runs again. -->
 
-mutation: score 96.3% (killed 206, survived 8, no coverage 0, timeout 3)
+mutation: score 95.9% (killed 208, survived 9, no coverage 0, timeout 0)
 outside the slice: 139 (not scored)
 
 - Base: `50efebd`
@@ -42,9 +42,10 @@ outside the slice: 139 (not scored)
 |---|---|---|---|
 | `src/Application/Users/Handlers/SignIn/SignInHandler.cs:41 String mutation` | survived | equivalent | A missing user name becomes "Stryker was here!" in place of the empty text: neither names a user (the API refuses a missing field before the handler), so the outcome is the same invalid attempt |
 | `src/Application/Users/Handlers/SignIn/SignInHandler.cs:42 String mutation` | survived | equivalent | A missing password becomes another text in place of the empty one: neither verifies against a hash, so the outcome is the same failure |
+| `src/Host/TicketDesk/Api/Identity/ApiIdentitySetup.cs:44 Statement mutation` | survived | equivalent | The null guard of the response: its only callers pass the request's own response, never null, and a null would fail on the next line either way |
+| `src/Host/TicketDesk/Api/Identity/ApiIdentitySetup.cs:72 Boolean mutation` | survived | equivalent | `IsEssential` matters only under a cookie consent policy (`CookiePolicyOptions.CheckConsentNeeded`); the API configures none, so the cookie is written the same with `false` |
 | `src/Host/TicketDesk/Client/Shared/LayoutViewModel.cs:141 SubtractAssignmentExpression to AddAssignmentExpression mutation` | survived | accepted | The layout's unsubscription at its disposal: the layout lives as long as the client in the browser, so only a disposed layout told of a later sign-in could show it; nothing a user sees |
 | `src/Host/TicketDesk/Client/Shared/Services/CookieHandler.cs:16 Statement mutation` | survived | equivalent | The null guard of the request: the HTTP client never passes a null request, and a null would fail on the next line either way |
 | `src/Host/TicketDesk/Client/Users/AuthServiceDelegate.cs:64 Conditional (true) mutation` | survived | equivalent | Refit's answer of a failed status has no content, so taking the content whatever the status gives the same null |
 | `src/Host/TicketDesk/Client/Users/AuthServiceDelegate.cs:67 Block removal mutation` | survived | equivalent | The catch's block returns null; removed, the method returns its default, null, the same |
-| `src/Host/TicketDesk/Client/Users/PageAuthorization.cs:28 String mutation` | survived | accepted | The role list of the `ticket` prefix: the in-process rows reach it only through an allowed role, where a public page answers the same; the parity test `A_protected_page_opened_anonymously_goes_to_sign_in_with_its_return_url` (`ticket/new`) pins it, out of process |
 | `src/Host/TicketDesk/Client/Users/SessionTokenStore.cs:44 Statement mutation` | survived | equivalent | The null guard of the session: the only caller passes the session of a successful sign-in, and a null would fail on the next line either way |
