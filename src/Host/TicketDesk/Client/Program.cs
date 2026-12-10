@@ -23,8 +23,7 @@ public static class Program
         builder.Services.AddClient(builder.Configuration);
 
         var host = builder.Build();
-        var cookies = await host.Services.GetRequiredService<IBrowserDocument>().GetCookiesAsync();
-        var culture = new CultureInfo(ClientCulture.FromCookies(cookies));
+        var culture = await ClientCulture.ReadAsync(host.Services.GetRequiredService<IBrowserDocument>());
         CultureInfo.DefaultThreadCurrentCulture = culture;
         CultureInfo.DefaultThreadCurrentUICulture = culture;
         CultureInfo.CurrentCulture = culture;

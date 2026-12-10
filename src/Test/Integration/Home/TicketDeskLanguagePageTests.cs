@@ -83,6 +83,34 @@ public sealed class TicketDeskLanguagePageTests : BunitContext
         await cut.WaitForAssertionAsync(() => network.Languages.ShouldBe(["pt-BR"]));
     }
 
+    /// <summary>At its start the client reads the cookie through the browser's document, its script module imported once.</summary>
+    [Fact]
+    [Trait("Item", "P-002")]
+    public async Task At_its_start_the_client_takes_the_implemented_culture_of_the_cookie()
+    {
+        document.Setup<string>("getCookies").SetResult("theme=dark; _culture=pt-PT");
+        var browser = Services.GetRequiredService<IBrowserDocument>();
+
+        var culture = await ClientCulture.ReadAsync(browser);
+        await browser.SetCookieAsync("_culture=pt-BR");
+
+        culture.Name.ShouldBe("pt-BR");
+        JSInterop.Invocations["import"].Count.ShouldBe(1);
+    }
+
+    /// <summary>The API's named client carries the culture as the Refit clients do.</summary>
+    [Fact]
+    [Trait("Item", "P-002")]
+    public async Task The_named_API_client_carries_the_client_s_culture()
+    {
+        CultureInfo.CurrentUICulture = new CultureInfo("de-DE");
+        using var client = Services.GetRequiredService<IHttpClientFactory>().CreateClient(ClientRegistration.ApiClient);
+
+        using var response = await client.GetAsync(new Uri("api/home/hosting", UriKind.Relative));
+
+        network.Languages.ShouldBe(["de-DE"]);
+    }
+
     /// <summary>The network: it answers the hosting call and keeps each request's Accept-Language.</summary>
     private sealed class RecordingHandler : HttpMessageHandler
     {

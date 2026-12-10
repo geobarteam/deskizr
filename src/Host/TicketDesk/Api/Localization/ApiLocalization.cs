@@ -25,7 +25,6 @@ public sealed class ImplementedCultureProvider : RequestCultureProvider
 {
     public override Task<ProviderCultureResult?> DetermineProviderCultureResult(HttpContext httpContext)
     {
-        ArgumentNullException.ThrowIfNull(httpContext);
         var preferred = httpContext.Request.GetTypedHeaders().AcceptLanguage
             .OrderByDescending(language => language.Quality ?? 1)
             .FirstOrDefault();
