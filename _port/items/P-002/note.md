@@ -99,8 +99,10 @@ The in-process tests and what each catches (R-1):
 
 ## Review
 
-- **Verdict**: <PARITY, DIFFERENCES (n) or NOT WALKED>, <YYYY-MM-DD>, <report path>
-- **Walk-through**: <n> flows EQUIVALENT, <YYYY-MM-DD> <!-- only for an item with flows; after the owner's manual validation it ends with ", by the owner", and the next port-item run on the item sets it reviewed -->
+- **Verdict**: PARITY, 2026-12-10, artifacts/P-002-parity-report.md
+- **Walk-through**: 6 flows EQUIVALENT, 2026-12-10
+
+First review, 2026-12-10 (job on `port/P-002-language`): the reviewer was started in the foreground with the item id and the job's instruction to walk the flows with the plain browser tools. It walked W-1 to W-6 on the original (reference Reset `--demo` and Start, port 44771) and then on the port (`_tools/port.mjs`, 7070), clearing the cookie between the two, and stopped both. Every flow was equivalent; its reference gate and item gate were green with the lines quoted in Proof. Not counted as differences: the original's two console errors on a German page (its missing de-DE locale bundle, see Q-1), and the empty cookie value for `/language` without a name, which both map to en-US. In W-4 the reviewer did not read the port's cookie back before clearing it; `The_choice_is_kept_in_the_culture_cookie_for_a_year` pins the value on both. `git status --porcelain` was empty before and after the review.
 
 ## Questions
 
@@ -111,8 +113,8 @@ A bare `Q-3` is this note's own question or the roadmap's; a question of another
 ## Cost
 
 - **Start**: 2026-12-10 10:02
-- **End**: 2026-12-10 11:08
-- **Elapsed**: 1h 06m
+- **End**: 2026-12-10 11:17
+- **Elapsed**: 1h 15m
 - **Agent cost**: pending
 - **Owner time**: pending
 
