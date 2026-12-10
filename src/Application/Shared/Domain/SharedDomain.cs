@@ -27,6 +27,14 @@ public sealed record Error(ErrorKind Kind, string Message)
     public static Error Forbidden(string message) => new(ErrorKind.Forbidden, message);
 }
 
+/// <summary>A use case's result where a failure cannot be answered to a caller (a task at the host's start).</summary>
+public static class Outcome
+{
+    /// <summary>The value of a success; a failure ends the caller with an exception that names <paramref name="what"/> and the failure.</summary>
+    public static T OrThrow<T>(this LanguageExt.Either<Error, T> result, string what) =>
+        result.Match(Right: value => value, Left: error => throw new InvalidOperationException($"{what}: {error.Message}"));
+}
+
 /// <summary>Who makes the request, as the host knows it. A handler takes the user from here, never from the caller's input (BR-10).</summary>
 public interface ICurrentUser
 {

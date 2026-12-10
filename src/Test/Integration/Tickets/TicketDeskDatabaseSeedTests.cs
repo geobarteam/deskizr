@@ -76,6 +76,8 @@ public sealed class TicketDeskDemoSeedTests(ApiFixture<Deskizr.Host.TicketDesk.A
             ]);
         (await SeedDatabase.LinesAsync(api, "SELECT 'Tickets ' + CAST(COUNT(*) AS varchar(10)) + ', last ' + CAST(MAX(TicketId) AS varchar(10)) FROM Tickets"))
             .ShouldBe(["Tickets 37, last 37"]);
+        (await SeedDatabase.LinesAsync(api, "SELECT STRING_AGG(REPLACE(Title, 'Test Ticket ', ''), ',') WITHIN GROUP (ORDER BY TicketId) FROM Tickets"))
+            .ShouldBe(["Test Unassigned Ticket,A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,A1,B1,C1,D1,E1,F1,G1,H1,I1,J1,K1,L1,M1,N1,O1,P1,Q1,R1"]);
         (await SeedDatabase.LinesAsync(api, "SELECT CAST(TicketTagId AS varchar(10)) + '|' + TagName + '|' + CAST(TicketId AS varchar(10)) FROM TicketTags WHERE TicketId IN (1, 37) ORDER BY TicketTagId"))
             .ShouldBe(["1|test|1", "2|moretest|1", "73|test|37", "74|moretest|37"]);
         (await SeedDatabase.LinesAsync(api, "SELECT ApplicationName + '|' + PermissionsSettingsJson + '|' + SelectListSettingsJson + '|' + SecuritySettingsJson + '|' + ClientSettingsJson FROM ApplicationSettings"))

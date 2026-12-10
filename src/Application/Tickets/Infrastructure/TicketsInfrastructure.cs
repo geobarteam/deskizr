@@ -92,8 +92,8 @@ public sealed class TicketDataRepository(DataStore store) : ITicketDataRepositor
             cancellationToken);
     }
 
-    public Task<Project?> FirstProjectAsync(CancellationToken cancellationToken) =>
-        store.Set<Project>().OrderBy(project => project.ProjectId).FirstOrDefaultAsync(cancellationToken);
+    public Task<Project> FirstProjectAsync(CancellationToken cancellationToken) =>
+        store.Set<Project>().OrderBy(project => project.ProjectId).FirstAsync(cancellationToken);
 
     public void Add(Project project) => store.Add(project);
 

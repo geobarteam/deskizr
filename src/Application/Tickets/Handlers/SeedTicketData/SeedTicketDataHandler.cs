@@ -48,7 +48,7 @@ public sealed class SeedTicketDataHandler(ITicketDataRepository data, IUnitOfWor
         await data.RemoveAllDataAsync(cancellationToken);
         data.Add(ApplicationSetting.Default());
         await unitOfWork.SaveAsync(cancellationToken);
-        var project = await data.FirstProjectAsync(cancellationToken) ?? throw new InvalidOperationException("The database holds no project to seed the demo tickets in.");
+        var project = await data.FirstProjectAsync(cancellationToken);
         data.Add(DemoData.Project());
         foreach (var ticket in DemoData.Tickets(project, clock.Now.ToLocalTime(), Strings.TicketActivityCreate))
         {

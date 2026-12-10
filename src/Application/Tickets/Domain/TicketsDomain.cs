@@ -179,9 +179,6 @@ public static class DemoData
     private const string Details =
         "Lorem ipsum dolor sit amet, consectetur adipiscing elit fusce vel sapien elit in malesuada semper mi, id sollicitudin urna fermentum ut fusce varius nisl ac ipsum gravida vel pretium tellus.";
 
-    private static readonly string[] Titles =
-        ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "A1", "B1", "C1", "D1", "E1", "F1", "G1", "H1", "I1", "J1", "K1", "L1", "M1", "N1", "O1", "P1", "Q1", "R1"];
-
     /// <summary>The project the demo data adds beside the Default project.</summary>
     public static Project Project() => new() { ProjectName = "NullSoft", ProjectDescription = "NullSoft Rocks" };
 
@@ -192,8 +189,10 @@ public static class DemoData
     public static IReadOnlyList<Ticket> Tickets(Project project, DateTimeOffset now, string createdDescription)
     {
         var tickets = new List<Ticket> { NewTicket(project, "Test Unassigned Ticket", "Problem", "Hardware", RegularUser, null, TicketStatus.Active, now, now, now, createdDescription) };
+        string[] titles =
+            ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "A1", "B1", "C1", "D1", "E1", "F1", "G1", "H1", "I1", "J1", "K1", "L1", "M1", "N1", "O1", "P1", "Q1", "R1"];
         var n = 0;
-        foreach (var title in Titles)
+        foreach (var title in titles)
         {
             n--;
             var even = Math.Abs(n) % 2 == 0;
@@ -265,8 +264,8 @@ public interface ITicketDataRepository
     /// </summary>
     Task RemoveAllDataAsync(CancellationToken cancellationToken);
 
-    /// <summary>The project with the lowest id, the one the original's <c>Projects.First()</c> finds; null when there is none.</summary>
-    Task<Project?> FirstProjectAsync(CancellationToken cancellationToken);
+    /// <summary>The project with the lowest id, the one the original's <c>Projects.First()</c> finds; it fails as that does when there is none.</summary>
+    Task<Project> FirstProjectAsync(CancellationToken cancellationToken);
 
     void Add(Project project);
 

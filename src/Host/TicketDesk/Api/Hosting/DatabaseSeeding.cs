@@ -1,3 +1,4 @@
+using Deskizr.Application.Shared.Domain;
 using Deskizr.Application.Tickets.Handlers.SeedTicketData;
 using Deskizr.Application.Users.Handlers.SeedUsers;
 
@@ -16,20 +17,19 @@ public static class DatabaseSeeding
         ArgumentNullException.ThrowIfNull(app);
         var demoMode = app.Configuration.GetValue<bool>("TicketDesk:DemoModeEnabled");
         var resetDemoData = app.Configuration.GetValue<bool>("TicketDesk:ResetDemoDataOnStartup");
-        await using var scope = app.Services.CreateAsyncScope();
-        var tickets = await scope.ServiceProvider.GetRequiredService<ISeedTicketDataHandler>()
-            .Handle(new Contracts.Tickets.SeedTicketData(demoMode, resetDemoData), app.Lifetime.ApplicationStopping);
-        ThrowOnError(tickets, "The domain data could not be seeded");
-        var users = await scope.ServiceProvider.GetRequiredService<ISeedUsersHandler>()
-            .Handle(new Contracts.Users.SeedUsers(demoMode), app.Lifetime.ApplicationStopping);
-        ThrowOnError(users, "The users could not be seeded");
-    }
-
-    private static void ThrowOnError(LanguageExt.Either<Application.Shared.Domain.Error, LanguageExt.Unit> result, string what)
-    {
-        if (result.IsLeft)
+        // One scope, and so one unit of work, per use case: each saves what it changed itself.
+        await using (var scope = app.Services.CreateAsyncScope())
         {
-            throw new InvalidOperationException($"{what}: {string.Join("; ", result.LeftToSeq().Map(error => error.Message))}");
+            (await scope.ServiceProvider.GetRequiredService<ISeedTicketDataHandler>()
+                .Handle(new Contracts.Tickets.SeedTicketData(demoMode, resetDemoData), app.Lifetime.ApplicationStopping))
+                .OrThrow("The domain data could not be seeded");
+        }
+
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            (await scope.ServiceProvider.GetRequiredService<ISeedUsersHandler>()
+                .Handle(new Contracts.Users.SeedUsers(demoMode), app.Lifetime.ApplicationStopping))
+                .OrThrow("The users could not be seeded");
         }
     }
 }
