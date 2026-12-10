@@ -20,11 +20,30 @@ public sealed record ParitySelectors(
     string Footer,
     string ActiveMenuEntries,
     string BrandLink,
-    string LanguageMenuToggle)
+    string LanguageMenuToggle,
+    string SignInLegend,
+    string SignInHeader,
+    string SignInLabels,
+    string SignInDemoAlert,
+    string SignInUserNameOrEmail,
+    string SignInPassword,
+    string SignInRememberMe,
+    string SignInSubmit,
+    string SignInRegisterLink,
+    string ValidationSummary,
+    string FieldValidationErrors,
+    string LockoutLegend,
+    string LockoutMessage,
+    string UserMenuToggle,
+    string UserMenuLinks,
+    string AdminMenuToggle,
+    string AdminMenuLinks,
+    string SessionCookie)
 {
     /// <summary>
-    /// The original's markup: <c>TicketDesk.Web.Client/Views/Home/About.cshtml</c>, <c>Index.cshtml</c>, <c>AccessDenied.cshtml</c>
-    /// and <c>Views/Shared/_Layout.cshtml</c> with its partials.
+    /// The original's markup: <c>TicketDesk.Web.Client/Views/Home/About.cshtml</c>, <c>Index.cshtml</c>, <c>AccessDenied.cshtml</c>,
+    /// <c>Views/User/Signin.cshtml</c>, <c>Views/User/Lockout.cshtml</c> and <c>Views/Shared/_Layout.cshtml</c> with its partials;
+    /// the OWIN application cookie (<c>App_Start/Startup.Auth.cs</c>).
     /// </summary>
     private static readonly ParitySelectors Original = new(
         AboutHeading: "main article header h2",
@@ -42,10 +61,35 @@ public sealed record ParitySelectors(
         Footer: "footer p",
         ActiveMenuEntries: "#mainNav .active",
         BrandLink: "#mainNav .navbar-brand",
-        LanguageMenuToggle: "#main-menu-collapse a.dropdown-toggle:has(.fa-language)");
+        LanguageMenuToggle: "#main-menu-collapse a.dropdown-toggle:has(.fa-language)",
+        SignInLegend: "main fieldset legend",
+        SignInHeader: "main .panel-heading .panel-title",
+        SignInLabels: "main form label",
+        SignInDemoAlert: "main .alert-warning",
+        SignInUserNameOrEmail: "#UserNameOrEmail",
+        SignInPassword: "#Password",
+        SignInRememberMe: "#RememberMe",
+        SignInSubmit: "main button[type=submit]",
+        SignInRegisterLink: "main .panel-footer a",
+        ValidationSummary: "main .validation-summary-errors li",
+        FieldValidationErrors: "main .field-validation-error",
+        LockoutLegend: "main fieldset legend",
+        LockoutMessage: "main .alert-danger",
+        UserMenuToggle: "#main-menu-collapse li.dropdown:has(.fa-user) > a.dropdown-toggle",
+        UserMenuLinks: "#main-menu-collapse li.dropdown:has(.fa-user) .dropdown-menu a",
+        AdminMenuToggle: "#mainNav > .container-fluid .dropdown-toggle:has(.fa-gears)",
+        AdminMenuLinks: "#mainNav > .container-fluid .dropdown-menu-right a",
+        SessionCookie: ".AspNet.ApplicationCookie");
 
-    /// <summary>The port's markup, which keeps the original's.</summary>
-    private static readonly ParitySelectors Port = Original;
+    /// <summary>
+    /// The port's markup, which keeps the original's but for a field's validation message (Blazor's <c>ValidationMessage</c>); the
+    /// session cookie is the API's (DEV-6).
+    /// </summary>
+    private static readonly ParitySelectors Port = Original with
+    {
+        FieldValidationErrors = "main .validation-message",
+        SessionCookie = "TicketDesk.Session",
+    };
 
     public static ParitySelectors For(ParityApplication application) =>
         application == ParityApplication.Original ? Original : Port;

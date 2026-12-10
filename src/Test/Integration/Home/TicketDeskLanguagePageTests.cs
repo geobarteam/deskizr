@@ -30,6 +30,7 @@ public sealed class TicketDeskLanguagePageTests : BunitContext
             .AddInMemoryCollection(new Dictionary<string, string?> { ["Api:BaseAddress"] = "https://localhost:7028/", ["ticketdesk:HomeEnabled"] = "true" })
             .Build();
         Services.AddClient(configuration);
+        Services.AddFakeAuthApi();
         Services.ConfigureAll<HttpClientFactoryOptions>(options => options.HttpMessageHandlerBuilderActions.Add(builder => builder.PrimaryHandler = network));
 
         // The browser's document is faked (BR-13): it keeps the cookie written and answers the Referer a test sets.

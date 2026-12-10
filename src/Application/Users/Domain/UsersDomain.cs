@@ -31,6 +31,31 @@ public sealed class TicketDeskUser
 
     public List<TicketDeskUserRole> Roles { get; } = [];
 
+    /// <summary>Failures before a lockout (<c>TicketDeskUserManager.cs:71</c>).</summary>
+    public const int MaxFailedAccessAttempts = 5;
+
+    /// <summary>How long a lockout lasts (<c>TicketDeskUserManager.cs:70</c>).</summary>
+    public static readonly TimeSpan LockoutTime = TimeSpan.FromMinutes(5);
+
+    /// <summary>ASP.NET Identity 2's <c>IsLockedOutAsync</c>: lockout on, and its end not passed yet.</summary>
+    public bool IsLockedOut(DateTime nowUtc) => LockoutEnabled && LockoutEndDateUtc >= nowUtc;
+
+    /// <summary>
+    /// ASP.NET Identity 2's <c>AccessFailedAsync</c>: one more failure; at the fifth, the lockout starts and the count starts again.
+    /// </summary>
+    public void AccessFailed(DateTime nowUtc)
+    {
+        AccessFailedCount++;
+        if (AccessFailedCount >= MaxFailedAccessAttempts)
+        {
+            LockoutEndDateUtc = nowUtc + LockoutTime;
+            AccessFailedCount = 0;
+        }
+    }
+
+    /// <summary>A password that was right: the failures are forgotten (<c>ResetAccessFailedCountAsync</c>).</summary>
+    public void AccessSucceeded() => AccessFailedCount = 0;
+
     /// <summary>
     /// The state the original's user manager gives a user it creates with a password (ASP.NET Identity 2's <c>UserManager.Create</c>
     /// with TicketDesk's lockout on by default): a new security stamp, nothing confirmed, no failed access, no lockout end.
@@ -93,12 +118,94 @@ public sealed record DemoUser(string Id, string UserName, string DisplayName, st
     public static DemoUser Admin { get; } = new("64165817-9cb5-472f-8bfb-6a35ca54be6a", AdminUserName, "Admin User", "TdAdministrators");
 }
 
-/// <summary>What the seed of users needs from the data store.</summary>
+/// <summary>
+/// A signed-in session (DEV-6, <c>deskizr.UserSessions</c>): the API's cookie and the session token beside it both carry the token,
+/// stored here only as its hash. It slides as the original's application cookie does (14 days from its last use), holds the user's
+/// security stamp of its sign-in, and ends at sign-out.
+/// </summary>
+public sealed class UserSession
+{
+    /// <summary>How long a session lives after its last use: the OWIN cookie's default <c>ExpireTimeSpan</c>, sliding.</summary>
+    public static readonly TimeSpan Lifetime = TimeSpan.FromDays(14);
+
+    /// <summary>How often the last use is written: a request within a minute of the last one does not slide the session again.</summary>
+    public static readonly TimeSpan SlideEvery = TimeSpan.FromMinutes(1);
+
+    public Guid Id { get; set; }
+
+    public required string UserId { get; set; }
+
+    public required string TokenHash { get; set; }
+
+    public string? SecurityStamp { get; set; }
+
+    public bool Persistent { get; set; }
+
+    public DateTimeOffset Created { get; set; }
+
+    public DateTimeOffset LastUsed { get; set; }
+
+    public DateTimeOffset Expires { get; set; }
+
+    public DateTimeOffset? Revoked { get; set; }
+
+    public static UserSession Start(TicketDeskUser user, string tokenHash, bool persistent, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        return new UserSession
+        {
+            Id = Guid.NewGuid(),
+            UserId = user.Id,
+            TokenHash = tokenHash,
+            SecurityStamp = user.SecurityStamp,
+            Persistent = persistent,
+            Created = now,
+            LastUsed = now,
+            Expires = now + Lifetime,
+        };
+    }
+
+    /// <summary>
+    /// Valid while not signed out, not expired, and the user's security stamp is the one of the sign-in (the original validates the
+    /// stamp every 30 minutes, <c>Startup.Auth.cs:44-46</c>; here on every request).
+    /// </summary>
+    public bool IsValidFor(TicketDeskUser user, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        return Revoked is null && Expires > now && user.Id == UserId && user.SecurityStamp == SecurityStamp;
+    }
+
+    /// <summary>Slides the session forward; true when it moved (at most once a minute).</summary>
+    public bool Slide(DateTimeOffset now)
+    {
+        if (now - LastUsed < SlideEvery)
+        {
+            return false;
+        }
+
+        LastUsed = now;
+        Expires = now + Lifetime;
+        return true;
+    }
+
+    public void Revoke(DateTimeOffset now) => Revoked ??= now;
+}
+
+/// <summary>What the sign-in and the seed of users need from the data store.</summary>
 public interface IUserRepository
 {
     Task<IReadOnlyList<TicketDeskRole>> RolesAsync(CancellationToken cancellationToken);
 
     Task<TicketDeskUser?> FindByIdAsync(string id, CancellationToken cancellationToken);
+
+    /// <summary>The user of this user name, whatever the case (the database's collation, as ASP.NET Identity 2's <c>FindByNameAsync</c>).</summary>
+    Task<TicketDeskUser?> FindByNameAsync(string userName, CancellationToken cancellationToken);
+
+    /// <summary>The user of this e-mail address, whatever the case (ASP.NET Identity 2's <c>FindByEmailAsync</c>).</summary>
+    Task<TicketDeskUser?> FindByEmailAsync(string email, CancellationToken cancellationToken);
+
+    /// <summary>The names of the roles of a user.</summary>
+    Task<IReadOnlyList<string>> RoleNamesAsync(string userId, CancellationToken cancellationToken);
 
     Task<bool> UserNameExistsAsync(string userName, CancellationToken cancellationToken);
 
@@ -107,8 +214,36 @@ public interface IUserRepository
     void Add(TicketDeskUser user);
 }
 
-/// <summary>The gateway to password hashing (the hash format ASP.NET Core Identity verifies).</summary>
+/// <summary>The sessions on the data store.</summary>
+public interface ISessionRepository
+{
+    Task<UserSession?> FindByTokenHashAsync(string tokenHash, CancellationToken cancellationToken);
+
+    void Add(UserSession session);
+}
+
+/// <summary>What checking a password says (ASP.NET Core Identity's <c>PasswordVerificationResult</c>).</summary>
+public enum PasswordCheck
+{
+    Failed,
+    Success,
+
+    /// <summary>Right, in an older format (ASP.NET Identity 2's version 2 hash): hashed again in the current one (DEV-6).</summary>
+    SuccessRehashNeeded,
+}
+
+/// <summary>The gateway to password hashing (the hash format ASP.NET Core Identity verifies, the version 2 format included).</summary>
 public interface IPasswordHashGateway
 {
     string Hash(string password);
+
+    PasswordCheck Verify(string? hash, string password);
+}
+
+/// <summary>The gateway to session tokens: a new random token, and the hash under which a token is stored.</summary>
+public interface ISessionTokenGateway
+{
+    string NewToken();
+
+    string HashOf(string token);
 }
