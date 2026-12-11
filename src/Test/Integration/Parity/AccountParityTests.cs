@@ -20,8 +20,24 @@ public sealed class AccountParityTests(ParityFixture fixture) : IAsyncLifetime
 
     public Task InitializeAsync() => Task.CompletedTask;
 
-    /// <summary>The users a test added leave with it, so the other parity tests see the demo data only.</summary>
-    public async Task DisposeAsync() => await ExecuteAsync("DELETE FROM dbo.IdentityUsers WHERE UserName LIKE N'p005-%'");
+    /// <summary>
+    /// What a demo user's save shows: on the original the refusal of the missing user name; on the port, which posts the user name
+    /// (DEV-29), the demo-mode refusal of a user whose address ends in @example.com (<c>AccountController.cs:102-106</c>).
+    /// </summary>
+    private string ProfileRefusal => fixture.Application == ParityApplication.Port
+        ? "Unable to change profile details for demo user."
+        : "The Username field is required.";
+
+    /// <summary>The users a test added leave with it, with their notification settings, so the other parity tests see the demo data only.</summary>
+    public async Task DisposeAsync() => await ExecuteAsync(
+        """
+        IF OBJECT_ID(N'notifications.PushNotificationDestinations', N'U') IS NOT NULL
+        BEGIN
+            DELETE d FROM notifications.PushNotificationDestinations d JOIN dbo.IdentityUsers u ON u.Id = d.SubscriberId WHERE u.UserName LIKE N'p005-%';
+            DELETE s FROM notifications.SubscriberPushNotificationSettings s JOIN dbo.IdentityUsers u ON u.Id = s.SubscriberId WHERE u.UserName LIKE N'p005-%';
+        END;
+        DELETE FROM dbo.IdentityUsers WHERE UserName LIKE N'p005-%';
+        """);
 
     [Fact]
     [Trait("Item", "P-005")]
@@ -151,17 +167,19 @@ public sealed class AccountParityTests(ParityFixture fixture) : IAsyncLifetime
     }
 
     /// <summary>
-    /// The form posts no user name, which the original's model requires (<c>AccountViewModel.cs:47-50</c>), so every save is refused
-    /// with that message before the demo check: the profile stays as it was, and the form keeps what was typed.
+    /// On the original the form posts no user name, which its model requires (<c>AccountViewModel.cs:47-50</c>), so every save is
+    /// refused with that message before the demo check: the profile stays as it was, and the form keeps what was typed. On the port
+    /// the page posts the user's user name (DEV-29), so the save goes on as the original's controller would after its model check
+    /// (<c>AccountController.cs:99-123</c>): in demo mode a user whose address ends in @example.com is refused, the values kept and
+    /// nothing saved; another user's profile is saved.
     /// </summary>
     [Theory]
     [Trait("Item", "P-005")]
+    [Trait("Deviation", "DEV-29")]
     [InlineData("user@example.com", "user@example.com", "Regular User")]
     [InlineData("user@example.com", "p005-new@elsewhere.test", "Renamed User")]
-    [InlineData("p005-own@elsewhere.test", "p005-other@elsewhere.test", "Renamed User")]
-    public async Task Saving_the_profile_is_refused_for_the_missing_user_name_and_nothing_changes(string userName, string email, string displayName)
+    public async Task Saving_the_profile_of_a_demo_user_is_refused_and_nothing_changes(string userName, string email, string displayName)
     {
-        await AddUserAsync(userName, "Own User", "TdInternalUsers");
         var page = await SignedInPageAsync(userName);
         var before = await ProfileAsync(userName);
         await page.GotoAsync("account/edit-profile");
@@ -169,11 +187,40 @@ public sealed class AccountParityTests(ParityFixture fixture) : IAsyncLifetime
 
         await FillProfileAsync(page, email, displayName);
 
-        await Assertions.Expect(page.Locator(fixture.Selectors.ValidationSummary)).ToHaveTextAsync(["The Username field is required."]);
+        await Assertions.Expect(page.Locator(fixture.Selectors.ValidationSummary)).ToHaveTextAsync([ProfileRefusal]);
         await Assertions.Expect(page).ToHaveURLAsync(new Uri(fixture.BaseUrl, "account/edit-profile").ToString());
         await Assertions.Expect(page.Locator(fixture.Selectors.AccountEmail)).ToHaveValueAsync(email);
         await Assertions.Expect(page.Locator(fixture.Selectors.AccountDisplayName)).ToHaveValueAsync(displayName);
         (await ProfileAsync(userName)).ShouldBe(before);
+    }
+
+    /// <summary>
+    /// A user who is no demo user: on the original refused for the missing user name, nothing saved; on the port (DEV-29) the e-mail
+    /// address and the display name saved, the manage page with "Your profile has been updated." (<c>AccountController.cs:108-122</c>;
+    /// the account menu's new name is pinned in process, by the page test, since the original's menu reads its user cache).
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-005")]
+    [Trait("Deviation", "DEV-29")]
+    public async Task Saving_the_profile_of_a_user_who_is_no_demo_user_is_refused_on_the_original_and_saved_on_the_port()
+    {
+        const string userName = "p005-own@elsewhere.test";
+        await AddUserAsync(userName, "Own User", "TdInternalUsers");
+        var page = await SignedInPageAsync(userName);
+        var before = await ProfileAsync(userName);
+        var saved = fixture.Application == ParityApplication.Port;
+
+        // The original reads the form's values from its user cache of 15 minutes (TicketDesk.Web.Identity/Model/UserDisplayInfoCache.cs),
+        // which a user added by SQL after it was filled is missing from, so the values it shows here depend on the order of the tests;
+        // the page is waited for until its requests end, and its values are typed over.
+        await page.GotoAsync("account/edit-profile", new() { WaitUntil = WaitUntilState.NetworkIdle });
+
+        await FillProfileAsync(page, "p005-other@elsewhere.test", "Renamed User");
+
+        await Assertions.Expect(page).ToHaveURLAsync(new Uri(fixture.BaseUrl, saved ? "account/manage?Message=ProfileSaveSuccess" : "account/edit-profile").ToString());
+        await Assertions.Expect(page.Locator(saved ? fixture.Selectors.AccountStatusMessage : fixture.Selectors.ValidationSummary))
+            .ToHaveTextAsync(saved ? "Your profile has been updated." : "The Username field is required.");
+        (await ProfileAsync(userName)).ShouldBe(saved ? before.Replace(userName + "|Own User|", "p005-other@elsewhere.test|Renamed User|", StringComparison.Ordinal) : before);
     }
 
     [Theory]
@@ -205,7 +252,7 @@ public sealed class AccountParityTests(ParityFixture fixture) : IAsyncLifetime
         await page.GotoAsync("account/edit-profile");
         await Assertions.Expect(page.Locator(fixture.Selectors.AccountEmail)).ToHaveValueAsync("user@example.com");
         await FillProfileAsync(page, "user@example.com", "Renamed User");
-        await Assertions.Expect(page.Locator(fixture.Selectors.ValidationSummary)).ToHaveTextAsync(["The Username field is required."]);
+        await Assertions.Expect(page.Locator(fixture.Selectors.ValidationSummary)).ToHaveTextAsync([ProfileRefusal]);
 
         await FillProfileAsync(page, string.Empty, string.Empty);
 
@@ -271,6 +318,12 @@ public sealed class AccountParityTests(ParityFixture fixture) : IAsyncLifetime
             AND NOT EXISTS (SELECT 1 FROM dbo.IdentityUsers WHERE UserName = @userName);
         INSERT INTO dbo.IdentityUserRoles (UserId, RoleId) SELECT u.Id, r.Id FROM dbo.IdentityUsers u, dbo.IdentityRoles r
             WHERE u.Id = @id AND r.Name = @role;
+        IF OBJECT_ID(N'notifications.SubscriberPushNotificationSettings', N'U') IS NOT NULL
+        BEGIN
+            INSERT INTO notifications.SubscriberPushNotificationSettings (SubscriberId, IsEnabled) SELECT Id, 1 FROM dbo.IdentityUsers WHERE Id = @id;
+            INSERT INTO notifications.PushNotificationDestinations (SubscriberName, DestinationAddress, DestinationType, SubscriberId)
+                SELECT DisplayName, Email, N'email', Id FROM dbo.IdentityUsers WHERE Id = @id;
+        END;
         """,
         ("@userName", userName), ("@displayName", displayName), ("@role", role));
 

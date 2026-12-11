@@ -31,7 +31,7 @@ public sealed record ChangePassword
 /// <summary>
 /// The edit-profile form as the user fills it in (<c>Views/Account/EditProfile.cshtml</c>): the e-mail address and the display name, with
 /// the messages of the original's <c>AccountProfileViewModel</c> (<c>AccountViewModel.cs:45-61</c>). The original's form has no field
-/// for the user name, so it posts none.
+/// for the user name; the port's page adds the signed-in user's to the post (DEV-29).
 /// </summary>
 public sealed record ProfileForm
 {
@@ -48,8 +48,8 @@ public sealed record ProfileForm
 
 /// <summary>
 /// The edit-profile post (the original's <c>AccountProfileViewModel</c>, <c>AccountViewModel.cs:45-61</c>): the user name is required, as
-/// there, although the form sends none, so the API refuses the form's post with "The Username field is required." (BR-1). The user name
-/// is never changed: the profile is the signed-in user's.
+/// there; the original's form sends none and can never save, the port's page sends the signed-in user's (DEV-29). The user name is
+/// never changed: the profile is the signed-in user's.
 /// </summary>
 public sealed record EditProfile
 {

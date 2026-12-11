@@ -170,22 +170,26 @@ public sealed class TicketDeskAccountPageTests : BunitContext
         api.DidNotReceive().EditProfileAsync(Arg.Any<EditProfile>(), Arg.Any<CancellationToken>());
     }
 
-    /// <summary>The page posts the form without a user name, as the original's does; the API's refusal is shown, the values kept.</summary>
+    /// <summary>
+    /// The page posts the signed-in user's user name, read with the profile, so the API's check of the user name passes (DEV-29: the
+    /// original's form posts none); a refusal of the API is shown, the values kept.
+    /// </summary>
     [Fact]
     [Trait("Item", "P-005")]
-    public void A_profile_post_sends_no_user_name_and_shows_the_apis_refusal_with_the_values_kept()
+    [Trait("Deviation", "DEV-29")]
+    public void A_profile_post_sends_the_signed_in_users_user_name_and_shows_the_apis_refusal_with_the_values_kept()
     {
         api.EditProfileAsync(Arg.Any<EditProfile>(), Arg.Any<CancellationToken>())
-            .Returns(_ => throw Problem("""{"title":"One or more validation errors occurred.","status":400,"errors":{"UserName":["The Username field is required."]}}"""));
+            .Returns(_ => throw Problem("""{"title":"One or more validation errors occurred.","status":400,"errors":{"Email":["Unable to change profile details for demo user."]}}"""));
         var cut = Render<EditProfilePage>();
         cut.WaitForAssertion(() => One(cut, "#Email").GetAttribute("value").ShouldBe("pat@elsewhere.test"));
 
         FillProfile(cut, "new@elsewhere.test", "New Name");
 
-        cut.WaitForAssertion(() => Summary(cut).ShouldBe(["The Username field is required."]));
+        cut.WaitForAssertion(() => Summary(cut).ShouldBe(["Unable to change profile details for demo user."]));
         One(cut, "#Email").GetAttribute("value").ShouldBe("new@elsewhere.test");
         One(cut, "#DisplayName").GetAttribute("value").ShouldBe("New Name");
-        api.Received(1).EditProfileAsync(new EditProfile { UserName = null, Email = "new@elsewhere.test", DisplayName = "New Name" }, Arg.Any<CancellationToken>());
+        api.Received(1).EditProfileAsync(new EditProfile { UserName = "pat", Email = "new@elsewhere.test", DisplayName = "New Name" }, Arg.Any<CancellationToken>());
     }
 
     /// <summary>After the API's refusal, a post the form refuses shows only the form's messages, in the order of the fields.</summary>
