@@ -10,7 +10,8 @@ In this repository the porting process leads, as `.claude/rules/porting.md` says
 - **Risk areas** (a human go before code): authentication and identity, personal data, database schema (`src/Migrations/`), email and notifications
 - **Specs folder**: `_specs/`
 - **Protected branches** (never build on them): `main`
-- **Spec branch**: `feature/<short-name>` from `main`; one per spec, created by Claude when the spec starts, merged through a pull request
+- **Working branch**: `dev`, created from the up-to-date main line when it does not exist; Claude commits, merges and pushes there without a pull request; `dev` reaches the main line (`main`) only through a pull request, and releases are made from the main line
+- **Spec branch**: optional, `feature/<short-title>` from `dev`, with a title, never only a job id; merged into `dev` by Claude, without a pull request
 - **Commit format**: `<type>(<scope>): <desc>`
 - **Guidelines**: testing, porting, architecture
 - **Models** (recommended since kit 2.6.5): `build-slice` and `port-item` on Opus 5.5 at low effort (the owner's choice, 2026-12-10; kit 2.6.5 recommended `build-slice` on Sonnet 5.5, benchmark exp18: the same quality floor as Opus at 3.22 against 5.78 USD); spec writing (`investigate`, `write-spec`, `amend-spec`) and review (`spec-critic`, `spec-reviewer`, the final review) stay on the stronger model, Opus 5.5
