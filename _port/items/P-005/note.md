@@ -119,9 +119,10 @@ Written after their code (T-2: not seen red; the mutation check is their proof):
 
 ## Review
 
-- **Verdict**: DIFFERENCES, 2026-12-11, artifacts/P-005-parity-report.md
+- **Verdict**: PARITY, 2026-12-11, artifacts/P-005-parity-report.md
+- **Walk-through**: 8 flows EQUIVALENT, 2026-12-11
 
-History: the first review (2026-12-10) answered NOT WALKED without a difference. The second (2026-12-11, in the foreground, W-1 to W-7 walked on both) found D-1: after a refused Save, emptying the fields and pressing Save left "The Username field is required." in the summary on the port, beside the form's messages in a varying order; repaired as Proof says, with W-8 added for it.
+History: the first review (2026-12-10) answered NOT WALKED without a difference. The second (2026-12-11, in the foreground, W-1 to W-7 walked on both) found D-1: after a refused Save, emptying the fields and pressing Save left "The Username field is required." in the summary on the port, beside the form's messages in a varying order; repaired as Proof says, with W-8 added for it. The third (2026-12-11, in the foreground) walked W-1 to W-8 on both applications, every one equivalent, and answered PARITY.
 
 ## Questions
 
