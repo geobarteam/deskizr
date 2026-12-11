@@ -96,8 +96,9 @@ public sealed class ChangePasswordViewModel(
 
 /// <summary>
 /// The edit-profile page (<c>AccountController.EditProfile</c>, <c>AccountController.cs:83-126</c>, and
-/// <c>Views/Account/EditProfile.cshtml</c>): the user's e-mail address and display name, posted without a user name as the original's
-/// form does; the API's refusal in the validation summary with the values kept, and the manage page with its message after a save.
+/// <c>Views/Account/EditProfile.cshtml</c>): the user's e-mail address and display name, posted with the signed-in user's user name,
+/// which the original's form leaves out so that it can never save (DEV-29); the API's refusal in the validation summary with the values
+/// kept, and the manage page with its message after a save.
 /// </summary>
 public interface IEditProfileViewModel
 {
@@ -119,6 +120,9 @@ public sealed class EditProfileViewModel(
     ICurrentUserService currentUser,
     NavigationManager navigation) : IEditProfileViewModel
 {
+    /// <summary>The signed-in user's user name, read with the profile and posted with the form (DEV-29).</summary>
+    private string? userName;
+
     public ProfileForm Model { get; } = new();
 
     public IReadOnlyList<string> Errors { get; private set; } = [];
@@ -126,6 +130,7 @@ public sealed class EditProfileViewModel(
     public async Task LoadAsync(CancellationToken cancellationToken)
     {
         var profile = await account.GetProfileAsync(cancellationToken);
+        userName = profile.Value?.UserName;
         Model.Email = profile.Value?.Email;
         Model.DisplayName = profile.Value?.DisplayName;
         Errors = profile.Error is { } error ? [error] : [];
@@ -135,7 +140,7 @@ public sealed class EditProfileViewModel(
 
     public async Task SubmitAsync(CancellationToken cancellationToken)
     {
-        var result = await account.EditProfileAsync(new EditProfile { Email = Model.Email, DisplayName = Model.DisplayName }, cancellationToken);
+        var result = await account.EditProfileAsync(new EditProfile { UserName = userName, Email = Model.Email, DisplayName = Model.DisplayName }, cancellationToken);
         Errors = result.Errors;
         if (result.Value)
         {
