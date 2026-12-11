@@ -45,6 +45,29 @@ public sealed class TicketDeskUserRoleMapping : IEntityTypeConfiguration<TicketD
     }
 }
 
+/// <summary><c>notifications.SubscriberPushNotificationSettings</c> as the migration script makes it.</summary>
+public sealed class SubscriberNotificationSettingMapping : IEntityTypeConfiguration<SubscriberNotificationSetting>
+{
+    public void Configure(EntityTypeBuilder<SubscriberNotificationSetting> builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        builder.ToTable("SubscriberPushNotificationSettings", "notifications");
+        builder.HasKey(settings => settings.SubscriberId);
+        builder.HasMany(settings => settings.Destinations).WithOne().HasForeignKey(destination => destination.SubscriberId);
+    }
+}
+
+/// <summary><c>notifications.PushNotificationDestinations</c>.</summary>
+public sealed class NotificationDestinationMapping : IEntityTypeConfiguration<NotificationDestination>
+{
+    public void Configure(EntityTypeBuilder<NotificationDestination> builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        builder.ToTable("PushNotificationDestinations", "notifications");
+        builder.HasKey(destination => destination.DestinationId);
+    }
+}
+
 /// <summary>Users and roles on the data store.</summary>
 public sealed class UserRepository(DataStore store) : IUserRepository
 {
@@ -68,6 +91,10 @@ public sealed class UserRepository(DataStore store) : IUserRepository
 
     public Task<bool> UserNameExistsAsync(string userName, CancellationToken cancellationToken) =>
         store.Set<TicketDeskUser>().AnyAsync(user => user.UserName == userName, cancellationToken);
+
+    public Task<SubscriberNotificationSetting?> NotificationSettingsAsync(string userId, CancellationToken cancellationToken) =>
+        store.Set<SubscriberNotificationSetting>().Include(settings => settings.Destinations)
+            .SingleOrDefaultAsync(settings => settings.SubscriberId == userId, cancellationToken);
 
     public void Add(TicketDeskRole role) => store.Add(role);
 

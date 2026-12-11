@@ -21,6 +21,9 @@ public interface ICurrentUserService
 
     /// <summary>Ends the session on the API and in the browser.</summary>
     Task SignOutAsync(CancellationToken cancellationToken);
+
+    /// <summary>Asks the API again who is signed in, after the user's name changed.</summary>
+    Task RefreshAsync(CancellationToken cancellationToken);
 }
 
 public sealed class CurrentUserService(IAuthServiceDelegate auth, ISessionTokenStore tokens) : ICurrentUserService
@@ -46,6 +49,12 @@ public sealed class CurrentUserService(IAuthServiceDelegate auth, ISessionTokenS
         await tokens.ClearAsync();
         User = null;
         Changed?.Invoke();
+    }
+
+    public async Task RefreshAsync(CancellationToken cancellationToken)
+    {
+        loading = LoadAsync(cancellationToken);
+        await loading;
     }
 
     private async Task LoadAsync(CancellationToken cancellationToken)

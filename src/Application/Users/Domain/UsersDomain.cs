@@ -56,6 +56,19 @@ public sealed class TicketDeskUser
     /// <summary>A password that was right: the failures are forgotten (<c>ResetAccessFailedCountAsync</c>).</summary>
     public void AccessSucceeded() => AccessFailedCount = 0;
 
+    /// <summary>ASP.NET Identity 2's <c>ChangePasswordAsync</c> once the current password was right: the new hash and a new security stamp.</summary>
+    public void ChangePassword(string passwordHash)
+    {
+        PasswordHash = passwordHash;
+        SecurityStamp = Guid.NewGuid().ToString();
+    }
+
+    /// <summary>
+    /// In demo mode the profile of a demo user cannot change: one whose e-mail address ends in <c>@example.com</c>, whatever the case
+    /// (<c>AccountController.cs:102-106</c>).
+    /// </summary>
+    public bool IsDemoUser => Email is not null && Email.EndsWith("@example.com", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>
     /// The state the original's user manager gives a user it creates with a password (ASP.NET Identity 2's <c>UserManager.Create</c>
     /// with TicketDesk's lockout on by default): a new security stamp, nothing confirmed, no failed access, no lockout end.
@@ -189,6 +202,64 @@ public sealed class UserSession
     }
 
     public void Revoke(DateTimeOffset now) => Revoked ??= now;
+
+    /// <summary>
+    /// The user signed in again after a password change (<c>AccountController.cs:73</c>, <c>SignInAsync(user, isPersistent: false)</c>):
+    /// the session goes on under the user's new security stamp, for the browser session only. The user's other sessions, still on the old
+    /// stamp, end.
+    /// </summary>
+    public void SignInAgain(TicketDeskUser user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        SecurityStamp = user.SecurityStamp;
+        Persistent = false;
+    }
+}
+
+/// <summary>
+/// A user's push notification settings (<c>notifications.SubscriberPushNotificationSettings</c>, <c>TicketDesk.PushNotifications</c>):
+/// here only for the e-mail destination a saved profile changes. The notification settings themselves are a later roadmap item's.
+/// </summary>
+public sealed class SubscriberNotificationSetting
+{
+    public const string EmailDestination = "email";
+
+    public required string SubscriberId { get; set; }
+
+    public bool IsEnabled { get; set; }
+
+    public List<NotificationDestination> Destinations { get; } = [];
+
+    /// <summary>
+    /// The original's <c>ResetMailEmailDestination</c> (<c>AccountController.cs:128-142</c>): the e-mail destination of the old address,
+    /// or a new one, takes the new address and the new display name.
+    /// </summary>
+    public void ResetEmailDestination(string? oldEmail, string email, string displayName)
+    {
+        var destination = Destinations.FirstOrDefault(d => d.DestinationType == EmailDestination && d.DestinationAddress == oldEmail);
+        if (destination is null)
+        {
+            destination = new NotificationDestination { SubscriberId = SubscriberId, DestinationType = EmailDestination };
+            Destinations.Add(destination);
+        }
+
+        destination.DestinationAddress = email;
+        destination.SubscriberName = displayName;
+    }
+}
+
+/// <summary>A place a user's notifications go (<c>notifications.PushNotificationDestinations</c>).</summary>
+public sealed class NotificationDestination
+{
+    public int DestinationId { get; set; }
+
+    public string? SubscriberName { get; set; }
+
+    public string? DestinationAddress { get; set; }
+
+    public string? DestinationType { get; set; }
+
+    public string? SubscriberId { get; set; }
 }
 
 /// <summary>What the sign-in and the seed of users need from the data store.</summary>
@@ -208,6 +279,9 @@ public interface IUserRepository
     Task<IReadOnlyList<string>> RoleNamesAsync(string userId, CancellationToken cancellationToken);
 
     Task<bool> UserNameExistsAsync(string userName, CancellationToken cancellationToken);
+
+    /// <summary>A user's notification settings with their destinations, or null when the user has none.</summary>
+    Task<SubscriberNotificationSetting?> NotificationSettingsAsync(string userId, CancellationToken cancellationToken);
 
     void Add(TicketDeskRole role);
 
