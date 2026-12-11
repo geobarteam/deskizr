@@ -4,7 +4,7 @@
      ('equivalent' only when no test could ever observe the change; else 'accepted', for the reviewer to approve) and one line why;
      the classifications are kept when the check runs again. -->
 
-mutation: score 96.8% (killed 92, survived 3, no coverage 0, timeout 0)
+mutation: score 92.7% (killed 102, survived 8, no coverage 0, timeout 0)
 outside the slice: 192 (not scored)
 
 - Base: `4ac1f96`
@@ -16,26 +16,32 @@ outside the slice: 192 (not scored)
 <!-- Only the lines the slice added or modified are mutated and scored; a survivor outside them is never a reason to add a test. -->
 
 - `src/Application/Users/Domain/UsersDomain.cs` lines 59-71, 205-262, 283-285
-- `src/Application/Users/Handlers/ChangeOwnPassword/ChangeOwnPasswordHandler.cs` (whole file, new in the slice)
-- `src/Application/Users/Handlers/EditOwnProfile/EditOwnProfileHandler.cs` (whole file, new in the slice)
+- `src/Application/Users/Handlers/ChangeOwnPassword/ChangeOwnPasswordHandler.cs` lines 1-56
+- `src/Application/Users/Handlers/EditOwnProfile/EditOwnProfileHandler.cs` lines 1-57
 - `src/Application/Users/Infrastructure/UsersInfrastructure.cs` lines 48-70, 95-98
-- `src/Application/Users/Queries/GetOwnProfile/GetOwnProfileQuery.cs` (whole file, new in the slice)
-- `src/Contracts/Users/AccountContracts.cs` (whole file, new in the slice)
-- `src/Host/TicketDesk/Api/Controllers/AccountController.cs` (whole file, new in the slice)
+- `src/Application/Users/Queries/GetOwnProfile/GetOwnProfileQuery.cs` lines 1-27
+- `src/Contracts/Users/AccountContracts.cs` lines 1-97
+- `src/Host/TicketDesk/Api/Controllers/AccountController.cs` lines 1-51
 - `src/Host/TicketDesk/Client/ClientRegistration.cs` lines 22-24, 60-62, 69, 75-77
 - `src/Host/TicketDesk/Client/Shared/Services/ServiceResult.cs` lines 40-64
-- `src/Host/TicketDesk/Client/Users/AccountServiceDelegate.cs` (whole file, new in the slice)
-- `src/Host/TicketDesk/Client/Users/AccountValidationSummary.razor` (whole file, new in the slice)
-- `src/Host/TicketDesk/Client/Users/AccountViewModels.cs` (whole file, new in the slice)
+- `src/Host/TicketDesk/Client/Users/AccountInputText.cs` (whole file, new in the slice)
+- `src/Host/TicketDesk/Client/Users/AccountServiceDelegate.cs` lines 1-36
+- `src/Host/TicketDesk/Client/Users/AccountValidationSummary.razor` lines 1-58
+- `src/Host/TicketDesk/Client/Users/AccountViewModels.cs` lines 1-146
 - `src/Host/TicketDesk/Client/Users/CurrentUserService.cs` lines 24-26, 54-59
-- `src/Host/TicketDesk/Client/Users/Pages/ChangePasswordPage.razor.cs` (whole file, new in the slice)
-- `src/Host/TicketDesk/Client/Users/Pages/EditProfilePage.razor.cs` (whole file, new in the slice)
-- `src/Host/TicketDesk/Client/Users/Pages/ManagePage.razor.cs` (whole file, new in the slice)
+- `src/Host/TicketDesk/Client/Users/Pages/ChangePasswordPage.razor.cs` lines 1-13
+- `src/Host/TicketDesk/Client/Users/Pages/EditProfilePage.razor.cs` lines 1-13
+- `src/Host/TicketDesk/Client/Users/Pages/ManagePage.razor.cs` lines 1-13
 
 ## Survivors
 
 | Mutant | Status | Classification | Why |
 |---|---|---|---|
-| `src/Application/Users/Infrastructure/UsersInfrastructure.cs:55 Statement mutation` | survived | accepted | An EF Core mapping runs once per test process, when the model is first built and cached, so Stryker's per-test coverage gives its mutants only the test that happened to build the model; without the settings' key (`SubscriberId`, not a name EF Core's convention finds) the model does not build, which every API test shows when run |
-| `src/Host/TicketDesk/Api/Controllers/AccountController.cs:47 Statement mutation` | survived | equivalent | The null guard of the posted form: `[ApiController]` answers 400 to a request without a body before the action, so the form is never null there |
 | `src/Host/TicketDesk/Client/Shared/Services/ServiceResult.cs:46 Statement mutation` | survived | equivalent | The null guard of the call: its only callers pass a lambda, never null, and a null would fail on the next line either way |
+| `src/Host/TicketDesk/Client/Users/AccountInputText.cs:18 Statement mutation` | survived | accepted | The field's `name` attribute: the account forms post JSON from the view model (DEV-7), never the form's fields by name, so no user sees or uses it; kept as Blazor's own `InputText` renders it |
+| `src/Host/TicketDesk/Client/Users/AccountInputText.cs:18 String mutation` | survived | accepted | The same `name` attribute under another attribute name: nothing reads it (DEV-7) |
+| `src/Host/TicketDesk/Client/Users/AccountInputText.cs:19 Statement mutation` | survived | accepted | The field's CSS classes (`form-control`, Blazor's `valid`/`invalid`): the look of a control, which the walk-through never compares (BR-28) |
+| `src/Host/TicketDesk/Client/Users/AccountInputText.cs:19 String mutation` | survived | accepted | The same classes under another attribute name: the look of a control only (BR-28) |
+| `src/Host/TicketDesk/Client/Users/AccountInputText.cs:22 Statement mutation` | survived | accepted | `SetUpdatesAttributeName("value")` lets the renderer keep the browser's own value while the user types; bUnit has no browser DOM to diverge from, so only a browser shows it, and the parity tests driven in a browser pass through it but cannot kill a mutant (out of process) |
+| `src/Host/TicketDesk/Client/Users/AccountInputText.cs:22 String mutation` | survived | accepted | The same, under another attribute name: only a browser shows it, as above |
+| `src/Host/TicketDesk/Client/Users/AccountInputText.cs:23 Statement mutation` | survived | equivalent | The element reference capture: nothing in the client reads `Element` (no field is focused from code), so no test could observe it |

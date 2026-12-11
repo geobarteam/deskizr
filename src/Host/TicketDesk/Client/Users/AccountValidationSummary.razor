@@ -24,7 +24,16 @@
 
     private EditContext? subscribed;
 
-    private List<string> Messages => [.. Form.GetValidationMessages(), .. Errors];
+    /// <summary>
+    /// The form's messages in the order of its fields, as the original's script lists them, whatever order they came in while the user
+    /// typed; then the form's own messages, then the API's refusal.
+    /// </summary>
+    private List<string> Messages =>
+    [
+        .. Form.Model.GetType().GetProperties().SelectMany(property => Form.GetValidationMessages(new FieldIdentifier(Form.Model, property.Name))),
+        .. Form.GetValidationMessages(new FieldIdentifier(Form.Model, string.Empty)),
+        .. Errors,
+    ];
 
     /// <summary>The summary follows the form's validation, as Blazor's own summary does.</summary>
     protected override void OnParametersSet()

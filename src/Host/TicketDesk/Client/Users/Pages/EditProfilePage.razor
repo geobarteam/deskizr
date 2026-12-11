@@ -23,14 +23,14 @@
                             <div class="form-group">
                                 <label class="col-sm-3 control-label" for="Email">@ModelStrings.Email</label>
                                 <div class="col-sm-9">
-                                    <InputText id="Email" class="form-control" @bind-Value="ViewModel.Model.Email" />
+                                    <AccountInputText id="Email" class="form-control" @bind-Value="ViewModel.Model.Email" />
                                     <ValidationMessage For="() => ViewModel.Model.Email" class="validation-message text-danger" />
                                 </div>
                             </div>
                             <div class="form-group">
                                 <label class="col-sm-3 control-label" for="DisplayName">@ModelStrings.DisplayName</label>
                                 <div class="col-sm-9">
-                                    <InputText id="DisplayName" class="form-control" @bind-Value="ViewModel.Model.DisplayName" />
+                                    <AccountInputText id="DisplayName" class="form-control" @bind-Value="ViewModel.Model.DisplayName" />
                                 </div>
                             </div>
                         </div>

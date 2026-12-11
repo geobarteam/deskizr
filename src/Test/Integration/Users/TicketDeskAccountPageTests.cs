@@ -188,6 +188,41 @@ public sealed class TicketDeskAccountPageTests : BunitContext
         api.Received(1).EditProfileAsync(new EditProfile { UserName = null, Email = "new@elsewhere.test", DisplayName = "New Name" }, Arg.Any<CancellationToken>());
     }
 
+    /// <summary>After the API's refusal, a post the form refuses shows only the form's messages, in the order of the fields.</summary>
+    [Fact]
+    [Trait("Item", "P-005")]
+    public void A_second_save_the_form_refuses_shows_only_the_forms_messages_in_the_order_of_the_fields()
+    {
+        api.EditProfileAsync(Arg.Any<EditProfile>(), Arg.Any<CancellationToken>())
+            .Returns(_ => throw Problem("""{"title":"One or more validation errors occurred.","status":400,"errors":{"UserName":["The Username field is required."]}}"""));
+        var cut = Render<EditProfilePage>();
+        cut.WaitForAssertion(() => One(cut, "#Email").GetAttribute("value").ShouldBe("pat@elsewhere.test"));
+        FillProfile(cut, "pat@elsewhere.test", "New Name");
+        cut.WaitForAssertion(() => Summary(cut).ShouldBe(["The Username field is required."]));
+
+        One(cut, "#DisplayName").Input(string.Empty);
+        One(cut, "#Email").Input(string.Empty);
+        One(cut, "form").Submit();
+
+        cut.WaitForAssertion(() => Summary(cut).ShouldBe(["The Email field is required.", "The Display Name field is required."]));
+    }
+
+    /// <summary>
+    /// A field takes what is typed as it is typed, so its message comes then and not when the field loses the focus on the button's
+    /// press, where the page would move under the click and lose it (the parity review of 2026-12-11, D-1).
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-005")]
+    public void A_field_takes_what_is_typed_as_it_is_typed()
+    {
+        var cut = Render<EditProfilePage>();
+        cut.WaitForAssertion(() => One(cut, "#Email").GetAttribute("value").ShouldBe("pat@elsewhere.test"));
+
+        Should.NotThrow(() => One(cut, "#Email").Input(string.Empty));
+
+        cut.WaitForAssertion(() => cut.FindAll(".validation-message").Select(message => message.TextContent).ShouldBe(["The Email field is required."]));
+    }
+
     [Fact]
     [Trait("Item", "P-005")]
     public void A_saved_profile_goes_to_the_manage_page_with_its_message_and_the_layout_learns_the_new_name()
@@ -243,9 +278,9 @@ public sealed class TicketDeskAccountPageTests : BunitContext
     public void A_new_visit_of_the_change_password_page_starts_with_an_empty_form()
     {
         var first = Render<ChangePasswordPage>();
-        One(first, "#OldPassword").Change("typed-before");
-        One(first, "#NewPassword").Change("typed-before");
-        One(first, "#ConfirmPassword").Change("typed-before");
+        One(first, "#OldPassword").Input("typed-before");
+        One(first, "#NewPassword").Input("typed-before");
+        One(first, "#ConfirmPassword").Input("typed-before");
 
         var cut = Render<ChangePasswordPage>();
 
@@ -276,16 +311,16 @@ public sealed class TicketDeskAccountPageTests : BunitContext
 
     private static void FillPasswords(IRenderedComponent<ChangePasswordPage> cut, string oldPassword, string newPassword, string confirmPassword)
     {
-        One(cut, "#OldPassword").Change(oldPassword);
-        One(cut, "#NewPassword").Change(newPassword);
-        One(cut, "#ConfirmPassword").Change(confirmPassword);
+        One(cut, "#OldPassword").Input(oldPassword);
+        One(cut, "#NewPassword").Input(newPassword);
+        One(cut, "#ConfirmPassword").Input(confirmPassword);
         One(cut, "form").Submit();
     }
 
     private static void FillProfile(IRenderedComponent<EditProfilePage> cut, string email, string displayName)
     {
-        One(cut, "#Email").Change(email);
-        One(cut, "#DisplayName").Change(displayName);
+        One(cut, "#Email").Input(email);
+        One(cut, "#DisplayName").Input(displayName);
         One(cut, "form").Submit();
     }
 

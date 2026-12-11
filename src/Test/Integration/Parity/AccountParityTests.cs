@@ -193,6 +193,26 @@ public sealed class AccountParityTests(ParityFixture fixture) : IAsyncLifetime
         await Assertions.Expect(page).ToHaveURLAsync(new Uri(fixture.BaseUrl, "account/edit-profile").ToString());
     }
 
+    /// <summary>
+    /// A refused save, then the fields emptied and Save again: the summary names only what the form refuses now, never the earlier
+    /// refusal (the parity review of 2026-12-11, D-1).
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-005")]
+    public async Task A_second_save_the_form_refuses_shows_only_the_forms_messages()
+    {
+        var page = await SignedInPageAsync("user@example.com");
+        await page.GotoAsync("account/edit-profile");
+        await Assertions.Expect(page.Locator(fixture.Selectors.AccountEmail)).ToHaveValueAsync("user@example.com");
+        await FillProfileAsync(page, "user@example.com", "Renamed User");
+        await Assertions.Expect(page.Locator(fixture.Selectors.ValidationSummary)).ToHaveTextAsync(["The Username field is required."]);
+
+        await FillProfileAsync(page, string.Empty, string.Empty);
+
+        await Assertions.Expect(page.Locator(fixture.Selectors.ValidationSummary)).ToHaveTextAsync(["The Email field is required.", "The Display Name field is required."]);
+        await Assertions.Expect(page).ToHaveURLAsync(new Uri(fixture.BaseUrl, "account/edit-profile").ToString());
+    }
+
     [Fact]
     [Trait("Item", "P-005")]
     public async Task The_back_link_of_a_form_returns_to_the_manage_page()
