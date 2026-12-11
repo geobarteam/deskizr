@@ -2,6 +2,7 @@ using Deskizr.Application;
 using Deskizr.Application.Home.Domain;
 using Deskizr.Host.TicketDesk.Api.CrossSite;
 using Deskizr.Host.TicketDesk.Api.Hosting;
+using Deskizr.Host.TicketDesk.Api.Identity;
 using Deskizr.Host.TicketDesk.Api.Localization;
 using Microsoft.EntityFrameworkCore;
 
@@ -13,6 +14,7 @@ public sealed class Program
     {
         var builder = WebApplication.CreateBuilder(args);
         builder.AddApiCrossSite();
+        builder.AddApiIdentity();
 
         var connectionString = builder.Configuration.GetConnectionString("Database")
             ?? throw new InvalidOperationException("ConnectionStrings:Database is not configured: set it in appsettings.Development.json or in user secrets.");
@@ -28,6 +30,7 @@ public sealed class Program
         app.UseExceptionHandler();
         app.UseApiCrossSite();
         app.UseRequestLocalization();
+        app.UseApiIdentity();
         app.MapControllers();
         await app.SeedDatabaseAsync();
         await app.RunAsync();
