@@ -37,6 +37,31 @@ public static class ServiceCalls
         }
     }
 
+    /// <summary>
+    /// The messages of a refusal, for a form's validation summary: each field's message of the problem details, in their order, or else
+    /// its title; no exception reaches the view model.
+    /// </summary>
+    public static async Task<IReadOnlyList<string>> RefusalAsync(Func<Task> call)
+    {
+        ArgumentNullException.ThrowIfNull(call);
+        try
+        {
+            await call();
+            return [];
+        }
+        catch (ApiException exception)
+        {
+            var problem = exception.ContentHeaders?.ContentType?.MediaType == ProblemJson ? await exception.GetContentAsAsync<ProblemDetails>() : null;
+            return problem?.Errors is { Count: > 0 } errors
+                ? [.. errors.Values.SelectMany(messages => messages)]
+                : [problem?.Title ?? $"The API answered {exception.ReasonPhrase ?? "with an error"}."];
+        }
+        catch (HttpRequestException)
+        {
+            return [Unreachable];
+        }
+    }
+
     /// <summary>The same, for a call that answers nothing: true on success.</summary>
     public static Task<ServiceResult<bool>> CallAsync(Func<Task> call)
     {

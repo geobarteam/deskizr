@@ -1,8 +1,10 @@
 using System.Text.Json.Serialization;
 using Deskizr.Contracts.Home;
+using Deskizr.Contracts.Users;
 using Deskizr.Host.TicketDesk.Client.Home;
 using Deskizr.Host.TicketDesk.Client.Shared;
 using Deskizr.Host.TicketDesk.Client.Shared.Services;
+using Deskizr.Host.TicketDesk.Client.Users;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Refit;
@@ -13,6 +15,13 @@ namespace Deskizr.Host.TicketDesk.Client;
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, PropertyNameCaseInsensitive = true)]
 [JsonSerializable(typeof(ProblemDetails))]
 [JsonSerializable(typeof(HostingDto))]
+[JsonSerializable(typeof(SignIn))]
+[JsonSerializable(typeof(SessionDto))]
+[JsonSerializable(typeof(SignInOptionsDto))]
+[JsonSerializable(typeof(CurrentUserDto))]
+[JsonSerializable(typeof(ChangePassword))]
+[JsonSerializable(typeof(EditProfile))]
+[JsonSerializable(typeof(ProfileDto))]
 public sealed partial class ApiJsonContext : JsonSerializerContext;
 
 public static class ClientRegistration
@@ -45,11 +54,27 @@ public static class ClientRegistration
         services.AddSingleton<IBrowserDocument, BrowserDocument>();
         services.AddSingleton<NavigationReferrer>();
 
+        services.AddRefitGeneratedClient<IAuthApi>(ApiJsonContext.Default).ConfigureHttpClient(client => client.BaseAddress = api)
+            .AddHttpMessageHandler<CookieHandler>().AddHttpMessageHandler<CultureHandler>();
+
+        services.AddRefitGeneratedClient<IAccountApi>(ApiJsonContext.Default).ConfigureHttpClient(client => client.BaseAddress = api)
+            .AddHttpMessageHandler<CookieHandler>().AddHttpMessageHandler<CultureHandler>();
+
+        // The session token is one for the client's life: the cookie handler of every client reads it.
+        services.AddSingleton<ISessionTokenStore, SessionTokenStore>();
+        services.AddScoped<ICurrentUserService, CurrentUserService>();
+
         services.AddScoped<IHomeServiceDelegate, HomeServiceDelegate>();
+        services.AddScoped<IAuthServiceDelegate, AuthServiceDelegate>();
+        services.AddScoped<IAccountServiceDelegate, AccountServiceDelegate>();
 
         services.AddScoped<ILayoutViewModel, LayoutViewModel>();
+        services.AddScoped<ISignInViewModel, SignInViewModel>();
         services.AddScoped<IHomeViewModel, HomeViewModel>();
         services.AddScoped<ILanguageViewModel, LanguageViewModel>();
+        services.AddScoped<IManageViewModel, ManageViewModel>();
+        services.AddScoped<IChangePasswordViewModel, ChangePasswordViewModel>();
+        services.AddScoped<IEditProfileViewModel, EditProfileViewModel>();
         return services;
     }
 }

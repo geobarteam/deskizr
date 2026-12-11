@@ -49,16 +49,25 @@
                 <li class="dropdown @Open(LayoutViewModel.AccountMenu)">
                     <a href="#" class="dropdown-toggle" @onclick="() => Layout.Toggle(LayoutViewModel.AccountMenu)" @onclick:preventDefault>
                         <i class="fa fa-user"></i><span class="">
-                            @_Layout.Account
+                            @(Layout.User?.DisplayName ?? _Layout.Account)
                         </span>
                         <span class="caret"></span>
                     </a>
                     <ul class="dropdown-menu" role="menu">
-                        @if (Layout.RegisterEnabled)
+                        @if (Layout.User is not null)
                         {
-                            <li><a href="/user/register" id="registerLink" @onclick="Layout.CloseAll">@_Layout.Register</a></li>
+                            <li><a href="/account/manage" @onclick="Layout.CloseAll">@_Layout.MyAccount</a></li>
+                            @* A link that signed out with a GET on the original, now a JSON request to the API (DEV-7). *@
+                            <li><a href="#" role="button" @onclick="SignOutAsync" @onclick:preventDefault>@_Layout.LogOff</a></li>
                         }
-                        <li><a href="/user/sign-in" id="loginLink" @onclick="Layout.CloseAll">@_Layout.SignIn</a></li>
+                        else
+                        {
+                            @if (Layout.RegisterEnabled)
+                            {
+                                <li><a href="/user/register" id="registerLink" @onclick="Layout.CloseAll">@_Layout.Register</a></li>
+                            }
+                            <li><a href="/user/sign-in" id="loginLink" @onclick="Layout.CloseAll">@_Layout.SignIn</a></li>
+                        }
                     </ul>
                 </li>
                 <li class="dropdown hidden-sm hidden-md hidden-lg @Open(LayoutViewModel.SettingsMenu)">
@@ -97,10 +106,46 @@
             </ul>
         </div>
     </div>
+    @if (Layout.User is not null)
+    {
+        @* The bar under the menu for a signed-in user (_Layout.cshtml:123-136): the quick search and, for an administrator, the
+           settings menu (_AdminMenu.cshtml); the project menu is roadmap item P-009's. *@
+        <div class="container-fluid navbar-default" style="border-top: 1px solid #e7e7e7; padding: 7px;">
+            <div class="form form-inline pull-left-xs pull-right-sm">
+                <div class="form-group hidden-xs">
+                    <QuickSearch />
+                </div>
+                <span class="hidden-xs">
+                    <div class="form-group">
+                        @if (Layout.IsAdministrator)
+                        {
+                            <div class="input-group input-group-sm">
+                                <span class="dropdown @Open(LayoutViewModel.AdminMenu)">
+                                    <button href="#" class="btn btn-default btn-sm dropdown-toggle" @onclick="() => Layout.Toggle(LayoutViewModel.AdminMenu)">
+                                        <i class="fa fa-gears"></i>
+                                        <span class="hidden-sm hidden-xs">@_Layout.Settings</span>
+                                        <span class="caret"></span>
+                                    </button>
+                                    <ul class="dropdown-menu dropdown-menu-right" role="menu">
+                                        <li><a href="/admin/users" @onclick="Layout.CloseAll">@_Layout.ManageUsers</a></li>
+                                        <li><a href="/admin/projects" @onclick="Layout.CloseAll">@_Layout.ManageProjects</a></li>
+                                        <li><a href="/admin/application-settings" @onclick="Layout.CloseAll">@_Layout.ApplicationSettings</a></li>
+                                        <li><a href="/admin/push-notification-settings" @onclick="Layout.CloseAll">@_Layout.PushNotificationSettings</a></li>
+                                        <li><a href="/admin/data-management/demo" @onclick="Layout.CloseAll">@_Layout.DemoDataManagement</a></li>
+                                        <li><a href="/admin/search-manager" @onclick="Layout.CloseAll">@_Layout.SearchManagement</a></li>
+                                    </ul>
+                                </span>
+                            </div>
+                        }
+                    </div>
+                </span>
+            </div>
+        </div>
+    }
 </nav>
 <div class="body-content">
     <ErrorBoundary @ref="errorBoundary">
-        <ChildContent>@Body</ChildContent>
+        <ChildContent>@if (authorized) { @Body }</ChildContent>
         <ErrorContent><ErrorView /></ErrorContent>
     </ErrorBoundary>
     <footer>
@@ -115,8 +160,29 @@
     private DotNetObjectReference<MainLayout>? self;
     private IJSObjectReference? module;
 
-    // A new page after an error shows again: the boundary recovers on every navigation.
-    protected override void OnParametersSet() => errorBoundary?.Recover();
+    private bool authorized;
+
+    protected override void OnInitialized() => Layout.UserChanged += OnUserChanged;
+
+    // A new page after an error shows again: the boundary recovers on every navigation. A page a role list protects is shown only
+    // to a user it allows; any other visitor goes to sign-in or to access denied in its place, as TdAuthorize sends them.
+    protected override async Task OnParametersSetAsync()
+    {
+        errorBoundary?.Recover();
+        authorized = false;
+        var redirect = await Layout.AuthorizeAsync(Navigation.ToBaseRelativePath(Navigation.Uri), CancellationToken.None);
+        if (redirect is not null)
+        {
+            Navigation.NavigateTo(redirect, replace: true);
+            return;
+        }
+
+        authorized = true;
+    }
+
+    private void OnUserChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private Task SignOutAsync() => Layout.SignOutAsync(CancellationToken.None);
 
     // The browser reports a click outside the menus (wwwroot/js/layout.js), as Bootstrap's dropdown script does in the original.
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -142,6 +208,7 @@
 
     public async ValueTask DisposeAsync()
     {
+        Layout.UserChanged -= OnUserChanged;
         self?.Dispose();
         if (module is not null)
         {
