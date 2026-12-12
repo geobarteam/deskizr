@@ -81,7 +81,7 @@ Both applications started on their demo data in their first state: the original 
 
 ## Deviations
 
-DEV-11 (approved): Markdown is rendered with Markdig, configured to MarkdownSharp's options (automatic links, a line break per new line), in place of MarkdownSharp; HtmlSanitizer stays, at its current version. The parity tests compare the rendered elements (bold, the line break, the link, no script, no event handler) the same on both. DEV-27 (approved, port-wide): the page and its partials become one client page fed by `GET /api/ticket/{id}`; the watch button is a JSON request. DEV-7 does not name P-010; the watch button is a JSON request under DEV-27, as every state change of the port is.
+DEV-11 (approved): Markdown is rendered with Markdig, configured to MarkdownSharp's options (automatic links, a line break per new line), in place of MarkdownSharp; HtmlSanitizer stays, at its current version. The parity tests compare the rendered elements (bold, the line break, the link, no script, no event handler) the same on both. DEV-27 (approved, port-wide): the page and its partials become one client page fed by `GET /api/ticket/{id}`; the watch button is a JSON request. DEV-30 (approved by the owner 2026-12-12): the user names of the details' lines are HTML-encoded, where the original inserts them as raw HTML. DEV-7 does not name P-010; the watch button is a JSON request under DEV-27, as every state change of the port is.
 
 ## Proof
 
@@ -96,7 +96,7 @@ The first mutation check (94.7%) was red on two mutants without coverage and sho
 
 The first feature gate was red on `DatabaseParityTests.The_three_demo_users_exist_in_their_roles` and `TicketCenterParityTests.The_filters_and_the_page_size_change_the_list_and_are_kept`, both green alone: the role users `TicketViewParityTests` adds stayed in the database for the tests after it. Its `DisposeAsync` now removes them, with the same SQL on both, as P-005's and P-006's tests do. The reference gate ran again with those two classes (72 of 72), the item gate again (91 of 91), then the feature gate (Unit 223, Architecture 20, Integration 501, format). The mutation check did not run again: only a test changed.
 
-What the port does not carry over, none of which a user sees: the original renders the user names of the details' lines with `Html.Raw`; the port encodes them, and since the original's request validation refuses markup in any display name a user enters, every name it accepts shows the same. The file links point at `/file/{id}/{name}` as the original's; the download itself is P-015's. An activity's button shows; its form comes with the items that port each activity (P-012 and later). Ending a subscription whose user has queued notifications is P-021's (the demo data has none).
+What the port does not carry over, none of which a user sees: the original renders the user names of the details' lines with `Html.Raw`; the port encodes them (DEV-30, approved by the owner 2026-12-12), and since the original's request validation refuses markup in any display name a user enters, every name it accepts shows the same. The file links point at `/file/{id}/{name}` as the original's; the download itself is P-015's. An activity's button shows; its form comes with the items that port each activity (P-012 and later). Ending a subscription whose user has queued notifications is P-021's (the demo data has none).
 
 ## Review
 

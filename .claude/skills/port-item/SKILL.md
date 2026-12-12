@@ -84,6 +84,10 @@ When the reviewer cannot be started (a job's permissions may refuse the agent), 
 
 An item `accepted` before the parity reviewer existed gets its parity review the same way: `node scripts/port.mjs check` is red on it until its Verdict line stands.
 
+## Verify an item (a verify job)
+
+A job that verifies an item already `ported` or later (BR-34) changes no code, no test and no committed evidence: it runs the reference gate, `node .claude/hooks/verify.mjs --reference <test> [<test>...]` with the note's parity tests, and the mutation check in verify mode, `node scripts/mutation-check.mjs --slice <item id> --base <the item's base> --evidence _port/items/<item id>/ --verify`, which reads the committed classifications and writes its result only to `artifacts/mutation/<item id>/mutation-<item id>.md`. It reports both results and whether the score line matches the note's Mutation Proof line. Survivors of an argument null guard or an EF Core mapping line are accepted as a class (BR-32); any other new survivor is reported for classification.
+
 ## 6. Questions and cost
 
 A question that concerns this item goes into its note, one that concerns the port into the roadmap's "Questions for the owner", each with the recommended answer first (BR-8). Attended, you may also ask the owner; with `ZYGGY_JOB` set, put no question in the conversation: write it down, go on with everything that does not depend on its answer, and the final answer names the ids that wait. An item that depends on an undecided deviation or question is not started.

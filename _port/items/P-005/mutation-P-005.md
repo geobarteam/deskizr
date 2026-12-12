@@ -52,3 +52,5 @@ outside the slice: 192 (not scored)
 
 - 2026-12-11 (Central decision 01M9J6VSKZAGNS9SNKJ0VWWGW4): the survivors `AccountInputText.cs:18`, `:19` and `:22` are approved. `src/Host/TicketDesk/Api/Controllers/AccountController.cs:47` (the edit-profile action's null guard), a survivor of an earlier run, gets no test and is an accepted survivor; in this run (after DEV-29) it is not among the survivors. The two null guards above are classified accepted under the same ruling.
 - 2026-12-11 (Central decisions 01M9J6VS and 01M9JMHZ): the survivors `src/Application/Users/Handlers/ChangeOwnPassword/ChangeOwnPasswordHandler.cs:33` and `src/Application/Users/Queries/GetOwnProfile/GetOwnProfileQuery.cs:20` (the argument null guards) are accepted by the owner, like `AccountController.cs:47`, with no test.
+
+Owner decision 2026-12-12 (porting BR-32): survivors of an argument null guard and of an EF Core mapping line are accepted as a class, with no test and no per-line approval; every other survivor keeps its classification above.

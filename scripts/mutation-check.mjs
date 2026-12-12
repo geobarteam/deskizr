@@ -290,6 +290,11 @@ export function evidence({ slice, base, threshold, files, line, mutants, previou
 
 export const RUNNERS = ['vstest', 'mtp'];
 
+/** Where verify mode writes its evidence, relative to the project root: under artifacts/, never the committed file. */
+export function verifyEvidencePath(slice) {
+  return `artifacts/mutation/${slice}/mutation-${slice}.md`;
+}
+
 export function parseArgs(argv) {
   const options = { files: null, testProjects: null };
   const list = (i) => {
@@ -304,6 +309,7 @@ export function parseArgs(argv) {
       options.evidence = argv[++i];
       if (!options.evidence || options.evidence.startsWith('--')) throw new Error('--evidence takes the folder the evidence goes to, relative to the project root');
     }
+    else if (arg === '--verify') options.verify = true;
     else if (arg === '--parallel') {
       options.parallel = Number(argv[++i]);
       if (!Number.isInteger(options.parallel) || options.parallel < 1) throw new Error('--parallel takes a whole number of runs, 1 or more');
@@ -533,7 +539,7 @@ async function main() {
   try {
     options = parseArgs(process.argv.slice(2));
   } catch (error) {
-    fail(EXIT.usage, `mutation-check: ${error.message}\nUsage: node scripts/mutation-check.mjs --slice <name> --base <commit> [--feature <FeatureName> | --evidence <folder>] [--files <path>...] [--test-project <csproj>...] [--test-filter <expression>] [--runner vstest|mtp] [--parallel <n>]`);
+    fail(EXIT.usage, `mutation-check: ${error.message}\nUsage: node scripts/mutation-check.mjs --slice <name> --base <commit> [--feature <FeatureName> | --evidence <folder>] [--files <path>...] [--test-project <csproj>...] [--test-filter <expression>] [--runner vstest|mtp] [--parallel <n>] [--verify]`);
   }
   const claude = join(root, 'CLAUDE.md');
   const settings = readSettings(existsSync(claude) ? readFileSync(claude, 'utf8') : '');
@@ -550,16 +556,21 @@ async function main() {
   if (!location) {
     fail(EXIT.usage, `mutation-check: name the feature whose spec the slice builds: --feature <FeatureName> (${settings.specsDir}/<FeatureName>/spec.md or ${settings.specsDir}/<FeatureName>.md must exist)`);
   }
-  mkdirSync(join(root, location.evidenceDir), { recursive: true });
-  const evidenceFile = join(root, location.evidenceDir, `mutation-${options.slice}.md`);
-  const previous = existsSync(evidenceFile) ? readFileSync(evidenceFile, 'utf8') : '';
+  // Verify mode (the owner, 2026-12-12, porting BR-34): the committed evidence is read for its classifications but never
+  // written; the result goes to artifacts/mutation/<slice>/ only.
+  const committedFile = join(root, location.evidenceDir, `mutation-${options.slice}.md`);
+  const evidenceFile = options.verify ? join(root, verifyEvidencePath(options.slice)) : committedFile;
+  mkdirSync(dirname(evidenceFile), { recursive: true });
+  const previous = existsSync(committedFile) ? readFileSync(committedFile, 'utf8') : '';
   const read = (path) => readFileSync(join(root, path), 'utf8');
   const candidates = productionFiles(options.files ?? changedPaths(root, options.base), read);
   const ranges = lineRanges(root, options.base, candidates);
   const files = candidates.filter((f) => ranges.has(f));
   const write = (line, mutants, outside = 0) => {
     writeFileSync(evidenceFile, evidence({ slice: options.slice, base: options.base, threshold: settings.threshold, files, line, mutants, previous, ranges, outside }));
-    console.log(`Evidence: ${slash(relative(root, evidenceFile))} (commit it with the slice; classify each survivor there).`);
+    console.log(options.verify
+      ? `Evidence (verify mode, not committed; the committed evidence is unchanged): ${slash(relative(root, evidenceFile))}`
+      : `Evidence: ${slash(relative(root, evidenceFile))} (commit it with the slice; classify each survivor there).`);
   };
 
   if (files.length === 0) {

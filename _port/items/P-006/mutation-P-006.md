@@ -34,3 +34,5 @@ outside the slice: 279 (not scored)
 | Mutant | Status | Classification | Why |
 |---|---|---|---|
 | `src/Application/Users/Handlers/RegisterUser/RegisterUserHandler.cs:67 String mutation` | survived | accepted | The text of the exception for a default role that does not exist reaches only the API's log: the answer is 500 without detail (BR-9), which `TicketDeskRegisterApiTests.A_default_role_that_does_not_exist_is_an_error_and_nobody_is_added` pins; no test reads the log |
+
+Owner decision 2026-12-12 (porting BR-32): survivors of an argument null guard and of an EF Core mapping line are accepted as a class, with no test and no per-line approval; every other survivor keeps its classification above.
