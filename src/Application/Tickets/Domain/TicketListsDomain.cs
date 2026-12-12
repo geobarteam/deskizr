@@ -366,6 +366,12 @@ public interface IUserSettingRepository
     void Add(UserSetting setting);
 }
 
+/// <summary>The projects on the data store, for a change that names one.</summary>
+public interface IProjectRepository
+{
+    Task<bool> ExistsAsync(int projectId, CancellationToken cancellationToken);
+}
+
 /// <summary>A user's settings to change.</summary>
 public static class UserSettings
 {

@@ -90,6 +90,13 @@ public sealed class UserSettingRepository(DataStore store) : IUserSettingReposit
     public void Add(UserSetting setting) => store.Add(setting);
 }
 
+/// <summary>The projects on the data store.</summary>
+public sealed class ProjectRepository(DataStore store) : IProjectRepository
+{
+    public Task<bool> ExistsAsync(int projectId, CancellationToken cancellationToken) =>
+        store.Set<Project>().AnyAsync(project => project.ProjectId == projectId, cancellationToken);
+}
+
 /// <summary>The domain data on the data store.</summary>
 public sealed class TicketDataRepository(DataStore store) : ITicketDataRepository
 {

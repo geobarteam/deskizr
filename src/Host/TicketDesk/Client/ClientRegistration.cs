@@ -29,6 +29,8 @@ namespace Deskizr.Host.TicketDesk.Client;
 [JsonSerializable(typeof(TicketListDto))]
 [JsonSerializable(typeof(FilterTicketList))]
 [JsonSerializable(typeof(SortTicketList))]
+[JsonSerializable(typeof(ProjectMenuDto))]
+[JsonSerializable(typeof(ChangeProject))]
 public sealed partial class ApiJsonContext : JsonSerializerContext;
 
 public static class ClientRegistration
@@ -70,6 +72,9 @@ public static class ClientRegistration
         services.AddRefitGeneratedClient<ITicketsApi>(ApiJsonContext.Default).ConfigureHttpClient(client => client.BaseAddress = api)
             .AddHttpMessageHandler<CookieHandler>().AddHttpMessageHandler<CultureHandler>();
 
+        services.AddRefitGeneratedClient<INavigationApi>(ApiJsonContext.Default).ConfigureHttpClient(client => client.BaseAddress = api)
+            .AddHttpMessageHandler<CookieHandler>().AddHttpMessageHandler<CultureHandler>();
+
         // The session token is one for the client's life: the cookie handler of every client reads it.
         services.AddSingleton<ISessionTokenStore, SessionTokenStore>();
         services.AddScoped<ICurrentUserService, CurrentUserService>();
@@ -78,6 +83,7 @@ public static class ClientRegistration
         services.AddScoped<IAuthServiceDelegate, AuthServiceDelegate>();
         services.AddScoped<IAccountServiceDelegate, AccountServiceDelegate>();
         services.AddScoped<ITicketsServiceDelegate, TicketsServiceDelegate>();
+        services.AddScoped<INavigationServiceDelegate, NavigationServiceDelegate>();
 
         services.AddScoped<ILayoutViewModel, LayoutViewModel>();
         services.AddScoped<ISignInViewModel, SignInViewModel>();
@@ -88,6 +94,7 @@ public static class ClientRegistration
         services.AddScoped<IEditProfileViewModel, EditProfileViewModel>();
         services.AddScoped<IRegisterViewModel, RegisterViewModel>();
         services.AddScoped<ITicketCenterViewModel, TicketCenterViewModel>();
+        services.AddScoped<IProjectMenuViewModel, ProjectMenuViewModel>();
         return services;
     }
 }

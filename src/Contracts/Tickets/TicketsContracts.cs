@@ -107,6 +107,36 @@ public sealed record TicketListItemDto(
 /// <summary>A user a filter offers: the user's id, the value the filter posts, and the user's display name.</summary>
 public sealed record UserOptionDto(string Id, string DisplayName);
 
+/// <summary>The API's own query (roadmap item P-009): the project menu of the signed-in user.</summary>
+public sealed record GetProjectMenu(string UserId);
+
+/// <summary>
+/// The project menu (the original's <c>NavigationController.ProjectMenu</c>): the projects by name, none when there are fewer than two
+/// (no menu), and the user's selected project, 0 for all projects or for a selected project that no longer exists.
+/// </summary>
+public sealed record ProjectMenuDto(int SelectedProjectId, ProjectMenuItemDto[] Projects);
+
+/// <summary>A project of the menu.</summary>
+public sealed record ProjectMenuItemDto(int ProjectId, string ProjectName);
+
+/// <summary>A choice in the project menu (the original's <c>/navigation/change-project/{projectId}</c>): a project, or 0 for all projects.</summary>
+public sealed record ChangeProject(int ProjectId);
+
+/// <summary>The API's own command: the signed-in user's choice in the project menu.</summary>
+public sealed record ChangeSelectedProject(string UserId, int ProjectId);
+
+/// <summary>The project selection's API for every signed-in user (roadmap item P-009, DEV-10): the route equals the controller's.</summary>
+public interface INavigationApi
+{
+    /// <summary>The project menu of the user.</summary>
+    [Get("/api/navigation/project-menu")]
+    Task<ProjectMenuDto> GetProjectMenuAsync(CancellationToken cancellationToken);
+
+    /// <summary>Keeps the project chosen, when it exists or is 0; 204 either way, as the original redirects either way.</summary>
+    [Post("/api/navigation/change-project")]
+    Task ChangeProjectAsync([Body] ChangeProject command, CancellationToken cancellationToken);
+}
+
 /// <summary>The tickets' API for the ticket users (internal, help desk, administrators): the route equals the controller's.</summary>
 public interface ITicketsApi
 {

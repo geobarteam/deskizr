@@ -66,7 +66,9 @@ public sealed record ParitySelectors(
     string TicketListAssignedFilter,
     string TicketListPageSize,
     string ResetListsLink,
-    string ResetListsConfirm)
+    string ResetListsConfirm,
+    string ProjectMenuToggle,
+    string ProjectMenuLinks)
 {
     /// <summary>
     /// The original's markup: <c>TicketDesk.Web.Client/Views/Home/About.cshtml</c>, <c>Index.cshtml</c>, <c>AccessDenied.cshtml</c>,
@@ -135,7 +137,9 @@ public sealed record ParitySelectors(
         TicketListAssignedFilter: "#ticketList #AssignedTo",
         TicketListPageSize: "#ticketList #PageSize",
         ResetListsLink: "main .menulist a[data-target='#reset-confirm']",
-        ResetListsConfirm: "#reset-confirm .modal-footer .btn-primary");
+        ResetListsConfirm: "#reset-confirm .modal-footer .btn-primary",
+        ProjectMenuToggle: "#mainNav > .container-fluid #dropdownMenu1",
+        ProjectMenuLinks: "#mainNav > .container-fluid ul[aria-labelledby='dropdownMenu1'] li a");
 
     /// <summary>
     /// The port's markup, which keeps the original's but for a field's validation message (Blazor's <c>ValidationMessage</c>); the
