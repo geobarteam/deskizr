@@ -9,7 +9,7 @@ namespace Deskizr.Host.TicketDesk.Client.Shared;
 /// <summary>
 /// What the shared layout shows and which of its menus is open (the original's <c>Views/Shared/_Layout.cshtml</c> and its
 /// partials, with Bootstrap's dropdown and collapse in place of its script): the home link when the home page is on, the
-/// register link when registration is on, the languages, and the year of the footer.
+/// register link when registration is on (the API's setting, as it is the original's server's), the languages, and the year of the footer.
 /// </summary>
 public interface ILayoutViewModel
 {
@@ -60,8 +60,16 @@ public interface ILayoutViewModel
     Task SignOutAsync(CancellationToken cancellationToken);
 }
 
-public sealed class LayoutViewModel(TicketDeskSettings settings, TimeProvider time, ICurrentUserService currentUser, NavigationManager navigation) : ILayoutViewModel
+public sealed class LayoutViewModel(
+    TicketDeskSettings settings,
+    TimeProvider time,
+    ICurrentUserService currentUser,
+    IAuthServiceDelegate auth,
+    NavigationManager navigation) : ILayoutViewModel
 {
+    /// <summary>Whether registration is on, asked of the API once, at the first page (roadmap item P-006).</summary>
+    private Task<bool>? registerEnabled;
+
     public const string AccountMenu = "account";
     public const string SettingsMenu = "settings";
     public const string LanguageMenu = "language";
@@ -76,7 +84,7 @@ public sealed class LayoutViewModel(TicketDeskSettings settings, TimeProvider ti
 
     public bool HomeEnabled => settings.HomeEnabled;
 
-    public bool RegisterEnabled => settings.RegisterEnabled;
+    public bool RegisterEnabled { get; private set; }
 
     public IReadOnlyList<KeyValuePair<string, string>> Cultures => CultureHelper.Cultures;
 
@@ -144,6 +152,7 @@ public sealed class LayoutViewModel(TicketDeskSettings settings, TimeProvider ti
     public async Task<string?> AuthorizeAsync(string path, CancellationToken cancellationToken)
     {
         await currentUser.EnsureLoadedAsync(cancellationToken);
+        RegisterEnabled = await (registerEnabled ??= auth.IsRegisterEnabledAsync(cancellationToken));
         return PageAuthorization.Decide(path, User) switch
         {
             PageAccess.SignIn => PageAuthorization.SignInAddress(path),

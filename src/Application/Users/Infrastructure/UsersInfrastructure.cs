@@ -96,9 +96,16 @@ public sealed class UserRepository(DataStore store) : IUserRepository
         store.Set<SubscriberNotificationSetting>().Include(settings => settings.Destinations)
             .SingleOrDefaultAsync(settings => settings.SubscriberId == userId, cancellationToken);
 
+    public async Task<string?> SecuritySettingsJsonAsync(CancellationToken cancellationToken) =>
+        await store.Database
+            .SqlQuery<string?>($"SELECT SecuritySettingsJson AS [Value] FROM dbo.ApplicationSettings WHERE ApplicationName = N'TicketDesk'")
+            .SingleOrDefaultAsync(cancellationToken);
+
     public void Add(TicketDeskRole role) => store.Add(role);
 
     public void Add(TicketDeskUser user) => store.Add(user);
+
+    public void Add(SubscriberNotificationSetting settings) => store.Add(settings);
 }
 
 /// <summary>

@@ -2,6 +2,7 @@
 @using Deskizr.Contracts.Localization.Views.Shared
 @implements IAsyncDisposable
 @inject ILayoutViewModel Layout
+@inject Deskizr.Host.TicketDesk.Client.Tickets.IProjectMenuViewModel ProjectMenu
 @inject NavigationManager Navigation
 @inject IJSRuntime JS
 
@@ -108,10 +109,33 @@
     </div>
     @if (Layout.User is not null)
     {
-        @* The bar under the menu for a signed-in user (_Layout.cshtml:123-136): the quick search and, for an administrator, the
-           settings menu (_AdminMenu.cshtml); the project menu is roadmap item P-009's. *@
+        @* The bar under the menu for a signed-in user (_Layout.cshtml:123-136): the project menu when there are two projects or
+           more (_ProjectMenu.cshtml, roadmap item P-009), the quick search and, for an administrator, the settings menu
+           (_AdminMenu.cshtml). A project's link of the original is a JSON request to the API (DEV-7). *@
         <div class="container-fluid navbar-default" style="border-top: 1px solid #e7e7e7; padding: 7px;">
             <div class="form form-inline pull-left-xs pull-right-sm">
+                @if (ProjectMenu.Items.Count > 0)
+                {
+                    <div class="form-group form-group-sm" style="margin-bottom: 0;">
+                        <div class="input-group input-group-sm">
+                            <span class="dropdown @Open(ProjectMenuName)">
+                                <span class="control-label sr-only">Project: </span>
+                                <button class="btn btn-default btn-sm dropdown-toggle" type="button" id="dropdownMenu1" aria-haspopup="true"
+                                        aria-expanded="@(Layout.IsOpen(ProjectMenuName) ? "true" : "false")" @onclick="() => Layout.Toggle(ProjectMenuName)">
+                                    <i class="fa fa-book"></i>
+                                    @ProjectMenu.SelectedName
+                                    <span class="caret"></span>
+                                </button>
+                                <ul class="dropdown-menu" aria-labelledby="dropdownMenu1">
+                                    @foreach (var item in ProjectMenu.Items)
+                                    {
+                                        <li><a href="#" role="button" @onclick="() => ChangeProjectAsync(item.ProjectId)" @onclick:preventDefault>@item.ProjectName</a></li>
+                                    }
+                                </ul>
+                            </span>
+                        </div>
+                    </div>
+                }
                 <div class="form-group hidden-xs">
                     <QuickSearch />
                 </div>
@@ -145,7 +169,7 @@
 </nav>
 <div class="body-content">
     <ErrorBoundary @ref="errorBoundary">
-        <ChildContent>@if (authorized) { @Body }</ChildContent>
+        <ChildContent>@if (ProjectMenu.Failed) { <ErrorView /> } else if (authorized) { @Body }</ChildContent>
         <ErrorContent><ErrorView /></ErrorContent>
     </ErrorBoundary>
     <footer>
@@ -178,6 +202,21 @@
         }
 
         authorized = true;
+
+        // The project menu is the bar's, which a signed-in user has on every page (NavigationController.ProjectMenu, a child action of
+        // the layout): asked for again on each page, as the original renders it again on each.
+        if (Layout.User is not null)
+        {
+            await ProjectMenu.LoadAsync(CancellationToken.None);
+        }
+    }
+
+    private const string ProjectMenuName = "project";
+
+    private async Task ChangeProjectAsync(int projectId)
+    {
+        Layout.CloseAll();
+        await ProjectMenu.ChangeAsync(projectId, CancellationToken.None);
     }
 
     private void OnUserChanged() => _ = InvokeAsync(StateHasChanged);

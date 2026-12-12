@@ -50,11 +50,46 @@ public sealed record ParitySelectors(
     string AccountEmail,
     string AccountDisplayName,
     string AccountSubmit,
-    string AccountBackLink)
+    string AccountBackLink,
+    string RegisterLink,
+    string RegisterUserName,
+    string RegisterPassword,
+    string TicketListMenuLinks,
+    string TicketListActiveMenuLink,
+    string TicketListHeaders,
+    string TicketListHeaderLinks,
+    string TicketListRows,
+    string TicketListTotal,
+    string TicketListPager,
+    string TicketListStatusFilter,
+    string TicketListOwnerFilter,
+    string TicketListAssignedFilter,
+    string TicketListPageSize,
+    string ResetListsLink,
+    string ResetListsConfirm,
+    string ProjectMenuToggle,
+    string ProjectMenuLinks,
+    string TicketHeader,
+    string TicketProject,
+    string TicketTags,
+    string TicketSummary,
+    string TicketDetailsText,
+    string TicketSidebarLabels,
+    string TicketSidebarValues,
+    string TicketWatchButton,
+    string TicketWatchTitleAttribute,
+    string TicketActivityButtons,
+    string TicketFilesHeading,
+    string TicketFileLinks,
+    string TicketEventsHeading,
+    string TicketEventTitles,
+    string TicketEventDates,
+    string TicketEventComments,
+    string TicketBackLink)
 {
     /// <summary>
     /// The original's markup: <c>TicketDesk.Web.Client/Views/Home/About.cshtml</c>, <c>Index.cshtml</c>, <c>AccessDenied.cshtml</c>,
-    /// <c>Views/User/Signin.cshtml</c>, <c>Views/User/Lockout.cshtml</c> and <c>Views/Shared/_Layout.cshtml</c> with its partials;
+    /// <c>Views/User/Signin.cshtml</c>, <c>Views/User/Lockout.cshtml</c>, <c>Views/TicketCenter/</c> and <c>Views/Shared/_Layout.cshtml</c> with its partials;
     /// the OWIN application cookie (<c>App_Start/Startup.Auth.cs</c>).
     /// </summary>
     private static readonly ParitySelectors Original = new(
@@ -103,7 +138,42 @@ public sealed record ParitySelectors(
         AccountEmail: "#Email",
         AccountDisplayName: "#DisplayName",
         AccountSubmit: "main button[type=submit]",
-        AccountBackLink: "main .panel-footer a");
+        AccountBackLink: "main .panel-footer a",
+        RegisterLink: "#registerLink",
+        RegisterUserName: "#UserName",
+        RegisterPassword: "#Password",
+        TicketListMenuLinks: "main .menulist li.small a",
+        TicketListActiveMenuLink: "main .menulist li.active a",
+        TicketListHeaders: "#ticketList thead th",
+        TicketListHeaderLinks: "#ticketList thead th a",
+        TicketListRows: "#ticketList tbody.ticketItems tr",
+        TicketListTotal: "#ticketList #PageSize + label",
+        TicketListPager: "#ticketList .pagination li",
+        TicketListStatusFilter: "#ticketList #TicketStatus",
+        TicketListOwnerFilter: "#ticketList #Owner",
+        TicketListAssignedFilter: "#ticketList #AssignedTo",
+        TicketListPageSize: "#ticketList #PageSize",
+        ResetListsLink: "main .menulist a[data-target='#reset-confirm']",
+        ResetListsConfirm: "#reset-confirm .modal-footer .btn-primary",
+        ProjectMenuToggle: "#mainNav > .container-fluid #dropdownMenu1",
+        ProjectMenuLinks: "#mainNav > .container-fluid ul[aria-labelledby='dropdownMenu1'] li a",
+        TicketHeader: "#ticketDetailPanel > .panel-heading .panel-title",
+        TicketProject: "#ticketDetailPanel .text-primary",
+        TicketTags: "#ticketDetailPanel .text-muted.text-default > div",
+        TicketSummary: "#ticketDetailPanel .container-fluid > .col-xs-12 > div:not(.pull-right) > div:not(.hidden-sm)",
+        TicketDetailsText: "#detailsText",
+        TicketSidebarLabels: "#ticketDetailPanel aside label",
+        TicketSidebarValues: "#ticketDetailPanel aside .row > div",
+        TicketWatchButton: "#watch",
+        TicketWatchTitleAttribute: "data-original-title",
+        TicketActivityButtons: "#activityButtonsPanel button",
+        TicketFilesHeading: "#attachmentsPanel .panel-heading",
+        TicketFileLinks: "#attachmentsPanel li a",
+        TicketEventsHeading: ".panel:has(> #eventPanel) > .panel-heading",
+        TicketEventTitles: "#eventPanel .panel-heading > div:first-child",
+        TicketEventDates: "#eventPanel .panel-heading > .text-muted",
+        TicketEventComments: "#eventPanel .panel-body",
+        TicketBackLink: "main > p > a");
 
     /// <summary>
     /// The port's markup, which keeps the original's but for a field's validation message (Blazor's <c>ValidationMessage</c>); the
@@ -113,6 +183,7 @@ public sealed record ParitySelectors(
     {
         FieldValidationErrors = "main .validation-message",
         SessionCookie = "TicketDesk.Session",
+        TicketWatchTitleAttribute = "title",
     };
 
     public static ParitySelectors For(ParityApplication application) =>

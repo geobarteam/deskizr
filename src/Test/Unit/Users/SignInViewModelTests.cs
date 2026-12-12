@@ -79,14 +79,6 @@ public sealed class SignInViewModelTests
         viewModel.LockedOut.ShouldBeFalse();
     }
 
-    [Theory]
-    [Trait("Item", "P-004")]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void The_register_link_follows_the_setting(bool registerEnabled) =>
-        new SignInViewModel(auth, Substitute.For<ICurrentUserService>(), new TicketDeskSettings(true, registerEnabled), navigation)
-            .RegisterEnabled.ShouldBe(registerEnabled);
-
     [Fact]
     [Trait("Item", "P-004")]
     public async Task The_api_is_asked_who_is_signed_in_once()
@@ -184,8 +176,8 @@ public sealed class SignInViewModelTests
     }
 
     private SignInViewModel ViewModel(ICurrentUserService currentUser) =>
-        new(auth, currentUser, new TicketDeskSettings(HomeEnabled: true, RegisterEnabled: false), navigation);
+        new(auth, currentUser, navigation);
 
     private LayoutViewModel Layout(ICurrentUserService currentUser) =>
-        new(new TicketDeskSettings(HomeEnabled: true, RegisterEnabled: false), TimeProvider.System, currentUser, navigation);
+        new(new TicketDeskSettings(HomeEnabled: true), TimeProvider.System, currentUser, auth, navigation);
 }

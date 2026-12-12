@@ -262,6 +262,37 @@ public sealed class NotificationDestination
     public string? SubscriberId { get; set; }
 }
 
+/// <summary>
+/// The roles a registered user gets (roadmap item P-006): the default new user roles of TicketDesk's security settings
+/// (<c>dbo.ApplicationSettings.SecuritySettingsJson</c>), and always TdPendingUsers, which the original adds whenever the list is set
+/// (<c>TicketDesk.Domain/Model/ApplicaitonSettingsModel/ApplicationSecuritySetting.cs:41-52</c>); without settings, the original's default.
+/// </summary>
+public static class NewUserRoles
+{
+    public const string PendingUsers = "TdPendingUsers";
+
+    public static IReadOnlyList<string> From(string? securitySettingsJson)
+    {
+        var roles = new List<string>();
+        if (!string.IsNullOrEmpty(securitySettingsJson))
+        {
+            using var settings = System.Text.Json.JsonDocument.Parse(securitySettingsJson);
+            // A list that is no array fails, as the original's setter fails on a null list (ApplicationSecuritySetting.cs:46).
+            if (settings.RootElement.TryGetProperty("DefaultNewUserRoles", out var list))
+            {
+                roles.AddRange(list.EnumerateArray().Select(role => role.GetString()!));
+            }
+        }
+
+        if (!roles.Contains(PendingUsers))
+        {
+            roles.Add(PendingUsers);
+        }
+
+        return roles;
+    }
+}
+
 /// <summary>What the sign-in and the seed of users need from the data store.</summary>
 public interface IUserRepository
 {
@@ -283,9 +314,14 @@ public interface IUserRepository
     /// <summary>A user's notification settings with their destinations, or null when the user has none.</summary>
     Task<SubscriberNotificationSetting?> NotificationSettingsAsync(string userId, CancellationToken cancellationToken);
 
+    /// <summary>TicketDesk's security settings as stored (the JSON of <c>dbo.ApplicationSettings</c>), or null when there are none.</summary>
+    Task<string?> SecuritySettingsJsonAsync(CancellationToken cancellationToken);
+
     void Add(TicketDeskRole role);
 
     void Add(TicketDeskUser user);
+
+    void Add(SubscriberNotificationSetting settings);
 }
 
 /// <summary>The sessions on the data store.</summary>

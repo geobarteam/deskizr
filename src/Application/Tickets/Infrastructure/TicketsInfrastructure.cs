@@ -1,5 +1,6 @@
 using Deskizr.Application.Shared.Infrastructure;
 using Deskizr.Application.Tickets.Domain;
+using Markdig;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -32,6 +33,69 @@ public sealed class TicketMapping : IEntityTypeConfiguration<Ticket>
         builder.HasOne(ticket => ticket.Project).WithMany().HasForeignKey(ticket => ticket.ProjectId);
         builder.HasMany(ticket => ticket.TicketEvents).WithOne().HasForeignKey(ticketEvent => ticketEvent.TicketId);
         builder.HasMany(ticket => ticket.TicketTags).WithOne().HasForeignKey(tag => tag.TicketId);
+        builder.HasMany(ticket => ticket.TicketSubscribers).WithOne().HasForeignKey(subscriber => subscriber.TicketId);
+    }
+}
+
+/// <summary><c>dbo.TicketSubscribers</c>, keyed by the ticket and the user.</summary>
+public sealed class TicketSubscriberMapping : IEntityTypeConfiguration<TicketSubscriber>
+{
+    public void Configure(EntityTypeBuilder<TicketSubscriber> builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        builder.ToTable("TicketSubscribers", "dbo");
+        builder.HasKey(subscriber => new { subscriber.TicketId, subscriber.SubscriberId });
+    }
+}
+
+/// <summary>The tickets' subscribers on the data store.</summary>
+public sealed class TicketSubscriberRepository(DataStore store) : ITicketSubscriberRepository
+{
+    public Task<bool> TicketExistsAsync(int ticketId, CancellationToken cancellationToken) =>
+        store.Set<Ticket>().AnyAsync(ticket => ticket.TicketId == ticketId, cancellationToken);
+
+    public Task<TicketSubscriber?> FindAsync(int ticketId, string subscriberId, CancellationToken cancellationToken) =>
+        store.Set<TicketSubscriber>().SingleOrDefaultAsync(subscriber => subscriber.TicketId == ticketId && subscriber.SubscriberId == subscriberId, cancellationToken);
+
+    public void Add(TicketSubscriber subscriber) => store.Add(subscriber);
+
+    public void Remove(TicketSubscriber subscriber) => store.Remove(subscriber);
+}
+
+/// <summary>
+/// Markdown rendered with Markdig, configured to the original's MarkdownSharp options (<c>StringExtensions.HtmlFromMarkdown</c>:
+/// automatic links, e-mail links and a line break for each new line; DEV-11), and every HTML sanitized with HtmlSanitizer's defaults, as
+/// the original's <c>new HtmlSanitizer().Sanitize</c>.
+/// </summary>
+public sealed class TicketTextGateway : ITicketTextGateway
+{
+    private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
+        .UseAutoLinks()
+        .UseSoftlineBreakAsHardlineBreak()
+        .Build();
+
+    private readonly Ganss.Xss.HtmlSanitizer sanitizer = new();
+
+    public string ToSafeHtml(string? text, bool isHtml)
+    {
+        var content = text ?? string.Empty;
+        return sanitizer.Sanitize(isHtml ? content : Markdown.ToHtml(content, Pipeline));
+    }
+}
+
+/// <summary>
+/// The file store on the file system, as the original's without Azure settings (<c>TicketDeskFileStore</c>,
+/// <c>TicketDeskFileStorage.cs:39, 81-95, 138-142</c>): a ticket's files in <c>ticketdesk-attachments/&lt;ticket id&gt;</c> under the store's
+/// folder, listed by name.
+/// </summary>
+public sealed class AttachmentStoreGateway(FileStoreSetting setting) : IAttachmentStoreGateway
+{
+    public IReadOnlyList<string> ListAttachments(int ticketId)
+    {
+        var folder = Path.Combine(setting.Path, "ticketdesk-attachments", ticketId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        return Directory.Exists(folder)
+            ? [.. Directory.EnumerateFiles(folder).Select(file => Path.GetFileName(file)).Order(StringComparer.OrdinalIgnoreCase)]
+            : [];
     }
 }
 
@@ -68,6 +132,33 @@ public sealed class ApplicationSettingMapping : IEntityTypeConfiguration<Applica
         builder.ToTable("ApplicationSettings", "dbo");
         builder.HasKey(settings => settings.ApplicationName);
     }
+}
+
+/// <summary><c>dbo.UserSettings</c>, one row per user.</summary>
+public sealed class UserSettingMapping : IEntityTypeConfiguration<UserSetting>
+{
+    public void Configure(EntityTypeBuilder<UserSetting> builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        builder.ToTable("UserSettings", "dbo");
+        builder.HasKey(setting => setting.UserId);
+    }
+}
+
+/// <summary>The users' settings on the data store.</summary>
+public sealed class UserSettingRepository(DataStore store) : IUserSettingRepository
+{
+    public Task<UserSetting?> FindAsync(string userId, CancellationToken cancellationToken) =>
+        store.Set<UserSetting>().SingleOrDefaultAsync(setting => setting.UserId == userId, cancellationToken);
+
+    public void Add(UserSetting setting) => store.Add(setting);
+}
+
+/// <summary>The projects on the data store.</summary>
+public sealed class ProjectRepository(DataStore store) : IProjectRepository
+{
+    public Task<bool> ExistsAsync(int projectId, CancellationToken cancellationToken) =>
+        store.Set<Project>().AnyAsync(project => project.ProjectId == projectId, cancellationToken);
 }
 
 /// <summary>The domain data on the data store.</summary>

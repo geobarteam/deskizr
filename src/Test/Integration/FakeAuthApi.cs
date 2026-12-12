@@ -17,7 +17,7 @@ public static class FakeAuthApi
     {
         var api = Substitute.For<IAuthApi>();
         api.GetCurrentUserAsync(Arg.Any<CancellationToken>()).Returns(_ => Response<CurrentUserDto>(HttpStatusCode.Unauthorized, null));
-        api.GetSignInOptionsAsync(Arg.Any<CancellationToken>()).Returns(new SignInOptionsDto(DemoMode: false));
+        api.GetSignInOptionsAsync(Arg.Any<CancellationToken>()).Returns(new SignInOptionsDto(DemoMode: false, RegisterEnabled: false));
         services.RemoveAll<IAuthApi>();
         services.AddSingleton(api);
         return api;

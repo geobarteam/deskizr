@@ -124,9 +124,10 @@ Written after their code (T-2: not seen red; the mutation check is their proof):
 
 ## Review
 
-- **Verdict**: NOT WALKED, 2026-12-11, artifacts/P-005-parity-report.md
+- **Verdict**: PARITY, 2026-12-11, artifacts/P-005-parity-report.md
+- **Walk-through**: 9 flows EQUIVALENT, 2026-12-11
 
-History: the first review (2026-12-10) answered NOT WALKED without a difference. The second (2026-12-11, in the foreground, W-1 to W-7 walked on both) found D-1: after a refused Save, emptying the fields and pressing Save left "The Username field is required." in the summary on the port, beside the form's messages in a varying order; repaired as Proof says, with W-8 added for it. The third (2026-12-11, in the foreground) walked W-1 to W-8 on both applications, every one equivalent, and answered PARITY. Reopened the same day for DEV-29 (the owner's changed answer to Q-1), with W-4 and W-8 rewritten and W-9 added; its parity review follows.
+History: the first review (2026-12-10) answered NOT WALKED without a difference. The second (2026-12-11, in the foreground, W-1 to W-7 walked on both) found D-1: after a refused Save, emptying the fields and pressing Save left "The Username field is required." in the summary on the port, beside the form's messages in a varying order; repaired as Proof says, with W-8 added for it. The third (2026-12-11, in the foreground) walked W-1 to W-8 on both applications, every one equivalent, and answered PARITY. Reopened the same day for DEV-29 (the owner's changed answer to Q-1), with W-4 and W-8 rewritten and W-9 added. Its first parity review answered NOT WALKED (no browser tool in that job), without a difference; the next (2026-12-11, in the foreground) ran the reference gate (22 of 22) and the item gate (69 of 69), walked W-1 to W-9 on both applications, every one equivalent (W-4, W-8 and W-9 under DEV-29; in W-3 the sign-in again with `123456` was not repeated by hand, `AccountParityTests.Change_password_is_refused_in_demo_mode_and_the_password_stays`, green on both, pins it), and answered PARITY. It noted, outside the item, that the Human check's `node _tools/port.mjs start` needs `--demo` for the demo users to exist on the port.
 
 ## Questions
 
@@ -139,6 +140,7 @@ A bare `Q-3` is this note's own question or the roadmap's; a question of another
   - **Answer**, by the owner, 2026-12-11: accepted as is (an empty e-mail address in a direct API call gets two messages); confirmed by the owner the same day (Central decision 01M9J6VSKZAGNS9SNKJ0VWWGW4): the two messages for an empty e-mail sent straight to the API are accepted as they are, no deviation.
 - **Mutation survivors**: by the owner, 2026-12-11: the accepted mutation survivors of P-005 are approved; a verify job may run the mutation check again. The approval was given for the survivors of the run of 2026-12-10 (`UsersInfrastructure.cs:55`, accepted); the survivors `AccountInputText.cs:18`, `:19` and `:22`, accepted in the run of 2026-12-11 after the D-1 repair, came after it and wait for the reviewer and the owner.
   - **Answer**, by the owner, 2026-12-11 (Central decision 01M9J6VSKZAGNS9SNKJ0VWWGW4): the survivors `AccountInputText.cs:18`, `:19` and `:22` are approved; `AccountController.cs:47` (the edit-profile action's null guard) gets no test and is an accepted survivor. No extra tests for anonymous access to `/account/edit-profile` or for 401 on `/api/account/*` (P-004's fallback policy and role list pin them).
+  - **Answer**, by the owner, 2026-12-11 (Central decisions 01M9J6VS and 01M9JMHZ): the survivors of the DEV-29 run, the argument null guards `ChangeOwnPasswordHandler.cs:33` and `GetOwnProfileQuery.cs:20`, are accepted like `AccountController.cs:47`, with no test; the demo-mode refusal of the users whose address ends in `@example.com` ("Unable to change profile details for demo user.") stays, as in the original.
 
 ## Cost
 

@@ -21,8 +21,14 @@ public enum ParityApplication
 /// run's Reset and Start (<c>_port/reference/</c>, roadmap Q-4) and stopped by its Stop; the port by <c>_tools/port.mjs</c>.
 /// Both are stopped when the run ends, whatever its result.
 /// </summary>
-public sealed class ParityFixture : IAsyncLifetime
+public class ParityFixture : IAsyncLifetime
 {
+    /// <summary>
+    /// True when the application is started with self-registration on (roadmap item P-006): the reference run's Start and the port's
+    /// start with <c>--register</c>. Off, as both applications are configured, for every other parity test.
+    /// </summary>
+    protected virtual bool RegisterEnabled => false;
+
     /// <summary>The environment variable that names the application of the run.</summary>
     public const string TargetVariable = "PARITY_TARGET";
 
@@ -59,6 +65,19 @@ public sealed class ParityFixture : IAsyncLifetime
         TrustServerCertificate = true,
     }.ConnectionString;
 
+    /// <summary>
+    /// The folder of a ticket's attached files (roadmap item P-010): the original's file store under the disposable copy's
+    /// <c>App_Data/filestore</c> (<c>TicketDesk.IO/FileStorage/TicketDeskFileStorage.cs:39, 138-142</c>), in the Pack value Reference run
+    /// folder; the port's under <c>artifacts/port-run/filestore</c>, where <c>_tools/port.mjs</c> starts the API's file store.
+    /// </summary>
+    public string AttachmentFolder(int ticketId)
+    {
+        var store = Application == ParityApplication.Original
+            ? Path.Combine(ReferenceRunFolder(), "TicketDesk", "TicketDesk.Web.Client", "App_Data", "filestore")
+            : Path.Combine(ProjectRoot(), "artifacts", "port-run", "filestore");
+        return Path.Combine(store, "ticketdesk-attachments", ticketId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+    }
+
     /// <summary>The selectors of the application of this run.</summary>
     public ParitySelectors Selectors => ParitySelectors.For(Application);
 
@@ -73,13 +92,13 @@ public sealed class ParityFixture : IAsyncLifetime
             {
                 await RunNodeAsync("_port/reference/reset.mjs", "--demo");
                 startRequested = true;
-                await RunNodeAsync("_port/reference/start.mjs");
+                await RunNodeAsync("_port/reference/start.mjs", RegisterEnabled ? ["--register"] : []);
             }
             else
             {
                 await RunNodeAsync("_tools/port.mjs", "reset");
                 startRequested = true;
-                await RunNodeAsync("_tools/port.mjs", "start", "--demo");
+                await RunNodeAsync("_tools/port.mjs", RegisterEnabled ? ["start", "--demo", "--register"] : ["start", "--demo"]);
             }
 
             var installed = Microsoft.Playwright.Program.Main(["install", "chromium"]);
@@ -196,6 +215,15 @@ public sealed class ParityFixture : IAsyncLifetime
         }
     }
 
+    /// <summary>The Pack value Reference run folder of CLAUDE.md, as <c>_port/reference/env.mjs</c> reads it.</summary>
+    private static string ReferenceRunFolder()
+    {
+        const string label = "- **Reference run folder**: `";
+        var line = File.ReadLines(Path.Combine(ProjectRoot(), "CLAUDE.md")).FirstOrDefault(entry => entry.StartsWith(label, StringComparison.Ordinal))
+            ?? throw new InvalidOperationException("CLAUDE.md has no Pack value Reference run folder");
+        return line[label.Length..line.IndexOf('`', label.Length)];
+    }
+
     /// <summary>The project's root: the first folder above the test's output that holds CLAUDE.md.</summary>
     private static string ProjectRoot()
     {
@@ -216,4 +244,23 @@ public sealed class ParityFixture : IAsyncLifetime
 public sealed class ParityGroup : ICollectionFixture<ParityFixture>
 {
     public const string Name = "Parity";
+}
+
+/// <summary>
+/// Both applications with self-registration on (roadmap item P-006): the original's <c>ticketdesk:RegisterEnabled</c> and the port's
+/// <c>TicketDesk:RegisterEnabled</c>, from their starts' <c>--register</c>.
+/// </summary>
+public sealed class RegistrationParityFixture : ParityFixture
+{
+    protected override bool RegisterEnabled => true;
+}
+
+/// <summary>
+/// The parity tests that need registration on share one <see cref="RegistrationParityFixture"/>. The group runs alone, after the
+/// <see cref="ParityGroup"/> stopped its application, since both start the same application on the same addresses.
+/// </summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class RegistrationParityGroup : ICollectionFixture<RegistrationParityFixture>
+{
+    public const string Name = "Parity with registration";
 }

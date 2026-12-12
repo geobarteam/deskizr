@@ -15,6 +15,30 @@ public static class ApiErrorMapping
         return result.Match(success, error => controller.Problem(statusCode: StatusOf(error.Kind), title: error.Message));
     }
 
+    /// <summary>
+    /// The answer of a form's use case: as <see cref="ToActionResult{T}"/>, but an invalid error answers 400 with each line of its message
+    /// as a message of the form, as the original's <c>AddErrors</c> adds each of an <c>IdentityResult</c>'s errors to the model state.
+    /// </summary>
+    public static IActionResult ToFormResult<T>(this Either<Error, T> result, ControllerBase controller, Func<T, IActionResult> success)
+    {
+        ArgumentNullException.ThrowIfNull(controller);
+        ArgumentNullException.ThrowIfNull(success);
+        return result.Match(success, error =>
+        {
+            if (error.Kind != ErrorKind.Invalid)
+            {
+                return controller.Problem(statusCode: StatusOf(error.Kind), title: error.Message);
+            }
+
+            foreach (var message in error.Message.Split('\n'))
+            {
+                controller.ModelState.AddModelError(string.Empty, message);
+            }
+
+            return controller.ValidationProblem(controller.ModelState);
+        });
+    }
+
     public static int StatusOf(ErrorKind kind) => kind switch
     {
         ErrorKind.NotFound => StatusCodes.Status404NotFound,
