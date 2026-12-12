@@ -87,8 +87,8 @@ What the port does not carry over, none of which a user sees: the original's men
 
 ## Review
 
-- **Verdict**: <PARITY, DIFFERENCES (n) or NOT WALKED>, <YYYY-MM-DD>, <report path>
-- **Walk-through**: <n> flows EQUIVALENT, <YYYY-MM-DD> <!-- only for an item with flows; after the owner's manual validation it ends with ", by the owner", and the next port-item run on the item sets it reviewed -->
+- **Verdict**: PARITY, 2026-12-12, artifacts/P-009-parity-report.md
+- **Walk-through**: 3 flows EQUIVALENT, 2026-12-12
 
 ## Questions
 
@@ -99,8 +99,8 @@ None.
 ## Cost
 
 - **Start**: 2026-12-12 04:42
-- **End**: pending
-- **Elapsed**: pending
+- **End**: 2026-12-12 05:23
+- **Elapsed**: 0h 41m
 - **Agent cost**: pending
 - **Owner time**: pending
 
