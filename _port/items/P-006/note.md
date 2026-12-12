@@ -104,8 +104,8 @@ The mutation check from the item's base `6953888`, three runs. The first was red
 
 ## Review
 
-- **Verdict**: <PARITY, DIFFERENCES (n) or NOT WALKED>, <YYYY-MM-DD>, <report path>
-- **Walk-through**: <n> flows EQUIVALENT, <YYYY-MM-DD>
+- **Verdict**: PARITY, 2026-12-12, artifacts/P-006-parity-report.md
+- **Walk-through**: 5 flows EQUIVALENT, 2026-12-12
 
 ## Questions
 
