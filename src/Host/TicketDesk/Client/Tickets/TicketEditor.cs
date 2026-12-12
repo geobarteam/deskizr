@@ -71,6 +71,58 @@ public sealed class TicketEditor(IJSRuntime js, ITicketsServiceDelegate tickets)
     }
 }
 
+/// <summary>
+/// An activity's comment editor in the browser (roadmap item P-012, DEV-27): the original's <c>editTicket.configureCommentEditor</c>
+/// (<c>Scripts/ticketdesk/edit-ticket.js:100-160</c>) kept through JavaScript interop: summernote or the Markdown editor on the form's
+/// <c>wmd-input-activity</c>.
+/// </summary>
+public interface ICommentEditor
+{
+    /// <summary>Starts the editor on the form's comment: summernote when <paramref name="isHtml"/>, the Markdown editor otherwise.</summary>
+    Task StartAsync(bool isHtml);
+
+    /// <summary>The comment as the editor holds it, empty when it holds nothing.</summary>
+    Task<string> ReadAsync();
+
+    /// <summary>Takes the editor off the form, which the page then removes.</summary>
+    Task StopAsync();
+}
+
+/// <summary>The comment editor's script, the module of the new ticket form's editors (<c>wwwroot/js/ticket-editor.js</c>).</summary>
+public sealed class CommentEditor(IJSRuntime js) : ICommentEditor, IAsyncDisposable, IDisposable
+{
+    /// <summary>A container disposed synchronously holds no module to release: the browser's runtime keeps none past the page.</summary>
+    public void Dispose() => module = null;
+
+    private IJSObjectReference? module;
+
+    public async Task StartAsync(bool isHtml)
+    {
+        module ??= await js.InvokeAsync<IJSObjectReference>("import", "./js/ticket-editor.js");
+        await module.InvokeVoidAsync("startComment", isHtml, CultureInfo.CurrentUICulture.Name);
+    }
+
+    public async Task<string> ReadAsync() =>
+        await (module ?? throw new InvalidOperationException("The comment editor is not started.")).InvokeAsync<string?>("readComment") ?? string.Empty;
+
+    public async Task StopAsync()
+    {
+        if (module is not null)
+        {
+            await module.InvokeVoidAsync("stopComment");
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (module is not null)
+        {
+            await module.DisposeAsync();
+            module = null;
+        }
+    }
+}
+
 /// <summary>The tag picker's suggestions, asked by the script (<c>ticket-tags.js</c>) of the API's tag list, as the original's picker asks its own.</summary>
 public sealed class TagSuggestions(ITicketsServiceDelegate tickets)
 {

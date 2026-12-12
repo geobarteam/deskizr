@@ -19,6 +19,12 @@ public interface ITicketServiceDelegate
 
     /// <summary>The ticket created, or the API's refusal: each message with its field, empty for a message of the whole form.</summary>
     Task<FieldResult<CreatedTicketDto>> CreateTicketAsync(NewTicket ticket, CancellationToken cancellationToken);
+
+    /// <summary>The form of an activity on the ticket (roadmap item P-012).</summary>
+    Task<ServiceResult<TicketActivityFormDto>> GetActivityFormAsync(int ticketId, string activity, CancellationToken cancellationToken);
+
+    /// <summary>The activity performed: true; false when the API refuses it for the ticket's state and the user's role.</summary>
+    Task<ServiceResult<bool>> PerformActivityAsync(int ticketId, string activity, TicketActivityValues values, CancellationToken cancellationToken);
 }
 
 public sealed class TicketServiceDelegate(ITicketApi api) : ITicketServiceDelegate
@@ -43,6 +49,23 @@ public sealed class TicketServiceDelegate(ITicketApi api) : ITicketServiceDelega
             catch (ApiException exception) when (exception.StatusCode == HttpStatusCode.NotFound)
             {
                 return null;
+            }
+        });
+
+    public Task<ServiceResult<TicketActivityFormDto>> GetActivityFormAsync(int ticketId, string activity, CancellationToken cancellationToken) =>
+        ServiceCalls.CallAsync(() => api.GetActivityFormAsync(ticketId, activity, cancellationToken));
+
+    public Task<ServiceResult<bool>> PerformActivityAsync(int ticketId, string activity, TicketActivityValues values, CancellationToken cancellationToken) =>
+        ServiceCalls.CallAsync(async () =>
+        {
+            try
+            {
+                await api.PerformActivityAsync(ticketId, activity, values, cancellationToken);
+                return true;
+            }
+            catch (ApiException exception) when (exception.StatusCode == HttpStatusCode.Forbidden)
+            {
+                return false;
             }
         });
 

@@ -299,9 +299,46 @@ public sealed record CreateTicket(string UserId, NewTicket Ticket);
 /// <summary>The ticket created, whose page the client opens next.</summary>
 public sealed record CreatedTicketDto(int TicketId);
 
+/// <summary>
+/// The API's own query (roadmap item P-012): the form of one activity on a ticket (the original's <c>/ticket-activity/load-activity</c>).
+/// </summary>
+public sealed record GetTicketActivityForm(int TicketId, string Activity);
+
+/// <summary>
+/// An activity's form (the original's <c>Views/TicketActivity/_ActivityForm.cshtml</c> and its partials): the activity, the label of its
+/// button, whether its comment is required, the comment's editor (summernote, HTML, or Markdown), and for Assign, Re-assign and Pass the
+/// help desk but the assignee by their display names and the priorities with the ticket's own (<c>_ChangeAssignment.cshtml</c>).
+/// </summary>
+public sealed record TicketActivityFormDto(
+    string Activity,
+    string DisplayName,
+    bool CommentRequired,
+    bool IsHtml,
+    UserOptionDto[]? AssignedUsers,
+    string[]? Priorities,
+    string? Priority);
+
+/// <summary>
+/// An activity's post (the original's <c>TicketActivityController</c> actions): the comment, for Assign, Re-assign and Pass the user and the
+/// priority chosen, for Provide Info whether the ticket is reactivated. Re-open has no value of its own: the original's form posts its box
+/// under a name its action does not read, so a ticket is always re-opened unassigned.
+/// </summary>
+public sealed record TicketActivityValues(string? Comment, string? AssignedTo, string? Priority, bool Reactivate);
+
+/// <summary>The API's own command: the signed-in ticket user performs an activity on a ticket.</summary>
+public sealed record PerformTicketActivity(string UserId, bool IsAdministrator, bool IsHelpDeskUser, int TicketId, string Activity, TicketActivityValues Values);
+
 /// <summary>A ticket's page for the ticket users (roadmap item P-010): the route equals the controller's.</summary>
 public interface ITicketApi
 {
+    /// <summary>The form of an activity (roadmap item P-012); 404 for a ticket or an activity that does not exist.</summary>
+    [Get("/api/ticket/{ticketId}/activity/{activity}")]
+    Task<TicketActivityFormDto> GetActivityFormAsync(int ticketId, string activity, CancellationToken cancellationToken);
+
+    /// <summary>Performs the activity; 204, 403 when the ticket's state and the user's role do not allow it, 404 for a ticket or an activity that does not exist.</summary>
+    [Post("/api/ticket/{ticketId}/activity/{activity}")]
+    Task PerformActivityAsync(int ticketId, string activity, [Body] TicketActivityValues values, CancellationToken cancellationToken);
+
     /// <summary>The new ticket form of the user (roadmap item P-011).</summary>
     [Get("/api/ticket/new")]
     Task<NewTicketFormDto> GetNewTicketFormAsync(CancellationToken cancellationToken);

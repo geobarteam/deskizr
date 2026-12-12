@@ -1,8 +1,10 @@
 using System.Security.Claims;
 using Deskizr.Application.Tickets.Handlers.ChangeTicketSubscription;
 using Deskizr.Application.Tickets.Handlers.CreateTicket;
+using Deskizr.Application.Tickets.Handlers.PerformTicketActivity;
 using Deskizr.Application.Tickets.Queries.GetNewTicketForm;
 using Deskizr.Application.Tickets.Queries.GetTicket;
+using Deskizr.Application.Tickets.Queries.GetTicketActivityForm;
 using Deskizr.Contracts.Tickets;
 using Deskizr.Contracts.Users;
 using Microsoft.AspNetCore.Authorization;
@@ -45,6 +47,22 @@ public sealed class TicketController(IConfiguration configuration) : ControllerB
         (await query.Execute(
             new GetTicket(UserId, User.IsInRole(TicketDeskRoles.Administrators), User.IsInRole(TicketDeskRoles.HelpDeskUsers), ticketId),
             cancellationToken)).ToActionResult(this, Ok);
+
+    /// <summary>An activity's form (roadmap item P-012, the original's <c>/ticket-activity/load-activity</c>).</summary>
+    [HttpGet("{ticketId:int}/activity/{activity}")]
+    public async Task<IActionResult> GetActivityForm(int ticketId, string activity, [FromServices] IGetTicketActivityFormQuery query, CancellationToken cancellationToken) =>
+        (await query.Execute(new GetTicketActivityForm(ticketId, activity), cancellationToken)).ToActionResult(this, Ok);
+
+    /// <summary>
+    /// An activity's post (the original's <c>/ticket-activity/&lt;activity&gt;</c>): 204, or 403 where the ticket and the user's role do not
+    /// allow it (BR-12); the help desk includes the administrators, as the original's <c>IsTdHelpDeskUser</c> does.
+    /// </summary>
+    [HttpPost("{ticketId:int}/activity/{activity}")]
+    public async Task<IActionResult> PerformActivity(
+        int ticketId, string activity, [FromBody] TicketActivityValues values, [FromServices] IPerformTicketActivityHandler handler, CancellationToken cancellationToken) =>
+        (await handler.Handle(
+            new PerformTicketActivity(UserId, User.IsInRole(TicketDeskRoles.Administrators), User.IsInRole(TicketDeskRoles.HelpDeskUsers), ticketId, activity, values),
+            cancellationToken)).ToActionResult(this, _ => NoContent());
 
     [HttpPost("{ticketId:int}/change-subscription")]
     public async Task<IActionResult> ChangeSubscription(int ticketId, [FromServices] IChangeTicketSubscriptionHandler handler, CancellationToken cancellationToken) =>

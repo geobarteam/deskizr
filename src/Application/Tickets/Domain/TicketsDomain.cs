@@ -130,6 +130,148 @@ public static class TicketActivities
     }
 }
 
+/// <summary>Who performs an activity: the user and the user's role.</summary>
+public sealed record TicketActivityUser(string Id, bool IsAdministrator, bool IsHelpDeskUser);
+
+/// <summary>What an activity's form sends: the comment, the user and the priority chosen, whether the ticket is reactivated.</summary>
+public sealed record TicketActivityChange(string? Comment, string? AssignedTo, string? Priority, bool Reactivate);
+
+/// <summary>The description of an activity's event: the activity recorded, the priority when it changed, the user assigned.</summary>
+public delegate string DescribeTicketActivity(TicketActivity activity, string? newPriority, string? assignedTo);
+
+/// <summary>
+/// The ticket workflow (roadmap item P-012): the original's <c>TicketActionManager</c> (<c>TicketDesk.Domain/TicketActionManager.cs</c>) for
+/// the activities on a saved ticket but Edit (P-013) and Edit Attachments (P-015), with what the original's save adds to a changed ticket
+/// (<c>TdDomainContext.PrePopulateModifiedTicket</c>, <c>Ticket.EnsureSubscribers</c>). Event notifications are P-014's.
+/// </summary>
+public static class TicketWorkflow
+{
+    /// <summary>The activities this item ports, in the order of their flags.</summary>
+    public static IReadOnlyList<TicketActivity> Activities { get; } =
+    [
+        TicketActivity.AddComment, TicketActivity.SupplyMoreInfo, TicketActivity.CancelMoreInfo, TicketActivity.RequestMoreInfo, TicketActivity.TakeOver,
+        TicketActivity.Resolve, TicketActivity.Assign, TicketActivity.ReAssign, TicketActivity.Pass, TicketActivity.Close, TicketActivity.ReOpen,
+        TicketActivity.GiveUp, TicketActivity.ForceClose,
+    ];
+
+    private const TicketActivity CommentRequired =
+        TicketActivity.AddComment | TicketActivity.SupplyMoreInfo | TicketActivity.RequestMoreInfo | TicketActivity.Resolve | TicketActivity.ReOpen |
+        TicketActivity.GiveUp | TicketActivity.ForceClose;
+
+    /// <summary>Whether the activity's form requires a comment (<c>CommentRequired</c> on <c>TicketActivity</c>; the original checks it only in the form).</summary>
+    public static bool IsCommentRequired(TicketActivity activity) => CommentRequired.HasFlag(activity);
+
+    /// <summary>
+    /// Performs the activity as <paramref name="user"/> at <paramref name="now"/>: false, and nothing changed, when the ticket's state and the
+    /// user's role do not allow it (<c>CheckSecurity</c>); otherwise the ticket changed, its event added and described by
+    /// <paramref name="describe"/>, who updated it and set its status, and its owner and assignees subscribed. Assign, Re-assign or Pass to
+    /// the user is Take Over (<c>ChangeAssignment</c>).
+    /// </summary>
+    public static bool Perform(Ticket ticket, TicketActivity activity, TicketActivityChange change, TicketActivityUser user, DateTimeOffset now, DescribeTicketActivity describe)
+    {
+        ArgumentNullException.ThrowIfNull(ticket);
+        ArgumentNullException.ThrowIfNull(change);
+        ArgumentNullException.ThrowIfNull(user);
+        ArgumentNullException.ThrowIfNull(describe);
+        var recorded = activity is TicketActivity.Assign or TicketActivity.ReAssign or TicketActivity.Pass && change.AssignedTo == user.Id ? TicketActivity.TakeOver : activity;
+        if (!TicketActivities.ValidFor(ticket, user.Id, user.IsAdministrator, user.IsHelpDeskUser, isInternalUser: true).Contains(recorded))
+        {
+            return false;
+        }
+
+        var status = ticket.TicketStatus;
+        var assignedBefore = ticket.AssignedTo;
+        string? newPriority = null;
+        string? assignedName = null;
+        switch (recorded)
+        {
+            case TicketActivity.SupplyMoreInfo when change.Reactivate:
+            case TicketActivity.CancelMoreInfo:
+                ticket.TicketStatus = TicketStatus.Active;
+                break;
+            case TicketActivity.RequestMoreInfo:
+                ticket.TicketStatus = TicketStatus.MoreInfo;
+                break;
+            case TicketActivity.Resolve:
+                ticket.TicketStatus = TicketStatus.Resolved;
+                break;
+            case TicketActivity.Close:
+            case TicketActivity.ForceClose:
+                ticket.TicketStatus = TicketStatus.Closed;
+                break;
+            case TicketActivity.ReOpen:
+                ticket.AssignedTo = null;
+                ticket.TicketStatus = TicketStatus.Active;
+                break;
+            case TicketActivity.GiveUp:
+                ticket.AssignedTo = null;
+                break;
+            case TicketActivity.TakeOver:
+                ticket.AssignedTo = user.Id;
+                newPriority = ChangePriority(ticket, change.Priority);
+                break;
+            case TicketActivity.Assign:
+            case TicketActivity.ReAssign:
+            case TicketActivity.Pass:
+                ticket.AssignedTo = change.AssignedTo;
+                newPriority = ChangePriority(ticket, change.Priority);
+                assignedName = change.AssignedTo;
+                break;
+        }
+
+        ticket.TicketEvents.Add(new TicketEvent
+        {
+            TicketId = ticket.TicketId,
+            ForActivity = recorded,
+            Comment = change.Comment,
+            EventBy = user.Id,
+            EventDate = now,
+            EventDescription = describe(recorded, newPriority, assignedName),
+            IsHtml = false,
+        });
+        ticket.LastUpdateBy = user.Id;
+        ticket.LastUpdateDate = now;
+        if (ticket.TicketStatus != status)
+        {
+            ticket.CurrentStatusDate = now;
+            ticket.CurrentStatusSetBy = user.Id;
+        }
+
+        foreach (var subscriber in new[] { ticket.Owner, ticket.AssignedTo, ticket.AssignedTo == assignedBefore ? null : assignedBefore }.OfType<string>())
+        {
+            if (ticket.TicketSubscribers.TrueForAll(found => found.SubscriberId != subscriber))
+            {
+                ticket.TicketSubscribers.Add(new TicketSubscriber { TicketId = ticket.TicketId, SubscriberId = subscriber });
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>A priority chosen is set; the event names it only when it changed the ticket's.</summary>
+    private static string? ChangePriority(Ticket ticket, string? priority)
+    {
+        if (string.IsNullOrEmpty(priority) || ticket.Priority == priority)
+        {
+            return null;
+        }
+
+        ticket.Priority = priority;
+        return priority;
+    }
+}
+
+/// <summary>An activity of the workflow by its name in an address, as the original's routes and buttons name it.</summary>
+public static class TicketActivityNames
+{
+    /// <summary>The activity of the workflow named <paramref name="name"/>, exactly; false for any other name.</summary>
+    public static bool TryParse(string? name, out TicketActivity activity)
+    {
+        activity = TicketWorkflow.Activities.FirstOrDefault(found => found.ToString() == name);
+        return activity != TicketActivity.None;
+    }
+}
+
 /// <summary>A user who watches a ticket (<c>dbo.TicketSubscribers</c>, <c>TicketDesk.Domain/Model/TicketSubscriber.cs</c>).</summary>
 public sealed class TicketSubscriber
 {
@@ -449,10 +591,13 @@ public static class NewTickets
     private static readonly System.Text.RegularExpressions.Regex Tags = new("<[^>]*>", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1));
 }
 
-/// <summary>A ticket added (roadmap item P-011).</summary>
+/// <summary>A ticket added (roadmap item P-011), or one changed by an activity (P-012).</summary>
 public interface ITicketRepository
 {
     void Add(Ticket ticket);
+
+    /// <summary>The ticket with its subscribers, to change; null when it does not exist.</summary>
+    Task<Ticket?> FindAsync(int ticketId, CancellationToken cancellationToken);
 }
 
 /// <summary>
