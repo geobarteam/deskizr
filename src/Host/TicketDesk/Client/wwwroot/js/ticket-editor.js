@@ -144,12 +144,32 @@ export async function start(isHtml, allowTags, culture, suggestions) {
   current = { isHtml, allowTags };
 }
 
+/**
+ * The HTML editor's text as the original's summernote 0.6.7 gave it. That version started on an empty editing area, so an untouched
+ * editor was an empty text (the details' required message) and the first line typed was plain text; summernote 0.9 starts on an empty
+ * paragraph, so its empty editor is `<p><br></p>` and its first line is wrapped in a paragraph: the empty editor reads as empty and that
+ * first paragraph is unwrapped, the rest kept as the editor holds it.
+ */
+function htmlDetails($) {
+  const $editor = $('#wmd-input-ticketDetails');
+  if ($editor.summernote('isEmpty')) {
+    return '';
+  }
+  const container = document.createElement('div');
+  container.innerHTML = $editor.summernote('code');
+  const first = container.firstChild;
+  if (first && first.nodeName === 'P' && first.attributes.length === 0) {
+    first.replaceWith(...first.childNodes);
+  }
+  return container.innerHTML;
+}
+
 /** The values the form sends: the details as the editor holds them, the tags as the picker joins them, the dates as typed. */
 export function read() {
   const $ = window.jQuery;
   const isHtml = current?.isHtml ?? false;
   return {
-    details: isHtml ? $('#wmd-input-ticketDetails').summernote('code') : $('#wmd-input-ticketDetails').val(),
+    details: isHtml ? htmlDetails($) : $('#wmd-input-ticketDetails').val(),
     tagList: current?.allowTags ? ($('#ticketTags').val() ?? []).join(',') : '',
     dueDate: $('#DueDateAsString').val() ?? '',
     targetDate: $('#TargetDateAsString').val() ?? '',
