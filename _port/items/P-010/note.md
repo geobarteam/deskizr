@@ -100,8 +100,8 @@ What the port does not carry over, none of which a user sees: the original rende
 
 ## Review
 
-- **Verdict**: <PARITY, DIFFERENCES (n) or NOT WALKED>, <YYYY-MM-DD>, <report path>
-- **Walk-through**: <n> flows EQUIVALENT, <YYYY-MM-DD>
+- **Verdict**: PARITY, 2026-12-12, artifacts/P-010-parity-report.md
+- **Walk-through**: 6 flows EQUIVALENT, 2026-12-12
 
 ## Questions
 
@@ -112,8 +112,8 @@ None.
 ## Cost
 
 - **Start**: 2026-12-12 05:42
-- **End**: 2026-12-12 06:40
-- **Elapsed**: 0h 58m
+- **End**: 2026-12-12 06:47
+- **Elapsed**: 1h 05m
 - **Agent cost**: pending
 - **Owner time**: pending
 
