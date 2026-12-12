@@ -116,8 +116,8 @@ What the port does not carry over, none of which a user sees: the original's GET
 
 ## Review
 
-- **Verdict**: <PARITY, DIFFERENCES (n) or NOT WALKED>, <YYYY-MM-DD>, <report path>
-- **Walk-through**: <n> flows EQUIVALENT, <YYYY-MM-DD>
+- **Verdict**: PARITY, 2026-12-12, artifacts/P-008-parity-report.md
+- **Walk-through**: 7 flows EQUIVALENT, 2026-12-12
 
 ## Questions
 
@@ -128,8 +128,8 @@ None.
 ## Cost
 
 - **Start**: 2026-12-12 02:56
-- **End**: pending
-- **Elapsed**: pending
+- **End**: 2026-12-12 04:32
+- **Elapsed**: 1h 36m
 - **Agent cost**: pending
 - **Owner time**: pending
 
