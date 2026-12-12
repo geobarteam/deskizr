@@ -15,7 +15,7 @@ public interface ITicketCenterViewModel
     /// <summary>The list shown, or null before it came.</summary>
     TicketListDto? List { get; }
 
-    /// <summary>The pager of the list shown.</summary>
+    /// <summary>The pager of the list shown; asked only once a list came.</summary>
     IReadOnlyList<PagerItem> Pager { get; }
 
     /// <summary>True while the reset's confirmation is open.</summary>
@@ -59,7 +59,7 @@ public sealed class TicketCenterViewModel(ITicketsServiceDelegate tickets, Navig
 
     public TicketListDto? List { get; private set; }
 
-    public IReadOnlyList<PagerItem> Pager => List is null ? [] : TicketListPager.Items(List.Page, List.PageCount);
+    public IReadOnlyList<PagerItem> Pager => TicketListPager.Items(Shown.Page, Shown.PageCount);
 
     public bool ConfirmingReset { get; private set; }
 
@@ -118,7 +118,8 @@ public sealed class TicketCenterViewModel(ITicketsServiceDelegate tickets, Navig
         return ticket.IsDue ? "clickable due" : ticket.IsOverDue ? "clickable overdue" : "clickable";
     }
 
-    private TicketListDto Shown => List ?? throw new InvalidOperationException("No list is shown.");
+    /// <summary>The list shown: the page offers the pager, a sort or a filter only once a list came.</summary>
+    private TicketListDto Shown => List!;
 
     /// <summary>The list a call answers, shown only when no later call was made meanwhile, so an answer that comes late never hides a newer one.</summary>
     private async Task ShowAsync(Task<Shared.Services.ServiceResult<TicketListDto>> call)

@@ -125,63 +125,50 @@ public sealed class GetTicketListQuery(
     }
 
     /// <summary>
-    /// The list's filters (<c>UserSettingExtensions.ApplyToQuery</c>, <c>UserSettingExtensions.cs:55-92</c>): each column equals its value,
-    /// or differs from it when the filter says so; a filter without a value matches the tickets without one.
+    /// The list's filters (<c>UserSettingExtensions.ApplyToQuery</c>, <c>UserSettingExtensions.cs:55-92</c>): each column of the ticket
+    /// the filter names equals its value, or differs from it when the filter says so; a filter without a value matches the tickets
+    /// without one. The status is compared as the status it names.
     /// </summary>
     private static IQueryable<Ticket> Filter(IQueryable<Ticket> tickets, IEnumerable<TicketListFilterColumn> filters)
     {
         foreach (var filter in filters)
         {
             var equal = filter.UseEqualityComparison != false;
-            var value = filter.ColumnValue;
-            tickets = filter.ColumnName switch
+            var column = filter.ColumnName;
+            if (column == TicketListSetting.TicketStatusColumn)
             {
-                TicketListSetting.TicketStatusColumn when Enum.Parse<TicketStatus>(value!) is var status =>
-                    equal ? tickets.Where(ticket => ticket.TicketStatus == status) : tickets.Where(ticket => ticket.TicketStatus != status),
-                TicketListSetting.OwnerColumn =>
-                    equal ? tickets.Where(ticket => ticket.Owner == value) : tickets.Where(ticket => ticket.Owner != value),
-                TicketListSetting.AssignedToColumn =>
-                    equal ? tickets.Where(ticket => ticket.AssignedTo == value) : tickets.Where(ticket => ticket.AssignedTo != value),
-                _ => throw new InvalidOperationException($"A list filters on an unknown column, {filter.ColumnName}."),
-            };
+                var status = Enum.Parse<TicketStatus>(filter.ColumnValue!);
+                tickets = equal ? tickets.Where(ticket => ticket.TicketStatus == status) : tickets.Where(ticket => ticket.TicketStatus != status);
+            }
+            else
+            {
+                var value = filter.ColumnValue;
+                tickets = equal
+                    ? tickets.Where(ticket => EF.Property<string?>(ticket, column) == value)
+                    : tickets.Where(ticket => EF.Property<string?>(ticket, column) != value);
+            }
         }
 
         return tickets;
     }
 
-    /// <summary>The list's sort, its columns in order (<c>UserSettingExtensions.ApplyToQuery</c>, <c>UserSettingExtensions.cs:29-47</c>).</summary>
+    /// <summary>
+    /// The list's sort, its columns in order, each a column of the ticket (<c>UserSettingExtensions.ApplyToQuery</c>,
+    /// <c>UserSettingExtensions.cs:29-47</c>).
+    /// </summary>
     private static IQueryable<Ticket> Sort(IQueryable<Ticket> tickets, IEnumerable<TicketListSortColumn> sorts)
     {
         IOrderedQueryable<Ticket>? ordered = null;
         foreach (var sort in sorts)
         {
-            ordered = sort.ColumnName switch
-            {
-                "TicketId" => By(tickets, ordered, ticket => ticket.TicketId, sort),
-                "Title" => By(tickets, ordered, ticket => ticket.Title, sort),
-                "TicketStatus" => By(tickets, ordered, ticket => ticket.TicketStatus, sort),
-                "Owner" => By(tickets, ordered, ticket => ticket.Owner, sort),
-                "AssignedTo" => By(tickets, ordered, ticket => ticket.AssignedTo, sort),
-                "TicketType" => By(tickets, ordered, ticket => ticket.TicketType, sort),
-                "Category" => By(tickets, ordered, ticket => ticket.Category, sort),
-                "Priority" => By(tickets, ordered, ticket => ticket.Priority, sort),
-                "TargetDate" => By(tickets, ordered, ticket => ticket.TargetDate, sort),
-                "DueDate" => By(tickets, ordered, ticket => ticket.DueDate, sort),
-                "CreatedDate" => By(tickets, ordered, ticket => ticket.CreatedDate, sort),
-                "LastUpdateDate" => By(tickets, ordered, ticket => ticket.LastUpdateDate, sort),
-                _ => throw new InvalidOperationException($"A list sorts on an unknown column, {sort.ColumnName}."),
-            };
+            var column = sort.ColumnName;
+            Expression<Func<Ticket, object?>> key = ticket => EF.Property<object?>(ticket, column);
+            var descending = sort.SortDirection == ColumnSortDirection.Descending;
+            ordered = ordered is null
+                ? descending ? tickets.OrderByDescending(key) : tickets.OrderBy(key)
+                : descending ? ordered.ThenByDescending(key) : ordered.ThenBy(key);
         }
 
         return ordered ?? tickets;
-    }
-
-    private static IOrderedQueryable<Ticket> By<TKey>(
-        IQueryable<Ticket> tickets, IOrderedQueryable<Ticket>? ordered, Expression<Func<Ticket, TKey>> key, TicketListSortColumn sort)
-    {
-        var descending = sort.SortDirection == ColumnSortDirection.Descending;
-        return ordered is null
-            ? descending ? tickets.OrderByDescending(key) : tickets.OrderBy(key)
-            : descending ? ordered.ThenByDescending(key) : ordered.ThenBy(key);
     }
 }

@@ -264,6 +264,83 @@ public sealed class TicketDeskTicketCenterApiTests(ApiFixture<Deskizr.Host.Ticke
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
 
+    /// <summary>The refusals of the port's API, each with its reason (the original fails on a null reference or on its query).</summary>
+    [Theory]
+    [Trait("Item", "P-008")]
+    [InlineData("GET", "/api/tickets/list?listName=opentickets&page=0", null, HttpStatusCode.BadRequest, "The page number must be 1 or more.")]
+    [InlineData("GET", "/api/tickets/list?listName=unassigned&page=1", null, HttpStatusCode.NotFound, "No list 'unassigned'.")]
+    [InlineData("POST", "/api/tickets/filter", """{"listName":"opentickets","pageSize":0}""", HttpStatusCode.BadRequest, "The page size must be 1 or more.")]
+    [InlineData("POST", "/api/tickets/filter", """{"listName":"unassigned","pageSize":10}""", HttpStatusCode.NotFound, "No list 'unassigned'.")]
+    [InlineData("POST", "/api/tickets/sort", """{"listName":"opentickets","page":1,"columnName":"Details"}""", HttpStatusCode.BadRequest, "No column 'Details' to sort by.")]
+    [InlineData("POST", "/api/tickets/sort", """{"listName":"unassigned","page":1,"columnName":"Title"}""", HttpStatusCode.NotFound, "No list 'unassigned'.")]
+    public async Task A_page_a_list_a_page_size_or_a_column_that_does_not_exist_is_refused(string method, string route, string? body, HttpStatusCode status, string title)
+    {
+        using var client = await SignedInClientAsync(Regular);
+        using var request = new HttpRequestMessage(new HttpMethod(method), route)
+        {
+            Content = body is null ? null : new StringContent(body, System.Text.Encoding.UTF8, "application/json"),
+        };
+
+        using var response = await client.SendAsync(request);
+
+        response.StatusCode.ShouldBe(status);
+        (await response.Content.ReadFromJsonAsync<Microsoft.AspNetCore.Mvc.ProblemDetails>())!.Title.ShouldBe(title);
+    }
+
+    /// <summary>
+    /// Settings the original stored (<c>UserTicketListSettingsCollection.Serialized</c>, Json.NET): a status filter's value as the enum's
+    /// number, a filter that excludes a value, a sort on any column of the ticket and its own page size.
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-008")]
+    public async Task Settings_the_original_stored_are_read()
+    {
+        const string Status = "TicketDesk.Domain.Model.TicketStatus, TicketDesk.Domain, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null";
+        var lists = $$"""
+            [{"ListName":"mytickets","ListDisplayName":"My Tickets","ListMenuDisplayOrder":0,"ItemsPerPage":20,
+              "SortColumns":[{"SortDirection":1,"ColumnName":"LastUpdateDate","ColumnFriendlyName":"Last Update Date"}],
+              "FilterColumns":[{"UseEqualityComparison":false,"ColumnName":"TicketStatus","ColumnValue":3,"ColumnValueType":"{{Status}}"},
+                               {"UseEqualityComparison":true,"ColumnName":"Owner","ColumnValue":"{{RegularId}}","ColumnValueType":"System.String, mscorlib"}],
+              "DisabledFilterColumnNames":["Owner"]},
+             {"ListName":"opentickets","ListDisplayName":"Open Tickets","ListMenuDisplayOrder":1,"ItemsPerPage":5,
+              "SortColumns":[{"SortDirection":1,"ColumnName":"ProjectId","ColumnFriendlyName":"Project Id"},{"SortDirection":0,"ColumnName":"TicketId","ColumnFriendlyName":"Ticket Id"}],
+              "FilterColumns":[{"UseEqualityComparison":false,"ColumnName":"TicketStatus","ColumnValue":3,"ColumnValueType":"{{Status}}"},
+                               {"UseEqualityComparison":false,"ColumnName":"Owner","ColumnValue":"{{RegularId}}","ColumnValueType":"System.String, mscorlib"}],
+              "DisabledFilterColumnNames":["TicketStatus"]},
+             {"ListName":"historytickets","ListDisplayName":"Ticket History","ListMenuDisplayOrder":2,"ItemsPerPage":20,
+              "SortColumns":[{"SortDirection":0,"ColumnName":"TicketStatus","ColumnFriendlyName":"Ticket Status"}],
+              "FilterColumns":[{"UseEqualityComparison":true,"ColumnName":"TicketStatus","ColumnValue":"Closed","ColumnValueType":"{{Status}}"}],
+              "DisabledFilterColumnNames":["TicketStatus"]}]
+            """;
+        await SeedDatabase.ExecuteAsync(api, $"INSERT INTO dbo.UserSettings (UserId, ListSettingsJson, SelectedProjectId) VALUES (N'{RegularId}', N'{lists}', NULL);");
+        using var client = await SignedInClientAsync(Regular);
+
+        var open = await GetListAsync(client, "opentickets", 1);
+
+        (open.TotalItemCount, open.PageCount).ShouldBe((17, 4));
+        open.Tickets.Select(ticket => ticket.TicketId).ShouldBe([3, 5, 7, 9, 11]);
+        open.Filter.ShouldBe(new TicketListFilterDto(5, "Open", RegularId, "anyone", TicketStatusDisabled: true, OwnerDisabled: false, AssignedToDisabled: false));
+    }
+
+    /// <summary>The owner's and the assigned user's names come from the user display name cache, which keeps them 15 minutes (X-16).</summary>
+    [Fact]
+    [Trait("Item", "P-008")]
+    public async Task A_new_display_name_shows_only_once_the_cache_expired()
+    {
+        using var client = await SignedInClientAsync(Staff);
+        (await GetListAsync(client, "unassigned", 1)).Tickets[0].OwnerName.ShouldBe("Regular User");
+
+        await SeedDatabase.ExecuteAsync(api, $"UPDATE dbo.IdentityUsers SET DisplayName = N'Renamed User' WHERE Id = N'{RegularId}';");
+        try
+        {
+            (await GetListAsync(client, "unassigned", 1)).Tickets[0].OwnerName.ShouldBe("Regular User");
+        }
+        finally
+        {
+            await SeedDatabase.ExecuteAsync(api, $"UPDATE dbo.IdentityUsers SET DisplayName = N'Regular User' WHERE Id = N'{RegularId}';");
+        }
+    }
+
     private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program> Host => host ?? throw new InvalidOperationException("Not initialized.");
 
     private static async Task<TicketListDto> GetListAsync(HttpClient client, string? listName, int page)

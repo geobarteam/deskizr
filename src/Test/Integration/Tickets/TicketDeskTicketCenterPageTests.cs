@@ -215,6 +215,71 @@ public sealed class TicketDeskTicketCenterPageTests : BunitContext
         api.Received(1).ResetTicketListsAsync(Arg.Any<CancellationToken>());
     }
 
+    /// <summary>The values the filter bar's selects post and their classes (<c>FilterBarViewModel.cs:61-185</c>).</summary>
+    [Fact]
+    [Trait("Item", "P-008")]
+    public void The_selects_post_the_originals_values_and_a_disabled_one_says_so_in_its_class()
+    {
+        var cut = Render<TicketCenterPage>(parameters => parameters.Add(page => page.ListName, "opentickets"));
+
+        cut.WaitForAssertion(() => cut.FindAll("#TicketStatus option").Select(option => option.GetAttribute("value"))
+            .ShouldBe(["Any", "Open", "Active", "MoreInfo", "Resolved", "Closed"]));
+        cut.FindAll("#AssignedTo option").Select(option => option.GetAttribute("value")).ShouldBe(["anyone", "unassigned", "staff-id"]);
+        cut.FindAll("#filterForm select").Select(select => select.ClassName)
+            .ShouldBe(["postback disabled form-control", "postback form-control", "postback form-control", "postback form-control number-select"]);
+    }
+
+    /// <summary>Each header sorts by its own column (<c>_TicketList.cshtml:33-69</c>).</summary>
+    [Theory]
+    [Trait("Item", "P-008")]
+    [InlineData("ID", "TicketId")]
+    [InlineData("Status", "TicketStatus")]
+    [InlineData("Owner", "Owner")]
+    [InlineData("Assigned", "AssignedTo")]
+    [InlineData("Type", "TicketType")]
+    [InlineData("Category", "Category")]
+    [InlineData("Priority", "Priority")]
+    [InlineData("Target", "TargetDate")]
+    [InlineData("Due", "DueDate")]
+    [InlineData("Created", "CreatedDate")]
+    [InlineData("Updated", "LastUpdateDate")]
+    public void Each_header_sorts_by_its_column(string header, string column)
+    {
+        var cut = Render<TicketCenterPage>(parameters => parameters.Add(page => page.ListName, "opentickets"));
+        cut.WaitForAssertion(() => Texts(cut, "#ticketList thead th").Count.ShouldBe(12));
+
+        cut.FindAll("#ticketList thead th a").Single(link => link.TextContent == header).Click();
+
+        api.Received(1).SortTicketListAsync(new SortTicketList("opentickets", 1, column, false), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    [Trait("Item", "P-008")]
+    public void The_filter_button_unfolds_the_filter_bar_and_folds_it_again()
+    {
+        var cut = Render<TicketCenterPage>(parameters => parameters.Add(page => page.ListName, "opentickets"));
+        cut.WaitForAssertion(() => cut.Find("#filterbar-collapse").ClassName.ShouldBe("collapse navbar-collapse "));
+
+        cut.Find("#ticketList .navbar-toggle").Click();
+        var unfolded = cut.Find("#filterbar-collapse").ClassName;
+        cut.Find("#ticketList .navbar-toggle").Click();
+
+        (unfolded, cut.Find("#filterbar-collapse").ClassName).ShouldBe(("collapse navbar-collapse in", "collapse navbar-collapse "));
+    }
+
+    [Fact]
+    [Trait("Item", "P-008")]
+    public void A_row_neither_due_nor_overdue_is_only_clickable()
+    {
+        var list = List(page: 1);
+        api.GetTicketListAsync(Arg.Any<string?>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(list with { Tickets = [list.Tickets[1] with { IsOverDue = false }] });
+
+        var cut = Render<TicketCenterPage>(parameters => parameters.Add(page => page.ListName, "opentickets"));
+
+        cut.WaitForAssertion(() => cut.FindAll("#ticketList tbody tr").Select(row => row.ClassName).ShouldBe(["clickable"]));
+    }
+
     [Fact]
     [Trait("Item", "P-008")]
     public void A_click_on_a_row_opens_its_ticket()
