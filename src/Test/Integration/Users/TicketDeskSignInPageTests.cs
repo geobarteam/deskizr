@@ -52,7 +52,7 @@ public sealed class TicketDeskSignInPageTests : BunitContext
     [InlineData(false, 0)]
     public void The_demo_users_show_in_demo_mode(bool demoMode, int alerts)
     {
-        api.GetSignInOptionsAsync(Arg.Any<CancellationToken>()).Returns(new SignInOptionsDto(demoMode));
+        api.GetSignInOptionsAsync(Arg.Any<CancellationToken>()).Returns(new SignInOptionsDto(demoMode, RegisterEnabled: false));
 
         var cut = Render<SignInPage>();
 

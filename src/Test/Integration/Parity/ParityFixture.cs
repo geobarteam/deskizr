@@ -21,8 +21,14 @@ public enum ParityApplication
 /// run's Reset and Start (<c>_port/reference/</c>, roadmap Q-4) and stopped by its Stop; the port by <c>_tools/port.mjs</c>.
 /// Both are stopped when the run ends, whatever its result.
 /// </summary>
-public sealed class ParityFixture : IAsyncLifetime
+public class ParityFixture : IAsyncLifetime
 {
+    /// <summary>
+    /// True when the application is started with self-registration on (roadmap item P-006): the reference run's Start and the port's
+    /// start with <c>--register</c>. Off, as both applications are configured, for every other parity test.
+    /// </summary>
+    protected virtual bool RegisterEnabled => false;
+
     /// <summary>The environment variable that names the application of the run.</summary>
     public const string TargetVariable = "PARITY_TARGET";
 
@@ -73,13 +79,13 @@ public sealed class ParityFixture : IAsyncLifetime
             {
                 await RunNodeAsync("_port/reference/reset.mjs", "--demo");
                 startRequested = true;
-                await RunNodeAsync("_port/reference/start.mjs");
+                await RunNodeAsync("_port/reference/start.mjs", RegisterEnabled ? ["--register"] : []);
             }
             else
             {
                 await RunNodeAsync("_tools/port.mjs", "reset");
                 startRequested = true;
-                await RunNodeAsync("_tools/port.mjs", "start", "--demo");
+                await RunNodeAsync("_tools/port.mjs", RegisterEnabled ? ["start", "--demo", "--register"] : ["start", "--demo"]);
             }
 
             var installed = Microsoft.Playwright.Program.Main(["install", "chromium"]);
@@ -216,4 +222,23 @@ public sealed class ParityFixture : IAsyncLifetime
 public sealed class ParityGroup : ICollectionFixture<ParityFixture>
 {
     public const string Name = "Parity";
+}
+
+/// <summary>
+/// Both applications with self-registration on (roadmap item P-006): the original's <c>ticketdesk:RegisterEnabled</c> and the port's
+/// <c>TicketDesk:RegisterEnabled</c>, from their starts' <c>--register</c>.
+/// </summary>
+public sealed class RegistrationParityFixture : ParityFixture
+{
+    protected override bool RegisterEnabled => true;
+}
+
+/// <summary>
+/// The parity tests that need registration on share one <see cref="RegistrationParityFixture"/>. The group runs alone, after the
+/// <see cref="ParityGroup"/> stopped its application, since both start the same application on the same addresses.
+/// </summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class RegistrationParityGroup : ICollectionFixture<RegistrationParityFixture>
+{
+    public const string Name = "Parity with registration";
 }

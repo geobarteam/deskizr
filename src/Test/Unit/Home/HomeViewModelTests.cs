@@ -22,7 +22,7 @@ public sealed class HomeViewModelTests
     [Trait("Item", "P-001")]
     public async Task With_the_home_page_off_the_visitor_is_sent_to_the_ticket_center_in_place_of_the_home_page()
     {
-        var model = new HomeViewModel(new TicketDeskSettings(HomeEnabled: false, RegisterEnabled: false), home, navigation);
+        var model = new HomeViewModel(new TicketDeskSettings(HomeEnabled: false), home, navigation);
 
         await model.LoadAsync(CancellationToken.None);
 
@@ -38,7 +38,7 @@ public sealed class HomeViewModelTests
     public async Task With_the_home_page_on_it_greets_an_Azure_host_only_when_the_API_runs_on_one(bool onAzure)
     {
         home.GetHostingAsync(Arg.Any<CancellationToken>()).Returns(ServiceResult.Ok(new HostingDto(onAzure)));
-        var model = new HomeViewModel(new TicketDeskSettings(HomeEnabled: true, RegisterEnabled: false), home, navigation);
+        var model = new HomeViewModel(new TicketDeskSettings(HomeEnabled: true), home, navigation);
 
         await model.LoadAsync(CancellationToken.None);
 
@@ -54,7 +54,7 @@ public sealed class HomeViewModelTests
     public async Task When_the_API_fails_the_home_page_gives_way_to_the_error_page()
     {
         home.GetHostingAsync(Arg.Any<CancellationToken>()).Returns(ServiceResult.Failed<HostingDto>("An unexpected error occurred."));
-        var model = new HomeViewModel(new TicketDeskSettings(HomeEnabled: true, RegisterEnabled: false), home, navigation);
+        var model = new HomeViewModel(new TicketDeskSettings(HomeEnabled: true), home, navigation);
 
         await model.LoadAsync(CancellationToken.None);
 

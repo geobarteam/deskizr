@@ -10,7 +10,7 @@ namespace Deskizr.Test.Unit.Home;
 public sealed class LayoutViewModelTests
 {
     private readonly LayoutViewModel layout = new(
-        new TicketDeskSettings(HomeEnabled: true, RegisterEnabled: false), TimeProvider.System, Substitute.For<ICurrentUserService>(), new FakeNavigationManager());
+        new TicketDeskSettings(HomeEnabled: true), TimeProvider.System, Substitute.For<ICurrentUserService>(), Substitute.For<IAuthServiceDelegate>(), new FakeNavigationManager());
 
     [Fact]
     [Trait("Item", "P-001")]
@@ -125,6 +125,6 @@ public sealed class LayoutViewModelTests
         time.GetUtcNow().Returns(new DateTimeOffset(2030, 12, 31, 23, 30, 0, TimeSpan.Zero));
         time.LocalTimeZone.Returns(TimeZoneInfo.CreateCustomTimeZone("UTC+1", TimeSpan.FromHours(1), "UTC+1", "UTC+1"));
 
-        new LayoutViewModel(new TicketDeskSettings(true, false), time, Substitute.For<ICurrentUserService>(), new FakeNavigationManager()).Year.ShouldBe(2031);
+        new LayoutViewModel(new TicketDeskSettings(true), time, Substitute.For<ICurrentUserService>(), Substitute.For<IAuthServiceDelegate>(), new FakeNavigationManager()).Year.ShouldBe(2031);
     }
 }

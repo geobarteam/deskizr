@@ -36,8 +36,51 @@ public sealed record SessionUserDto(string UserId, string UserName, string Displ
 /// <summary>A sign-in that succeeded:the session token for a browser that blocks the API's cookie, and when it expires.</summary>
 public sealed record SessionDto(string Token, DateTimeOffset Expires, bool Persistent);
 
-/// <summary>What the sign-in page shows: the demo users' credentials when the API runs in demo mode (<c>Signin.cshtml:23-34</c>).</summary>
-public sealed record SignInOptionsDto(bool DemoMode);
+/// <summary>
+/// What the sign-in page and the layout show: the demo users' credentials when the API runs in demo mode (<c>Signin.cshtml:23-34</c>),
+/// and the links to the register page when registration is on (<c>Signin.cshtml:61-65</c>, <c>_UserMenu.cshtml:38-41</c>; the original's
+/// <c>ticketdesk:RegisterEnabled</c>, roadmap item P-006).
+/// </summary>
+public sealed record SignInOptionsDto(bool DemoMode, bool RegisterEnabled);
+
+/// <summary>
+/// The register form (the original's <c>UserRegisterViewModel</c>, <c>TicketDesk.Web.Client/Models/UserViewModel.cs:20-47</c>): the same
+/// fields, labels and messages, from the same resources, on the client's form and on the API, in the order of the page's fields
+/// (<c>Views/User/Register.cshtml</c>), which is the order of the validation summary.
+/// </summary>
+public sealed record Register
+{
+    [Required(ErrorMessageResourceName = nameof(Validation.FieldRequired), ErrorMessageResourceType = typeof(Validation))]
+    [StringLength(100, ErrorMessageResourceName = nameof(Validation.FieldMaximumLength), ErrorMessageResourceType = typeof(Validation))]
+    [Display(Name = nameof(ModelStrings.UserName), ResourceType = typeof(ModelStrings))]
+    public string? UserName { get; set; }
+
+    [Required(ErrorMessageResourceName = nameof(Validation.FieldRequired), ErrorMessageResourceType = typeof(Validation))]
+    [EmailAddress(ErrorMessage = null, ErrorMessageResourceName = nameof(Validation.InvalidEmail), ErrorMessageResourceType = typeof(Validation))]
+    [Display(Name = nameof(ModelStrings.Email), ResourceType = typeof(ModelStrings))]
+    public string? Email { get; set; }
+
+    [Required(ErrorMessageResourceName = nameof(Validation.FieldRequired), ErrorMessageResourceType = typeof(Validation))]
+    [StringLength(100, ErrorMessageResourceName = nameof(Validation.FieldMinimumLength), ErrorMessageResourceType = typeof(Validation), MinimumLength = 6)]
+    [DataType(DataType.Password)]
+    [Display(Name = nameof(ModelStrings.Password), ResourceType = typeof(ModelStrings))]
+    public string? Password { get; set; }
+
+    [DataType(DataType.Password)]
+    [Display(Name = nameof(ModelStrings.ConfirmPassword), ResourceType = typeof(ModelStrings))]
+    [Compare(nameof(Password), ErrorMessageResourceName = nameof(ModelStrings.ConfirmationDoNotMatch), ErrorMessageResourceType = typeof(ModelStrings))]
+    public string? ConfirmPassword { get; set; }
+
+    [Required(ErrorMessageResourceName = nameof(Validation.FieldRequired), ErrorMessageResourceType = typeof(Validation))]
+    [StringLength(100, ErrorMessageResourceName = nameof(Validation.FieldMaximumLength), ErrorMessageResourceType = typeof(Validation))]
+    [Display(Name = nameof(ModelStrings.DisplayName), ResourceType = typeof(ModelStrings))]
+    public string? DisplayName { get; set; }
+}
+
+/// <summary>
+/// The API's own command: a visitor registers (<c>UserController.cs:68-112</c>); refused while registration is off (DEV-9).
+/// </summary>
+public sealed record RegisterUser(string UserName, string Email, string Password, string DisplayName, bool RegisterEnabled);
 
 /// <summary>The signed-in user, as the layout shows them and the pages' role lists read them.</summary>
 public sealed record CurrentUserDto(string UserName, string DisplayName, IReadOnlyList<string> Roles);
@@ -52,7 +95,14 @@ public interface IAuthApi
     [Post("/api/auth/sign-out")]
     Task SignOutAsync(CancellationToken cancellationToken);
 
-    /// <summary>Public: what the sign-in page shows (the demo users in demo mode).</summary>
+    /// <summary>
+    /// Public: a visitor registers. 200 with the session of the new user, signed in for the browser session; 400 with the message of each
+    /// refusal as problem details; 403 while registration is off (DEV-9).
+    /// </summary>
+    [Post("/api/auth/register")]
+    Task<SessionDto> RegisterAsync([Body] Register command, CancellationToken cancellationToken);
+
+    /// <summary>Public: what the sign-in page and the layout show (the demo users in demo mode, the register links).</summary>
     [Get("/api/auth/sign-in-options")]
     Task<SignInOptionsDto> GetSignInOptionsAsync(CancellationToken cancellationToken);
 

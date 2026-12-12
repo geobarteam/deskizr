@@ -62,6 +62,15 @@ public sealed class AuthServiceDelegateTests
         (await new AuthServiceDelegate(api).IsDemoModeAsync(CancellationToken.None)).ShouldBeFalse();
     }
 
+    [Fact]
+    [Trait("Item", "P-006")]
+    public async Task No_register_link_is_shown_when_the_api_cannot_say()
+    {
+        api.GetSignInOptionsAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("refused"));
+
+        (await new AuthServiceDelegate(api).IsRegisterEnabledAsync(CancellationToken.None)).ShouldBeFalse();
+    }
+
     private static ApiResponse<T> Response<T>(HttpStatusCode status, T? content) =>
         new ApiResponse<T>(new HttpResponseMessage(status) { RequestMessage = new HttpRequestMessage() }, content, new RefitSettings());
 }

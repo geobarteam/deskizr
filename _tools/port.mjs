@@ -8,7 +8,8 @@
 //   node _tools/port.mjs start   the API on https://localhost:7028/ and the client on https://localhost:7070/ (their launch
 //                                profile "https", which also listens on http://localhost:5037/ and http://localhost:5178/),
 //                                started from the build output, and waits until both answer; with --demo the API runs in
-//                                demo mode (TicketDesk:DemoModeEnabled), as the parity tests and the walk-through take it
+//                                demo mode (TicketDesk:DemoModeEnabled), as the parity tests and the walk-through take it;
+//                                with --register self-registration is on (roadmap item P-006)
 //   node _tools/port.mjs stop    ends both
 //
 // The SQL Server is the one TEST_SQLSERVER names, else the local instance `.` with Windows sign-in, as the integration
@@ -142,7 +143,7 @@ function migrate() {
   console.log(`port reset: ${DATABASE} on ${SERVER} at the current schema`);
 }
 
-async function start(demo) {
+async function start(demo, register) {
   for (const app of apps) {
     for (const address of app.addresses) {
       if (await listening(address)) throw new Error(`port start: something already listens at ${address}; stop what runs there first`);
@@ -153,7 +154,10 @@ async function start(demo) {
   for (const app of apps) {
     const log = openSync(join(STATE, `${app.name}.log`), 'w');
     // --demo: the API in demo mode, as the reference run's Reset --demo puts the original (roadmap Q-4, item P-003).
-    const env = demo ? { ...process.env, TicketDesk__DemoModeEnabled: 'true' } : process.env;
+    // --register (roadmap item P-006): registration on, as the reference run's Start --register puts the original: the API's
+    // TicketDesk:RegisterEnabled, which the client asks the API for.
+    const env = demo ? { ...process.env, TicketDesk__DemoModeEnabled: 'true' } : { ...process.env };
+    if (register) env.TicketDesk__RegisterEnabled = 'true';
     const child = spawn('dotnet', ['run', '--project', app.project, '--no-build', '--launch-profile', 'https'],
       { detached: true, stdio: ['ignore', log, log], windowsHide: true, env });
     child.on('exit', (code) => ended.set(app.name, `exit code ${code}`));
@@ -242,7 +246,7 @@ function stop() {
 
 const command = process.argv[2];
 if (command === 'reset') reset();
-else if (command === 'start') await start(process.argv.includes('--demo'));
+else if (command === 'start') await start(process.argv.includes('--demo'), process.argv.includes('--register'));
 else if (command === 'stop') { if (!stop()) process.exit(1); }
 else {
   console.error('Usage: node _tools/port.mjs reset|start|stop');

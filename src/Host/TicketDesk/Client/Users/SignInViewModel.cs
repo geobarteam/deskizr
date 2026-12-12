@@ -33,20 +33,19 @@ public interface ISignInViewModel
 public sealed class SignInViewModel(
     IAuthServiceDelegate auth,
     ICurrentUserService currentUser,
-    TicketDeskSettings settings,
     NavigationManager navigation) : ISignInViewModel
 {
     public SignIn Model { get; } = new();
 
     public bool DemoMode { get; private set; }
 
-    public bool RegisterEnabled => settings.RegisterEnabled;
+    public bool RegisterEnabled { get; private set; }
 
     public string? Error { get; private set; }
 
     public bool LockedOut { get; private set; }
 
-    /// <summary>A new visit of the page: an empty form, no message, and the demo mode from the API.</summary>
+    /// <summary>A new visit of the page: an empty form, no message, and the demo mode and the registration setting from the API.</summary>
     public async Task LoadAsync(CancellationToken cancellationToken)
     {
         Model.UserNameOrEmail = null;
@@ -55,6 +54,7 @@ public sealed class SignInViewModel(
         Error = null;
         LockedOut = false;
         DemoMode = await auth.IsDemoModeAsync(cancellationToken);
+        RegisterEnabled = await auth.IsRegisterEnabledAsync(cancellationToken);
     }
 
     public async Task SubmitAsync(string? returnUrl, CancellationToken cancellationToken)

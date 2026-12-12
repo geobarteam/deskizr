@@ -50,7 +50,10 @@ public sealed record ParitySelectors(
     string AccountEmail,
     string AccountDisplayName,
     string AccountSubmit,
-    string AccountBackLink)
+    string AccountBackLink,
+    string RegisterLink,
+    string RegisterUserName,
+    string RegisterPassword)
 {
     /// <summary>
     /// The original's markup: <c>TicketDesk.Web.Client/Views/Home/About.cshtml</c>, <c>Index.cshtml</c>, <c>AccessDenied.cshtml</c>,
@@ -103,7 +106,10 @@ public sealed record ParitySelectors(
         AccountEmail: "#Email",
         AccountDisplayName: "#DisplayName",
         AccountSubmit: "main button[type=submit]",
-        AccountBackLink: "main .panel-footer a");
+        AccountBackLink: "main .panel-footer a",
+        RegisterLink: "#registerLink",
+        RegisterUserName: "#UserName",
+        RegisterPassword: "#Password");
 
     /// <summary>
     /// The port's markup, which keeps the original's but for a field's validation message (Blazor's <c>ValidationMessage</c>); the

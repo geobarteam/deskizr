@@ -30,6 +30,12 @@ public interface IAuthServiceDelegate
 
     /// <summary>Whether the sign-in page shows the demo users (the API's demo mode); false when the API cannot say.</summary>
     Task<bool> IsDemoModeAsync(CancellationToken cancellationToken);
+
+    /// <summary>Whether registration is on (the API's setting, roadmap item P-006); false when the API cannot say.</summary>
+    Task<bool> IsRegisterEnabledAsync(CancellationToken cancellationToken);
+
+    /// <summary>A visitor registers: the new user's session, or the messages of the refusal.</summary>
+    Task<FormResult<SessionDto>> RegisterAsync(Register command, CancellationToken cancellationToken);
 }
 
 public sealed class AuthServiceDelegate(IAuthApi api) : IAuthServiceDelegate
@@ -71,4 +77,14 @@ public sealed class AuthServiceDelegate(IAuthApi api) : IAuthServiceDelegate
 
     public async Task<bool> IsDemoModeAsync(CancellationToken cancellationToken) =>
         (await ServiceCalls.CallAsync(() => api.GetSignInOptionsAsync(cancellationToken))).Value?.DemoMode ?? false;
+
+    public async Task<bool> IsRegisterEnabledAsync(CancellationToken cancellationToken) =>
+        (await ServiceCalls.CallAsync(() => api.GetSignInOptionsAsync(cancellationToken))).Value?.RegisterEnabled ?? false;
+
+    public async Task<FormResult<SessionDto>> RegisterAsync(Register command, CancellationToken cancellationToken)
+    {
+        SessionDto? session = null;
+        var errors = await ServiceCalls.RefusalAsync(async () => session = await api.RegisterAsync(command, cancellationToken));
+        return new FormResult<SessionDto>(session, errors);
+    }
 }
