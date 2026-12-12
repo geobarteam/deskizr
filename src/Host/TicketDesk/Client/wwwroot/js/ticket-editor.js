@@ -34,6 +34,7 @@ function style(href) {
 }
 
 let current = null;
+let bootstrapDatepicker = null;
 
 async function libraries(isHtml, allowTags, culture) {
   style('lib/bootstrap-datepicker/bootstrap-datepicker3.min.css');
@@ -46,6 +47,8 @@ async function libraries(isHtml, allowTags, culture) {
     window.jQuery(document).off('.bs.modal.data-api').off('.bs.collapse.data-api');
   }
   await script('lib/bootstrap-datepicker/bootstrap-datepicker.min.js');
+  // jQuery UI's full build carries a datepicker of its own under the same name; the form's date pickers are bootstrap-datepicker's.
+  bootstrapDatepicker ??= window.jQuery.fn.datepicker;
   if (isHtml) {
     style('lib/summernote/summernote.min.css');
     await script('lib/summernote/summernote.min.js');
@@ -65,6 +68,7 @@ async function libraries(isHtml, allowTags, culture) {
     }
     await script('lib/jquery-ui/jquery-ui.min.js');
   }
+  window.jQuery.fn.datepicker = bootstrapDatepicker;
 }
 
 /** ticket-details.js: summernote with the original's toolbar, or the Markdown editor with the original's converter hooks. */
@@ -93,6 +97,13 @@ function details($, isHtml, culture) {
     text.replace(/^ {0,3}""" *\n((?:.*?\n)+?) {0,3}""" *$/gm, (whole, inner) => `<blockquote>${rbg(inner)}</blockquote>\n`));
   converter.hooks.chain('postSpanGamut', (text) => text.replace(/\n/g, ' <br>\n'));
   new window.Markdown.Editor(converter, '-ticketDetails').run();
+  // The Edit and Preview tabs (New.cshtml's data-toggle="tab"): Blazor's link handling on the document would take `#tab1` and `#tab2`,
+  // under the page's base address, as a navigation before Bootstrap's own handler sees the click, so the links show their tab themselves.
+  $('a[data-toggle="tab"][href="#tab1"], a[data-toggle="tab"][href="#tab2"]').on('click.ticketEditor', function (event) {
+    event.preventDefault();
+    event.stopPropagation();
+    $(this).tab('show');
+  });
 }
 
 /**
