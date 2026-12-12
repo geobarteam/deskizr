@@ -1,6 +1,8 @@
 // The new ticket form's editors (roadmap item P-011, DEV-27): the original's scripts and their settings, kept through JavaScript
-// interop. The libraries are the original's own files (TicketDesk.Web.Client/Scripts/, Content/), loaded once, in the order of its
-// bundles (App_Start/Startup.Bundles.cs): jQuery, Bootstrap, the date picker, summernote or pagedown, select2 with jQuery UI's sortable.
+// interop. The libraries are the latest stable versions that serve Bootstrap 3's plugins (BR-30, P-011 Q-1): jQuery 3.8.0, Bootstrap's
+// script 3.4.1, bootstrap-datepicker 1.10.1, summernote 0.9.1 (its Bootstrap 3 build), select2 4.2.0, jQuery UI 1.14.2, and the
+// original's pagedown, which has no later release of its editor; loaded once, in the order of the original's bundles
+// (App_Start/Startup.Bundles.cs): jQuery, Bootstrap, the date picker, summernote or pagedown, select2 with jQuery UI's sortable.
 // What each does on the form is the original's: Scripts/ticketdesk/ticket-details.js (the details' editor), ticket-tags.js (the tag
 // picker), Views/Ticket/New.cshtml:59-61 (the date pickers). The tag picker asks its suggestions of the client, which asks the API with
 // the session, in place of its own Ajax call to /auto-complete/tag-list.
@@ -34,8 +36,8 @@ function style(href) {
 let current = null;
 
 async function libraries(isHtml, allowTags, culture) {
-  style('lib/bootstrap-datepicker/bootstrap-datepicker.css');
-  await script('lib/jquery/jquery-2.2.2.min.js');
+  style('lib/bootstrap-datepicker/bootstrap-datepicker3.min.css');
+  await script('lib/jquery/jquery-3.8.0.min.js');
   const first = !window.jQuery.fn.modal;
   await script('lib/bootstrap/bootstrap.min.js');
   if (first) {
@@ -43,12 +45,12 @@ async function libraries(isHtml, allowTags, culture) {
     // of theirs. Its dropdowns (summernote's toolbar), tooltips and tabs (the Markdown editor's preview) stay.
     window.jQuery(document).off('.bs.modal.data-api').off('.bs.collapse.data-api');
   }
-  await script('lib/bootstrap-datepicker/bootstrap-datepicker.js');
+  await script('lib/bootstrap-datepicker/bootstrap-datepicker.min.js');
   if (isHtml) {
-    style('lib/summernote/summernote.css');
+    style('lib/summernote/summernote.min.css');
     await script('lib/summernote/summernote.min.js');
     if (culture === 'pt-BR') {
-      await script('lib/summernote/summernote-pt-BR.js');
+      await script('lib/summernote/lang/summernote-pt-BR.min.js');
     }
   } else {
     await script('lib/pagedown/Markdown.Converter.js');
@@ -56,13 +58,12 @@ async function libraries(isHtml, allowTags, culture) {
     await script('lib/pagedown/Markdown.Editor.js');
   }
   if (allowTags) {
-    style('lib/select2/select2.css');
-    style('lib/select2/select2-bootstrap.css');
+    style('lib/select2/select2.min.css');
     await script('lib/select2/select2.min.js');
     if (culture === 'pt-BR') {
-      await script('lib/select2/select2_locale_pt-BR.js');
+      await script('lib/select2/i18n/pt-BR.js');
     }
-    await script('lib/jquery-ui/jquery-ui-custom.js');
+    await script('lib/jquery-ui/jquery-ui.min.js');
   }
 }
 
@@ -94,29 +95,37 @@ function details($, isHtml, culture) {
   new window.Markdown.Editor(converter, '-ticketDetails').run();
 }
 
-/** ticket-tags.js: select2 with the original's options; the suggestions of the client in place of its Ajax call. */
-function tags($, suggestions) {
-  $('#ticketTags').select2({
-    tags: [],
-    multiple: true,
+/**
+ * ticket-tags.js: select2 with the original's options, in select2 4's terms: free tags (its `tags` with `createSearchChoice`, which adds
+ * the term unless a suggestion is the same text, as select2 4's tags do), two characters before a suggestion, a comma or a space ends a
+ * tag; the suggestions of the client in place of its Ajax call; the chosen tags sortable by drag, their order the order sent.
+ */
+function tags($, suggestions, culture) {
+  const $tags = $('#ticketTags');
+  $tags.select2({
+    tags: true,
     minimumInputLength: 2,
     tokenSeparators: [',', ' '],
-    width: 'resolve',
-    initSelection: (element, callback) => {
-      callback($(element.val().split(',')).map(function () { return { id: this, text: this }; }).get());
+    width: '100%',
+    language: culture === 'pt-BR' ? 'pt-BR' : 'en',
+    ajax: {
+      delay: 0,
+      transport: (params, success, failure) => {
+        suggestions.invokeMethodAsync('SuggestTagsAsync', params.data.term ?? '').then(success, failure);
+        return { abort: () => {} };
+      },
+      processResults: (data) => ({ results: data }),
     },
-    query: (options) => {
-      suggestions.invokeMethodAsync('SuggestTagsAsync', options.term)
-        .then((data) => options.callback({ results: data }))
-        .catch(() => options.callback({ results: [] }));
-    },
-    createSearchChoice: (term, data) =>
-      $(data).filter(function () { return this.text.localeCompare(term) === 0; }).length === 0 ? { id: term, text: term } : null,
   });
-  $('#ticketTags').select2('container').find('ul.select2-choices').sortable({
+  $tags.next('.select2-container').find('ul.select2-selection__rendered').sortable({
     containment: 'parent',
-    start: () => $('#ticketTags').select2('onSortStart'),
-    update: () => $('#ticketTags').select2('onSortEnd'),
+    items: 'li.select2-selection__choice',
+    update: function () {
+      $(this).children('li.select2-selection__choice').each(function () {
+        const text = $(this).attr('title');
+        $tags.children('option').filter(function () { return this.value === text; }).appendTo($tags);
+      });
+    },
   });
 }
 
@@ -127,7 +136,7 @@ export async function start(isHtml, allowTags, culture, suggestions) {
   window.currentCulture = culture;
   details($, isHtml, culture);
   if (allowTags) {
-    tags($, suggestions);
+    tags($, suggestions, culture);
   }
   for (const id of ['#DueDateAsString', '#TargetDateAsString', '#ResolutionDateAsString']) {
     $(id).datepicker({ autoclose: true, clearBtn: true, todayBtn: 'linked' });
@@ -140,8 +149,8 @@ export function read() {
   const $ = window.jQuery;
   const isHtml = current?.isHtml ?? false;
   return {
-    details: isHtml ? $('#wmd-input-ticketDetails').code() : $('#wmd-input-ticketDetails').val(),
-    tagList: current?.allowTags ? ($('#ticketTags').val() ?? '') : '',
+    details: isHtml ? $('#wmd-input-ticketDetails').summernote('code') : $('#wmd-input-ticketDetails').val(),
+    tagList: current?.allowTags ? ($('#ticketTags').val() ?? []).join(',') : '',
     dueDate: $('#DueDateAsString').val() ?? '',
     targetDate: $('#TargetDateAsString').val() ?? '',
     resolutionDate: $('#ResolutionDateAsString').val() ?? '',
@@ -155,7 +164,7 @@ export function stop() {
     return;
   }
   if (current.isHtml && $('#wmd-input-ticketDetails').length) {
-    $('#wmd-input-ticketDetails').destroy();
+    $('#wmd-input-ticketDetails').summernote('destroy');
   }
   if (current.allowTags && $('#ticketTags').length) {
     $('#ticketTags').select2('destroy');
@@ -163,6 +172,6 @@ export function stop() {
   for (const id of ['#DueDateAsString', '#TargetDateAsString', '#ResolutionDateAsString']) {
     $(id).datepicker('remove');
   }
-  $('.datepicker.dropdown-menu, .select2-drop, .select2-drop-mask').remove();
+  $('.datepicker.dropdown-menu').remove();
   current = null;
 }

@@ -140,7 +140,7 @@
                                     <label class="col-md-2 col-sm-1 control-label" for="ticketTags">@DomainStrings.TicketTagList</label>
                                     <div class="col-md-8 col-sm-11">
                                         <div>
-                                            <input id="ticketTags" type="text" class="form-control input-sm" tabindex="11" />
+                                            <select id="ticketTags" multiple="multiple" class="form-control input-sm" tabindex="11"></select>
                                         </div>
                                         <ValidationMessage For="() => ViewModel.Model.TagList" />
                                     </div>

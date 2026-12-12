@@ -212,14 +212,15 @@ public sealed record ParitySelectors(
         NewTicketBackLink: "main .panel-footer a");
 
     /// <summary>
-    /// The port's markup, which keeps the original's but for a field's validation message (Blazor's <c>ValidationMessage</c>); the
-    /// session cookie is the API's (DEV-6).
+    /// The port's markup, which keeps the original's but for a field's validation message (Blazor's <c>ValidationMessage</c>) and the
+    /// tag picker's input (select2 4, P-011 Q-1); the session cookie is the API's (DEV-6).
     /// </summary>
     private static readonly ParitySelectors Port = Original with
     {
         FieldValidationErrors = "main .validation-message",
         SessionCookie = "TicketDesk.Session",
         TicketWatchTitleAttribute = "title",
+        NewTicketTagInput = "#ticketTags + .select2-container .select2-search__field",
     };
 
     public static ParitySelectors For(ParityApplication application) =>
