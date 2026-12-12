@@ -68,6 +68,25 @@ public sealed class TicketCenterParityTests(ParityFixture fixture) : IAsyncLifet
         page.Url.ShouldBe(new Uri(fixture.BaseUrl, "tickets/opentickets").ToString());
     }
 
+    /// <summary>A list of one page that has rows shows the pager with its one page; a list without rows shows none (the parity review, 2026-12-12).</summary>
+    [Fact]
+    [Trait("Item", "P-008")]
+    public async Task A_list_of_one_page_shows_the_pager_with_that_page()
+    {
+        var page = await SignedInPageAsync(Staff);
+
+        await page.GotoAsync("tickets/unassigned");
+
+        await Assertions.Expect(page.Locator(S.TicketListTotal)).ToHaveTextAsync("of 1");
+        await Assertions.Expect(page.Locator(S.TicketListPager)).ToHaveTextAsync(["1"]);
+        await Assertions.Expect(page.Locator(S.TicketListPager + ".active")).ToHaveTextAsync("1");
+
+        await page.GotoAsync("tickets/mytickets");
+
+        await Assertions.Expect(page.Locator(S.TicketListTotal)).ToHaveTextAsync("of 0");
+        await Assertions.Expect(page.Locator(S.TicketListPager)).ToHaveCountAsync(0);
+    }
+
     [Fact]
     [Trait("Item", "P-008")]
     public async Task A_page_of_a_list_opens_by_its_address()

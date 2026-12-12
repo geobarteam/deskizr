@@ -12,7 +12,8 @@ public sealed record PagerItem(string Text, int? Page, string? CssClass)
 
 /// <summary>
 /// The pager of a ticket list (roadmap item P-008): PagedList.Mvc's <c>PagedListPager</c> with its default options, as the original's
-/// <c>Views/TicketCenter/_TicketList.cshtml:134</c> renders it: nothing for one page or none; at most ten page numbers, from five before
+/// <c>Views/TicketCenter/_TicketList.cshtml:134</c> renders it, as the original runs (the parity review, 2026-12-12): nothing without a
+/// page, the one page alone for a list of one page; at most ten page numbers, from five before
 /// the current page; the previous and next page when there is one; the first and last page, and an ellipsis, on the side where page
 /// numbers are left out.
 /// </summary>
@@ -22,7 +23,7 @@ public static class TicketListPager
 
     public static IReadOnlyList<PagerItem> Items(int page, int pageCount)
     {
-        if (pageCount <= 1)
+        if (pageCount < 1)
         {
             return [];
         }

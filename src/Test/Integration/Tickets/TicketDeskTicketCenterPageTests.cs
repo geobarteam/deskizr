@@ -91,7 +91,7 @@ public sealed class TicketDeskTicketCenterPageTests : BunitContext
 
     [Fact]
     [Trait("Item", "P-008")]
-    public void A_list_of_one_project_shows_no_project_and_one_page_no_pager()
+    public void A_list_of_one_project_shows_no_project_and_one_page_the_pager_with_that_page()
     {
         api.GetTicketListAsync(Arg.Any<string?>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(List(page: 1) with { DisplayProjects = false, PageCount = 1 });
@@ -99,7 +99,8 @@ public sealed class TicketDeskTicketCenterPageTests : BunitContext
         var cut = Render<TicketCenterPage>(parameters => parameters.Add(page => page.ListName, "opentickets"));
 
         cut.WaitForAssertion(() => Rows(cut)[0].ShouldStartWith("#4 Fourth MoreInfo ticket|"));
-        cut.FindAll("#ticketList .pagination").ShouldBeEmpty();
+        cut.FindAll("#ticketList .pagination li.active span").Select(item => item.TextContent).ShouldBe(["1"]);
+        Texts(cut, "#ticketList .pagination li").ShouldBe(["1"]);
     }
 
     [Fact]

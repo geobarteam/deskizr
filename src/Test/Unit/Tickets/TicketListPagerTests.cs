@@ -5,7 +5,7 @@ namespace Deskizr.Test.Unit.Tickets;
 
 /// <summary>
 /// P-008: the ticket list's pager, as PagedList.Mvc's <c>PagedListPager</c> renders it with its default options (the original's
-/// <c>Views/TicketCenter/_TicketList.cshtml:134</c>): no pager for one page, at most ten page numbers around the current one, the links to
+/// <c>Views/TicketCenter/_TicketList.cshtml:134</c>): no pager without a page, the one page alone for one, at most ten page numbers around the current one, the links to
 /// the previous and next page when there are some, to the first and last page and an ellipsis when a page number is left out.
 /// Each item is written <c>text&gt;page</c>, a <c>*</c> for the current page, <c>!</c> for an ellipsis.
 /// </summary>
@@ -14,7 +14,7 @@ public sealed class TicketListPagerTests
     [Theory]
     [Trait("Item", "P-008")]
     [InlineData(1, 0, "")]
-    [InlineData(1, 1, "")]
+    [InlineData(1, 1, "1*")]
     [InlineData(1, 2, "1* 2>2 »>2")]
     [InlineData(2, 2, "«>1 1>1 2*")]
     [InlineData(2, 4, "«>1 1>1 2* 3>3 4>4 »>3")]
