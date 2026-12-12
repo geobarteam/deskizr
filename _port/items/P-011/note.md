@@ -106,8 +106,7 @@ What the port does not carry over in this item, none of it seen on the form: the
 
 ## Review
 
-- **Verdict**: <PARITY, DIFFERENCES (n) or NOT WALKED>, <YYYY-MM-DD>, <report path>
-- **Walk-through**: <n> flows EQUIVALENT, <YYYY-MM-DD> <!-- only for an item with flows; after the owner's manual validation it ends with ", by the owner", and the next port-item run on the item sets it reviewed -->
+- **Verdict**: NOT WALKED, 2026-12-12, artifacts/P-011-parity-report.md
 
 ## Questions
 
