@@ -71,13 +71,15 @@ Both applications started on their demo data in their first state: the original 
 | W-4 | As `staff@example.com`, open Test Unassigned Ticket, click Take Over, then Take Over | Assigned To: HelpDesk User; the event HelpDesk User has taken over the ticket; the buttons Comment, Request More Info, Resolve, Pass, Give Up, Force Close, Edit Attachments, Edit; Subscribers HelpDesk User and Regular User |
 | W-5 | As `admin@example.com`, open Test Ticket A, Request More Info with a comment; then as `user@example.com` open Test Ticket A, Provide Info with the box Reactivate Ticket checked and a comment | More Info, then for the owner the buttons Provide Info, Force Close, Edit Attachments, Edit; after Provide Info: Active, Status By Regular User, the event Regular User has provided more information |
 | W-6 | As `admin@example.com`, open Test Ticket B: Resolve with a comment, Close, then Re-open with Assign to me? checked and a comment | Resolved with the buttons Pass, Close, Re-open, Give Up; Closed with Re-open only; then Active and Assigned To: Unassigned, the events Admin User re-opened, closed, resolved the ticket |
-| W-7 | As `admin@example.com`, open Test Ticket B: Give Up with a comment; Pass to HelpDesk User. As `staff@example.com`, open Test Ticket A: Re-assign to HelpDesk User. As `user@example.com`, open Test Unassigned Ticket: Force Close with a comment | Give Up: Unassigned, Admin User has given up on the ticket. Pass: Assigned To: HelpDesk User, Admin User passed the ticket to HelpDesk User. Re-assign to oneself: HelpDesk User has taken over the ticket. Force Close: Closed, Regular User closed the ticket by force |
+| W-7 | As `admin@example.com`, open Test Ticket B: Give Up with a comment; Take Over; Pass to HelpDesk User (after Give Up the ticket is unassigned and Pass is not offered, on both; corrected after the walk of 2026-12-12). As `staff@example.com`, open Test Ticket A: Re-assign to HelpDesk User. As `user@example.com`, open Test Unassigned Ticket: Force Close with a comment | Give Up: Unassigned, Admin User has given up on the ticket. Take Over: Admin User has taken over the ticket. Pass: Assigned To: HelpDesk User, Admin User passed the ticket to HelpDesk User. Re-assign to oneself: HelpDesk User has taken over the ticket. Force Close: Closed, Regular User closed the ticket by force |
 
 ## Deviations
 
 DEV-27 (approved, port-wide): the form is part of the ticket's page and its post a JSON request to the API; where the original's `CheckSecurity` refuses an activity and shows the form again, the API answers 403 and the page keeps the form open. No user reaches it, since the buttons are only those the ticket allows.
 
 DEV-32 (approved by the owner, 2026-12-12): P-012 delivers 13 of the row's 15 activities. Edit and Edit Attachments keep their buttons; their forms come with P-013 (Edit) and P-015 (Edit Attachments), and the API answers 404 for them until then (`TicketDeskTicketActivityApiTests.A_ticket_or_an_activity_that_does_not_exist_is_not_found`).
+
+DEV-33 (open, proposed 2026-12-12 from the parity walk): right after an activity that subscribes the user, the original's subscription button still reads Watch until a reload; the port's reads Unwatch at once. Recommended Approve. Nothing is implemented for it: the port's behaviour is the one the recommendation keeps.
 
 ## Proof
 
@@ -100,7 +102,10 @@ What the port does not carry over, none of which a user sees: Edit and Edit Atta
 
 ## Review
 
-- **Verdict**: NOT WALKED, 2026-12-12, artifacts/P-012-parity-report.md
+- **Verdict**: DIFFERENCES, 2026-12-12, artifacts/P-012-parity-report.md
+- **Walk-through**: the reviewer, 2026-12-12, W-1 to W-7 walked by hand in the browser on both (en-US, demo data reset before each flow): W-1, W-2, W-3 equivalent; W-4, W-5, W-6, W-7 equivalent in what is saved and shown but for one difference, the subscription button reads Watch on the original and Unwatch on the port right after an activity that subscribes the user (proposed as DEV-33, open); W-7 walked with Take Over between Give Up and Pass, as the corrected flow says
+
+The item is `in progress` again, waiting for the owner on DEV-33 (porting rule: an open deviation found on an item holds it before `ported`). On Approve it goes back to `ported` with the proof above and, with every flow equivalent but for the approved deviation, the next `port-item` run sets it `reviewed` from this walk or a new one; on Reject the port is changed to show the original's stale label, a parity test pins it, and the flows W-4 to W-7 are walked again.
 
 ## Questions
 
