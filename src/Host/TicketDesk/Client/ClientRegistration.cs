@@ -26,6 +26,9 @@ namespace Deskizr.Host.TicketDesk.Client;
 [JsonSerializable(typeof(ProfileDto))]
 [JsonSerializable(typeof(Register))]
 [JsonSerializable(typeof(TagSuggestionDto[]))]
+[JsonSerializable(typeof(TicketListDto))]
+[JsonSerializable(typeof(FilterTicketList))]
+[JsonSerializable(typeof(SortTicketList))]
 public sealed partial class ApiJsonContext : JsonSerializerContext;
 
 public static class ClientRegistration
@@ -84,6 +87,7 @@ public static class ClientRegistration
         services.AddScoped<IChangePasswordViewModel, ChangePasswordViewModel>();
         services.AddScoped<IEditProfileViewModel, EditProfileViewModel>();
         services.AddScoped<IRegisterViewModel, RegisterViewModel>();
+        services.AddScoped<ITicketCenterViewModel, TicketCenterViewModel>();
         return services;
     }
 }

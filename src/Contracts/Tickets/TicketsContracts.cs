@@ -18,10 +18,115 @@ public sealed record GetTagList(string? Term);
 /// <summary>One suggestion of the tag picker, in the shape select2 reads: the tag name as its id and as its text.</summary>
 public sealed record TagSuggestionDto(string Id, string Text);
 
+/// <summary>
+/// The API's own query (roadmap item P-008): one page of one of the signed-in user's ticket lists. No list name: the first list of the
+/// user's role, as the original's <c>TicketCenterController.Index</c> chooses it.
+/// </summary>
+public sealed record GetTicketList(string UserId, bool IsHelpDeskUser, string? ListName, int Page);
+
+/// <summary>
+/// The filter bar's post (the original's <c>/tickets/filterList</c>): the page size and the status, owner and assigned filters of a list,
+/// each value as the original's select lists name it (<c>Any</c>, <c>Open</c> or a status; <c>anyone</c> or a user id; <c>anyone</c>,
+/// <c>unassigned</c> or a user id). An empty value leaves its filter as it is.
+/// </summary>
+public sealed record FilterTicketList(string ListName, int PageSize, string? TicketStatus, string? Owner, string? AssignedTo);
+
+/// <summary>
+/// A click on a column's header (the original's <c>/tickets/sortList</c>): with <paramref name="IsMultiSort"/> (a shift+click) the column
+/// is added to the sort or taken out of it, otherwise it becomes the only sort or its direction flips. <paramref name="Page"/> is the page
+/// shown after it.
+/// </summary>
+public sealed record SortTicketList(string ListName, int Page, string ColumnName, bool IsMultiSort);
+
+/// <summary>The API's own command: the filter bar's post for the signed-in user.</summary>
+public sealed record ChangeTicketListFilter(string UserId, bool IsHelpDeskUser, FilterTicketList Filter);
+
+/// <summary>The API's own command: a header's click for the signed-in user.</summary>
+public sealed record ChangeTicketListSort(string UserId, bool IsHelpDeskUser, SortTicketList Sort);
+
+/// <summary>The API's own command: the signed-in user's lists back to their defaults (the original's <c>/tickets/reset-user-lists</c>).</summary>
+public sealed record ResetTicketLists(string UserId, bool IsHelpDeskUser);
+
+/// <summary>
+/// What the ticket center shows of one list (the original's <c>TicketCenterListViewModel</c> with its <c>FilterBarViewModel</c>): the
+/// user's lists for the menu, the list's sort and filters, one page of its tickets with the paging, whether the project of each ticket is
+/// shown (more than one project), and the users the owner and assigned filters offer.
+/// </summary>
+public sealed record TicketListDto(
+    string ListName,
+    TicketListMenuEntryDto[] Lists,
+    TicketListSortColumnDto[] SortColumns,
+    TicketListFilterDto Filter,
+    TicketListItemDto[] Tickets,
+    int Page,
+    int PageCount,
+    int TotalItemCount,
+    bool DisplayProjects,
+    UserOptionDto[] Owners,
+    UserOptionDto[] AssignedUsers);
+
+/// <summary>A list of the menu: its name, as in its address, and the name it shows.</summary>
+public sealed record TicketListMenuEntryDto(string ListName, string DisplayName);
+
+/// <summary>A column of a list's sort, in the sort's order.</summary>
+public sealed record TicketListSortColumnDto(string ColumnName, bool Descending);
+
+/// <summary>
+/// The filter bar's values as its select lists show them selected, and which of the three filters the list does not let the user change.
+/// </summary>
+public sealed record TicketListFilterDto(
+    int PageSize,
+    string TicketStatus,
+    string Owner,
+    string AssignedTo,
+    bool TicketStatusDisabled,
+    bool OwnerDisabled,
+    bool AssignedToDisabled);
+
+/// <summary>
+/// A row of a list: the owner and the assigned user by their display names (empty for an unknown or no user), the status by its name
+/// (<c>Active</c>, <c>MoreInfo</c>, <c>Resolved</c>, <c>Closed</c>), the dates as stored, and whether the ticket is due today or overdue.
+/// </summary>
+public sealed record TicketListItemDto(
+    int TicketId,
+    string Title,
+    string? ProjectName,
+    string TicketStatus,
+    string? OwnerName,
+    string? AssignedToName,
+    string TicketType,
+    string Category,
+    string? Priority,
+    DateTimeOffset? TargetDate,
+    DateTimeOffset? DueDate,
+    DateTimeOffset CreatedDate,
+    DateTimeOffset LastUpdateDate,
+    bool IsDue,
+    bool IsOverDue);
+
+/// <summary>A user a filter offers: the user's id, the value the filter posts, and the user's display name.</summary>
+public sealed record UserOptionDto(string Id, string DisplayName);
+
 /// <summary>The tickets' API for the ticket users (internal, help desk, administrators): the route equals the controller's.</summary>
 public interface ITicketsApi
 {
     /// <summary>At most 10 distinct tag names that start with the term, for the tag picker (the original's <c>/auto-complete/tag-list</c>).</summary>
     [Get("/api/auto-complete/tag-list")]
     Task<TagSuggestionDto[]> GetTagListAsync([Query] string? term, CancellationToken cancellationToken);
+
+    /// <summary>One page of one of the user's lists, or of the first list of the user's role without a list name; 404 for a list the user has not.</summary>
+    [Get("/api/tickets/list")]
+    Task<TicketListDto> GetTicketListAsync([Query] string? listName, [Query] int page, CancellationToken cancellationToken);
+
+    /// <summary>The filter bar's post, kept in the user's settings; answers the list's first page.</summary>
+    [Post("/api/tickets/filter")]
+    Task<TicketListDto> FilterTicketListAsync([Body] FilterTicketList command, CancellationToken cancellationToken);
+
+    /// <summary>A header's click, kept in the user's settings; answers the list's page the command names.</summary>
+    [Post("/api/tickets/sort")]
+    Task<TicketListDto> SortTicketListAsync([Body] SortTicketList command, CancellationToken cancellationToken);
+
+    /// <summary>Every list of the user back to its defaults; 204.</summary>
+    [Post("/api/tickets/reset-user-lists")]
+    Task ResetTicketListsAsync(CancellationToken cancellationToken);
 }

@@ -53,11 +53,24 @@ public sealed record ParitySelectors(
     string AccountBackLink,
     string RegisterLink,
     string RegisterUserName,
-    string RegisterPassword)
+    string RegisterPassword,
+    string TicketListMenuLinks,
+    string TicketListActiveMenuLink,
+    string TicketListHeaders,
+    string TicketListHeaderLinks,
+    string TicketListRows,
+    string TicketListTotal,
+    string TicketListPager,
+    string TicketListStatusFilter,
+    string TicketListOwnerFilter,
+    string TicketListAssignedFilter,
+    string TicketListPageSize,
+    string ResetListsLink,
+    string ResetListsConfirm)
 {
     /// <summary>
     /// The original's markup: <c>TicketDesk.Web.Client/Views/Home/About.cshtml</c>, <c>Index.cshtml</c>, <c>AccessDenied.cshtml</c>,
-    /// <c>Views/User/Signin.cshtml</c>, <c>Views/User/Lockout.cshtml</c> and <c>Views/Shared/_Layout.cshtml</c> with its partials;
+    /// <c>Views/User/Signin.cshtml</c>, <c>Views/User/Lockout.cshtml</c>, <c>Views/TicketCenter/</c> and <c>Views/Shared/_Layout.cshtml</c> with its partials;
     /// the OWIN application cookie (<c>App_Start/Startup.Auth.cs</c>).
     /// </summary>
     private static readonly ParitySelectors Original = new(
@@ -109,7 +122,20 @@ public sealed record ParitySelectors(
         AccountBackLink: "main .panel-footer a",
         RegisterLink: "#registerLink",
         RegisterUserName: "#UserName",
-        RegisterPassword: "#Password");
+        RegisterPassword: "#Password",
+        TicketListMenuLinks: "main .menulist li.small a",
+        TicketListActiveMenuLink: "main .menulist li.active a",
+        TicketListHeaders: "#ticketList thead th",
+        TicketListHeaderLinks: "#ticketList thead th a",
+        TicketListRows: "#ticketList tbody.ticketItems tr",
+        TicketListTotal: "#ticketList #PageSize + label",
+        TicketListPager: "#ticketList .pagination li",
+        TicketListStatusFilter: "#ticketList #TicketStatus",
+        TicketListOwnerFilter: "#ticketList #Owner",
+        TicketListAssignedFilter: "#ticketList #AssignedTo",
+        TicketListPageSize: "#ticketList #PageSize",
+        ResetListsLink: "main .menulist a[data-target='#reset-confirm']",
+        ResetListsConfirm: "#reset-confirm .modal-footer .btn-primary");
 
     /// <summary>
     /// The port's markup, which keeps the original's but for a field's validation message (Blazor's <c>ValidationMessage</c>); the

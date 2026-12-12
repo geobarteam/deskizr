@@ -6,3 +6,15 @@ namespace Deskizr.Contracts.Users;
 /// <c>TicketDesk.Web.Identity/Migrations/DemoIdentityDataManager.cs:52-101</c>).
 /// </summary>
 public sealed record SeedUsers(bool DemoMode);
+
+/// <summary>
+/// The API's own query (roadmap item P-008): every user's id, e-mail address and display name, as the original's
+/// <c>UserDisplayInfoCache</c> keeps them (<c>TicketDesk.Web.Identity/Model/UserDisplayInfoCache.cs</c>).
+/// </summary>
+public sealed record GetUserDisplayInfo;
+
+/// <summary>A user as other users see them named.</summary>
+public sealed record UserDisplayInfoDto(string Id, string? Email, string DisplayName);
+
+/// <summary>The API's own query (roadmap item P-008): the users of one role, by their display names.</summary>
+public sealed record GetUsersInRole(string RoleName);

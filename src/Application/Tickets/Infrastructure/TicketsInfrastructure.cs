@@ -70,6 +70,26 @@ public sealed class ApplicationSettingMapping : IEntityTypeConfiguration<Applica
     }
 }
 
+/// <summary><c>dbo.UserSettings</c>, one row per user.</summary>
+public sealed class UserSettingMapping : IEntityTypeConfiguration<UserSetting>
+{
+    public void Configure(EntityTypeBuilder<UserSetting> builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        builder.ToTable("UserSettings", "dbo");
+        builder.HasKey(setting => setting.UserId);
+    }
+}
+
+/// <summary>The users' settings on the data store.</summary>
+public sealed class UserSettingRepository(DataStore store) : IUserSettingRepository
+{
+    public Task<UserSetting?> FindAsync(string userId, CancellationToken cancellationToken) =>
+        store.Set<UserSetting>().SingleOrDefaultAsync(setting => setting.UserId == userId, cancellationToken);
+
+    public void Add(UserSetting setting) => store.Add(setting);
+}
+
 /// <summary>The domain data on the data store.</summary>
 public sealed class TicketDataRepository(DataStore store) : ITicketDataRepository
 {

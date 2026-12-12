@@ -17,6 +17,9 @@ public static class ApplicationRegistration
         services.AddScoped<IReadOnlyDataStore>(provider => provider.GetRequiredService<DataStore>());
         services.AddSingleton<IClock, SystemClock>();
 
+        // The user display name cache of the original's MemoryCache.Default (GetUserDisplayInfoQuery).
+        services.AddMemoryCache();
+
         var assembly = typeof(ApplicationRegistration).Assembly;
         var implementations = assembly.GetTypes()
             .Where(type => type.IsClass && !type.IsAbstract && !type.IsNested)
