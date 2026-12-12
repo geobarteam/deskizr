@@ -104,10 +104,14 @@ What the port does not carry over, none of which a user sees: Edit and Edit Atta
 
 ## Review
 
-- **Verdict**: DIFFERENCES, 2026-12-12, artifacts/P-012-parity-report.md
-- **Walk-through**: the reviewer, 2026-12-12, W-1 to W-7 walked by hand in the browser on both (en-US, demo data reset before each flow): W-1, W-2, W-3 equivalent; W-4, W-5, W-6, W-7 equivalent in what is saved and shown but for one difference, the subscription button reads Watch on the original and Unwatch on the port right after an activity that subscribes the user (proposed as DEV-33, open); W-7 walked with Take Over between Give Up and Pass, as the corrected flow says
+- **Verdict**: PARITY, 2026-12-13, artifacts/P-012-parity-report.md
+- **Walk-through**: 7 flows EQUIVALENT, 2026-12-13
 
-The owner approved DEV-33 on 2026-12-12. With the unit test above and the mutation check run again, the gates ran again on 2026-12-12: item gate green (Unit 285, Architecture 20, Integration 123), reference gate green (25 of 25), feature gate green (Unit 285, Architecture 20, Integration 668, format). The item is `ported` again; since the verdict above was DIFFERENCES, the parity review runs again, with a new walk, before the item can be `reviewed`.
+The reviewer's walk, 2026-12-13: W-1 to W-7 walked by hand in the browser on the original and then on the port; the one difference seen, the subscription button reading Watch on the original and Unwatch on the port right after an activity that subscribes the user, is DEV-33, approved. Limits the reviewer named: the demo data was reset twice on both (before W-3, W-5, W-6 and before W-4, W-7), not before every flow, so W-7's Force Close ran on Test Unassigned Ticket already taken over in W-4, the same on both; the browser was en-US by its default locale, not set explicitly
+
+The review before, 2026-12-12: DIFFERENCES, W-1 to W-7 walked, the one difference proposed as DEV-33, since approved by the owner.
+
+The owner approved DEV-33 on 2026-12-12. With the unit test above and the mutation check run again, the gates ran again on 2026-12-12: item gate green (Unit 285, Architecture 20, Integration 123), reference gate green (25 of 25), feature gate green (Unit 285, Architecture 20, Integration 668, format). The item was `ported` again; since the review before was DIFFERENCES, the parity review ran again with a new walk (above), and on its PARITY the item is `reviewed`.
 
 ## Questions
 
