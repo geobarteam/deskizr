@@ -97,7 +97,7 @@ What the port does not carry over, none of which a user sees: Edit and Edit Atta
 
 ## Review
 
-- **Verdict**: <PARITY, DIFFERENCES (n) or NOT WALKED>, <YYYY-MM-DD>, <report path>
+- **Verdict**: NOT WALKED, 2026-12-12, artifacts/P-012-parity-report.md
 
 ## Questions
 
@@ -108,8 +108,8 @@ None.
 ## Cost
 
 - **Start**: 2026-12-12 15:22
-- **End**: 2026-12-12 16:20
-- **Elapsed**: 0h 58m
+- **End**: 2026-12-12 16:42
+- **Elapsed**: 1h 20m
 - **Agent cost**: pending
 - **Owner time**: pending
 
