@@ -13,10 +13,26 @@ public interface ITicketServiceDelegate
 
     /// <summary>The watch button: whether the user watches the ticket after it.</summary>
     Task<ServiceResult<TicketSubscriptionDto>> ChangeSubscriptionAsync(int ticketId, CancellationToken cancellationToken);
+
+    /// <summary>The new ticket form of the user (roadmap item P-011).</summary>
+    Task<ServiceResult<NewTicketFormDto>> GetNewTicketFormAsync(CancellationToken cancellationToken);
+
+    /// <summary>The ticket created, or the API's refusal: each message with its field, empty for a message of the whole form.</summary>
+    Task<FieldResult<CreatedTicketDto>> CreateTicketAsync(NewTicket ticket, CancellationToken cancellationToken);
 }
 
 public sealed class TicketServiceDelegate(ITicketApi api) : ITicketServiceDelegate
 {
+    public Task<ServiceResult<NewTicketFormDto>> GetNewTicketFormAsync(CancellationToken cancellationToken) =>
+        ServiceCalls.CallAsync(() => api.GetNewTicketFormAsync(cancellationToken));
+
+    public async Task<FieldResult<CreatedTicketDto>> CreateTicketAsync(NewTicket ticket, CancellationToken cancellationToken)
+    {
+        CreatedTicketDto? created = null;
+        var errors = await ServiceCalls.FieldRefusalAsync(async () => created = await api.CreateTicketAsync(ticket, cancellationToken));
+        return new FieldResult<CreatedTicketDto>(created, errors);
+    }
+
     public Task<ServiceResult<TicketDto?>> GetTicketAsync(int ticketId, CancellationToken cancellationToken) =>
         ServiceCalls.CallAsync<TicketDto?>(async () =>
         {

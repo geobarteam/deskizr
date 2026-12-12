@@ -10,6 +10,7 @@
       "/Content/*",
       "/fonts/*",
       "/js/*",
+      "/lib/*",
       "/_framework/*",
       "/_content/*",
       "/api/*",

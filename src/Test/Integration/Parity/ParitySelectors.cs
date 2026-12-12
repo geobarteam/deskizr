@@ -85,7 +85,25 @@ public sealed record ParitySelectors(
     string TicketEventTitles,
     string TicketEventDates,
     string TicketEventComments,
-    string TicketBackLink)
+    string TicketBackLink,
+    string NewTicketHeading,
+    string NewTicketLabels,
+    string NewTicketProject,
+    string NewTicketTitle,
+    string NewTicketType,
+    string NewTicketCategory,
+    string NewTicketPriority,
+    string NewTicketAffectsCustomer,
+    string NewTicketEstimatedDuration,
+    string NewTicketActualDuration,
+    string NewTicketTagInput,
+    string NewTicketHtmlEditor,
+    string NewTicketMarkdownEditor,
+    string NewTicketOwner,
+    string NewTicketAssignedTo,
+    string NewTicketFilesAlert,
+    string NewTicketSubmit,
+    string NewTicketBackLink)
 {
     /// <summary>
     /// The original's markup: <c>TicketDesk.Web.Client/Views/Home/About.cshtml</c>, <c>Index.cshtml</c>, <c>AccessDenied.cshtml</c>,
@@ -173,7 +191,25 @@ public sealed record ParitySelectors(
         TicketEventTitles: "#eventPanel .panel-heading > div:first-child",
         TicketEventDates: "#eventPanel .panel-heading > .text-muted",
         TicketEventComments: "#eventPanel .panel-body",
-        TicketBackLink: "main > p > a");
+        TicketBackLink: "main > p > a",
+        NewTicketHeading: "main .panel-heading .panel-title",
+        NewTicketLabels: "main form .panel-body > .form-group > label, main form .panel-body > .form-group > div > label.checkbox-inline",
+        NewTicketProject: "#ProjectId",
+        NewTicketTitle: "#Title",
+        NewTicketType: "#TicketType",
+        NewTicketCategory: "#Category",
+        NewTicketPriority: "#Priority",
+        NewTicketAffectsCustomer: "#affectsCustomer",
+        NewTicketEstimatedDuration: "#EstimatedDuration",
+        NewTicketActualDuration: "#ActualDuration",
+        NewTicketTagInput: "#s2id_ticketTags input",
+        NewTicketHtmlEditor: "main .note-editable",
+        NewTicketMarkdownEditor: "#wmd-input-ticketDetails",
+        NewTicketOwner: "#Owner",
+        NewTicketAssignedTo: "#AssignedTo",
+        NewTicketFilesAlert: "main form .alert-warning",
+        NewTicketSubmit: "main button[type=submit]",
+        NewTicketBackLink: "main .panel-footer a");
 
     /// <summary>
     /// The port's markup, which keeps the original's but for a field's validation message (Blazor's <c>ValidationMessage</c>); the

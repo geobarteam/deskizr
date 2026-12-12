@@ -1,4 +1,8 @@
+using System.ComponentModel.DataAnnotations;
+using Deskizr.Contracts.Localization;
 using Refit;
+using ControllerStrings = Deskizr.Contracts.Localization.Controllers.Strings;
+using DomainStrings = Deskizr.Contracts.Localization.Domain.Strings;
 
 namespace Deskizr.Contracts.Tickets;
 
@@ -178,9 +182,134 @@ public sealed record ChangeTicketSubscription(string UserId, int TicketId);
 /// <summary>Whether the user watches the ticket after the change.</summary>
 public sealed record TicketSubscriptionDto(bool IsSubscribed);
 
+/// <summary>
+/// The API's own query (roadmap item P-011): the new ticket form of the signed-in ticket user, in demo mode or not (the original's
+/// <c>ticketdesk:DemoModeEnabled</c>).
+/// </summary>
+public sealed record GetNewTicketForm(string UserId, bool IsHelpDeskUser, bool DemoMode);
+
+/// <summary>
+/// The new ticket form (the original's <c>TicketController.New</c> and <c>Views/Ticket/New.cshtml</c>): the editor of the settings
+/// (summernote, HTML, or Markdown), the projects by name and whether there are more than one, the project chosen first (the only one, or
+/// the user's selected project, 0 for none), the settings' lists, and what the user's role and the permissions allow: the priority list,
+/// the tags, the owners (null when the user may not set one) with the user first chosen, the help desk to assign (null when the user may
+/// not assign); in demo mode the upload area is replaced by its notice.
+/// </summary>
+public sealed record NewTicketFormDto(
+    bool IsHtml,
+    bool IsMultiProject,
+    int ProjectId,
+    ProjectMenuItemDto[] Projects,
+    string[] TicketTypes,
+    string[] Categories,
+    string[]? Priorities,
+    bool AllowEditTags,
+    UserOptionDto[]? Owners,
+    string Owner,
+    UserOptionDto[]? AssignedUsers,
+    bool DemoMode);
+
+/// <summary>
+/// The new ticket form's post (the original's <c>Ticket</c> as <c>TicketController.New</c> binds it): the same fields, the same labels
+/// and messages, from the same resources (<c>TicketDesk.Domain/Model/Ticket.cs</c>), on the client's form and on the API. The dates and
+/// the durations are the text typed, read in the request's culture; a date that is none is left empty, as the original's
+/// <c>DueDateAsString</c> leaves it. A field the form does not show is not sent: no priority, no owner (the user), nobody assigned.
+/// </summary>
+public sealed record NewTicket
+{
+    [Required(ErrorMessageResourceName = nameof(Validation.FieldRequired), ErrorMessageResourceType = typeof(Validation))]
+    [Display(Name = nameof(DomainStrings.TicketProject), ResourceType = typeof(DomainStrings))]
+    public int? ProjectId { get; set; }
+
+    [Required(ErrorMessageResourceName = nameof(Validation.FieldRequired), ErrorMessageResourceType = typeof(Validation))]
+    [StringLength(500, ErrorMessageResourceName = nameof(Validation.FieldMaximumLength), ErrorMessageResourceType = typeof(Validation))]
+    [Display(Name = nameof(DomainStrings.TicketTitle), ResourceType = typeof(DomainStrings))]
+    public string? Title { get; set; }
+
+    [Required(ErrorMessageResourceName = nameof(Validation.FieldRequired), ErrorMessageResourceType = typeof(Validation))]
+    [StringLength(50, ErrorMessageResourceName = nameof(Validation.FieldMaximumLength), ErrorMessageResourceType = typeof(Validation))]
+    [Display(Name = nameof(DomainStrings.TicketTicketType), ResourceType = typeof(DomainStrings))]
+    public string? TicketType { get; set; }
+
+    [Required(ErrorMessageResourceName = nameof(Validation.FieldRequired), ErrorMessageResourceType = typeof(Validation))]
+    [StringLength(50, ErrorMessageResourceName = nameof(Validation.FieldMaximumLength), ErrorMessageResourceType = typeof(Validation))]
+    [Display(Name = nameof(DomainStrings.TicketCategory), ResourceType = typeof(DomainStrings))]
+    public string? Category { get; set; }
+
+    [StringLength(25, ErrorMessageResourceName = nameof(Validation.FieldMaximumLength), ErrorMessageResourceType = typeof(Validation))]
+    [Display(Name = nameof(DomainStrings.TicketPriority), ResourceType = typeof(DomainStrings))]
+    public string? Priority { get; set; }
+
+    public bool AffectsCustomer { get; set; }
+
+    public string? DueDate { get; set; }
+
+    public string? TargetDate { get; set; }
+
+    public string? ResolutionDate { get; set; }
+
+    [Number]
+    [Display(Name = nameof(DomainStrings.TicketEstimatedDuration), ResourceType = typeof(DomainStrings))]
+    public string? EstimatedDuration { get; set; }
+
+    [Number]
+    [Display(Name = nameof(DomainStrings.TicketActualDuration), ResourceType = typeof(DomainStrings))]
+    public string? ActualDuration { get; set; }
+
+    [StringLength(100, ErrorMessageResourceName = nameof(Validation.FieldMaximumLength), ErrorMessageResourceType = typeof(Validation))]
+    [Display(Name = nameof(DomainStrings.TicketTagList), ResourceType = typeof(DomainStrings))]
+    public string? TagList { get; set; }
+
+    /// <summary>Required with the message the original's editor shows (<c>data-val-required=""</c>, <c>Strings.RequiredField</c>).</summary>
+    [Required(ErrorMessageResourceName = nameof(ControllerStrings.RequiredField), ErrorMessageResourceType = typeof(ControllerStrings))]
+    public string? Details { get; set; }
+
+    public bool IsHtml { get; set; }
+
+    [StringLength(256, ErrorMessageResourceName = nameof(Validation.FieldMaximumLength), ErrorMessageResourceType = typeof(Validation))]
+    [Display(Name = nameof(DomainStrings.TicketOwner), ResourceType = typeof(DomainStrings))]
+    public string? Owner { get; set; }
+
+    [StringLength(256, ErrorMessageResourceName = nameof(Validation.FieldMaximumLength), ErrorMessageResourceType = typeof(Validation))]
+    [Display(Name = nameof(DomainStrings.TicketAssignedTo), ResourceType = typeof(DomainStrings))]
+    public string? AssignedTo { get; set; }
+}
+
+/// <summary>
+/// A number as the original's form checks it before it posts (jQuery Validation's <c>number</c> rule, which MVC's unobtrusive validation
+/// puts on a decimal field): digits with an optional minus, thousands by commas and decimals after a dot; nothing typed is no error.
+/// </summary>
+[AttributeUsage(AttributeTargets.Property)]
+public sealed partial class NumberAttribute : ValidationAttribute
+{
+    public NumberAttribute()
+        : base("The field {0} must be a number.")
+    {
+    }
+
+    public override bool IsValid(object? value) => value is not string text || text.Length == 0 || NumberPattern().IsMatch(text);
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"^(?:-?\d+|-?\d{1,3}(?:,\d{3})+)?(?:\.\d+)?$")]
+    private static partial System.Text.RegularExpressions.Regex NumberPattern();
+}
+
+/// <summary>The API's own command: the new ticket form's post by the signed-in user.</summary>
+public sealed record CreateTicket(string UserId, NewTicket Ticket);
+
+/// <summary>The ticket created, whose page the client opens next.</summary>
+public sealed record CreatedTicketDto(int TicketId);
+
 /// <summary>A ticket's page for the ticket users (roadmap item P-010): the route equals the controller's.</summary>
 public interface ITicketApi
 {
+    /// <summary>The new ticket form of the user (roadmap item P-011).</summary>
+    [Get("/api/ticket/new")]
+    Task<NewTicketFormDto> GetNewTicketFormAsync(CancellationToken cancellationToken);
+
+    /// <summary>Creates the ticket; 400 with each field's messages for a form that is not valid.</summary>
+    [Post("/api/ticket/new")]
+    Task<CreatedTicketDto> CreateTicketAsync([Body] NewTicket ticket, CancellationToken cancellationToken);
+
     /// <summary>The ticket; 404 for a ticket that does not exist.</summary>
     [Get("/api/ticket/{ticketId}")]
     Task<TicketDto> GetTicketAsync(int ticketId, CancellationToken cancellationToken);

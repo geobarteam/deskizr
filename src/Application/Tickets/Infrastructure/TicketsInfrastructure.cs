@@ -161,6 +161,12 @@ public sealed class ProjectRepository(DataStore store) : IProjectRepository
         store.Set<Project>().AnyAsync(project => project.ProjectId == projectId, cancellationToken);
 }
 
+/// <summary>The tickets added on the data store (roadmap item P-011).</summary>
+public sealed class TicketRepository(DataStore store) : ITicketRepository
+{
+    public void Add(Ticket ticket) => store.Add(ticket);
+}
+
 /// <summary>The domain data on the data store.</summary>
 public sealed class TicketDataRepository(DataStore store) : ITicketDataRepository
 {

@@ -1,0 +1,258 @@
+@page "/ticket/new"
+@implements IAsyncDisposable
+@using Deskizr.Contracts.Tickets
+@using New = Deskizr.Contracts.Localization.Views.Ticket.New
+@using ModelStrings = Deskizr.Contracts.Localization.Models.Strings
+@using DomainStrings = Deskizr.Contracts.Localization.Domain.Strings
+
+@* The original's new ticket page (TicketDesk.Web.Client/Views/Ticket/New.cshtml): the same fields, labels, lists and messages; the form
+   post is the API's JSON request (DEV-27). The editors, the tag picker and the date pickers are the original's scripts, started on the
+   elements below through JavaScript interop (wwwroot/js/ticket-editor.js); the elements they take over hold no binding, so a render never
+   touches what the scripts made of them, and their values are read when the form is sent. The upload area is P-015's. *@
+
+<PageTitle>@New.Title</PageTitle>
+@if (ViewModel.Form is { } form)
+{
+    <main>
+        <div class="container">
+            <div class="col-lg-10 col-lg-offset-1 col-md-12">
+                <EditForm Model="ViewModel.Model" OnSubmit="SubmitAsync" Context="editContext" class="form-horizontal">
+                    <DataAnnotationsValidator />
+                    <div class="panel panel-info">
+                        <div class="panel-heading">
+                            <h2 class="panel-title">@New.Header</h2>
+                        </div>
+                        <div class="panel-body ">
+                            @if (ViewModel.Errors.Count > 0)
+                            {
+                                <div class="alert alert-danger validation-summary-errors">
+                                    <span>@New.UnableCreateTicket</span>
+                                    <ul>
+                                        @foreach (var error in ViewModel.Errors)
+                                        {
+                                            <li>@error</li>
+                                        }
+                                    </ul>
+                                </div>
+                            }
+
+                            @if (form.IsMultiProject)
+                            {
+                                <div class="form-group">
+                                    <label class="col-md-2 col-sm-1 control-label" for="ProjectId">@DomainStrings.TicketProject</label>
+                                    <div class="col-md-8 col-sm-11">
+                                        <InputSelect id="ProjectId" class="form-control input-sm" tabindex="0" @bind-Value="ViewModel.Model.ProjectId">
+                                            <option value="">@ModelStrings.SelectList_DefaultItem</option>
+                                            @foreach (var project in form.Projects)
+                                            {
+                                                <option value="@project.ProjectId">@project.ProjectName</option>
+                                            }
+                                        </InputSelect>
+                                        <ValidationMessage For="() => ViewModel.Model.ProjectId" />
+                                    </div>
+                                </div>
+                            }
+                            <div class="form-group">
+                                <label class="col-md-2 col-sm-1 control-label focus" for="Title">@DomainStrings.TicketTitle</label>
+                                <div class="col-md-8 col-sm-11">
+                                    <InputText id="Title" class="form-control input-sm" placeholder="@New.TicketTitle_Placeholder" tabindex="1" autofocus @bind-Value="ViewModel.Model.Title" />
+                                    <ValidationMessage For="() => ViewModel.Model.Title" />
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <label class="col-md-2 col-sm-1 control-label" for="TicketType">@DomainStrings.TicketTicketType</label>
+                                <div class="col-md-2 col-sm-3">
+                                    <InputSelect id="TicketType" class="form-control input-sm" tabindex="2" @bind-Value="ViewModel.Model.TicketType">
+                                        <option value="">@ModelStrings.SelectList_DefaultItem</option>
+                                        @foreach (var type in form.TicketTypes)
+                                        {
+                                            <option value="@type">@type</option>
+                                        }
+                                    </InputSelect>
+                                    <ValidationMessage For="() => ViewModel.Model.TicketType" />
+                                </div>
+
+                                <label class="col-md-1 col-sm-1 control-label" for="Category">@DomainStrings.TicketCategory</label>
+                                <div class="col-md-2 col-sm-3">
+                                    <InputSelect id="Category" class="form-control input-sm" tabindex="3" @bind-Value="ViewModel.Model.Category">
+                                        <option value="">@ModelStrings.SelectList_DefaultItem</option>
+                                        @foreach (var category in form.Categories)
+                                        {
+                                            <option value="@category">@category</option>
+                                        }
+                                    </InputSelect>
+                                    <ValidationMessage For="() => ViewModel.Model.Category" />
+                                </div>
+                                @if (form.Priorities is { } priorities)
+                                {
+                                    <label class="col-md-1 col-sm-1 control-label" for="Priority">@DomainStrings.TicketPriority</label>
+                                    <div class="col-md-2 col-sm-3">
+                                        <InputSelect id="Priority" class="form-control input-sm" tabindex="4" @bind-Value="ViewModel.Model.Priority">
+                                            <option value="">@ModelStrings.SelectList_DefaultItem</option>
+                                            @foreach (var priority in priorities)
+                                            {
+                                                <option value="@priority">@priority</option>
+                                            }
+                                        </InputSelect>
+                                        <ValidationMessage For="() => ViewModel.Model.Priority" />
+                                    </div>
+                                }
+                            </div>
+                            <div class="form-group">
+                                <div class="col-md-2 col-md-offset-2 col-sm-1 col-sm-offset-1">
+                                    <label class="checkbox-inline" for="affectsCustomer">
+                                        <InputCheckbox id="affectsCustomer" tabindex="5" @bind-Value="ViewModel.Model.AffectsCustomer" />
+                                        @New.AffectsCustomer
+                                    </label>
+                                </div>
+                                <label class="col-md-2 col-sm-2 control-label" for="DueDateAsString">@DomainStrings.TicketDueDate</label>
+                                <div class="col-md-4 col-sm-6">
+                                    <input id="DueDateAsString" type="text" class="form-control input-sm" tabindex="6" />
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label class="col-md-2 col-sm-2 control-label" for="TargetDateAsString">@DomainStrings.TicketTargetDate</label>
+                                <div class="col-md-3 col-sm-3">
+                                    <input id="TargetDateAsString" type="text" class="form-control input-sm" tabindex="7" />
+                                </div>
+                                <label class="col-md-2 col-sm-2 control-label" for="ResolutionDateAsString">@DomainStrings.TicketResolutionDate</label>
+                                <div class="col-md-3 col-sm-3">
+                                    <input id="ResolutionDateAsString" type="text" class="form-control input-sm" tabindex="8" />
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label class="col-md-2 col-sm-3 control-label" for="EstimatedDuration">@DomainStrings.TicketEstimatedDuration</label>
+                                <div class="col-md-3 col-sm-6">
+                                    <InputText id="EstimatedDuration" class="form-control input-sm" tabindex="9" @bind-Value="ViewModel.Model.EstimatedDuration" />
+                                    <ValidationMessage For="() => ViewModel.Model.EstimatedDuration" />
+                                </div>
+
+                                <label class="col-md-2 col-sm-3 control-label" for="ActualDuration">@DomainStrings.TicketActualDuration</label>
+                                <div class="col-md-3 col-sm-6">
+                                    <InputText id="ActualDuration" class="form-control input-sm" tabindex="10" @bind-Value="ViewModel.Model.ActualDuration" />
+                                    <ValidationMessage For="() => ViewModel.Model.ActualDuration" />
+                                </div>
+                            </div>
+                            @if (form.AllowEditTags)
+                            {
+                                <div class="form-group">
+                                    <label class="col-md-2 col-sm-1 control-label" for="ticketTags">@DomainStrings.TicketTagList</label>
+                                    <div class="col-md-8 col-sm-11">
+                                        <div>
+                                            <input id="ticketTags" type="text" class="form-control input-sm" tabindex="11" />
+                                        </div>
+                                        <ValidationMessage For="() => ViewModel.Model.TagList" />
+                                    </div>
+                                </div>
+                            }
+                            @if (form.IsHtml)
+                            {
+                                <div class="form-group">
+                                    <label class="col-md-2 col-sm-1 control-label text-right" for="summernote">@New.Details</label>
+                                    <div class="col-md-8 col-sm-11">
+                                        <div>
+                                            <textarea id="wmd-input-ticketDetails" name="Details"></textarea>
+                                        </div>
+                                        <ValidationMessage For="() => ViewModel.Model.Details" />
+                                    </div>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="form-group">
+                                    <label class="col-md-2 col-sm-1 control-label text-right" for="wmd-input-ticketDetails">@New.Details</label>
+                                    <div class="col-md-8 col-sm-11 wmd-panel">
+                                        <div class=" tabbable tabs-below">
+                                            <div class="tab-content">
+                                                <div class="tab-pane fade in active" id="tab1">
+                                                    <div id="wmd-button-bar-ticketDetails" class="" style="display: inline-block"></div>
+                                                    <textarea id="wmd-input-ticketDetails" name="Details" class="wmd-input form-control" cols="92" rows="15" style="height:200px" tabindex="12"></textarea>
+                                                </div>
+                                                <div class="tab-pane fade" id="tab2">
+                                                    <div class="row" style="min-height: 35px;"></div>
+                                                    <div id="wmd-preview-ticketDetails" class="wmd-panel wmd-preview form-control"></div>
+                                                </div>
+                                            </div>
+                                            <ul class="nav nav-tabs navbar-right">
+                                                <li class="active"><a href="#tab1" data-toggle="tab"><i class="fa fa-edit"></i>&nbsp;@New.EditOption</a></li>
+                                                <li><a href="#tab2" data-toggle="tab"><i class="fa fa-eye"></i>&nbsp;@New.PreviewOption</a></li>
+                                            </ul>
+                                        </div>
+                                        <ValidationMessage For="() => ViewModel.Model.Details" />
+                                    </div>
+                                </div>
+                            }
+                            <div class="form-group">
+                                @if (form.Owners is { } owners)
+                                {
+                                    <label class="col-md-2 col-sm-1 control-label" for="Owner">@DomainStrings.TicketOwner</label>
+                                    <div class="col-md-3 col-sm-5">
+                                        <InputSelect id="Owner" class="form-control input-sm" tabindex="13" @bind-Value="ViewModel.Model.Owner">
+                                            @foreach (var owner in owners)
+                                            {
+                                                <option value="@owner.Id">@owner.DisplayName</option>
+                                            }
+                                        </InputSelect>
+                                        <ValidationMessage For="() => ViewModel.Model.Owner" />
+                                    </div>
+                                }
+                                @if (form.AssignedUsers is { } assignedUsers)
+                                {
+                                    <label class="col-md-2 col-sm-2 control-label" for="AssignedTo">@DomainStrings.TicketAssignedTo</label>
+                                    <div class="col-md-3 col-sm-4">
+                                        <InputSelect id="AssignedTo" class="form-control input-sm" tabindex="14" @bind-Value="ViewModel.Model.AssignedTo">
+                                            <option value="">@ModelStrings.AssignedTo_Unassigned</option>
+                                            @foreach (var user in assignedUsers)
+                                            {
+                                                <option value="@user.Id">@user.DisplayName</option>
+                                            }
+                                        </InputSelect>
+                                        <ValidationMessage For="() => ViewModel.Model.AssignedTo" />
+                                    </div>
+                                }
+                            </div>
+                            <div class="form-group">
+                                <label class="col-md-2 col-sm-1 control-label">@New.Files</label>
+                                <div class="col-md-8 col-sm-11">
+                                    @if (form.DemoMode)
+                                    {
+                                        <div class="alert alert-warning">
+                                            @((MarkupString)New.Attachment_Demo_Alert)
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <div class="dropzone" style="min-height: 40px;" id="attachmentsDropZone">
+                                            <div class="dz-message" data-dz-message><i class="fa fa-download "></i> @New.Attachment_Instructions</div>
+                                            <div class="dropzone-previews" id="dz-preview"></div>
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                        <div class="panel-footer">
+                            <div class="">
+                                <button type="submit" class="btn btn-success" tabindex="15">@New.SaveOption</button>&nbsp;&nbsp;
+                                <a href="/ticket">@New.BackOption</a>
+                            </div>
+                        </div>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+    </main>
+}
+
+@code {
+    [Inject]
+    private INewTicketViewModel ViewModel { get; set; } = default!;
+
+    protected override Task OnInitializedAsync() => ViewModel.LoadAsync(CancellationToken.None);
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => ViewModel.StartEditorsAsync();
+
+    private Task SubmitAsync(EditContext editContext) => ViewModel.SubmitAsync(editContext, CancellationToken.None);
+
+    public async ValueTask DisposeAsync() => await ViewModel.StopEditorsAsync();
+}

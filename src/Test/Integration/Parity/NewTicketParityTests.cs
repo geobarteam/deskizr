@@ -1,0 +1,307 @@
+using System.Text.RegularExpressions;
+using Microsoft.Data.SqlClient;
+using Microsoft.Playwright;
+using Shouldly;
+
+namespace Deskizr.Test.Integration.Parity;
+
+/// <summary>
+/// Roadmap item P-011: create a ticket. Original: <c>TicketDesk.Web.Client/Controllers/TicketController.cs:61-116, 171-193</c>,
+/// <c>Views/Ticket/New.cshtml</c>, <c>Models/Extensions/TicketExtensions.cs:89-176</c>, <c>Scripts/ticketdesk/ticket-details.js</c> and
+/// <c>ticket-tags.js</c>, and the new ticket's part of the domain's save (<c>TicketDesk.Domain/TdDomainContext.cs:355-392</c>). The form
+/// post becomes a JSON request of the client page, the editors and the tag picker are kept through JavaScript interop (DEV-27). The demo
+/// data: two projects (Default, NullSoft), the default editor summernote, internal users may edit tags only. Each test removes the
+/// tickets it created, by their titles, with the same SQL on both.
+/// </summary>
+[Collection(ParityGroup.Name)]
+public sealed class NewTicketParityTests(ParityFixture fixture) : IAsyncLifetime
+{
+    private const string DemoPassword = "123456";
+    private const string Staff = "staff@example.com";
+    private const string Regular = "user@example.com";
+    private const string RegularUserId = "17f78f38-fa68-445f-90de-38896140db28";
+    private const string AdminUserId = "64165817-9cb5-472f-8bfb-6a35ca54be6a";
+    private const string StaffUserId = "72bdddfb-805a-4883-94b9-aa494f5f52dc";
+    private const string TitlePrefix = "P011 ";
+
+    private ParitySelectors S => fixture.Selectors;
+
+    public Task InitializeAsync() => CleanUpAsync();
+
+    public Task DisposeAsync() => CleanUpAsync();
+
+    /// <summary>
+    /// A help desk user gets every field: the project (two projects), the type, category and priority lists of the settings with
+    /// <c>-- select --</c> first, the owner (every ticket user, the user selected) and the assigned user (the help desk, unassigned
+    /// selected); the demo mode's notice in place of the upload area; Back to List goes to the ticket center.
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-011")]
+    public async Task A_help_desk_user_gets_every_field_of_the_form()
+    {
+        var page = await SignedInPageAsync(Staff);
+
+        await page.GotoAsync("ticket/new");
+
+        await Assertions.Expect(page.Locator(S.NewTicketHeading)).ToHaveTextAsync("Create new ticket");
+        await Assertions.Expect(page.Locator(S.NewTicketLabels)).ToHaveTextAsync(
+            ["Project", "Title", "Type", "Category", "Priority", "Affects Customer", "Due Date", "Target Date", "Resolution Date", "Estimated Duration", "Actual Duration", "Tags", "Details", "Owner", "Assigned To", "Files"]);
+        await Assertions.Expect(page.Locator($"{S.NewTicketProject} option")).ToHaveTextAsync(["-- select --", "Default", "NullSoft"]);
+        await Assertions.Expect(page.Locator(S.NewTicketProject)).ToHaveValueAsync(string.Empty);
+        await Assertions.Expect(page.Locator(S.NewTicketTitle)).ToHaveAttributeAsync("placeholder", "Ticket title");
+        await Assertions.Expect(page.Locator($"{S.NewTicketType} option")).ToHaveTextAsync(["-- select --", "Problem", "Question", "Request"]);
+        await Assertions.Expect(page.Locator($"{S.NewTicketCategory} option")).ToHaveTextAsync(["-- select --", "Software", "Hardware", "Network"]);
+        await Assertions.Expect(page.Locator($"{S.NewTicketPriority} option")).ToHaveTextAsync(["-- select --", "High", "Medium", "Low"]);
+        await Assertions.Expect(page.Locator($"{S.NewTicketOwner} option")).ToHaveTextAsync(["Admin User", "HelpDesk User", "Regular User"]);
+        await Assertions.Expect(page.Locator(S.NewTicketOwner)).ToHaveValueAsync(StaffUserId);
+        await Assertions.Expect(page.Locator($"{S.NewTicketAssignedTo} option")).ToHaveTextAsync(["-- unassigned --", "Admin User", "HelpDesk User"]);
+        await Assertions.Expect(page.Locator(S.NewTicketAssignedTo)).ToHaveValueAsync(string.Empty);
+        await Assertions.Expect(page.Locator(S.NewTicketHtmlEditor)).ToBeVisibleAsync();
+        await Assertions.Expect(page.Locator(S.NewTicketFilesAlert)).ToHaveTextAsync(
+            new Regex(@"^\s*TicketDesk is running demo mode\. Attachment Uploads are disabled\.\s+To turn off demo mode, please change the setting in application configuration\.\s*$"));
+        await Assertions.Expect(page.Locator(S.NewTicketSubmit)).ToHaveTextAsync("Create");
+
+        await page.Locator(S.NewTicketBackLink).ClickAsync();
+
+        await Assertions.Expect(page).ToHaveURLAsync(new Uri(fixture.BaseUrl, "tickets").ToString());
+    }
+
+    /// <summary>
+    /// An internal user gets neither the priority, nor the owner, nor the assigned user, as the default permissions say
+    /// (<c>TicketExtensions.AllowEditPriorityList</c>, <c>AllowSetOwner</c>, <c>AllowSetAssigned</c>); the tags stay
+    /// (<c>AllowInternalUsersToEditTags</c>). The project the user selected in the project menu is the form's.
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-011")]
+    public async Task An_internal_user_gets_no_priority_owner_or_assigned_user_and_the_selected_project()
+    {
+        await ExecuteAsync(
+            $"""
+            UPDATE dbo.UserSettings SET SelectedProjectId = (SELECT ProjectId FROM dbo.Projects WHERE ProjectName = N'NullSoft') WHERE UserId = N'{RegularUserId}';
+            IF @@ROWCOUNT = 0 INSERT INTO dbo.UserSettings (UserId, SelectedProjectId) SELECT N'{RegularUserId}', ProjectId FROM dbo.Projects WHERE ProjectName = N'NullSoft';
+            """);
+        var page = await SignedInPageAsync(Regular);
+
+        await page.GotoAsync("ticket/new");
+
+        await Assertions.Expect(page.Locator(S.NewTicketLabels)).ToHaveTextAsync(
+            ["Project", "Title", "Type", "Category", "Affects Customer", "Due Date", "Target Date", "Resolution Date", "Estimated Duration", "Actual Duration", "Tags", "Details", "Files"]);
+        await Assertions.Expect(page.Locator($"{S.NewTicketProject} option:checked")).ToHaveTextAsync("NullSoft");
+        await Assertions.Expect(page.Locator(S.NewTicketPriority)).ToHaveCountAsync(0);
+        await Assertions.Expect(page.Locator(S.NewTicketOwner)).ToHaveCountAsync(0);
+        await Assertions.Expect(page.Locator(S.NewTicketAssignedTo)).ToHaveCountAsync(0);
+    }
+
+    /// <summary>
+    /// Create on an empty form saves nothing and shows the required fields' messages; a title over 500 characters and durations that are
+    /// no numbers are refused with theirs (the data annotations of <c>TicketDesk.Domain/Model/Ticket.cs</c>, the Details check of
+    /// <c>TicketController.cs:87-94</c>).
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-011")]
+    public async Task The_form_refuses_what_is_missing_or_not_valid_with_its_messages()
+    {
+        var page = await SignedInPageAsync(Staff);
+        await page.GotoAsync("ticket/new");
+        await Assertions.Expect(page.Locator(S.NewTicketHtmlEditor)).ToBeVisibleAsync();
+
+        await page.Locator(S.NewTicketSubmit).ClickAsync();
+
+        await Assertions.Expect(page.Locator(S.FieldValidationErrors)).ToHaveTextAsync(
+            ["The Project field is required.", "The Title field is required.", "The Type field is required.", "The Category field is required.", "This field is required."]);
+
+        await page.Locator(S.NewTicketTitle).FillAsync(new string('x', 501));
+        await page.Locator(S.NewTicketEstimatedDuration).FillAsync("abc");
+        await page.Locator(S.NewTicketActualDuration).FillAsync("x1");
+        await page.Locator(S.NewTicketSubmit).ClickAsync();
+
+        await Assertions.Expect(page.Locator(S.FieldValidationErrors)).ToHaveTextAsync(
+            ["The Project field is required.", "The field Title must be a string with a maximum length of 500.", "The Type field is required.", "The Category field is required.", "The field Estimated Duration must be a number.", "The field Actual Duration must be a number.", "This field is required."]);
+        await Assertions.Expect(page).ToHaveURLAsync(new Uri(fixture.BaseUrl, "ticket/new").ToString());
+        (await TicketCountAsync()).ShouldBe(37);
+    }
+
+    /// <summary>
+    /// A help desk user creates a ticket for another user, assigned: the ticket's page opens with what was entered, the details as HTML,
+    /// the tags, the event "created the ticket on behalf of" the owner, and the owner and the assigned user as its subscribers; the creator,
+    /// the status Active and the dates are the save's (<c>TdDomainContext.PrePopulateNewTicket</c>).
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-011")]
+    public async Task A_help_desk_user_creates_a_ticket_on_behalf_of_another_user()
+    {
+        var page = await SignedInPageAsync(Staff);
+        await page.GotoAsync("ticket/new");
+        await Assertions.Expect(page.Locator(S.NewTicketHtmlEditor)).ToBeVisibleAsync();
+
+        await page.Locator(S.NewTicketProject).SelectOptionAsync(new SelectOptionValue { Label = "Default" });
+        await page.Locator(S.NewTicketTitle).FillAsync($"{TitlePrefix}Printer on fire");
+        await page.Locator(S.NewTicketType).SelectOptionAsync("Problem");
+        await page.Locator(S.NewTicketCategory).SelectOptionAsync("Hardware");
+        await page.Locator(S.NewTicketPriority).SelectOptionAsync("High");
+        await page.Locator(S.NewTicketAffectsCustomer).CheckAsync();
+        await page.Locator(S.NewTicketEstimatedDuration).FillAsync("2");
+        await page.Locator(S.NewTicketTagInput).PressSequentiallyAsync("printer,fire,");
+        await page.Locator(S.NewTicketHtmlEditor).ClickAsync();
+        await page.Locator(S.NewTicketHtmlEditor).PressSequentiallyAsync("It smokes");
+        await page.Locator(S.NewTicketOwner).SelectOptionAsync(RegularUserId);
+        await page.Locator(S.NewTicketAssignedTo).SelectOptionAsync(AdminUserId);
+        await page.Locator(S.NewTicketSubmit).ClickAsync();
+
+        var id = await WaitForTicketIdAsync($"{TitlePrefix}Printer on fire");
+        await Assertions.Expect(page).ToHaveURLAsync(new Uri(fixture.BaseUrl, $"ticket/{id}").ToString());
+        await Assertions.Expect(page.Locator(S.TicketHeader)).ToHaveTextAsync(["Active", $"#{id}", $"{TitlePrefix}Printer on fire"]);
+        await Assertions.Expect(page.Locator(S.TicketProject)).ToHaveTextAsync("Default");
+        await Assertions.Expect(page.Locator(S.TicketTags)).ToHaveTextAsync(["printer", "fire"]);
+        await Assertions.Expect(page.Locator(S.TicketSummary)).ToHaveTextAsync(["High Priority Hardware Problem", "Assigned To: Admin User", "Owned By: Regular User"]);
+        await Assertions.Expect(page.Locator(S.TicketDetailsText)).ToHaveTextAsync(new Regex(@"^\s*It smokes\s*$"));
+        await Assertions.Expect(page.Locator(S.TicketSidebarValues).Nth(8)).ToHaveTextAsync(new Regex(@"^\s*HelpDesk User\s*$"));
+        await Assertions.Expect(page.Locator(S.TicketSidebarValues).Nth(10)).ToHaveTextAsync(new Regex(@"^\s*2\.00\s*$"));
+        await Assertions.Expect(page.Locator(S.TicketSidebarValues).Last).ToHaveTextAsync(new Regex(@"^\s*Regular User\s*Admin User\s*$"));
+        await Assertions.Expect(page.Locator(S.TicketEventTitles)).ToHaveTextAsync(["HelpDesk User created the ticket on behalf of Regular User"]);
+
+        (await RowAsync(id)).ShouldBe($"{StaffUserId}|{RegularUserId}|{AdminUserId}|0|High|1|2.00|printer,fire|1|It smokes");
+    }
+
+    /// <summary>
+    /// An internal user creates a ticket for themself: owned by the user, nobody assigned, no priority, the event "created the ticket"
+    /// and the user its one subscriber.
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-011")]
+    public async Task An_internal_user_creates_a_ticket_of_their_own()
+    {
+        var page = await SignedInPageAsync(Regular);
+        await page.GotoAsync("ticket/new");
+        await Assertions.Expect(page.Locator(S.NewTicketHtmlEditor)).ToBeVisibleAsync();
+
+        await page.Locator(S.NewTicketProject).SelectOptionAsync(new SelectOptionValue { Label = "Default" });
+        await page.Locator(S.NewTicketTitle).FillAsync($"{TitlePrefix}Need a new mouse");
+        await page.Locator(S.NewTicketType).SelectOptionAsync("Request");
+        await page.Locator(S.NewTicketCategory).SelectOptionAsync("Hardware");
+        await page.Locator(S.NewTicketHtmlEditor).ClickAsync();
+        await page.Locator(S.NewTicketHtmlEditor).PressSequentiallyAsync("The wheel is stuck");
+        await page.Locator(S.NewTicketSubmit).ClickAsync();
+
+        var id = await WaitForTicketIdAsync($"{TitlePrefix}Need a new mouse");
+        await Assertions.Expect(page).ToHaveURLAsync(new Uri(fixture.BaseUrl, $"ticket/{id}").ToString());
+        await Assertions.Expect(page.Locator(S.TicketEventTitles)).ToHaveTextAsync(["Regular User created the ticket"]);
+        await Assertions.Expect(page.Locator(S.TicketSidebarValues).Last).ToHaveTextAsync(new Regex(@"^\s*Regular User\s*$"));
+
+        (await RowAsync(id)).ShouldBe($"{RegularUserId}|{RegularUserId}||0||0|||1|The wheel is stuck");
+    }
+
+    /// <summary>
+    /// With the Markdown editor as the default (<c>ClientSettingExtensions.GetDefaultTextEditorType</c>), the details are typed as
+    /// Markdown, kept as typed, and shown rendered.
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-011")]
+    public async Task With_the_markdown_editor_the_details_are_kept_as_markdown()
+    {
+        await ExecuteAsync("""UPDATE dbo.ApplicationSettings SET ClientSettingsJson = N'{"Settings":{"DefaultTextEditorType":"markdown"}}';""");
+        try
+        {
+            var page = await SignedInPageAsync(Staff);
+            await page.GotoAsync("ticket/new");
+            await Assertions.Expect(page.Locator(S.NewTicketMarkdownEditor)).ToBeVisibleAsync();
+            await Assertions.Expect(page.Locator(S.NewTicketHtmlEditor)).ToHaveCountAsync(0);
+
+            await page.Locator(S.NewTicketProject).SelectOptionAsync(new SelectOptionValue { Label = "Default" });
+            await page.Locator(S.NewTicketTitle).FillAsync($"{TitlePrefix}Markdown details");
+            await page.Locator(S.NewTicketType).SelectOptionAsync("Question");
+            await page.Locator(S.NewTicketCategory).SelectOptionAsync("Software");
+            await page.Locator(S.NewTicketMarkdownEditor).FillAsync("Some **bold** text");
+            await page.Locator(S.NewTicketSubmit).ClickAsync();
+
+            var id = await WaitForTicketIdAsync($"{TitlePrefix}Markdown details");
+            await Assertions.Expect(page).ToHaveURLAsync(new Uri(fixture.BaseUrl, $"ticket/{id}").ToString());
+            await Assertions.Expect(page.Locator($"{S.TicketDetailsText} strong")).ToHaveTextAsync("bold");
+            (await RowAsync(id)).ShouldEndWith("|0|Some **bold** text");
+        }
+        finally
+        {
+            await ExecuteAsync("""UPDATE dbo.ApplicationSettings SET ClientSettingsJson = N'{"Settings":{}}';""");
+        }
+    }
+
+    /// <summary>
+    /// The created ticket's row: creator, owner, assigned user, status, priority, affects customer, estimated duration, tags, whether the
+    /// details are HTML, and the details, read with the same SQL on both.
+    /// </summary>
+    private async Task<string> RowAsync(int id) =>
+        (string)(await ScalarAsync(
+            """
+            SELECT CONCAT_WS(N'|', CreatedBy, Owner, ISNULL(AssignedTo, N''), TicketStatus, ISNULL(Priority, N''), CONVERT(int, AffectsCustomer),
+                ISNULL(CONVERT(nvarchar(20), EstimatedDuration), N''), ISNULL(TagList, N''), CONVERT(int, IsHtml), Details)
+            FROM dbo.Tickets WHERE TicketId = CONVERT(int, @value);
+            """,
+            id.ToString(System.Globalization.CultureInfo.InvariantCulture)))!;
+
+    /// <summary>The id of the ticket with this title, once the save has written it.</summary>
+    private async Task<int> WaitForTicketIdAsync(string title)
+    {
+        for (var attempt = 0; attempt < 60; attempt++)
+        {
+            if (await ScalarAsync("SELECT TicketId FROM dbo.Tickets WHERE Title = @value;", title) is int id)
+            {
+                return id;
+            }
+
+            await Task.Delay(500);
+        }
+
+        throw new TimeoutException($"No ticket {title} was saved.");
+    }
+
+    private async Task<int> TicketCountAsync() => (int)(await ScalarAsync("SELECT COUNT(*) FROM dbo.Tickets WHERE @value = @value;", "x"))!;
+
+    /// <summary>The tickets and the settings the tests added, the same SQL on both.</summary>
+    private Task CleanUpAsync() => ExecuteAsync(
+        $"""
+        DELETE n FROM dbo.TicketEventNotifications n JOIN dbo.Tickets t ON t.TicketId = n.TicketId WHERE t.Title LIKE N'{TitlePrefix}%';
+        DELETE s FROM dbo.TicketSubscribers s JOIN dbo.Tickets t ON t.TicketId = s.TicketId WHERE t.Title LIKE N'{TitlePrefix}%';
+        DELETE e FROM dbo.TicketEvents e JOIN dbo.Tickets t ON t.TicketId = e.TicketId WHERE t.Title LIKE N'{TitlePrefix}%';
+        DELETE g FROM dbo.TicketTags g JOIN dbo.Tickets t ON t.TicketId = g.TicketId WHERE t.Title LIKE N'{TitlePrefix}%';
+        DELETE FROM dbo.Tickets WHERE Title LIKE N'{TitlePrefix}%';
+        DELETE FROM dbo.UserSettings WHERE UserId IN (N'{RegularUserId}', N'{StaffUserId}', N'{AdminUserId}');
+        UPDATE dbo.ApplicationSettings SET ClientSettingsJson = N'{"{"}"Settings":{"{}"}{"}"}';
+        """);
+
+    /// <summary>A page signed in as <paramref name="userName"/> (password 123456), waited for until the account menu shows.</summary>
+    private async Task<IPage> SignedInPageAsync(string userName)
+    {
+        var page = await fixture.NewPageAsync();
+        await page.GotoAsync("user/sign-in");
+        await page.Locator(S.SignInUserNameOrEmail).FillAsync(userName);
+        await page.Locator(S.SignInPassword).FillAsync(DemoPassword);
+        await page.Locator(S.SignInSubmit).ClickAsync();
+        await Assertions.Expect(page).ToHaveURLAsync(fixture.BaseUrl.ToString());
+        await Assertions.Expect(page.Locator(S.UserMenuToggle)).ToBeVisibleAsync();
+        return page;
+    }
+
+    private async Task<object?> ScalarAsync(string sql, string value, string? role = null)
+    {
+        await using var connection = new SqlConnection(fixture.DatabaseConnectionString);
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        command.Parameters.AddWithValue("@value", value);
+        if (role is not null)
+        {
+            command.Parameters.AddWithValue("@role", role);
+        }
+
+        return await command.ExecuteScalarAsync();
+    }
+
+    private async Task ExecuteAsync(string sql)
+    {
+        await using var connection = new SqlConnection(fixture.DatabaseConnectionString);
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        await command.ExecuteNonQueryAsync();
+    }
+}

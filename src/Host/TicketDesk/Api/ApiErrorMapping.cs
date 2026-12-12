@@ -17,7 +17,8 @@ public static class ApiErrorMapping
 
     /// <summary>
     /// The answer of a form's use case: as <see cref="ToActionResult{T}"/>, but an invalid error answers 400 with each line of its message
-    /// as a message of the form, as the original's <c>AddErrors</c> adds each of an <c>IdentityResult</c>'s errors to the model state.
+    /// as a message of the form, as the original's <c>AddErrors</c> adds each of an <c>IdentityResult</c>'s errors to the model state; a
+    /// message of the error's field, when it names one, as the original's <c>ModelState.AddModelError</c> of a field.
     /// </summary>
     public static IActionResult ToFormResult<T>(this Either<Error, T> result, ControllerBase controller, Func<T, IActionResult> success)
     {
@@ -32,7 +33,7 @@ public static class ApiErrorMapping
 
             foreach (var message in error.Message.Split('\n'))
             {
-                controller.ModelState.AddModelError(string.Empty, message);
+                controller.ModelState.AddModelError(error.Field ?? string.Empty, message);
             }
 
             return controller.ValidationProblem(controller.ModelState);
