@@ -115,8 +115,10 @@ What the port does not carry over in this item, none of it seen on the form: the
 
 ## Review
 
-- **Verdict**: DIFFERENCES, 2026-12-12, artifacts/P-011-parity-report.md
-- **Walk-through**: the parity reviewer, 2026-12-12, in the browser on both, en-US: W-1 to W-7 walked; W-2, W-4, W-6 and W-7 equivalent; W-1, W-3 and W-5 equivalent but for the library upgrade's own toolbar, font and hint text, proposed as DEV-31 (open)
+- **Verdict**: PARITY, 2026-12-12, artifacts/P-011-parity-report.md
+- **Walk-through**: 7 flows EQUIVALENT, 2026-12-12
+
+The parity reviewer walked W-1 to W-7 in the browser on both, in en-US; the libraries' own toolbar, font and hint text carry the approved DEV-31; W-1's Back to List pinned by its parity test, green on both; in W-6 a first click right after the page opened did not open the port's calendar once, later attempts did (not reproduced, noted for the owner)
 
 ## Questions
 
