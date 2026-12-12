@@ -1,12 +1,15 @@
 using System.Globalization;
 using Deskizr.Contracts.Localization;
+using Deskizr.Contracts.Users;
+using Deskizr.Host.TicketDesk.Client.Users;
+using Microsoft.AspNetCore.Components;
 
 namespace Deskizr.Host.TicketDesk.Client.Shared;
 
 /// <summary>
 /// What the shared layout shows and which of its menus is open (the original's <c>Views/Shared/_Layout.cshtml</c> and its
 /// partials, with Bootstrap's dropdown and collapse in place of its script): the home link when the home page is on, the
-/// register link when registration is on, the languages, and the year of the footer.
+/// register link when registration is on (the API's setting, as it is the original's server's), the languages, and the year of the footer.
 /// </summary>
 public interface ILayoutViewModel
 {
@@ -37,13 +40,40 @@ public interface ILayoutViewModel
 
     /// <summary>True when <paramref name="entry"/> is the current page's menu entry at <paramref name="path"/>, the address relative to the base.</summary>
     bool IsActive(string entry, string path);
+
+    /// <summary>The signed-in user, or null for an anonymous visitor (the original's <c>User.Identity</c>).</summary>
+    CurrentUserDto? User { get; }
+
+    /// <summary>True for an administrator: the bar under the menu has the settings menu (<c>_AdminMenu.cshtml:17</c>).</summary>
+    bool IsAdministrator { get; }
+
+    /// <summary>Told when the signed-in user changes.</summary>
+    event Action? UserChanged;
+
+    /// <summary>
+    /// Learns who is signed in, then what the page at <paramref name="path"/> says to them: null to show it, else the address to go
+    /// to in its place (sign-in with the return URL, or access denied).
+    /// </summary>
+    Task<string?> AuthorizeAsync(string path, CancellationToken cancellationToken);
+
+    /// <summary>Log Off: signs out and goes home (<c>UserController.SignOut</c>).</summary>
+    Task SignOutAsync(CancellationToken cancellationToken);
 }
 
-public sealed class LayoutViewModel(TicketDeskSettings settings, TimeProvider time) : ILayoutViewModel
+public sealed class LayoutViewModel(
+    TicketDeskSettings settings,
+    TimeProvider time,
+    ICurrentUserService currentUser,
+    IAuthServiceDelegate auth,
+    NavigationManager navigation) : ILayoutViewModel
 {
+    /// <summary>Whether registration is on, asked of the API once, at the first page (roadmap item P-006).</summary>
+    private Task<bool>? registerEnabled;
+
     public const string AccountMenu = "account";
     public const string SettingsMenu = "settings";
     public const string LanguageMenu = "language";
+    public const string AdminMenu = "admin";
 
     public const string HomeEntry = "home";
     public const string TicketCenterEntry = "ticket-center";
@@ -54,7 +84,7 @@ public sealed class LayoutViewModel(TicketDeskSettings settings, TimeProvider ti
 
     public bool HomeEnabled => settings.HomeEnabled;
 
-    public bool RegisterEnabled => settings.RegisterEnabled;
+    public bool RegisterEnabled { get; private set; }
 
     public IReadOnlyList<KeyValuePair<string, string>> Cultures => CultureHelper.Cultures;
 
@@ -107,6 +137,35 @@ public sealed class LayoutViewModel(TicketDeskSettings settings, TimeProvider ti
             },
             _ => false,
         };
+    }
+
+    public CurrentUserDto? User => currentUser.User;
+
+    public bool IsAdministrator => User?.Roles.Contains(TicketDeskRoles.Administrators) ?? false;
+
+    public event Action? UserChanged
+    {
+        add => currentUser.Changed += value;
+        remove => currentUser.Changed -= value;
+    }
+
+    public async Task<string?> AuthorizeAsync(string path, CancellationToken cancellationToken)
+    {
+        await currentUser.EnsureLoadedAsync(cancellationToken);
+        RegisterEnabled = await (registerEnabled ??= auth.IsRegisterEnabledAsync(cancellationToken));
+        return PageAuthorization.Decide(path, User) switch
+        {
+            PageAccess.SignIn => PageAuthorization.SignInAddress(path),
+            PageAccess.AccessDenied => "/access-denied",
+            _ => null,
+        };
+    }
+
+    public async Task SignOutAsync(CancellationToken cancellationToken)
+    {
+        CloseAll();
+        await currentUser.SignOutAsync(cancellationToken);
+        navigation.NavigateTo("/");
     }
 
     /// <summary>The first segments of the ticket center's other actions (<c>TicketCenterController.cs:34, 56, 63, 84</c>).</summary>

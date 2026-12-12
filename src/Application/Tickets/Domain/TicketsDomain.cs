@@ -11,12 +11,166 @@ public enum TicketStatus
     Closed = 3,
 }
 
-/// <summary>What an event of a ticket records; the values the original stores (<c>TicketDesk.Domain/Model/TicketActivity.cs</c>).</summary>
+/// <summary>
+/// What a user does to a ticket, and what an event of it records; the flags the original stores (<c>TicketDesk.Domain/Model/TicketActivity.cs</c>).
+/// </summary>
+[Flags]
 public enum TicketActivity
 {
+    None = 0,
+    AddComment = 1,
+    SupplyMoreInfo = 2,
+    CancelMoreInfo = 4,
+    RequestMoreInfo = 8,
+    TakeOver = 16,
+    Resolve = 32,
+    Assign = 64,
+    ReAssign = 128,
+    Pass = 256,
+    Close = 512,
+    ReOpen = 1024,
+    GiveUp = 2048,
+    ForceClose = 4096,
+    ModifyAttachments = 8192,
     EditTicketInfo = 16384,
     Create = 32768,
+    CreateOnBehalfOf = 65536,
 }
+
+/// <summary>The activities a user may use on a ticket (roadmap item P-010).</summary>
+public static class TicketActivities
+{
+    /// <summary>What an internal user may do (<c>TdDomainSecurityProviderBase.GetInternalUserPermissions</c>).</summary>
+    private const TicketActivity InternalUser =
+        TicketActivity.ModifyAttachments | TicketActivity.EditTicketInfo | TicketActivity.SupplyMoreInfo | TicketActivity.ReOpen |
+        TicketActivity.Create | TicketActivity.AddComment | TicketActivity.Close | TicketActivity.ForceClose;
+
+    /// <summary>What a help desk user may do, and an administrator (<c>GetHelpDeskUserPermissions</c>, <c>GetAdministratorUserPermissions</c>).</summary>
+    private const TicketActivity HelpDeskUser =
+        InternalUser | TicketActivity.RequestMoreInfo | TicketActivity.CancelMoreInfo | TicketActivity.CreateOnBehalfOf | TicketActivity.TakeOver |
+        TicketActivity.Assign | TicketActivity.ReAssign | TicketActivity.Pass | TicketActivity.GiveUp | TicketActivity.Resolve;
+
+    /// <summary>
+    /// The original's <c>GetValidTicketActivities</c> (<c>TdDomainSecurityProviderBase.cs:95-114</c>): what the ticket's state allows the user,
+    /// and for an administrator also what it allows the owner, kept to what the role permits, in the order of the flags. A user without a
+    /// ticket role gets none (the original refuses to read the ticket).
+    /// </summary>
+    public static IReadOnlyList<TicketActivity> ValidFor(Ticket ticket, string userId, bool isAdministrator, bool isHelpDeskUser, bool isInternalUser)
+    {
+        ArgumentNullException.ThrowIfNull(ticket);
+        var allowed = isAdministrator || isHelpDeskUser ? HelpDeskUser : isInternalUser ? InternalUser : TicketActivity.None;
+        var valid = Available(ticket, userId);
+        if (isAdministrator)
+        {
+            valid |= Available(ticket, ticket.Owner);
+        }
+
+        valid &= allowed;
+        return [.. Enum.GetValues<TicketActivity>().Where(activity => activity != TicketActivity.None && valid.HasFlag(activity))];
+    }
+
+    /// <summary>The original's <c>Ticket.GetAvailableActivites</c> (<c>Ticket.cs:311-393</c>) for a saved ticket.</summary>
+    private static TicketActivity Available(Ticket ticket, string userId)
+    {
+        var isOwnedByMe = ticket.Owner == userId;
+        var isMoreInfo = ticket.TicketStatus == TicketStatus.MoreInfo;
+        var isAssigned = !string.IsNullOrEmpty(ticket.AssignedTo);
+        var isAssignedToMe = isAssigned && ticket.AssignedTo == userId;
+        var isResolved = ticket.TicketStatus == TicketStatus.Resolved;
+        var isOpen = ticket.TicketStatus is not TicketStatus.Resolved and not TicketStatus.Closed;
+
+        var valid = TicketActivity.None;
+        if (isOpen)
+        {
+            valid |= TicketActivity.ModifyAttachments;
+            if (isOwnedByMe || isAssignedToMe)
+            {
+                valid |= TicketActivity.EditTicketInfo;
+            }
+
+            if (isMoreInfo)
+            {
+                valid |= TicketActivity.SupplyMoreInfo | (isAssignedToMe ? TicketActivity.CancelMoreInfo : TicketActivity.None);
+            }
+            else
+            {
+                valid |= TicketActivity.AddComment | (isAssignedToMe ? TicketActivity.Resolve | TicketActivity.RequestMoreInfo : TicketActivity.None);
+            }
+        }
+        else
+        {
+            valid |= TicketActivity.ReOpen;
+        }
+
+        if (isResolved && isOwnedByMe)
+        {
+            valid |= TicketActivity.Close;
+        }
+
+        if (isOpen || isResolved)
+        {
+            if (!isAssigned)
+            {
+                valid |= TicketActivity.Assign;
+            }
+            else if (!isAssignedToMe)
+            {
+                valid |= TicketActivity.ReAssign;
+            }
+
+            if ((isAssignedToMe || isOwnedByMe) && !(isResolved && isOwnedByMe))
+            {
+                valid |= TicketActivity.ForceClose;
+            }
+
+            valid |= isAssignedToMe ? TicketActivity.Pass | TicketActivity.GiveUp : TicketActivity.TakeOver;
+        }
+
+        return valid;
+    }
+}
+
+/// <summary>A user who watches a ticket (<c>dbo.TicketSubscribers</c>, <c>TicketDesk.Domain/Model/TicketSubscriber.cs</c>).</summary>
+public sealed class TicketSubscriber
+{
+    public int TicketId { get; set; }
+
+    public required string SubscriberId { get; init; }
+}
+
+/// <summary>A ticket's subscribers to change (roadmap item P-010).</summary>
+public interface ITicketSubscriberRepository
+{
+    /// <summary>True when the ticket exists.</summary>
+    Task<bool> TicketExistsAsync(int ticketId, CancellationToken cancellationToken);
+
+    /// <summary>The user's subscription to the ticket, or null.</summary>
+    Task<TicketSubscriber?> FindAsync(int ticketId, string subscriberId, CancellationToken cancellationToken);
+
+    void Add(TicketSubscriber subscriber);
+
+    void Remove(TicketSubscriber subscriber);
+}
+
+/// <summary>
+/// A ticket's text as the page shows it (roadmap item P-010, DEV-11): Markdown rendered to HTML, and every HTML sanitized
+/// (<c>TicketExtensions.HtmlDetails</c>, <c>TicketEventExtensions.HtmlComment</c>).
+/// </summary>
+public interface ITicketTextGateway
+{
+    /// <summary>The text as sanitized HTML; Markdown when <paramref name="isHtml"/> is false.</summary>
+    string ToSafeHtml(string? text, bool isHtml);
+}
+
+/// <summary>The files attached to tickets (the original's <c>TicketDeskFileStore</c> on its file system).</summary>
+public interface IAttachmentStoreGateway
+{
+    /// <summary>The names of the files attached to the ticket, none when it has none.</summary>
+    IReadOnlyList<string> ListAttachments(int ticketId);
+}
+
+/// <summary>Where the API keeps the attached files: its file store folder (roadmap Q-5).</summary>
+public sealed record FileStoreSetting(string Path);
 
 /// <summary>A project tickets belong to (<c>dbo.Projects</c>, <c>TicketDesk.Domain/Model/Project.cs</c>).</summary>
 public sealed class Project
@@ -90,6 +244,8 @@ public sealed class Ticket
     public List<TicketEvent> TicketEvents { get; } = [];
 
     public List<TicketTag> TicketTags { get; } = [];
+
+    public List<TicketSubscriber> TicketSubscribers { get; } = [];
 }
 
 /// <summary>An event of a ticket (<c>dbo.TicketEvents</c>, <c>TicketDesk.Domain/Model/TicketEvent.cs</c>).</summary>

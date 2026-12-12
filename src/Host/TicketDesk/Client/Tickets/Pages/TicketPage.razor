@@ -1,0 +1,190 @@
+@page "/ticket"
+@page "/ticket/{TicketId:int}"
+@using System.Globalization
+@using Texts = Deskizr.Contracts.Localization.Views.TicketCenter.Index
+@using TicketTexts = Deskizr.Contracts.Localization.Views.Ticket.Index
+@using DomainStrings = Deskizr.Contracts.Localization.Domain.Strings
+
+@* The original's ticket page (TicketDesk.Web.Client/Views/Ticket/Index.cshtml with _TicketDetails, _TicketEvents, _TicketFiles and
+   TicketActivity/_ActivityButtons): the same panels, one page fed by the API (DEV-27). The watch button's text and title are the
+   original's script's (Scripts/ticketdesk/edit-ticket.js:243-251, locale_en-US.js); its Bootstrap tooltip is the browser's title.
+   An activity's button opens its form in later items. *@
+
+@if (ViewModel.Ticket is { } ticket)
+{
+    <PageTitle>@string.Format(CultureInfo.CurrentCulture, TicketTexts.Title, ticket.TicketId)</PageTitle>
+    <main role="main">
+        <div id="ticketDetailPanel" class="panel panel-info">
+            <div class="panel-heading" style="padding: 3px 5px;">
+                <div class="row">
+                    <div class="row-same-height row-full-height">
+                        <div class="col-xs-2 col-sm-2 col-xs-height col-full-height text-center panel-title" style="border-right: 1px solid #dcdcdc;">
+                            @ticket.TicketStatusName
+                        </div>
+                        <div class="col-xs-2 col-sm-1 col-xs-height col-full-height text-center panel-title" style="border-right: 1px solid #dcdcdc;">
+                            #@ticket.TicketId
+                        </div>
+                        <div class="col-xs-7 col-sm-9 col-xs-height col-full-height panel-title">
+                            @ticket.Title
+                        </div>
+                        <div class="col-xs-1 col-xs-height col-full-height">
+                            <div class="pull-right">
+                                <button id="watch" type="button" class="btn btn-default" data-toggle="tooltip" data-placement="bottom"
+                                        title="@(ticket.IsSubscribed ? "Unwatch Ticket" : "Watch Ticket")" @onclick="ChangeSubscriptionAsync">
+                                    <i class="fa @(ticket.IsSubscribed ? "fa-eye-slash" : "fa-eye")"></i> <span class="hidden-sm hidden-xs">@(ticket.IsSubscribed ? "Unwatch" : "Watch")</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="panel-body" style="padding: 0">
+                <div class="row row-no-padding row-same-height row-full-height" style="width: 100%;margin:0">
+                    <div class="col-md-8 col-sm-8 col-xs-12 col-xs-height col-full-height">
+                        <div class="container-fluid" style="padding: 0;">
+                            <div class="col-xs-12" style="border-bottom: 1px solid #B3CBDF; padding: 5px; background-color: #F7F7F7;">
+                                <div class="pull-right">
+                                    @if (ticket.ProjectName is not null)
+                                    {
+                                        <div class="text-primary">
+                                            <i class="fa fa-book"></i>
+                                            @ticket.ProjectName
+                                        </div>
+                                    }
+                                    @if (ticket.Tags.Length > 0)
+                                    {
+                                        <div class="text-muted text-default">
+                                            @foreach (var tag in ticket.Tags)
+                                            {
+                                                <div><i class="fa fa-tag"></i> @tag</div>
+                                            }
+                                        </div>
+                                    }
+                                </div>
+                                <div>
+                                    <div>@(string.IsNullOrEmpty(ticket.Priority) ? string.Empty : string.Format(CultureInfo.CurrentCulture, TicketTexts.Priority, ticket.Priority)) @ticket.Category @ticket.TicketType</div>
+                                    <div>
+                                        @TicketViewModel.AssignedLine(TicketTexts.AssignedTo, TicketTexts.Unassigned, ticket.AssignedToName)
+                                    </div>
+                                    <div>
+                                        @TicketViewModel.Line(TicketTexts.OwnedBy, ticket.OwnerName)
+                                    </div>
+                                    <div class="hidden-sm hidden-md hidden-lg">
+                                        @TicketViewModel.Line(TicketTexts.UpdatedBy, ticket.LastUpdateByName, ticket.LastUpdateDate.DateTime.ToString("d", CultureInfo.CurrentCulture), ticket.LastUpdateDate.DateTime.ToString("t", CultureInfo.CurrentCulture))
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="" style="margin: 0; padding: 0;">
+                            <div class="" id="detailsText" style="height: 200px; overflow: auto; margin: 0; padding: 5px;">
+                                @((MarkupString)ticket.DetailsHtml)
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4 col-sm-4 hidden-xs col-sm-height col-full-height col-top" style="border-left: 1px solid #B3CBDF;background-color: #F7F7F7;">
+                        <div class="container-fluid" style="padding: 0;">
+                            <aside class="small">
+                                <div style="padding: 5px;">
+                                    <div class="row"><label class="col-sm-5 col-lg-4 text-right">@DomainStrings.TicketTicketStatus</label><div class="col-sm-7 col-lg-8">@ticket.TicketStatusName</div></div>
+                                    <div class="row"><label class="col-sm-5 col-lg-4 text-right">@DomainStrings.TicketDueDate</label><div class="col-sm-7 col-lg-8">@ticket.DueDate?.Date.ToString("d", CultureInfo.CurrentCulture)</div></div>
+                                    <div class="row"><label class="col-sm-5 col-lg-4 text-right">@DomainStrings.TicketTargetDate</label><div class="col-sm-7 col-lg-8">@ticket.TargetDate?.Date.ToString("d", CultureInfo.CurrentCulture)</div></div>
+                                    <div class="row"><label class="col-sm-5 col-lg-4 text-right">@DomainStrings.TicketResolutionDate</label><div class="col-sm-7 col-lg-8">@ticket.ResolutionDate?.Date.ToString("d", CultureInfo.CurrentCulture)</div></div>
+                                    <div class="row"><label class="col-sm-5 col-lg-4 text-right">@DomainStrings.TicketLastUpdateBy</label><div class="col-sm-7 col-lg-8">@ticket.LastUpdateByName</div></div>
+                                    <div class="row"><label class="col-sm-5 col-lg-4 text-right">@DomainStrings.TicketLastUpdateDate</label><div class="col-sm-7 col-lg-8">@TicketViewModel.DateAndTime(ticket.LastUpdateDate)</div></div>
+                                    <div class="row"><label class="col-sm-5 col-lg-4 text-right">@DomainStrings.TicketCurrentStatusSetBy</label><div class="col-sm-7 col-lg-8">@ticket.CurrentStatusSetByName</div></div>
+                                    <div class="row"><label class="col-sm-5 col-lg-4 text-right">@DomainStrings.TicketCurrentStatusDate</label><div class="col-sm-7 col-lg-8">@TicketViewModel.DateAndTime(ticket.CurrentStatusDate)</div></div>
+                                    <div class="row"><label class="col-sm-5 col-lg-4 text-right">@DomainStrings.TicketCreatedBy</label><div class="col-sm-7 col-lg-8">@ticket.CreatedByName</div></div>
+                                    <div class="row"><label class="col-sm-5 col-lg-4 text-right">@DomainStrings.TicketCreatedDate</label><div class="col-sm-7 col-lg-8">@TicketViewModel.DateAndTime(ticket.CreatedDate)</div></div>
+                                    <div class="row"><label class="col-sm-5 col-lg-4 text-right">@DomainStrings.TicketEstimatedDuration</label><div class="col-sm-7 col-lg-8">@ticket.EstimatedDuration?.ToString(CultureInfo.CurrentCulture)</div></div>
+                                    <div class="row"><label class="col-sm-5 col-lg-4 text-right">@DomainStrings.TicketActualDuration</label><div class="col-sm-7 col-lg-8">@ticket.ActualDuration?.ToString(CultureInfo.CurrentCulture)</div></div>
+                                    <div class="row">
+                                        <label class="col-sm-5 col-lg-4 text-right">@TicketTexts.Subscribers</label>
+                                        <div class="col-sm-7 col-lg-8">
+                                            @foreach (var subscriber in ticket.Subscribers)
+                                            {
+                                                <div>@subscriber</div>
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+                            </aside>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="panel panel-success">
+            <div class="panel-heading" style="">
+                <div class="btn-toolbar" role="toolbar">
+                    <div id="activityButtonsPanel">
+                        @foreach (var activity in ticket.Activities)
+                        {
+                            <button type="button" data-ticket-activity="@activity.Name" class="btn btn-default btn-sm">@activity.DisplayName</button>
+                        }
+                    </div>
+                </div>
+            </div>
+            <section id="activityPanel"></section>
+        </div>
+        <div id="attachmentsPanel">
+            @if (ticket.Files.Length > 0)
+            {
+                <div class="panel panel-info" style="padding-top: 0; padding-bottom: 0;">
+                    <div class="panel-heading panel-title" style="padding: 3px 5px;">
+                        @TicketTexts.Files
+                    </div>
+                    <div class="panel-body" style="">
+                        <ul class="list-unstyled list-inline">
+                            @foreach (var file in ticket.Files)
+                            {
+                                <li>
+                                    <a href="@($"/file/{ticket.TicketId}/{Uri.EscapeDataString(file)}")"><i class="fa fa-file fa-align-left"></i> @file</a>
+                                </li>
+                            }
+                        </ul>
+                    </div>
+                </div>
+            }
+        </div>
+        <div class="panel panel-info">
+            <div class="panel-heading panel-title" style="padding: 3px 5px;">
+                @TicketTexts.Activity
+            </div>
+            <div id="eventPanel" class="panel-body">
+                @foreach (var ticketEvent in ticket.Events)
+                {
+                    <div class="panel panel-default">
+                        <div class="panel-heading" style="padding: 5px;">
+                            <div><strong>@ticketEvent.EventByName</strong> @ticketEvent.EventDescription</div>
+                            <div class="text-muted small" style="text-indent: 1em;">
+                                @ticketEvent.EventDate.ToString("D", CultureInfo.CurrentCulture)
+                                @ticketEvent.EventDate.ToString("t", CultureInfo.CurrentCulture)
+                            </div>
+                        </div>
+                        @if (ticketEvent.CommentHtml is { } comment)
+                        {
+                            <div class="panel-body" style="padding: 5px;">@((MarkupString)comment)</div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+        <p>
+            <a href="/tickets">@TicketTexts.BackOption</a>
+        </p>
+    </main>
+}
+
+@code {
+    [Inject]
+    private ITicketViewModel ViewModel { get; set; } = default!;
+
+    /// <summary>The ticket of the address; none, the ticket center.</summary>
+    [Parameter]
+    public int? TicketId { get; set; }
+
+    protected override Task OnParametersSetAsync() => ViewModel.LoadAsync(TicketId, CancellationToken.None);
+
+    private Task ChangeSubscriptionAsync() => ViewModel.ChangeSubscriptionAsync(CancellationToken.None);
+}

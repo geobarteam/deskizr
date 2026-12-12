@@ -1,7 +1,9 @@
 using Deskizr.Application;
 using Deskizr.Application.Home.Domain;
+using Deskizr.Application.Tickets.Domain;
 using Deskizr.Host.TicketDesk.Api.CrossSite;
 using Deskizr.Host.TicketDesk.Api.Hosting;
+using Deskizr.Host.TicketDesk.Api.Identity;
 using Deskizr.Host.TicketDesk.Api.Localization;
 using Microsoft.EntityFrameworkCore;
 
@@ -13,11 +15,19 @@ public sealed class Program
     {
         var builder = WebApplication.CreateBuilder(args);
         builder.AddApiCrossSite();
+        builder.AddApiIdentity();
 
         var connectionString = builder.Configuration.GetConnectionString("Database")
             ?? throw new InvalidOperationException("ConnectionStrings:Database is not configured: set it in appsettings.Development.json or in user secrets.");
         builder.Services.AddApplication(dataStore => dataStore.UseSqlServer(connectionString));
         builder.Services.AddSingleton<IHostingPlatform, AppServicePlatform>();
+
+        // The attached files' folder (roadmap Q-5): TicketDesk:FileStorePath, else App_Data/filestore under the API's content root, as the
+        // original keeps them under its App_Data (TicketDesk.IO/FileStorage/TicketDeskFileStorage.cs:39).
+        builder.Services.AddSingleton(new FileStoreSetting(
+            builder.Configuration["TicketDesk:FileStorePath"] is { Length: > 0 } fileStore
+                ? fileStore
+                : Path.Combine(builder.Environment.ContentRootPath, "App_Data", "filestore")));
 
         builder.Services.AddControllers();
         builder.Services.AddProblemDetails();
@@ -28,6 +38,7 @@ public sealed class Program
         app.UseExceptionHandler();
         app.UseApiCrossSite();
         app.UseRequestLocalization();
+        app.UseApiIdentity();
         app.MapControllers();
         await app.SeedDatabaseAsync();
         await app.RunAsync();

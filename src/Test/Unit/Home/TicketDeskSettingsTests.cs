@@ -22,7 +22,7 @@ public sealed class TicketDeskSettingsTests
 
         var settings = TicketDeskSettings.From(configuration);
 
-        settings.ShouldBe(new TicketDeskSettings(HomeEnabled: on, RegisterEnabled: on));
+        settings.ShouldBe(new TicketDeskSettings(HomeEnabled: on));
     }
 
     [Fact]

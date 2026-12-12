@@ -24,6 +24,7 @@ public sealed class TicketDeskNotFoundTests : BunitContext
             .AddInMemoryCollection(new Dictionary<string, string?> { ["Api:BaseAddress"] = "https://localhost:7028/", ["ticketdesk:HomeEnabled"] = "true" })
             .Build();
         Services.AddClient(configuration);
+        Services.AddFakeAuthApi();
         Services.RemoveAll<IHomeApi>();
         Services.AddSingleton(Substitute.For<IHomeApi>());
         var time = Substitute.For<TimeProvider>();
