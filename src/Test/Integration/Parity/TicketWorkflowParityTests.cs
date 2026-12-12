@@ -267,6 +267,45 @@ public sealed class TicketWorkflowParityTests(ParityFixture fixture) : IAsyncLif
         await Assertions.Expect(page.Locator(S.TicketSummary).Nth(1)).ToHaveTextAsync(assignedLine);
     }
 
+    /// <summary>
+    /// The buttons a user gets are the activities their role and the ticket allow (BR-12, <c>TdDomainSecurityProviderBase.GetValidTicketActivities</c>
+    /// over <c>Ticket.GetAvailableActivites</c>): each role on each status, owned and assigned as the row says (<c>me</c>, <c>other</c>, or
+    /// nobody); the administrator also gets what the ticket allows its owner. Sorted, since the order is pinned by the other tests.
+    /// </summary>
+    [Theory]
+    [Trait("Item", "P-012")]
+    [InlineData(Admin, 0, "other", null, "Comment|Edit|Edit Attachments|Force Close|Take Over|Assign")]
+    [InlineData(Admin, 0, "other", "me", "Comment|Edit|Edit Attachments|Force Close|Give Up|Pass|Re-assign|Request More Info|Resolve|Take Over")]
+    [InlineData(Admin, 1, "other", "me", "Cancel More Info|Edit|Edit Attachments|Force Close|Give Up|Pass|Provide Info|Re-assign|Take Over")]
+    [InlineData(Admin, 2, "other", "other", "Close|Give Up|Pass|Re-assign|Re-open|Take Over")]
+    [InlineData(Admin, 3, "other", null, "Re-open")]
+    [InlineData(Staff, 1, "other", "other", "Edit Attachments|Provide Info|Re-assign|Take Over")]
+    [InlineData(Staff, 2, "me", "other", "Close|Re-assign|Re-open|Take Over")]
+    [InlineData(Staff, 3, "other", "me", "Re-open")]
+    [InlineData(Regular, 0, "me", null, "Comment|Edit|Edit Attachments|Force Close")]
+    [InlineData(Regular, 1, "other", "other", "Edit Attachments|Provide Info")]
+    [InlineData(Regular, 2, "me", "other", "Close|Re-open")]
+    [InlineData(Regular, 3, "other", null, "Re-open")]
+    public async Task The_buttons_are_the_activities_the_role_and_the_ticket_allow(string userName, int status, string owner, string? assignedTo, string buttons)
+    {
+        var id = await TicketIdAsync("Test Ticket C");
+        var other = userName == Regular ? Staff : Regular;
+        await ExecuteAsync($"""
+            DECLARE @me nvarchar(128) = (SELECT Id FROM dbo.IdentityUsers WHERE UserName = N'{userName}');
+            DECLARE @other nvarchar(128) = (SELECT Id FROM dbo.IdentityUsers WHERE UserName = N'{other}');
+            UPDATE dbo.Tickets SET TicketStatus = {status},
+                Owner = CASE N'{owner}' WHEN N'me' THEN @me ELSE @other END,
+                AssignedTo = CASE N'{assignedTo}' WHEN N'me' THEN @me WHEN N'other' THEN @other ELSE NULL END
+            WHERE TicketId = {id};
+            """);
+        var expected = buttons.Split('|').Order(StringComparer.Ordinal).ToArray();
+
+        var page = await TicketPageAsync(userName, id);
+
+        await Assertions.Expect(page.Locator(S.TicketActivityButtons)).ToHaveCountAsync(expected.Length);
+        (await page.Locator(S.TicketActivityButtons).AllInnerTextsAsync()).Select(text => text.Trim()).Order(StringComparer.Ordinal).ShouldBe(expected);
+    }
+
     private async Task OpenActivityAsync(IPage page, string activity)
     {
         await page.Locator($"{S.TicketActivityButtons}[data-ticket-activity='{activity}']").ClickAsync();

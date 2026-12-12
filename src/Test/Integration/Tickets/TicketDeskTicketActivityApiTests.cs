@@ -22,6 +22,7 @@ public sealed class TicketDeskTicketActivityApiTests(ApiFixture<Deskizr.Host.Tic
     private const string Admin = "admin@example.com";
     private const string Internal = "p012-internal@example.com";
     private const string Regular = "user@example.com";
+    private const string Pending = "p012-pending@example.com";
 
     private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>? host;
 
@@ -45,6 +46,15 @@ public sealed class TicketDeskTicketActivityApiTests(ApiFixture<Deskizr.Host.Tic
                 SELECT @id, N'Internal User', N'{Internal}', 0, PasswordHash, SecurityStamp, NULL, 0, 0, NULL, 1, 0, N'{Internal}'
                 FROM dbo.IdentityUsers WHERE UserName = N'{Regular}';
                 INSERT INTO dbo.IdentityUserRoles (UserId, RoleId) SELECT @id, Id FROM dbo.IdentityRoles WHERE Name = N'{TicketDeskRoles.InternalUsers}';
+            END
+            IF NOT EXISTS (SELECT 1 FROM dbo.IdentityUsers WHERE UserName = N'{Pending}')
+            BEGIN
+                DECLARE @pending nvarchar(128) = CONVERT(nvarchar(128), NEWID());
+                INSERT INTO dbo.IdentityUsers (Id, DisplayName, Email, EmailConfirmed, PasswordHash, SecurityStamp, PhoneNumber, PhoneNumberConfirmed,
+                    TwoFactorEnabled, LockoutEndDateUtc, LockoutEnabled, AccessFailedCount, UserName)
+                SELECT @pending, N'Pending User', N'{Pending}', 0, PasswordHash, SecurityStamp, NULL, 0, 0, NULL, 1, 0, N'{Pending}'
+                FROM dbo.IdentityUsers WHERE UserName = N'{Regular}';
+                INSERT INTO dbo.IdentityUserRoles (UserId, RoleId) SELECT @pending, Id FROM dbo.IdentityRoles WHERE Name = N'{TicketDeskRoles.PendingUsers}';
             END
             """);
     }
@@ -157,8 +167,81 @@ public sealed class TicketDeskTicketActivityApiTests(ApiFixture<Deskizr.Host.Tic
     [InlineData(Admin, 0, "other", null, "Resolve", HttpStatusCode.Forbidden)]
     [InlineData(Admin, 0, "other", "other", "Resolve", HttpStatusCode.NoContent)]
     [InlineData(Admin, 3, "other", null, "Close", HttpStatusCode.Forbidden)]
-    public async Task Each_role_may_use_an_activity_only_where_the_ticket_allows_it(
-        string userName, int status, string owner, string? assignedTo, string activity, HttpStatusCode expected)
+    public Task Each_role_may_use_an_activity_only_where_the_ticket_allows_it(
+        string userName, int status, string owner, string? assignedTo, string activity, HttpStatusCode expected) =>
+        PostOnTicketCAsync(userName, status, owner, assignedTo, activity, expected, DemoData.AdminUser);
+
+    /// <summary>
+    /// The administrator against each of the 13 activities (BR-12): allowed what the ticket allows them and, acting as the owner, what it
+    /// allows its owner (<c>TdDomainSecurityProviderBase.GetValidTicketActivities</c>, <c>Ticket.GetAvailableActivites</c>), on each status;
+    /// refused the rest, with nothing written. The owner is the regular user unless the row says <c>me</c>.
+    /// </summary>
+    [Theory]
+    [Trait("Item", "P-012")]
+    [InlineData(0, "other", null, "AddComment", HttpStatusCode.NoContent)]
+    [InlineData(1, "other", null, "SupplyMoreInfo", HttpStatusCode.NoContent)]
+    [InlineData(0, "other", "me", "RequestMoreInfo", HttpStatusCode.NoContent)]
+    [InlineData(1, "other", "me", "CancelMoreInfo", HttpStatusCode.NoContent)]
+    [InlineData(1, "other", "other", "CancelMoreInfo", HttpStatusCode.NoContent)]
+    [InlineData(0, "other", "me", "Resolve", HttpStatusCode.NoContent)]
+    [InlineData(2, "me", null, "Close", HttpStatusCode.NoContent)]
+    [InlineData(3, "other", null, "ReOpen", HttpStatusCode.NoContent)]
+    [InlineData(2, "other", "other", "ReOpen", HttpStatusCode.NoContent)]
+    [InlineData(0, "other", "me", "TakeOver", HttpStatusCode.NoContent)]
+    [InlineData(0, "other", null, "Assign", HttpStatusCode.NoContent)]
+    [InlineData(0, "other", "me", "ReAssign", HttpStatusCode.NoContent)]
+    [InlineData(2, "other", "other", "Pass", HttpStatusCode.NoContent)]
+    [InlineData(0, "other", "other", "GiveUp", HttpStatusCode.NoContent)]
+    [InlineData(1, "other", "me", "ForceClose", HttpStatusCode.NoContent)]
+    [InlineData(1, "other", "me", "AddComment", HttpStatusCode.Forbidden)]
+    [InlineData(0, "other", null, "SupplyMoreInfo", HttpStatusCode.Forbidden)]
+    [InlineData(1, "other", "me", "RequestMoreInfo", HttpStatusCode.Forbidden)]
+    [InlineData(0, "other", "me", "CancelMoreInfo", HttpStatusCode.Forbidden)]
+    [InlineData(2, "other", "other", "Resolve", HttpStatusCode.Forbidden)]
+    [InlineData(0, "other", "other", "Close", HttpStatusCode.Forbidden)]
+    [InlineData(0, "other", null, "ReOpen", HttpStatusCode.Forbidden)]
+    [InlineData(3, "other", null, "TakeOver", HttpStatusCode.Forbidden)]
+    [InlineData(0, "other", "other", "Assign", HttpStatusCode.Forbidden)]
+    [InlineData(0, "other", null, "ReAssign", HttpStatusCode.Forbidden)]
+    [InlineData(0, "other", null, "Pass", HttpStatusCode.Forbidden)]
+    [InlineData(3, "other", "other", "GiveUp", HttpStatusCode.Forbidden)]
+    [InlineData(2, "me", "me", "ForceClose", HttpStatusCode.Forbidden)]
+    public Task The_administrator_may_use_each_activity_where_the_ticket_allows_it_or_its_owner(
+        int status, string owner, string? assignedTo, string activity, HttpStatusCode expected) =>
+        PostOnTicketCAsync(Admin, status, owner, assignedTo, activity, expected, DemoData.StaffUser);
+
+    /// <summary>
+    /// A user whose account is still pending (TdPendingUsers only) is refused every activity's form and post, on every status, and nothing
+    /// is written: the original's <c>TdAuthorize</c> on <c>TicketActivityController</c> admits only the ticket users and sends a signed-in
+    /// user it refuses to Access denied; the API answers 403.
+    /// </summary>
+    [Theory]
+    [Trait("Item", "P-012")]
+    [InlineData(0, "AddComment")]
+    [InlineData(0, "TakeOver")]
+    [InlineData(0, "ForceClose")]
+    [InlineData(1, "SupplyMoreInfo")]
+    [InlineData(2, "Close")]
+    [InlineData(3, "ReOpen")]
+    public async Task A_pending_user_is_refused_every_activity(int status, string activity)
+    {
+        var id = await TicketIdAsync("Test Ticket C");
+        await SeedDatabase.ExecuteAsync(api, $"""
+            UPDATE dbo.Tickets SET TicketStatus = {status},
+                Owner = (SELECT Id FROM dbo.IdentityUsers WHERE UserName = N'{Pending}'), AssignedTo = NULL
+            WHERE TicketId = {id};
+            """);
+        using var client = await SignedInClientAsync(Pending);
+
+        using var get = await client.GetAsync($"/api/ticket/{id}/activity/{activity}");
+        using var post = await client.PostAsJsonAsync($"/api/ticket/{id}/activity/{activity}", new TicketActivityValues("A comment.", null, null, true));
+
+        (get.StatusCode, post.StatusCode).ShouldBe((HttpStatusCode.Forbidden, HttpStatusCode.Forbidden));
+        var events = await SeedDatabase.LinesAsync(api, $"SELECT CONVERT(nvarchar(10), COUNT(*)) FROM dbo.TicketEvents WHERE TicketId = {id};");
+        events.Single().ShouldBe("1");
+    }
+
+    private async Task PostOnTicketCAsync(string userName, int status, string owner, string? assignedTo, string activity, HttpStatusCode expected, string assignTo)
     {
         var id = await TicketIdAsync("Test Ticket C");
         await SeedDatabase.ExecuteAsync(api, $"""
@@ -170,7 +253,7 @@ public sealed class TicketDeskTicketActivityApiTests(ApiFixture<Deskizr.Host.Tic
             """);
         using var client = await SignedInClientAsync(userName);
 
-        using var response = await client.PostAsJsonAsync($"/api/ticket/{id}/activity/{activity}", new TicketActivityValues("A comment.", DemoData.AdminUser, null, true));
+        using var response = await client.PostAsJsonAsync($"/api/ticket/{id}/activity/{activity}", new TicketActivityValues("A comment.", assignTo, null, true));
 
         response.StatusCode.ShouldBe(expected);
         var events = await SeedDatabase.LinesAsync(api, $"SELECT CONVERT(nvarchar(10), COUNT(*)) FROM dbo.TicketEvents WHERE TicketId = {id};");
