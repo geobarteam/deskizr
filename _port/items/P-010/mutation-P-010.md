@@ -37,3 +37,5 @@ outside the slice: 245 (not scored)
 | `src/Application/Tickets/Handlers/ChangeTicketSubscription/ChangeTicketSubscriptionHandler.cs:23 Statement mutation` | survived | accepted | The null guard on the command: the controller always builds it, so no call reaches the handler with null; it is there for the analyzers (CA1062) |
 | `src/Application/Tickets/Queries/GetTicket/GetTicketQuery.cs:55 Conditional (true) mutation` | survived | equivalent | The project is shown when any project exists; a ticket that exists belongs to a project (its foreign key), so a project always exists when this line runs |
 | `src/Host/TicketDesk/Client/Tickets/TicketServiceDelegate.cs:28 Block removal mutation` | survived | equivalent | Without its statement the catch block ends the lambda with the default value, null, which is what the statement returns |
+
+Owner decision 2026-12-12 (porting BR-32): survivors of an argument null guard and of an EF Core mapping line are accepted as a class, with no test and no per-line approval; every other survivor keeps its classification above.

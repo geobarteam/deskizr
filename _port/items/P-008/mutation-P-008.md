@@ -50,3 +50,5 @@ outside the slice: 141 (not scored)
 | `src/Host/TicketDesk/Client/Tickets/TicketListPager.cs:27 Block removal mutation` | survived | equivalent | The early return for no page: without it the page numbers run from 1 for none, no arrow applies (page 1 is neither after the first nor before the last of none) and no ellipsis either, so the pager is empty the same |
 | `src/Host/TicketDesk/Client/Tickets/TicketListPager.cs:34 Equality mutation` | survived | equivalent | `>` to `>=` at ten pages: with exactly ten pages the window of ten starts at 1 and ends at 10 either way, so the same items are shown |
 | `src/Host/TicketDesk/Client/Tickets/TicketListPager.cs:39 Equality mutation` | survived | equivalent | `>` to `>=` when the window ends on the last page: the window then starts at the page count less nine, which is where it already starts, so the same items are shown |
+
+Owner decision 2026-12-12 (porting BR-32): survivors of an argument null guard and of an EF Core mapping line are accepted as a class, with no test and no per-line approval; every other survivor keeps its classification above.

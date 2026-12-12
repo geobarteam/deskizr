@@ -33,3 +33,5 @@ outside the slice: 344 (not scored)
 | `src/Host/TicketDesk/Api/Controllers/NavigationController.cs:30 Statement mutation` | survived | accepted | The null guard on the body: ASP.NET Core's model binding answers 400 to a missing body before the action, so no request reaches it with null; it is there for the analyzers (CA1062) |
 | `src/Host/TicketDesk/Client/Tickets/ProjectMenuViewModel.cs:34 String mutation` | survived | equivalent | The selected name's first value: the layout shows the name only when the menu has items, which only `LoadAsync` sets, and it sets the name with them |
 | `src/Host/TicketDesk/Client/Tickets/ProjectMenuViewModel.cs:45 String mutation` | survived | equivalent | The name when no item is the selected one: that happens only when there are no items, and then there is no menu to show it; the API answers a selected project that is one of the items, or 0 |
+
+Owner decision 2026-12-12 (porting BR-32): survivors of an argument null guard and of an EF Core mapping line are accepted as a class, with no test and no per-line approval; every other survivor keeps its classification above.

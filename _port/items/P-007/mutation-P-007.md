@@ -26,3 +26,5 @@ outside the slice: 91 (not scored)
 | Mutant | Status | Classification | Why |
 |---|---|---|---|
 | `src/Application/Tickets/Queries/GetTagList/GetTagListQuery.cs:26 Statement mutation` | survived | accepted | The argument null guard (`ArgumentNullException.ThrowIfNull`): its only caller, the controller, never passes null, and without it a null fails on the next line with another exception; the owner accepted this class of survivor on 2026-12-11 (P-005, `GetOwnProfileQuery.cs:20`), with no test |
+
+Owner decision 2026-12-12 (porting BR-32): survivors of an argument null guard and of an EF Core mapping line are accepted as a class, with no test and no per-line approval; every other survivor keeps its classification above.
