@@ -71,8 +71,7 @@ ASP.NET Core binds an empty query value to null, where the original's MVC 5 kept
 
 ## Review
 
-- **Verdict**: <PARITY, DIFFERENCES (n) or NOT WALKED>, <YYYY-MM-DD>, <report path>
-- **Walk-through**: <n> flows EQUIVALENT, <YYYY-MM-DD> <!-- only for an item with flows; after the owner's manual validation it ends with ", by the owner", and the next port-item run on the item sets it reviewed -->
+- **Verdict**: PARITY, 2026-12-12, artifacts/P-007-parity-report.md
 
 ## Questions
 
