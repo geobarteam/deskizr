@@ -9,14 +9,15 @@
 //                                profile "https", which also listens on http://localhost:5037/ and http://localhost:5178/),
 //                                started from the build output, and waits until both answer; with --demo the API runs in
 //                                demo mode (TicketDesk:DemoModeEnabled), as the parity tests and the walk-through take it;
-//                                with --register self-registration is on (roadmap item P-006)
+//                                with --register self-registration is on (roadmap item P-006); the API's attached
+//                                files stand in artifacts/port-run/filestore (P-010), which reset empties
 //   node _tools/port.mjs stop    ends both
 //
 // The SQL Server is the one TEST_SQLSERVER names, else the local instance `.` with Windows sign-in, as the integration
 // tests take it. Logs and process ids stand in artifacts/port-run/ (not committed). No secret stands here.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { connect } from 'node:net';
 
@@ -26,6 +27,7 @@ export const CLIENT_URL = 'https://localhost:7070/';
 const API_PROBE = 'http://localhost:5037/health/live';
 const CLIENT_PROBE = 'http://localhost:5178/';
 const STATE = join('artifacts', 'port-run');
+const FILE_STORE = join(STATE, 'filestore');
 const SERVER = process.env.TEST_SQLSERVER || '.';
 const DATABASE = 'Deskizr';
 const SQLCMD = ['-S', SERVER, '-d', 'master', '-E', '-C', '-b'];
@@ -90,6 +92,7 @@ function sqlcmd(query) {
 
 function reset() {
   if (!stop()) throw new Error('port reset: stopped before the drop: a process start began may still hold the database');
+  rmSync(FILE_STORE, { recursive: true, force: true });
   drop();
   // The backup (kit 3.27.0, from Deskizr's fast gates): a freshly migrated database is backed up into SQL Server's default
   // backup folder (outside the project), stamped with the hash of the migration project. A matching stamp restores it in
@@ -158,6 +161,8 @@ async function start(demo, register) {
     // TicketDesk:RegisterEnabled, which the client asks the API for.
     const env = demo ? { ...process.env, TicketDesk__DemoModeEnabled: 'true' } : { ...process.env };
     if (register) env.TicketDesk__RegisterEnabled = 'true';
+    // The API's attached files (roadmap item P-010, roadmap Q-5) stand in artifacts/port-run/filestore, emptied by reset.
+    env.TicketDesk__FileStorePath = resolve(FILE_STORE);
     const child = spawn('dotnet', ['run', '--project', app.project, '--no-build', '--launch-profile', 'https'],
       { detached: true, stdio: ['ignore', log, log], windowsHide: true, env });
     child.on('exit', (code) => ended.set(app.name, `exit code ${code}`));

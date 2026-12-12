@@ -65,6 +65,19 @@ public class ParityFixture : IAsyncLifetime
         TrustServerCertificate = true,
     }.ConnectionString;
 
+    /// <summary>
+    /// The folder of a ticket's attached files (roadmap item P-010): the original's file store under the disposable copy's
+    /// <c>App_Data/filestore</c> (<c>TicketDesk.IO/FileStorage/TicketDeskFileStorage.cs:39, 138-142</c>), in the Pack value Reference run
+    /// folder; the port's under <c>artifacts/port-run/filestore</c>, where <c>_tools/port.mjs</c> starts the API's file store.
+    /// </summary>
+    public string AttachmentFolder(int ticketId)
+    {
+        var store = Application == ParityApplication.Original
+            ? Path.Combine(ReferenceRunFolder(), "TicketDesk", "TicketDesk.Web.Client", "App_Data", "filestore")
+            : Path.Combine(ProjectRoot(), "artifacts", "port-run", "filestore");
+        return Path.Combine(store, "ticketdesk-attachments", ticketId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+    }
+
     /// <summary>The selectors of the application of this run.</summary>
     public ParitySelectors Selectors => ParitySelectors.For(Application);
 
@@ -200,6 +213,15 @@ public class ParityFixture : IAsyncLifetime
         {
             throw new InvalidOperationException($"node {script} {string.Join(' ', arguments)} ended with {process.ExitCode}:\n{await output}\n{await error}");
         }
+    }
+
+    /// <summary>The Pack value Reference run folder of CLAUDE.md, as <c>_port/reference/env.mjs</c> reads it.</summary>
+    private static string ReferenceRunFolder()
+    {
+        const string label = "- **Reference run folder**: `";
+        var line = File.ReadLines(Path.Combine(ProjectRoot(), "CLAUDE.md")).FirstOrDefault(entry => entry.StartsWith(label, StringComparison.Ordinal))
+            ?? throw new InvalidOperationException("CLAUDE.md has no Pack value Reference run folder");
+        return line[label.Length..line.IndexOf('`', label.Length)];
     }
 
     /// <summary>The project's root: the first folder above the test's output that holds CLAUDE.md.</summary>

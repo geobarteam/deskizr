@@ -31,6 +31,8 @@ namespace Deskizr.Host.TicketDesk.Client;
 [JsonSerializable(typeof(SortTicketList))]
 [JsonSerializable(typeof(ProjectMenuDto))]
 [JsonSerializable(typeof(ChangeProject))]
+[JsonSerializable(typeof(TicketDto))]
+[JsonSerializable(typeof(TicketSubscriptionDto))]
 public sealed partial class ApiJsonContext : JsonSerializerContext;
 
 public static class ClientRegistration
@@ -75,6 +77,9 @@ public static class ClientRegistration
         services.AddRefitGeneratedClient<INavigationApi>(ApiJsonContext.Default).ConfigureHttpClient(client => client.BaseAddress = api)
             .AddHttpMessageHandler<CookieHandler>().AddHttpMessageHandler<CultureHandler>();
 
+        services.AddRefitGeneratedClient<ITicketApi>(ApiJsonContext.Default).ConfigureHttpClient(client => client.BaseAddress = api)
+            .AddHttpMessageHandler<CookieHandler>().AddHttpMessageHandler<CultureHandler>();
+
         // The session token is one for the client's life: the cookie handler of every client reads it.
         services.AddSingleton<ISessionTokenStore, SessionTokenStore>();
         services.AddScoped<ICurrentUserService, CurrentUserService>();
@@ -84,6 +89,7 @@ public static class ClientRegistration
         services.AddScoped<IAccountServiceDelegate, AccountServiceDelegate>();
         services.AddScoped<ITicketsServiceDelegate, TicketsServiceDelegate>();
         services.AddScoped<INavigationServiceDelegate, NavigationServiceDelegate>();
+        services.AddScoped<ITicketServiceDelegate, TicketServiceDelegate>();
 
         services.AddScoped<ILayoutViewModel, LayoutViewModel>();
         services.AddScoped<ISignInViewModel, SignInViewModel>();
@@ -95,6 +101,7 @@ public static class ClientRegistration
         services.AddScoped<IRegisterViewModel, RegisterViewModel>();
         services.AddScoped<ITicketCenterViewModel, TicketCenterViewModel>();
         services.AddScoped<IProjectMenuViewModel, ProjectMenuViewModel>();
+        services.AddScoped<ITicketViewModel, TicketViewModel>();
         return services;
     }
 }

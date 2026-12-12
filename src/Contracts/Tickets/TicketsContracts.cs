@@ -125,6 +125,71 @@ public sealed record ChangeProject(int ProjectId);
 /// <summary>The API's own command: the signed-in user's choice in the project menu.</summary>
 public sealed record ChangeSelectedProject(string UserId, int ProjectId);
 
+/// <summary>
+/// The API's own query (roadmap item P-010): one ticket as the signed-in ticket user sees it on its page, with the activities the user may
+/// use on it (the original's <c>TdDomainSecurityProviderBase.GetValidTicketActivities</c>), the administrators acting as the owner too.
+/// </summary>
+public sealed record GetTicket(string UserId, bool IsAdministrator, bool IsHelpDeskUser, int TicketId);
+
+/// <summary>
+/// A ticket's page (the original's <c>Views/Ticket/Index.cshtml</c> with <c>_TicketDetails</c>, <c>_TicketEvents</c>, <c>_TicketFiles</c>
+/// and the activity buttons): the users by their display names (null for no or an unknown user), the status by its name and its display
+/// name, the dates as stored, the details and each comment as sanitized HTML, the events newest first, the files by name.
+/// </summary>
+public sealed record TicketDto(
+    int TicketId,
+    string Title,
+    string TicketStatus,
+    string TicketStatusName,
+    string? ProjectName,
+    string[] Tags,
+    string? Priority,
+    string Category,
+    string TicketType,
+    string? AssignedToName,
+    string? OwnerName,
+    string? LastUpdateByName,
+    DateTimeOffset LastUpdateDate,
+    string? CurrentStatusSetByName,
+    DateTimeOffset CurrentStatusDate,
+    string? CreatedByName,
+    DateTimeOffset CreatedDate,
+    DateTimeOffset? DueDate,
+    DateTimeOffset? TargetDate,
+    DateTimeOffset? ResolutionDate,
+    decimal? EstimatedDuration,
+    decimal? ActualDuration,
+    string DetailsHtml,
+    string[] Subscribers,
+    bool IsSubscribed,
+    TicketActivityDto[] Activities,
+    TicketEventDto[] Events,
+    string[] Files);
+
+/// <summary>An activity the user may use on the ticket: its name (<c>AddComment</c>, <c>TakeOver</c>…) and the label of its button.</summary>
+public sealed record TicketActivityDto(string Name, string DisplayName);
+
+/// <summary>An event of a ticket's history: who, what, when, and its comment as sanitized HTML, null when it has none.</summary>
+public sealed record TicketEventDto(string? EventByName, string? EventDescription, DateTimeOffset EventDate, string? CommentHtml);
+
+/// <summary>The API's own command: the signed-in user's watch button on a ticket (the original's <c>/ticket/change-ticket-subscription</c>).</summary>
+public sealed record ChangeTicketSubscription(string UserId, int TicketId);
+
+/// <summary>Whether the user watches the ticket after the change.</summary>
+public sealed record TicketSubscriptionDto(bool IsSubscribed);
+
+/// <summary>A ticket's page for the ticket users (roadmap item P-010): the route equals the controller's.</summary>
+public interface ITicketApi
+{
+    /// <summary>The ticket; 404 for a ticket that does not exist.</summary>
+    [Get("/api/ticket/{ticketId}")]
+    Task<TicketDto> GetTicketAsync(int ticketId, CancellationToken cancellationToken);
+
+    /// <summary>Subscribes the user to the ticket, or ends the subscription; 404 for a ticket that does not exist.</summary>
+    [Post("/api/ticket/{ticketId}/change-subscription")]
+    Task<TicketSubscriptionDto> ChangeSubscriptionAsync(int ticketId, CancellationToken cancellationToken);
+}
+
 /// <summary>The project selection's API for every signed-in user (roadmap item P-009, DEV-10): the route equals the controller's.</summary>
 public interface INavigationApi
 {
