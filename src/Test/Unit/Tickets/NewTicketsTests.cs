@@ -57,6 +57,12 @@ public sealed class NewTicketsTests
 
     [Fact]
     [Trait("Item", "P-011")]
+    public void A_create_without_values_is_refused_by_name() =>
+        Should.Throw<ArgumentNullException>(() => NewTickets.Create(null!, "me", DateTimeOffset.UnixEpoch, "created the ticket"))
+            .ParamName.ShouldBe("values");
+
+    [Fact]
+    [Trait("Item", "P-011")]
     public void A_ticket_without_an_owner_is_the_creators_own_and_keeps_what_was_entered()
     {
         var ticket = NewTickets.Create(Values(), Me, Now, "created");
