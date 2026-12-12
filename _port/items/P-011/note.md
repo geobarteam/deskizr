@@ -89,6 +89,8 @@ Both applications started on their demo data in their first state: the original 
 
 DEV-27 (approved, port-wide): the form's post becomes the client page's JSON request to `POST /api/ticket/new`, the form's data comes from `GET /api/ticket/new`; the client checks with the same data annotations and messages before it sends, and the API checks again and answers 400 with each field's messages, which the page shows at their fields; the redirect after the save becomes the client's navigation to the ticket's page; summernote, the Markdown editor, the tag picker and the date pickers are the original's scripts kept through JavaScript interop. The tag picker asks its suggestions of the client, which asks the API's tag list with the session, in place of the original's Ajax call. No parity test carries a deviation.
 
+DEV-31 (open, proposed 2026-12-12): the upgraded summernote 0.9.1 and select2 4.2.0 (roadmap Q-1) show their own toolbar extras (text and background colour, an Insert Video dialog), the default font Calibri 16 in place of Arial 11, and select2 4's own hint text ("...characters") after one typed character. The parity review of 2026-12-12 found these in W-1, W-3 and W-5. Nothing is implemented for it; the item waits for the owner's decision.
+
 ## Proof
 
 - **Reference gate**: Verification green: reference gate (against the original; tests: NewTicketParityTests, TicketViewParityTests, TicketCenterParityTests, DatabaseParityTests, ProjectSelectionParityTests).
@@ -108,7 +110,8 @@ What the port does not carry over in this item, none of it seen on the form: the
 
 ## Review
 
-- **Verdict**: NOT WALKED, 2026-12-12, artifacts/P-011-parity-report.md
+- **Verdict**: DIFFERENCES, 2026-12-12, artifacts/P-011-parity-report.md
+- **Walk-through**: the parity reviewer, 2026-12-12, in the browser on both, en-US: W-1 to W-7 walked; W-2, W-4, W-6 and W-7 equivalent; W-1, W-3 and W-5 equivalent but for the library upgrade's own toolbar, font and hint text, proposed as DEV-31 (open)
 
 ## Questions
 
