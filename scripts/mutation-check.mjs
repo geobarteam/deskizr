@@ -4,6 +4,12 @@
 //
 //   node scripts/mutation-check.mjs --slice <name> --base <commit> [--feature <FeatureName> | --evidence <folder>] [--files <path>...]
 //          [--test-project <csproj>...] [--test-filter <expression>] [--runner vstest|mtp] [--parallel <n>]
+//          [--verify]
+//
+// Kit 3.31.0 (PortLessons BR-60): --verify, for an independent verify of committed evidence: the check runs as usual but
+//   leaves the evidence as written, and each survivor the evidence classifies 'equivalent' that this run kills is printed
+//   as "misclassified: `<mutant>` is classified equivalent, but this run killed it" and makes the check red (exit 1).
+//   Without --verify the line is printed too, and the evidence is rewritten as before.
 //
 // Kit 3.27.0 (PortLessons BR-43, from Deskizr's fast gates):
 // --parallel <n>: the Stryker.NET runs, one per production project, run n at a time; without it one per project, at most
@@ -286,6 +292,15 @@ export function evidence({ slice, base, threshold, files, line, mutants, previou
     ...(rows.length ? ['| Mutant | Status | Classification | Why |', '|---|---|---|---|', ...rows] : ['None.']),
     '',
   ].join('\n');
+}
+
+/**
+ * Kit 3.31.0 (PortLessons BR-60): the survivors the evidence classifies 'equivalent' that this run kills (Killed or
+ * Timeout): no test could observe an equivalent mutant, so a killed one was misclassified. Their keys, in the run's order.
+ */
+export function misclassified(previous, mutants) {
+  const kept = classifications(previous);
+  return mutants.filter((m) => (m.status === 'Killed' || m.status === 'Timeout') && /^equivalent$/i.test(kept.get(key(m))?.classification ?? '')).map(key);
 }
 
 export const RUNNERS = ['vstest', 'mtp'];
@@ -677,8 +692,12 @@ async function main() {
   console.log(outsideLine(outside.length));
   for (const m of mutants.filter((x) => x.status in STATUS)) console.log(`  ${key(m)} (${STATUS[m.status]})`);
   console.log(`Report: ${slash(relative(root, out))}/ (JSON and HTML)`);
+  // BR-60: --verify judges the committed evidence and leaves it as written; an equivalent survivor killed is misclassified.
+  const wrong = misclassified(previous, mutants);
+  for (const k of wrong) console.log(`misclassified: \`${k}\` is classified equivalent, but this run killed it`);
   write(line, mutants, outside.length);
   const reasons = [];
+  if (options.verify && wrong.length) reasons.push(`${wrong.length} survivor${wrong.length === 1 ? ' is' : 's are'} misclassified as equivalent`);
   if (s.value !== null && s.value < settings.threshold) reasons.push(`the score is below the threshold ${settings.threshold}%`);
   if (s.noCoverage > 0) reasons.push(`${s.noCoverage} mutant${s.noCoverage === 1 ? ' has' : 's have'} no coverage`);
   if (reasons.length) {

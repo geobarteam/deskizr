@@ -146,10 +146,36 @@ function migrate() {
   console.log(`port reset: ${DATABASE} on ${SERVER} at the current schema`);
 }
 
+/**
+ * Kit 3.31.0 (PortLessons BR-58): which process holds a busy address, and the exact command to end it, so that a run of
+ * the owner's own (or one left from an earlier job) is named at the very start: the listening pid from
+ * Get-NetTCPConnection on Windows, lsof elsewhere, then its name and command line (processOf). PID 4 is http.sys: never
+ * ended by its pid. Where the platform does not tell, it says how to find the process by hand.
+ */
+function holderOf(address) {
+  const { port } = new URL(address);
+  let pid = 0;
+  if (process.platform === 'win32') {
+    const query = `(Get-NetTCPConnection -LocalPort ${port} -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1).OwningProcess`;
+    const result = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', query], { encoding: 'utf8', windowsHide: true });
+    pid = Number(String(result.stdout ?? '').trim()) || 0;
+  } else {
+    const result = spawnSync('lsof', ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-t'], { encoding: 'utf8', windowsHide: true });
+    pid = Number(String(result.stdout ?? '').trim().split(/\s+/)[0]) || 0;
+  }
+  const find = process.platform === 'win32' ? `netstat -ano | findstr :${port}` : `lsof -nP -iTCP:${port} -sTCP:LISTEN`;
+  if (!pid) return `the process that holds port ${port} could not be found here; find it with: ${find}`;
+  if (pid === 4) return `port ${port} is held through http.sys (pid 4, System): find the program by its name and command line, never end pid 4`;
+  const found = processOf(pid);
+  const what = found.name ? `${found.name}: ${found.commandLine || 'no command line readable'}` : 'its name and command line not readable';
+  const end = process.platform === 'win32' ? `taskkill /PID ${pid} /T /F` : `kill ${pid}`;
+  return `held by pid ${pid} (${what}); end it with: ${end}`;
+}
+
 async function start(demo, register) {
   for (const app of apps) {
     for (const address of app.addresses) {
-      if (await listening(address)) throw new Error(`port start: something already listens at ${address}; stop what runs there first`);
+      if (await listening(address)) throw new Error(`port start: something already listens at ${address}; stop what runs there first; ${holderOf(address)}`);
     }
   }
   mkdirSync(STATE, { recursive: true });
