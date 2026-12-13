@@ -86,9 +86,9 @@ The other in-process tests of the item, each seen red before the code: `TicketDe
 
 ## Deviations
 
-DEV-7 (approved): the upload and the removal are JSON requests of the client to the API (`AttachmentParityTests.An_upload_in_demo_mode_stores_nothing` sends each application's own request). DEV-27 (approved, port-wide): dropzone kept through JavaScript interop, the download from the API with the session. DEV-34 (open): the attachment info asks for no pending file; the client's upload area keeps its own previews. DEV-35 (open): plain file names only, Edit Attachments refused before any file is touched, 404 for a missing file (`AttachmentParityTests.DEV35_a_file_path_out_of_the_tickets_folder`, `TicketDeskAttachmentApiTests.DEV35_a_name_that_is_no_plain_file_name_is_refused`).
+DEV-7 (approved): the upload and the removal are JSON requests of the client to the API (`AttachmentParityTests.An_upload_in_demo_mode_stores_nothing` sends each application's own request). DEV-27 (approved, port-wide): dropzone kept through JavaScript interop, the download from the API with the session. DEV-34 (approved by Central for the owner as proposed, 2026-12-13, decision 01M9RHRS): the attachment info asks for no pending file; the client's upload area keeps its own previews. DEV-35 (approved by Central for the owner as proposed, 2026-12-13, decision 01M9RHRS): plain file names only, Edit Attachments refused before any file is touched, 404 for a missing file (`AttachmentParityTests.DEV35_a_file_path_out_of_the_tickets_folder`, `TicketDeskAttachmentApiTests.DEV35_a_name_that_is_no_plain_file_name_is_refused`).
 
-The port implements DEV-35's refusal although the deviation is open: the original's behaviour, serving files outside the ticket's folder, is a security fault of a ⚠️ item that no port may carry over; if the owner rejected DEV-35, no other behaviour could be built. DEV-34 needs nothing of the port: the port's client never asks for pending files.
+The port implemented DEV-35's refusal while the deviation was still open: the original's behaviour, serving files outside the ticket's folder, is a security fault of a ⚠️ item that no port may carry over. Both deviations are now approved, so the port's behaviour is the approved one. DEV-34 needs nothing of the port: the port's client never asks for pending files.
 
 ## Proof
 
@@ -99,7 +99,7 @@ The port implements DEV-35's refusal although the deviation is open: the origina
 
 The run, 2026-12-13, from the item's base `8631ba4`. Before the code the port had compile-only skeletons (the contracts, a `TicketAttachments` and a client delegate answering defaults), so every in-process twin failed on its assertion; the API answered 404 on the routes it did not have yet. The two DEV-35 tests were green from their first run: before the code the port had no file route at all, so the crafted address was not found there either; DEV-35 is open, so that line holds only once it is approved. First item gate: Unit 359, Architecture 20, Integration 148. The first mutation run scored 91.1% (5 mutants without coverage, 7 survivors, all in the client's upload area's life, a 404 message and two reset flags); tests written after the code for them (`TicketDeskAttachmentUploaderTests`, `AttachmentUploaderTests`, two page tests, stronger assertions in `TicketDeskAttachmentApiTests`), each green on its first run, are not seen red (T-2): the mutation check shows they can fail. Stryker recorded no coverage for the guard's message of `AttachmentUploader.ReadRemovedAsync` although a test pins it; the message now stands in a constant, and the JS function's name there is pinned by a unit test through a substitute module. Last run: 100% (killed 136). The item gate ran again after them: Unit 363, Architecture 20, Integration 153. The feature gate then ran once: green (Unit 363, Architecture 20, Integration 780, the format check).
 
-The item stays `in progress`: DEV-34 and DEV-35 are open (porting rule, a deviation found while the item is in progress). Every proof above stands; once the owner decides both, the next `port-item` run sets the item `ported` and starts the parity review, which walks W-1 to W-8 (none was walked by this session, BR-6).
+The item stayed `in progress` while DEV-34 and DEV-35 were open. Central approved both for the owner on 2026-12-13 (decision 01M9RHRS); no code or test changed since the runs above, so every proof stands (BR-31) and the item is `ported` on it, 2026-12-13, then handed to the parity reviewer, which walks W-1 to W-8 (none was walked by the session that ported it, BR-6).
 
 ## Review
 
@@ -109,7 +109,7 @@ The item stays `in progress`: DEV-34 and DEV-35 are open (porting rule, a deviat
 
 A bare `Q-3` is this note's own question or the roadmap's; a question of another artefact is named with that artefact before its id, `inventory Q-12` or `reference run Q-5`, never put in backticks.
 
-None. The item waits for DEV-34 and DEV-35 (open), each with its recommendation (Approve) in `_port/deviations.md`.
+None. DEV-34 and DEV-35, which the item waited for, are approved (2026-12-13).
 
 ## Cost
 
