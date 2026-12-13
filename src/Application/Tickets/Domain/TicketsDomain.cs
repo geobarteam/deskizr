@@ -142,7 +142,7 @@ public delegate string DescribeTicketActivity(TicketActivity activity, string? n
 /// <summary>
 /// The ticket workflow (roadmap item P-012): the original's <c>TicketActionManager</c> (<c>TicketDesk.Domain/TicketActionManager.cs</c>) for
 /// the activities on a saved ticket but Edit (P-013) and Edit Attachments (P-015), with what the original's save adds to a changed ticket
-/// (<c>TdDomainContext.PrePopulateModifiedTicket</c>, <c>Ticket.EnsureSubscribers</c>). Event notifications are P-014's.
+/// (<c>TdDomainContext.PrePopulateModifiedTicket</c>, <c>Ticket.EnsureSubscribers</c>). Each event notifies the ticket's subscribers (P-014).
 /// </summary>
 public static class TicketWorkflow
 {
@@ -259,6 +259,8 @@ public static class TicketWorkflow
                 ticket.TicketSubscribers.Add(new TicketSubscriber { TicketId = ticket.TicketId, SubscriberId = subscriber });
             }
         }
+
+        ticket.TicketEvents[^1].CreateSubscriberEventNotifications(ticket.TicketSubscribers);
     }
 
     /// <summary>
@@ -618,6 +620,45 @@ public sealed class TicketEvent
     public DateTimeOffset EventDate { get; set; }
 
     public TicketActivity ForActivity { get; set; }
+
+    public List<TicketEventNotification> TicketEventNotifications { get; } = [];
+
+    /// <summary>
+    /// One notification per subscriber of the ticket (roadmap item P-014, <c>TicketEvent.CreateSubscriberEventNotifications</c>): new and
+    /// unread for every subscriber but the user who wrote the event, read and not new for that user.
+    /// </summary>
+    public void CreateSubscriberEventNotifications(IEnumerable<TicketSubscriber> subscribers)
+    {
+        ArgumentNullException.ThrowIfNull(subscribers);
+        foreach (var subscriber in subscribers)
+        {
+            var isSubscriberEvent = EventBy == subscriber.SubscriberId;
+            TicketEventNotifications.Add(new TicketEventNotification
+            {
+                TicketId = TicketId,
+                SubscriberId = subscriber.SubscriberId,
+                IsNew = !isSubscriberEvent,
+                IsRead = isSubscriberEvent,
+            });
+        }
+    }
+}
+
+/// <summary>
+/// An event's notification of one subscriber (<c>dbo.TicketEventNotifications</c>, <c>TicketDesk.Domain/Model/TicketEventNotification.cs</c>):
+/// the new and read markers.
+/// </summary>
+public sealed class TicketEventNotification
+{
+    public int TicketId { get; set; }
+
+    public int EventId { get; set; }
+
+    public required string SubscriberId { get; init; }
+
+    public bool IsNew { get; set; }
+
+    public bool IsRead { get; set; }
 }
 
 /// <summary>A tag of a ticket (<c>dbo.TicketTags</c>, <c>TicketDesk.Domain/Model/TicketTag.cs</c>).</summary>
@@ -787,6 +828,7 @@ public static class NewTickets
             ticket.TicketSubscribers.Add(new TicketSubscriber { SubscriberId = subscriber });
         }
 
+        ticket.TicketEvents[0].CreateSubscriberEventNotifications(ticket.TicketSubscribers);
         return ticket;
     }
 

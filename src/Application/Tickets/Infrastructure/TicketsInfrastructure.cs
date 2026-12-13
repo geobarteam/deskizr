@@ -54,8 +54,15 @@ public sealed class TicketSubscriberRepository(DataStore store) : ITicketSubscri
     public Task<bool> TicketExistsAsync(int ticketId, CancellationToken cancellationToken) =>
         store.Set<Ticket>().AnyAsync(ticket => ticket.TicketId == ticketId, cancellationToken);
 
-    public Task<TicketSubscriber?> FindAsync(int ticketId, string subscriberId, CancellationToken cancellationToken) =>
-        store.Set<TicketSubscriber>().SingleOrDefaultAsync(subscriber => subscriber.TicketId == ticketId && subscriber.SubscriberId == subscriberId, cancellationToken);
+    /// <summary>The subscription with its notifications tracked, so that removing it removes them (P-014).</summary>
+    public async Task<TicketSubscriber?> FindAsync(int ticketId, string subscriberId, CancellationToken cancellationToken)
+    {
+        await store.Set<TicketEventNotification>()
+            .Where(notification => notification.TicketId == ticketId && notification.SubscriberId == subscriberId)
+            .LoadAsync(cancellationToken);
+        return await store.Set<TicketSubscriber>()
+            .SingleOrDefaultAsync(subscriber => subscriber.TicketId == ticketId && subscriber.SubscriberId == subscriberId, cancellationToken);
+    }
 
     public void Add(TicketSubscriber subscriber) => store.Add(subscriber);
 
@@ -109,6 +116,25 @@ public sealed class TicketEventMapping : IEntityTypeConfiguration<TicketEvent>
         builder.HasKey(ticketEvent => new { ticketEvent.TicketId, ticketEvent.EventId });
         builder.Property(ticketEvent => ticketEvent.EventId).UseIdentityColumn();
         builder.Property<byte[]>("Version").IsRowVersion();
+        builder.HasMany(ticketEvent => ticketEvent.TicketEventNotifications).WithOne()
+            .HasForeignKey(notification => new { notification.TicketId, notification.EventId });
+    }
+}
+
+/// <summary>
+/// <c>dbo.TicketEventNotifications</c>, keyed by the event and the subscriber; a subscriber's notifications go with the subscriber, as the
+/// original's save deletes them when it removes the subscriber (roadmap item P-014).
+/// </summary>
+public sealed class TicketEventNotificationMapping : IEntityTypeConfiguration<TicketEventNotification>
+{
+    public void Configure(EntityTypeBuilder<TicketEventNotification> builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        builder.ToTable("TicketEventNotifications", "dbo");
+        builder.HasKey(notification => new { notification.TicketId, notification.EventId, notification.SubscriberId });
+        builder.Property<byte[]>("Version").IsRowVersion();
+        builder.HasOne<TicketSubscriber>().WithMany().HasForeignKey(notification => new { notification.TicketId, notification.SubscriberId })
+            .OnDelete(DeleteBehavior.ClientCascade);
     }
 }
 
