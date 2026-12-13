@@ -44,6 +44,14 @@ When no behaviour of the item is seen in a browser, this line stands in the plac
 
 - **None**: <why no behaviour of the item is seen in a browser>
 
+## Walk findings
+
+Each fault the walk found that no parity test saw (BR-37), with the parity test that now covers it, or none: and why none can. Leave this section out when the walk found nothing new; `node scripts/port.mjs check` refuses reviewed while a finding has neither.
+
+| Finding | Flow | Covered by |
+|---|---|---|
+| <what the walk found> | <W-n> | `<parity test>` |
+
 ## Deviations
 
 <DEV ids, or none>
@@ -54,6 +62,7 @@ When no behaviour of the item is seen in a browser, this line stands in the plac
 - **Seen red on the port**: <each test of Tests with its failure, joined by "; "> <!-- each test of Tests once, in one of these forms: `test` assertion failed: message (each in-process twin fails on an assertion, never on a build error or an exception); `test` red because the page is missing: message, or `test` red because the route is missing: message (only an out-of-process parity test, driven in a browser or over HTTP); a test that pins an approved deviation keeping behaviour the port already has is never seen failing: not seen red: DEV-n keeps behaviour the port already has (`test`), more tests separated by ", ", with the DEV listed under Deviations; node scripts/port.mjs check refuses any other text -->
 - **Item gate**: <the item gate's last line>
 - **Mutation**: <the mutation check's score line; or its own line when the item changed no mutable line: mutation: no production file or line changed since the base; nothing to mutate; or: no mutation check for this stack>
+<!-- only when a gate failed and passed on an immediate re-run (BR-40): - **Flaky**: <gate> failed and passed on an immediate re-run: `test`, `test` -->
 
 ## Review
 

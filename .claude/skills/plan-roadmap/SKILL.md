@@ -1,7 +1,7 @@
 ---
 name: plan-roadmap
-description: "Phase 3 of a port: turn the checked inventory into one roadmap for the whole application (items in execution order by dependency, the parity harness first, each classified Port, Redesign, Replace or Drop) and propose every deviation for the owner to decide, checked by port.mjs. Use when the inventory is green and there is no roadmap yet, or when the owner rejected a deviation and its item must be reclassified."
-argument-hint: "Nothing, or the items to plan again"
+description: "Phase 3 of a port: turn the checked inventory into one roadmap for the whole application (items in execution order by dependency, the parity harness first, each classified Port, Redesign, Replace or Drop) and propose every deviation for the owner to decide, checked by port.mjs. Use when the inventory is green and there is no roadmap yet, or when the owner rejected a deviation and its item must be reclassified, or with `preflight` before a batch of items is built, to list every deviation, open question and scope doubt of the next items with a recommendation for the owner to answer in one sitting."
+argument-hint: "Nothing, the items to plan again, or preflight [<n>]"
 ---
 
 # Plan the roadmap
@@ -62,3 +62,12 @@ The final answer:
 - the next step: once the owner decided and the roadmap is committed, `node scripts/port.mjs next` names the first item that is free.
 
 This skill never commits on its own: it commits when the owner asks, in the session or in the text of the job the owner sent (BR-11).
+
+## Pre-flight of a batch
+
+Given `preflight` (and a count, 3 when none is given), this skill does only this, before the items are built (BR-32): it asks the owner every decision the next items need in one sitting, so that no item stops half-way for one.
+
+1. Run `node scripts/port.mjs preflight [<n>]`: it names the next `<n>` `todo` rows in roadmap order and lists each open deviation that concerns them with its recommendation, each undecided question of the roadmap with its recommended answer, each dependency not yet ended and each item of size L.
+2. Read each named row's source paths in the original (BR-1) and the port's code it will touch, and look for what the row does not settle: a deviation nobody proposed yet (a behaviour the target cannot keep as it is, a library to replace), a question (a behaviour the code leaves unclear), and a scope doubt (a part of the original the row neither clearly covers nor leaves out, an item of size L to split). Read the roadmap's `## Class rulings` and the rule's BR-33 first: a case a ruling covers is not asked again.
+3. Propose each as § 4 and § 5 say, with a recommendation first: a deviation with Decision `open` in `_port/deviations.md`, a question in the roadmap's Questions for the owner; a split as a question whose recommended answer names the new rows.
+4. Run `node scripts/port.mjs check`: green. The final answer is one list for the owner: per item, every deviation, question and scope doubt by id, each with its recommendation, so the owner answers them in one sitting. Attended, ask them together, once; in a job, write them down and end with the ids that wait (BR-8).
