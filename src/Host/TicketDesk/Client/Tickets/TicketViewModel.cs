@@ -31,7 +31,13 @@ public interface ITicketViewModel
     /// <summary>An activity's button: its form from the API, under the buttons (<c>editTicket.loadActivity</c>).</summary>
     Task OpenActivityAsync(string activity, CancellationToken cancellationToken);
 
-    /// <summary>Starts the comment's editor once the form is on the page, once per form.</summary>
+    /// <summary>Edit's values (roadmap item P-013) that the page binds: the lists and text boxes the editors' scripts do not take over.</summary>
+    TicketEditInput EditInput { get; }
+
+    /// <summary>The messages of a refused Edit, each with its field (only those of a field are shown, as the original's form shows them).</summary>
+    IReadOnlyList<KeyValuePair<string, string>> EditErrors { get; }
+
+    /// <summary>Starts the comment's editor once the form is on the page, once per form, and for Edit the details' editor, the tag picker and the date pickers.</summary>
     Task StartCommentEditorAsync();
 
     /// <summary>Cancel: the form closed, nothing sent (<c>editTicket.cancelActivity</c>).</summary>
@@ -56,15 +62,43 @@ public sealed class TicketActivityInput
     public bool Checked { get; set; }
 }
 
-public sealed class TicketViewModel(ITicketServiceDelegate tickets, NavigationManager navigation, ICommentEditor commentEditor) : ITicketViewModel
+/// <summary>What Edit's bound fields hold (roadmap item P-013): the project, the title, the lists, the durations as typed and the owner.</summary>
+public sealed class TicketEditInput
+{
+    public int ProjectId { get; set; }
+
+    public string? Title { get; set; }
+
+    public string? TicketType { get; set; }
+
+    public string? Category { get; set; }
+
+    public string? Priority { get; set; }
+
+    public string? EstimatedDuration { get; set; }
+
+    public string? ActualDuration { get; set; }
+
+    public string? Owner { get; set; }
+}
+
+public sealed class TicketViewModel(ITicketServiceDelegate tickets, NavigationManager navigation, ICommentEditor commentEditor, ITicketEditor ticketEditor) : ITicketViewModel
 {
     private bool commentEditorStarted;
+
+    private bool ticketEditorStarted;
+
+    private bool closing;
 
     public TicketDto? Ticket { get; private set; }
 
     public TicketActivityFormDto? ActivityForm { get; private set; }
 
     public TicketActivityInput ActivityInput { get; private set; } = new();
+
+    public TicketEditInput EditInput { get; private set; } = new();
+
+    public IReadOnlyList<KeyValuePair<string, string>> EditErrors { get; private set; } = [];
 
     public string? CommentError { get; private set; }
 
@@ -78,15 +112,36 @@ public sealed class TicketViewModel(ITicketServiceDelegate tickets, NavigationMa
             Priority = form.Priorities is null ? null : form.Priority ?? string.Empty,
             Checked = form.Activity == "SupplyMoreInfo",
         };
+        if (form.Edit is { } edit)
+        {
+            EditInput = new TicketEditInput
+            {
+                ProjectId = edit.ProjectId,
+                Title = edit.Title,
+                TicketType = edit.TicketType,
+                Category = edit.Category,
+                Priority = edit.Priorities is null ? null : edit.Priority ?? string.Empty,
+                EstimatedDuration = edit.EstimatedDuration,
+                ActualDuration = edit.ActualDuration,
+                Owner = edit.Owners is null ? null : edit.Owner,
+            };
+        }
+
         CommentError = null;
         ActivityForm = form;
     }
 
     public async Task StartCommentEditorAsync()
     {
-        if (ActivityForm is { } form && !commentEditorStarted)
+        if (ActivityForm is { } form && !commentEditorStarted && !closing)
         {
             commentEditorStarted = true;
+            if (form.Edit is { } edit)
+            {
+                ticketEditorStarted = true;
+                await ticketEditor.StartAsync(edit.IsHtml, edit.Tags is not null);
+            }
+
             await commentEditor.StartAsync(form.IsHtml);
         }
     }
@@ -104,6 +159,12 @@ public sealed class TicketViewModel(ITicketServiceDelegate tickets, NavigationMa
         }
 
         CommentError = null;
+        if (form.Edit is { } edit)
+        {
+            await SubmitEditAsync(edit, comment, cancellationToken);
+            return;
+        }
+
         var values = new TicketActivityValues(comment, ActivityInput.AssignedTo, ActivityInput.Priority, form.Activity == "SupplyMoreInfo" && ActivityInput.Checked);
         if (!Value(await tickets.PerformActivityAsync(Ticket!.TicketId, form.Activity, values, cancellationToken)))
         {
@@ -114,16 +175,61 @@ public sealed class TicketViewModel(ITicketServiceDelegate tickets, NavigationMa
         Ticket = Value(await tickets.GetTicketAsync(Ticket.TicketId, cancellationToken)) ?? Ticket;
     }
 
+    /// <summary>
+    /// Edit's post (<c>_EditTicketInfo.cshtml</c>'s fields as the original's form posts them): the bound fields and what the editors hold,
+    /// the tags only when the form shows them; refused, the form stays with the messages of its fields.
+    /// </summary>
+    private async Task SubmitEditAsync(TicketEditFormDto edit, string comment, CancellationToken cancellationToken)
+    {
+        var editors = await ticketEditor.ReadAsync();
+        var values = new TicketEditValues(
+            EditInput.ProjectId,
+            EditInput.Title,
+            EditInput.TicketType,
+            EditInput.Category,
+            EditInput.Priority,
+            edit.Tags is null ? null : editors.TagList,
+            editors.DueDate,
+            editors.TargetDate,
+            editors.ResolutionDate,
+            EditInput.EstimatedDuration,
+            EditInput.ActualDuration,
+            editors.Details,
+            EditInput.Owner);
+        var result = await tickets.EditTicketAsync(Ticket!.TicketId, new TicketActivityValues(comment, null, null, false, values), cancellationToken);
+        EditErrors = result.Errors;
+        if (!result.Value)
+        {
+            return;
+        }
+
+        await CloseActivityAsync();
+        Ticket = Value(await tickets.GetTicketAsync(Ticket.TicketId, cancellationToken)) ?? Ticket;
+    }
+
+    /// <summary>
+    /// The editors stopped while their elements are still on the page, then the form closed. A render while an editor stops (each stop
+    /// awaits the browser) still shows the form: <c>closing</c> keeps the page from starting its editors again on it.
+    /// </summary>
     private async Task CloseActivityAsync()
     {
+        closing = true;
         if (commentEditorStarted)
         {
             commentEditorStarted = false;
             await commentEditor.StopAsync();
         }
 
+        if (ticketEditorStarted)
+        {
+            ticketEditorStarted = false;
+            await ticketEditor.StopAsync();
+        }
+
         ActivityForm = null;
         CommentError = null;
+        EditErrors = [];
+        closing = false;
     }
 
     public async Task LoadAsync(int? ticketId, CancellationToken cancellationToken)

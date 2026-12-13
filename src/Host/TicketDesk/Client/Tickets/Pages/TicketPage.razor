@@ -6,6 +6,7 @@
 @using DomainStrings = Deskizr.Contracts.Localization.Domain.Strings
 @using ModelStrings = Deskizr.Contracts.Localization.Models.Strings
 @using ActivityTexts = Deskizr.Contracts.Localization.Views.TicketActivity.Strings
+@using Deskizr.Contracts.Tickets
 
 @* The original's ticket page (TicketDesk.Web.Client/Views/Ticket/Index.cshtml with _TicketDetails, _TicketEvents, _TicketFiles and
    TicketActivity/_ActivityButtons): the same panels, one page fed by the API (DEV-27). The watch button's text and title are the
@@ -132,6 +133,172 @@
                 {
                     <form class="form-horizontal" @onsubmit="SubmitActivityAsync">
                         <div id="activityBody" class="panel-body">
+                            @if (form.Edit is { } edit)
+                            {
+                                @* Edit (P-013): TicketDesk.Web.Client/Views/TicketActivity/_EditTicketInfo.cshtml. The tags, the dates and the details are
+                                   taken over by the editors' scripts (wwwroot/js/ticket-editor.js), so they hold no binding and are read when the form is sent. *@
+                                @if (edit.IsMultiProject)
+                                {
+                                    <div class="form-group">
+                                        <label class="col-sm-2 control-label" for="ProjectId">@DomainStrings.TicketProject</label>
+                                        <div class="col-sm-8">
+                                            <select id="ProjectId" class="form-control input-sm" tabindex="0" @bind="ViewModel.EditInput.ProjectId">
+                                                <option value="0">@ModelStrings.SelectList_DefaultItem</option>
+                                                @foreach (var project in edit.Projects)
+                                                {
+                                                    <option value="@project.ProjectId">@project.ProjectName</option>
+                                                }
+                                            </select>
+                                        </div>
+                                    </div>
+                                }
+                                <div class="form-group">
+                                    <label class="col-sm-2 control-label" for="Title">@DomainStrings.TicketTitle</label>
+                                    <div class="col-sm-8">
+                                        <input id="Title" type="text" class="form-control input-sm" placeholder="@ActivityTexts.Form_TicketTitle_Placeholder" tabindex="1" @bind="ViewModel.EditInput.Title" />
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="col-sm-2 control-label" for="TicketType">@DomainStrings.TicketTicketType</label>
+                                    <div class="col-sm-2">
+                                        <select id="TicketType" class="form-control input-sm" tabindex="2" @bind="ViewModel.EditInput.TicketType">
+                                            <option value="">@ModelStrings.SelectList_DefaultItem</option>
+                                            @foreach (var type in edit.TicketTypes)
+                                            {
+                                                <option value="@type">@type</option>
+                                            }
+                                        </select>
+                                    </div>
+                                    <label class="col-sm-1 control-label" for="Category">@DomainStrings.TicketCategory</label>
+                                    <div class="col-sm-2">
+                                        <select id="Category" class="form-control input-sm" tabindex="3" @bind="ViewModel.EditInput.Category">
+                                            <option value="">@ModelStrings.SelectList_DefaultItem</option>
+                                            @foreach (var category in edit.Categories)
+                                            {
+                                                <option value="@category">@category</option>
+                                            }
+                                        </select>
+                                    </div>
+                                    @if (edit.Priorities is { } editPriorities)
+                                    {
+                                        <label class="col-sm-1 control-label" for="Priority">@DomainStrings.TicketPriority</label>
+                                        <div class="col-sm-2">
+                                            <select id="Priority" class="form-control input-sm" tabindex="4" @bind="ViewModel.EditInput.Priority">
+                                                <option value="">@ModelStrings.SelectList_DefaultItem</option>
+                                                @foreach (var priority in editPriorities)
+                                                {
+                                                    <option value="@priority">@priority</option>
+                                                }
+                                            </select>
+                                        </div>
+                                    }
+                                </div>
+                                <div class="form-group">
+                                    <div class="col-sm-2 col-sm-offset-2">
+                                        <label class="checkbox-inline" for="affectsCustomer">
+                                            <input type="checkbox" name="affectsCustomer" id="affectsCustomer" value="true" tabindex="5" />
+                                            @ActivityTexts.AffectsCustomer_Label
+                                        </label>
+                                    </div>
+                                    @if (edit.Tags is { } tags)
+                                    {
+                                        <label class="col-sm-1 control-label" for="ticketTags">@DomainStrings.TicketTagList</label>
+                                        <div class="col-sm-5">
+                                            <div>
+                                                <select id="ticketTags" multiple="multiple" class="form-control input-sm" tabindex="6">
+                                                    @foreach (var tag in tags)
+                                                    {
+                                                        <option value="@tag" selected>@tag</option>
+                                                    }
+                                                </select>
+                                            </div>
+                                        </div>
+                                    }
+                                </div>
+                                <div class="form-group">
+                                    <label class="col-sm-2 control-label" for="DueDateAsString">@DomainStrings.TicketDueDate</label>
+                                    <div class="col-sm-2">
+                                        <input id="DueDateAsString" type="text" class="form-control input-sm" tabindex="7" value="@edit.DueDate" />
+                                    </div>
+                                    <label class="col-sm-1 control-label" for="TargetDateAsString">@DomainStrings.TicketTargetDate</label>
+                                    <div class="col-sm-2">
+                                        <input id="TargetDateAsString" type="text" class="form-control input-sm" tabindex="8" value="@edit.TargetDate" />
+                                    </div>
+                                    <label class="col-sm-2 col-sm-pull-1 control-label" for="ResolutionDateAsString">@DomainStrings.TicketResolutionDate</label>
+                                    <div class="col-sm-2 col-sm-pull-1">
+                                        <input id="ResolutionDateAsString" type="text" class="form-control input-sm" tabindex="9" value="@edit.ResolutionDate" />
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <div class="col-sm-4">&nbsp;</div>
+                                    <div class="col-sm-6">
+                                        <div class="col-sm-6">
+                                            <label class="col-sm-6 control-label" for="EstimatedDuration">@DomainStrings.TicketEstimatedDuration</label>
+                                            <div class="col-sm-6" style="padding-right:0">
+                                                <input id="EstimatedDuration" type="text" class="form-control input-sm" style="padding-right:0" tabindex="10" @bind="ViewModel.EditInput.EstimatedDuration" />
+                                            </div>
+                                            @foreach (var message in EditMessages(nameof(TicketEditValues.EstimatedDuration)))
+                                            {
+                                                <div class="validation-message" style="float:right">@message</div>
+                                            }
+                                        </div>
+                                        <div class="col-sm-6" style="padding-right:0">
+                                            <label class="col-sm-6 control-label" for="ActualDuration">@DomainStrings.TicketActualDuration</label>
+                                            <div class="col-sm-6" style="padding-right:0">
+                                                <input id="ActualDuration" type="text" class="form-control input-sm" style="padding-right:0" tabindex="11" @bind="ViewModel.EditInput.ActualDuration" />
+                                            </div>
+                                            @foreach (var message in EditMessages(nameof(TicketEditValues.ActualDuration)))
+                                            {
+                                                <div class="validation-message" style="float:right">@message</div>
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="col-sm-2 control-label text-right" for="wmd-input-ticketDetails">@ActivityTexts.Details_Label</label>
+                                    @if (edit.IsHtml)
+                                    {
+                                        <div class="col-sm-8">
+                                            <textarea id="wmd-input-ticketDetails" name="Details" value="@edit.Details"></textarea>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <div class="col-sm-8 wmd-panel">
+                                            <div class="tabbable tabs-below">
+                                                <div class="tab-content">
+                                                    <div class="tab-pane fade in active" id="tab1">
+                                                        <div id="wmd-button-bar-ticketDetails" class="" style="display: inline-block"></div>
+                                                        <textarea id="wmd-input-ticketDetails" name="Details" class="wmd-input form-control" cols="92" rows="15" style="height:200px" tabindex="12" value="@edit.Details"></textarea>
+                                                    </div>
+                                                    <div class="tab-pane fade" id="tab2">
+                                                        <div class="row" style="min-height: 35px;"></div>
+                                                        <div id="wmd-preview-ticketDetails" class="wmd-panel wmd-preview form-control"></div>
+                                                    </div>
+                                                </div>
+                                                <ul class="nav nav-tabs navbar-right">
+                                                    <li class="active"><a href="#tab1" data-toggle="tab"><i class="fa fa-edit"></i>&nbsp;@ActivityTexts.Details_EditOption</a></li>
+                                                    <li><a href="#tab2" data-toggle="tab"><i class="fa fa-eye"></i>&nbsp;@ActivityTexts.Details_PreviewOption</a></li>
+                                                </ul>
+                                            </div>
+                                        </div>
+                                    }
+                                </div>
+                                @if (edit.Owners is { } owners)
+                                {
+                                    <div class="form-group">
+                                        <label class="col-sm-2 control-label" for="Owner">@DomainStrings.TicketOwner</label>
+                                        <div class="col-sm-3">
+                                            <select id="Owner" class="form-control input-sm" tabindex="13" @bind="ViewModel.EditInput.Owner">
+                                                @foreach (var owner in owners)
+                                                {
+                                                    <option value="@owner.Id">@owner.DisplayName</option>
+                                                }
+                                            </select>
+                                        </div>
+                                    </div>
+                                }
+                            }
                             @if (form.AssignedUsers is { } assignedUsers)
                             {
                                 <div class="form-group form-group-sm">
@@ -290,4 +457,7 @@
     private Task SubmitActivityAsync() => ViewModel.SubmitActivityAsync(CancellationToken.None);
 
     private Task CancelActivityAsync() => ViewModel.CancelActivityAsync();
+
+    private IEnumerable<string> EditMessages(string field) =>
+        ViewModel.EditErrors.Where(error => error.Key == field).Select(error => error.Value);
 }

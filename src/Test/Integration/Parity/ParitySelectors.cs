@@ -111,7 +111,11 @@ public sealed record ParitySelectors(
     string ActivityCommentError,
     string ActivityAssignedTo,
     string ActivityPriority,
-    string ActivityCheckbox)
+    string ActivityCheckbox,
+    string EditTagChoices,
+    string EditTagRemove,
+    string EditTagInput,
+    string EditFieldErrors)
 {
     /// <summary>
     /// The original's markup: <c>TicketDesk.Web.Client/Views/Home/About.cshtml</c>, <c>Index.cshtml</c>, <c>AccessDenied.cshtml</c>,
@@ -225,7 +229,11 @@ public sealed record ParitySelectors(
         ActivityCommentError: "#activityPanel .field-validation-error",
         ActivityAssignedTo: "#activityPanel #AssignedTo",
         ActivityPriority: "#activityPanel #Priority",
-        ActivityCheckbox: "#activityPanel label.checkbox-inline input");
+        ActivityCheckbox: "#activityPanel label.checkbox-inline input",
+        EditTagChoices: "#activityPanel #s2id_ticketTags li.select2-search-choice",
+        EditTagRemove: "a.select2-search-choice-close",
+        EditTagInput: "#activityPanel #s2id_ticketTags input",
+        EditFieldErrors: "#activityPanel .field-validation-error");
 
     /// <summary>
     /// The port's markup, which keeps the original's but for a field's validation message (Blazor's <c>ValidationMessage</c>) and the
@@ -238,6 +246,10 @@ public sealed record ParitySelectors(
         TicketWatchTitleAttribute = "title",
         NewTicketTagInput = "#ticketTags + .select2-container .select2-search__field",
         ActivityCommentError = "#activityPanel .validation-message",
+        EditTagChoices = "#activityPanel #ticketTags + .select2-container li.select2-selection__choice",
+        EditTagRemove = ".select2-selection__choice__remove",
+        EditTagInput = "#activityPanel #ticketTags + .select2-container .select2-search__field",
+        EditFieldErrors = "#activityPanel .validation-message",
     };
 
     public static ParitySelectors For(ParityApplication application) =>

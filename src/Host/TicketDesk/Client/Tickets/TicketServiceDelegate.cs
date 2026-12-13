@@ -25,6 +25,9 @@ public interface ITicketServiceDelegate
 
     /// <summary>The activity performed: true; false when the API refuses it for the ticket's state and the user's role.</summary>
     Task<ServiceResult<bool>> PerformActivityAsync(int ticketId, string activity, TicketActivityValues values, CancellationToken cancellationToken);
+
+    /// <summary>Edit's post (roadmap item P-013): done, or the API's refusal, each message with its field, empty for one of the whole form.</summary>
+    Task<FieldResult<bool>> EditTicketAsync(int ticketId, TicketActivityValues values, CancellationToken cancellationToken);
 }
 
 public sealed class TicketServiceDelegate(ITicketApi api) : ITicketServiceDelegate
@@ -68,6 +71,12 @@ public sealed class TicketServiceDelegate(ITicketApi api) : ITicketServiceDelega
                 return false;
             }
         });
+
+    public async Task<FieldResult<bool>> EditTicketAsync(int ticketId, TicketActivityValues values, CancellationToken cancellationToken)
+    {
+        var errors = await ServiceCalls.FieldRefusalAsync(() => api.PerformActivityAsync(ticketId, "EditTicketInfo", values, cancellationToken));
+        return new FieldResult<bool>(errors.Count == 0, errors);
+    }
 
     public Task<ServiceResult<TicketSubscriptionDto>> ChangeSubscriptionAsync(int ticketId, CancellationToken cancellationToken) =>
         ServiceCalls.CallAsync(() => api.ChangeSubscriptionAsync(ticketId, cancellationToken));

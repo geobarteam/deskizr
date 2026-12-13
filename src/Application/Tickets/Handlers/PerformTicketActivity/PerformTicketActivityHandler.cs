@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using Deskizr.Application.Shared.Domain;
 using Deskizr.Application.Tickets.Domain;
 using Deskizr.Application.Users.Queries.GetUserDisplayInfo;
@@ -24,7 +25,8 @@ public sealed class PerformTicketActivityHandler(
     ITicketRepository tickets,
     IUnitOfWork unitOfWork,
     IClock clock,
-    IGetUserDisplayInfoQuery userDisplayInfo) : IPerformTicketActivityHandler
+    IGetUserDisplayInfoQuery userDisplayInfo,
+    ServerCultureSetting serverCulture) : IPerformTicketActivityHandler
 {
     public async Task<Either<Error, Unit>> Handle(Contracts.Tickets.PerformTicketActivity command, CancellationToken cancellationToken)
     {
@@ -43,6 +45,11 @@ public sealed class PerformTicketActivityHandler(
         var names = (await userDisplayInfo.Execute(new Contracts.Users.GetUserDisplayInfo(), cancellationToken)).IfLeft([])
             .ToDictionary(user => user.Id, user => user.DisplayName);
         var values = command.Values;
+        if (activity == TicketActivity.EditTicketInfo)
+        {
+            return await EditAsync(ticket, command, names, cancellationToken);
+        }
+
         var done = TicketWorkflow.Perform(
             ticket,
             activity,
@@ -58,6 +65,80 @@ public sealed class PerformTicketActivityHandler(
         await unitOfWork.SaveAsync(cancellationToken);
         return Unit.Default;
     }
+
+    /// <summary>MVC 5's message for a posted value its binding cannot read (<c>Common_ValueNotValidForProperty</c>, the original ships no language pack of MVC).</summary>
+    private static readonly CompositeFormat ValueNotValid = CompositeFormat.Parse("The value '{0}' is invalid.");
+
+    /// <summary>
+    /// Edit (roadmap item P-013, the original's <c>TicketActivityController.EditTicketInfo</c> and <c>PerformTicketAction</c>): the durations
+    /// read in the server's culture, each one that is no number refused at its field with the binding's message; the details none when their
+    /// HTML holds no text (<c>StripHtmlWhenEmpty</c>); the project's name looked up; then the domain's Edit, refused (403), or invalid where the
+    /// original's save fails (400, no field: its form shows no message), or saved.
+    /// </summary>
+    private async Task<Either<Error, Unit>> EditAsync(
+        Ticket ticket, Contracts.Tickets.PerformTicketActivity command, Dictionary<string, string> names, CancellationToken cancellationToken)
+    {
+        var values = command.Values.Edit ?? new Contracts.Tickets.TicketEditValues(ticket.ProjectId, null, null, null, null, null, null, null, null, null, null, null, null);
+        var estimated = ReadNumber(values.EstimatedDuration);
+        var actual = ReadNumber(values.ActualDuration);
+        var refused = new[] { (Field: nameof(values.EstimatedDuration), Text: values.EstimatedDuration, Read: estimated), (Field: nameof(values.ActualDuration), Text: values.ActualDuration, Read: actual) }
+            .Where(duration => !duration.Read.Valid)
+            .ToArray();
+        if (refused.Length > 0)
+        {
+            // One error for both durations: each field on its own line, with its message on the same line of the message.
+            return Error.Invalid(
+                string.Join('\n', refused.Select(duration => duration.Field)),
+                string.Join('\n', refused.Select(duration => string.Format(CultureInfo.CurrentCulture, ValueNotValid, duration.Text))));
+        }
+
+        var edit = new TicketEdit(
+            values.ProjectId,
+            await tickets.ProjectNameAsync(values.ProjectId, cancellationToken),
+            values.Title,
+            values.TicketType,
+            values.Category,
+            values.Priority,
+            values.TagList,
+            values.DueDate,
+            values.TargetDate,
+            values.ResolutionDate,
+            estimated.Value,
+            actual.Value,
+            NewTickets.StripHtmlWhenEmpty(values.Details),
+            values.Owner);
+        var texts = new TicketEditTexts(
+            DomainStrings.Changes_Title, DomainStrings.Changes_From_To, DomainStrings.TicketTitle, DomainStrings.TicketProject, DomainStrings.TicketDetails,
+            DomainStrings.TicketTagList, DomainStrings.TicketPriority, DomainStrings.TicketDueDate, DomainStrings.TicketTargetDate, DomainStrings.TicketResolutionDate,
+            DomainStrings.TicketTicketType, DomainStrings.TicketCategory, DomainStrings.TicketEstimatedDuration, DomainStrings.TicketActualDuration, DomainStrings.TicketOwner);
+        var outcome = TicketWorkflow.Edit(
+            ticket,
+            edit,
+            command.Values.Comment,
+            new TicketActivityUser(command.UserId, command.IsAdministrator, command.IsHelpDeskUser),
+            (await tickets.SettingsAsync(cancellationToken)).Permissions(),
+            clock.Now.ToLocalTime(),
+            texts,
+            userId => userId is null ? null : names.GetValueOrDefault(userId),
+            CultureInfo.CurrentCulture,
+            Describe(TicketActivity.EditTicketInfo, null, null));
+        switch (outcome)
+        {
+            case TicketEditOutcome.Refused:
+                return Error.Forbidden(DomainStrings.CheckSecurity_NotAuthorized);
+            case TicketEditOutcome.Invalid:
+                return Error.Invalid("The ticket could not be saved.");
+            default:
+                await unitOfWork.SaveAsync(cancellationToken);
+                return Unit.Default;
+        }
+    }
+
+    /// <summary>A posted duration as the original's binding reads it, in the server's culture: none for nothing typed, not valid for text that is no number.</summary>
+    private (bool Valid, decimal? Value) ReadNumber(string? text) =>
+        string.IsNullOrWhiteSpace(text) ? (true, null)
+        : decimal.TryParse(text, NumberStyles.Number, serverCulture.Culture, out var number) ? (true, number)
+        : (false, null);
 
     /// <summary>The original's <c>TicketTextUtility.GetTicketEventDescription</c>: the activity's text with the user's name, and the new priority after it.</summary>
     private static string Describe(TicketActivity activity, string? newPriority, string? userName)

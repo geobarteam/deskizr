@@ -302,7 +302,7 @@ public sealed record CreatedTicketDto(int TicketId);
 /// <summary>
 /// The API's own query (roadmap item P-012): the form of one activity on a ticket (the original's <c>/ticket-activity/load-activity</c>).
 /// </summary>
-public sealed record GetTicketActivityForm(int TicketId, string Activity);
+public sealed record GetTicketActivityForm(int TicketId, string Activity, bool IsHelpDeskUser = false);
 
 /// <summary>
 /// An activity's form (the original's <c>Views/TicketActivity/_ActivityForm.cshtml</c> and its partials): the activity, the label of its
@@ -316,14 +316,67 @@ public sealed record TicketActivityFormDto(
     bool IsHtml,
     UserOptionDto[]? AssignedUsers,
     string[]? Priorities,
-    string? Priority);
+    string? Priority,
+    TicketEditFormDto? Edit = null);
+
+/// <summary>
+/// Edit's fields (roadmap item P-013; the original's <c>Views/TicketActivity/_EditTicketInfo.cshtml</c>): the projects by name when there are
+/// more than one, the ticket's values as the form shows them (the dates as short dates and the durations as numbers in the request's culture),
+/// the settings' lists, and what the user's role and the permissions allow: the priority list (null when not), the tags (null when not), the
+/// owners, every ticket user by display name (null when not). The details are edited in the ticket's own editor (summernote when HTML).
+/// </summary>
+public sealed record TicketEditFormDto(
+    bool IsMultiProject,
+    ProjectMenuItemDto[] Projects,
+    int ProjectId,
+    string Title,
+    string[] TicketTypes,
+    string TicketType,
+    string[] Categories,
+    string Category,
+    string[]? Priorities,
+    string? Priority,
+    string[]? Tags,
+    string DueDate,
+    string TargetDate,
+    string ResolutionDate,
+    string EstimatedDuration,
+    string ActualDuration,
+    bool IsHtml,
+    string Details,
+    UserOptionDto[]? Owners,
+    string Owner);
+
+/// <summary>
+/// Edit's post (the original's <c>TicketActivityController.EditTicketInfo</c> parameters): each value as the form sends it, null for a field
+/// the form does not show; the durations as typed, read in the server's culture as the original's binding reads them.
+/// </summary>
+public sealed record TicketEditValues(
+    int ProjectId,
+    string? Title,
+    string? TicketType,
+    string? Category,
+    string? Priority,
+    string? TagList,
+    string? DueDate,
+    string? TargetDate,
+    string? ResolutionDate,
+    string? EstimatedDuration,
+    string? ActualDuration,
+    string? Details,
+    string? Owner);
 
 /// <summary>
 /// An activity's post (the original's <c>TicketActivityController</c> actions): the comment, for Assign, Re-assign and Pass the user and the
 /// priority chosen, for Provide Info whether the ticket is reactivated. Re-open has no value of its own: the original's form posts its box
 /// under a name its action does not read, so a ticket is always re-opened unassigned.
 /// </summary>
-public sealed record TicketActivityValues(string? Comment, string? AssignedTo, string? Priority, bool Reactivate);
+public sealed record TicketActivityValues(
+    string? Comment,
+    string? AssignedTo,
+    string? Priority,
+    bool Reactivate,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] TicketEditValues? Edit = null);
 
 /// <summary>The API's own command: the signed-in ticket user performs an activity on a ticket.</summary>
 public sealed record PerformTicketActivity(string UserId, bool IsAdministrator, bool IsHelpDeskUser, int TicketId, string Activity, TicketActivityValues Values);

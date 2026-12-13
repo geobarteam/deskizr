@@ -312,7 +312,7 @@ public sealed class TicketDeskTicketActivityApiTests(ApiFixture<Deskizr.Host.Tic
     [Theory]
     [Trait("Item", "P-012")]
     [InlineData("/api/ticket/999999/activity/AddComment", "No ticket 999999.")]
-    [InlineData("/api/ticket/{id}/activity/EditTicketInfo", "No activity EditTicketInfo.")]
+    [InlineData("/api/ticket/{id}/activity/ModifyAttachments", "No activity ModifyAttachments.")]
     [InlineData("/api/ticket/{id}/activity/Nothing", "No activity Nothing.")]
     public async Task A_ticket_or_an_activity_that_does_not_exist_is_not_found(string route, string title)
     {

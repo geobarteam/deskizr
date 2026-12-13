@@ -51,7 +51,9 @@ public sealed class TicketController(IConfiguration configuration) : ControllerB
     /// <summary>An activity's form (roadmap item P-012, the original's <c>/ticket-activity/load-activity</c>).</summary>
     [HttpGet("{ticketId:int}/activity/{activity}")]
     public async Task<IActionResult> GetActivityForm(int ticketId, string activity, [FromServices] IGetTicketActivityFormQuery query, CancellationToken cancellationToken) =>
-        (await query.Execute(new GetTicketActivityForm(ticketId, activity), cancellationToken)).ToActionResult(this, Ok);
+        (await query.Execute(
+            new GetTicketActivityForm(ticketId, activity, User.IsInRole(TicketDeskRoles.HelpDeskUsers) || User.IsInRole(TicketDeskRoles.Administrators)),
+            cancellationToken)).ToActionResult(this, Ok);
 
     /// <summary>
     /// An activity's post (the original's <c>/ticket-activity/&lt;activity&gt;</c>): 204, or 403 where the ticket and the user's role do not
@@ -62,7 +64,7 @@ public sealed class TicketController(IConfiguration configuration) : ControllerB
         int ticketId, string activity, [FromBody] TicketActivityValues values, [FromServices] IPerformTicketActivityHandler handler, CancellationToken cancellationToken) =>
         (await handler.Handle(
             new PerformTicketActivity(UserId, User.IsInRole(TicketDeskRoles.Administrators), User.IsInRole(TicketDeskRoles.HelpDeskUsers), ticketId, activity, values),
-            cancellationToken)).ToActionResult(this, _ => NoContent());
+            cancellationToken)).ToFormResult(this, _ => NoContent());
 
     [HttpPost("{ticketId:int}/change-subscription")]
     public async Task<IActionResult> ChangeSubscription(int ticketId, [FromServices] IChangeTicketSubscriptionHandler handler, CancellationToken cancellationToken) =>
