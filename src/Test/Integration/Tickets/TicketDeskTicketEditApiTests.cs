@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using Deskizr.Application.Tickets.Domain;
 using Deskizr.Contracts.Tickets;
 using Deskizr.Contracts.Users;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Shouldly;
 
@@ -327,6 +328,45 @@ public sealed class TicketDeskTicketEditApiTests(ApiFixture<Deskizr.Host.TicketD
         body.ShouldContain(message is null ? "\"errors\":{\"\":[\"The ticket could not be saved.\"]}" : $"\"errors\":{{\"{field}\":[\"{message}\"]}}");
         (await SeedDatabase.LinesAsync(api, $"SELECT Title FROM dbo.Tickets WHERE TicketId = {id};")).ShouldBe(["Test Ticket A"]);
         (await SeedDatabase.LinesAsync(api, $"SELECT CONVERT(nvarchar(10), COUNT(*)) FROM dbo.TicketEvents WHERE TicketId = {id};")).ShouldBe(["1"]);
+    }
+
+    [Fact]
+    public async Task Both_durations_refused_together_name_each_field_with_its_message()
+    {
+        using var client = await SignedInClientAsync(Staff);
+        var id = await TicketIdAsync("Test Ticket A");
+        await AssignAsync(id, DemoData.StaffUser);
+        var form = (await GetFormAsync(client, id)).Edit!;
+        var values = new TicketEditValues(
+            form.ProjectId, "Changed", form.TicketType, form.Category, form.Priority, "test,moretest", form.DueDate, form.TargetDate, form.ResolutionDate,
+            "abc", "1x", form.Details, form.Owner);
+
+        using var response = await PostAsync(client, id, null, values);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        var problem = (await response.Content.ReadFromJsonAsync<ValidationProblemDetails>())!;
+        problem.Errors.OrderBy(error => error.Key, StringComparer.Ordinal).Select(error => $"{error.Key}: {string.Join(" | ", error.Value)}")
+            .ShouldBe(["ActualDuration: The value '1x' is invalid.", "EstimatedDuration: The value 'abc' is invalid."]);
+        (await SeedDatabase.LinesAsync(api, $"SELECT Title FROM dbo.Tickets WHERE TicketId = {id};")).ShouldBe(["Test Ticket A"]);
+        (await SeedDatabase.LinesAsync(api, $"SELECT CONVERT(nvarchar(10), COUNT(*)) FROM dbo.TicketEvents WHERE TicketId = {id};")).ShouldBe(["1"]);
+    }
+
+    [Fact]
+    public async Task An_edit_without_an_owner_is_refused_as_the_save_refuses_it()
+    {
+        using var client = await SignedInClientAsync(Staff);
+        var id = await TicketIdAsync("Test Ticket A");
+        await AssignAsync(id, DemoData.StaffUser);
+        var form = (await GetFormAsync(client, id)).Edit!;
+        var values = new TicketEditValues(
+            form.ProjectId, "Changed", form.TicketType, form.Category, form.Priority, "test,moretest", form.DueDate, form.TargetDate, form.ResolutionDate,
+            form.EstimatedDuration, form.ActualDuration, form.Details, null);
+
+        using var response = await PostAsync(client, id, null, values);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await response.Content.ReadAsStringAsync()).ShouldContain("\"errors\":{\"\":[\"The ticket could not be saved.\"]}");
+        (await SeedDatabase.LinesAsync(api, $"SELECT Title FROM dbo.Tickets WHERE TicketId = {id};")).ShouldBe(["Test Ticket A"]);
     }
 
     private Task SetPermissionsAsync(string permissions) =>
