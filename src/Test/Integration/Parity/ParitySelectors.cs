@@ -122,7 +122,17 @@ public sealed record ParitySelectors(
     string DropzonePreviewNames,
     string DropzonePreviewSizes,
     string DropzoneRemoveLinks,
-    string ActivityFilesAlert)
+    string ActivityFilesAlert,
+    string QuickSearchInput,
+    string SearchLegend,
+    string SearchProjectAlert,
+    string SearchResults,
+    string SearchResultHeadings,
+    string SearchResultLinks,
+    string SearchResultProject,
+    string SearchResultTags,
+    string SearchResultSummary,
+    string SearchResultDetails)
 {
     /// <summary>
     /// The original's markup: <c>TicketDesk.Web.Client/Views/Home/About.cshtml</c>, <c>Index.cshtml</c>, <c>AccessDenied.cshtml</c>,
@@ -247,7 +257,17 @@ public sealed record ParitySelectors(
         DropzonePreviewNames: "#attachmentsDropZone .dz-preview .dz-filename",
         DropzonePreviewSizes: "#attachmentsDropZone .dz-preview .dz-size",
         DropzoneRemoveLinks: "#attachmentsDropZone .dz-preview .dz-remove",
-        ActivityFilesAlert: "#activityPanel .alert-warning");
+        ActivityFilesAlert: "#activityPanel .alert-warning",
+        QuickSearchInput: "#mainNav > .container-fluid input[name=term]",
+        SearchLegend: "main fieldset legend",
+        SearchProjectAlert: "main fieldset .alert-info",
+        SearchResults: "main fieldset .panel.clickable",
+        SearchResultHeadings: "main fieldset .panel.clickable .panel-heading .panel-title",
+        SearchResultLinks: "main fieldset .panel.clickable .panel-heading a",
+        SearchResultProject: "main fieldset .panel.clickable .text-primary",
+        SearchResultTags: "main fieldset .panel.clickable .text-muted.text-default > div",
+        SearchResultSummary: "main fieldset .panel.clickable .pull-right + div > div:not(.hidden-sm)",
+        SearchResultDetails: "main fieldset .panel.clickable #detailsText");
 
     /// <summary>
     /// The port's markup, which keeps the original's but for a field's validation message (Blazor's <c>ValidationMessage</c>) and the

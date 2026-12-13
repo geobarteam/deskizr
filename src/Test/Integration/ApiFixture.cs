@@ -67,6 +67,9 @@ public sealed class ApiFixture<TEntryPoint, TTestClass> : WebApplicationFactory<
         ArgumentNullException.ThrowIfNull(builder);
         builder.UseEnvironment("Development");
         builder.UseSetting("ConnectionStrings:Database", ConnectionString);
+
+        // A search index of its own for every host the tests start (P-016): a Lucene index has one writer, and test classes run side by side.
+        builder.UseSetting("TicketDesk:SearchIndexPath", Path.Combine(Path.GetTempPath(), "Deskizr_Test_SearchIndex", Guid.NewGuid().ToString("N")));
         builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<IClock>();

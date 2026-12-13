@@ -464,6 +464,48 @@ public interface ITicketApi
     Task<TicketSubscriptionDto> ChangeSubscriptionAsync(int ticketId, CancellationToken cancellationToken);
 }
 
+/// <summary>
+/// The API's own command (roadmap item P-016): the tickets of the numbers into the search index after their save, or, with none, the
+/// index rebuilt from every ticket (DEV-12, at start).
+/// </summary>
+public sealed record UpdateSearchIndex(int[]? TicketIds);
+
+/// <summary>The API's own query: the signed-in user's search for <paramref name="Term"/> in the selected project (roadmap item P-016).</summary>
+public sealed record SearchTickets(string UserId, string? Term);
+
+/// <summary>
+/// A ticket found (<c>Views/Search/Index.cshtml</c>): its number, title and status, its project, tags, priority, category and type, its
+/// users by display name, its last update, and its details as text without markup, cut after 100 characters.
+/// </summary>
+public sealed record SearchResultDto(
+    int TicketId,
+    string Title,
+    string TicketStatusName,
+    string? ProjectName,
+    string[] Tags,
+    string? Priority,
+    string? Category,
+    string? TicketType,
+    string? AssignedToName,
+    string? OwnerName,
+    string? LastUpdateByName,
+    DateTimeOffset LastUpdateDate,
+    string DetailsText);
+
+/// <summary>
+/// The search page: the line that names the projects searched, shown when a term was searched and more than one project exists, and
+/// the tickets found, best match first.
+/// </summary>
+public sealed record SearchResultsDto(string? ProjectLine, SearchResultDto[] Tickets);
+
+/// <summary>The search's API for the ticket users (roadmap item P-016): the route equals the controller's.</summary>
+public interface ISearchApi
+{
+    /// <summary>The tickets found for the term in the user's selected project; none without a term.</summary>
+    [Get("/api/search")]
+    Task<SearchResultsDto> SearchAsync([Query] string? term, CancellationToken cancellationToken);
+}
+
 /// <summary>The project selection's API for every signed-in user (roadmap item P-009, DEV-10): the route equals the controller's.</summary>
 public interface INavigationApi
 {

@@ -41,6 +41,7 @@ namespace Deskizr.Host.TicketDesk.Client;
 [JsonSerializable(typeof(AttachmentUpload))]
 [JsonSerializable(typeof(DeletePendingAttachment))]
 [JsonSerializable(typeof(AttachmentInfoDto[]))]
+[JsonSerializable(typeof(SearchResultsDto))]
 public sealed partial class ApiJsonContext : JsonSerializerContext;
 
 public static class ClientRegistration
@@ -91,6 +92,9 @@ public static class ClientRegistration
         services.AddRefitGeneratedClient<IFileApi>(ApiJsonContext.Default).ConfigureHttpClient(client => client.BaseAddress = api)
             .AddHttpMessageHandler<CookieHandler>().AddHttpMessageHandler<CultureHandler>();
 
+        services.AddRefitGeneratedClient<ISearchApi>(ApiJsonContext.Default).ConfigureHttpClient(client => client.BaseAddress = api)
+            .AddHttpMessageHandler<CookieHandler>().AddHttpMessageHandler<CultureHandler>();
+
         // The session token is one for the client's life: the cookie handler of every client reads it.
         services.AddSingleton<ISessionTokenStore, SessionTokenStore>();
         services.AddScoped<ICurrentUserService, CurrentUserService>();
@@ -101,6 +105,7 @@ public static class ClientRegistration
         services.AddScoped<ITicketsServiceDelegate, TicketsServiceDelegate>();
         services.AddScoped<INavigationServiceDelegate, NavigationServiceDelegate>();
         services.AddScoped<ITicketServiceDelegate, TicketServiceDelegate>();
+        services.AddScoped<ISearchServiceDelegate, SearchServiceDelegate>();
         services.AddScoped<IAttachmentServiceDelegate>(provider => new AttachmentServiceDelegate(provider.GetRequiredService<IFileApi>(), api));
 
         services.AddScoped<ILayoutViewModel, LayoutViewModel>();
@@ -118,6 +123,7 @@ public static class ClientRegistration
         services.AddScoped<ICommentEditor, CommentEditor>();
         services.AddScoped<IAttachmentUploader, AttachmentUploader>();
         services.AddScoped<INewTicketViewModel, NewTicketViewModel>();
+        services.AddScoped<ISearchViewModel, SearchViewModel>();
         return services;
     }
 }

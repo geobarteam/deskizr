@@ -20,7 +20,7 @@ public interface IPerformTicketActivityHandler
 /// The original's <c>TicketActivityController</c> posts (<c>TicketActivityController.cs:74-302</c>) through <c>TicketActionManager</c>: the
 /// ticket changed by the activity and saved once, its event described in the request's culture as <c>TicketTextUtility.GetTicketEventDescription</c>
 /// describes it, with the display name of the user assigned and the priority changed. The original catches its <c>SecurityException</c> and
-/// shows the form again with nothing saved; the API answers 403 (DEV-27).
+/// shows the form again with nothing saved; the API answers 403 (DEV-27). A ticket saved is queued for the search index (P-016, DEV-13).
 /// </summary>
 public sealed class PerformTicketActivityHandler(
     ITicketRepository tickets,
@@ -28,7 +28,8 @@ public sealed class PerformTicketActivityHandler(
     IClock clock,
     IGetUserDisplayInfoQuery userDisplayInfo,
     ServerCultureSetting serverCulture,
-    IAttachmentStoreGateway attachments) : IPerformTicketActivityHandler
+    IAttachmentStoreGateway attachments,
+    ISearchIndexQueueGateway searchIndex) : IPerformTicketActivityHandler
 {
     public async Task<Either<Error, Unit>> Handle(Contracts.Tickets.PerformTicketActivity command, CancellationToken cancellationToken)
     {
@@ -90,6 +91,7 @@ public sealed class PerformTicketActivityHandler(
         }
 
         await unitOfWork.SaveAsync(cancellationToken);
+        searchIndex.Enqueue([ticket.TicketId]);
         return Unit.Default;
     }
 
@@ -157,6 +159,7 @@ public sealed class PerformTicketActivityHandler(
                 return Error.Invalid("The ticket could not be saved.");
             default:
                 await unitOfWork.SaveAsync(cancellationToken);
+                searchIndex.Enqueue([ticket.TicketId]);
                 return Unit.Default;
         }
     }

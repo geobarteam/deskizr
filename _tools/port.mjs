@@ -28,6 +28,7 @@ const API_PROBE = 'http://localhost:5037/health/live';
 const CLIENT_PROBE = 'http://localhost:5178/';
 const STATE = join('artifacts', 'port-run');
 const FILE_STORE = join(STATE, 'filestore');
+const SEARCH_INDEX = join(STATE, 'searchindex');
 const SERVER = process.env.TEST_SQLSERVER || '.';
 const DATABASE = 'Deskizr';
 const SQLCMD = ['-S', SERVER, '-d', 'master', '-E', '-C', '-b'];
@@ -189,6 +190,8 @@ async function start(demo, register) {
     if (register) env.TicketDesk__RegisterEnabled = 'true';
     // The API's attached files (roadmap item P-010, roadmap Q-5) stand in artifacts/port-run/filestore, emptied by reset.
     env.TicketDesk__FileStorePath = resolve(FILE_STORE);
+    // The API's search index (roadmap item P-016, roadmap Q-5) stands in artifacts/port-run/searchindex; the API rebuilds it at start (DEV-12).
+    env.TicketDesk__SearchIndexPath = resolve(SEARCH_INDEX);
     const child = spawn('dotnet', ['run', '--project', app.project, '--no-build', '--launch-profile', 'https'],
       { detached: true, stdio: ['ignore', log, log], windowsHide: true, env });
     child.on('exit', (code) => ended.set(app.name, `exit code ${code}`));

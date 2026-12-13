@@ -44,6 +44,7 @@ In this repository the porting process leads, as `.claude/rules/porting.md` says
 - **Port branch**: `port/<item id>-<short-name>` from `main`; the reference run, the analysis and the roadmap share `port/reference-run` from the same base
 - **Stacks**: `ASP.NET MVC 5, EF6, OWIN and ASP.NET Identity 2 on the .NET Framework 4.6.2` to `Blazor WebAssembly on an Azure Static Web App with an ASP.NET Core API on an Azure App Service, EF Core and ASP.NET Core Identity, on .NET 10`
 - **Reference run folder**: `D:/source/Ports/Deskizr/ticketdesk-run`
+- **Packages held back** (BR-30): Lucene.Net 4.8.0-beta00018 held back by DEV-12; Lucene.Net.Analysis.Common 4.8.0-beta00018 held back by DEV-12; Lucene.Net.QueryParser 4.8.0-beta00018 held back by DEV-12 (the 4.8 line is a prerelease, the only one that runs on .NET 10)
 
 ### Verification Commands
 
