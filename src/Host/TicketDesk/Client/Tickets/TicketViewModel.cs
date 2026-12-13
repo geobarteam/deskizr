@@ -46,9 +46,12 @@ public interface ITicketViewModel
     /// <summary>
     /// The form's button: a comment the activity requires asked for, as the original's form checks it; otherwise the activity posted, and
     /// on success the form closed and the ticket shown again (<c>editTicket.completeActivity</c>). Refused, the form stays, as the original
-    /// shows it again.
+    /// shows it again. Edit Attachments sends its upload area's temporary id and the attached files removed (roadmap item P-015).
     /// </summary>
     Task SubmitActivityAsync(CancellationToken cancellationToken);
+
+    /// <summary>Where a file of the ticket downloads from (roadmap item P-015): the API, with the session.</summary>
+    string FileAddress(string fileName);
 }
 
 /// <summary>What the activity form's fields hold.</summary>
@@ -82,11 +85,22 @@ public sealed class TicketEditInput
     public string? Owner { get; set; }
 }
 
-public sealed class TicketViewModel(ITicketServiceDelegate tickets, NavigationManager navigation, ICommentEditor commentEditor, ITicketEditor ticketEditor) : ITicketViewModel
+public sealed class TicketViewModel(
+    ITicketServiceDelegate tickets,
+    NavigationManager navigation,
+    ICommentEditor commentEditor,
+    ITicketEditor ticketEditor,
+    IAttachmentUploader uploader,
+    IAttachmentServiceDelegate files) : ITicketViewModel
 {
     private bool commentEditorStarted;
 
     private bool ticketEditorStarted;
+
+    /// <summary>The temporary id of Edit Attachments' upload area, out of demo mode (<c>_ModifyAttachments.cshtml</c>'s hidden <c>tempId</c>).</summary>
+    private Guid? attachmentsTempId;
+
+    private bool uploaderStarted;
 
     private bool closing;
 
@@ -127,9 +141,12 @@ public sealed class TicketViewModel(ITicketServiceDelegate tickets, NavigationMa
             };
         }
 
+        attachmentsTempId = form.Activity == "ModifyAttachments" && !form.DemoMode ? Guid.NewGuid() : null;
         CommentError = null;
         ActivityForm = form;
     }
+
+    public string FileAddress(string fileName) => files.FileAddress(Ticket!.TicketId, fileName);
 
     public async Task StartCommentEditorAsync()
     {
@@ -143,6 +160,11 @@ public sealed class TicketViewModel(ITicketServiceDelegate tickets, NavigationMa
             }
 
             await commentEditor.StartAsync(form.IsHtml);
+            if (attachmentsTempId is { } tempId)
+            {
+                uploaderStarted = true;
+                await uploader.StartAsync(tempId, Ticket!.TicketId);
+            }
         }
     }
 
@@ -165,7 +187,15 @@ public sealed class TicketViewModel(ITicketServiceDelegate tickets, NavigationMa
             return;
         }
 
-        var values = new TicketActivityValues(comment, ActivityInput.AssignedTo, ActivityInput.Priority, form.Activity == "SupplyMoreInfo" && ActivityInput.Checked);
+        var removed = uploaderStarted ? await uploader.ReadRemovedAsync() : string.Empty;
+        var values = new TicketActivityValues(
+            comment,
+            ActivityInput.AssignedTo,
+            ActivityInput.Priority,
+            form.Activity == "SupplyMoreInfo" && ActivityInput.Checked,
+            null,
+            attachmentsTempId,
+            removed.Length == 0 ? null : removed);
         if (!Value(await tickets.PerformActivityAsync(Ticket!.TicketId, form.Activity, values, cancellationToken)))
         {
             return;
@@ -226,6 +256,13 @@ public sealed class TicketViewModel(ITicketServiceDelegate tickets, NavigationMa
             await ticketEditor.StopAsync();
         }
 
+        if (uploaderStarted)
+        {
+            uploaderStarted = false;
+            await uploader.StopAsync();
+        }
+
+        attachmentsTempId = null;
         ActivityForm = null;
         CommentError = null;
         EditErrors = [];

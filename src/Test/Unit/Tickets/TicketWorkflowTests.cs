@@ -176,7 +176,7 @@ public sealed class TicketWorkflowTests
     {
         TicketWorkflow.Activities.Where(TicketWorkflow.IsCommentRequired).ShouldBe(
             [TicketActivity.AddComment, TicketActivity.SupplyMoreInfo, TicketActivity.RequestMoreInfo, TicketActivity.Resolve, TicketActivity.ReOpen, TicketActivity.GiveUp, TicketActivity.ForceClose]);
-        TicketWorkflow.Activities.Count.ShouldBe(13);
+        TicketWorkflow.Activities.Count.ShouldBe(14); // 13 of P-012 and Edit Attachments of P-015 (DEV-32)
     }
 
     private static Ticket NewTicket(TicketStatus status, string owner, string? assignedTo) => new()

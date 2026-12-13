@@ -38,6 +38,9 @@ namespace Deskizr.Host.TicketDesk.Client;
 [JsonSerializable(typeof(CreatedTicketDto))]
 [JsonSerializable(typeof(TicketActivityFormDto))]
 [JsonSerializable(typeof(TicketActivityValues))]
+[JsonSerializable(typeof(AttachmentUpload))]
+[JsonSerializable(typeof(DeletePendingAttachment))]
+[JsonSerializable(typeof(AttachmentInfoDto[]))]
 public sealed partial class ApiJsonContext : JsonSerializerContext;
 
 public static class ClientRegistration
@@ -85,6 +88,9 @@ public static class ClientRegistration
         services.AddRefitGeneratedClient<ITicketApi>(ApiJsonContext.Default).ConfigureHttpClient(client => client.BaseAddress = api)
             .AddHttpMessageHandler<CookieHandler>().AddHttpMessageHandler<CultureHandler>();
 
+        services.AddRefitGeneratedClient<IFileApi>(ApiJsonContext.Default).ConfigureHttpClient(client => client.BaseAddress = api)
+            .AddHttpMessageHandler<CookieHandler>().AddHttpMessageHandler<CultureHandler>();
+
         // The session token is one for the client's life: the cookie handler of every client reads it.
         services.AddSingleton<ISessionTokenStore, SessionTokenStore>();
         services.AddScoped<ICurrentUserService, CurrentUserService>();
@@ -95,6 +101,7 @@ public static class ClientRegistration
         services.AddScoped<ITicketsServiceDelegate, TicketsServiceDelegate>();
         services.AddScoped<INavigationServiceDelegate, NavigationServiceDelegate>();
         services.AddScoped<ITicketServiceDelegate, TicketServiceDelegate>();
+        services.AddScoped<IAttachmentServiceDelegate>(provider => new AttachmentServiceDelegate(provider.GetRequiredService<IFileApi>(), api));
 
         services.AddScoped<ILayoutViewModel, LayoutViewModel>();
         services.AddScoped<ISignInViewModel, SignInViewModel>();
@@ -109,6 +116,7 @@ public static class ClientRegistration
         services.AddScoped<ITicketViewModel, TicketViewModel>();
         services.AddScoped<ITicketEditor, TicketEditor>();
         services.AddScoped<ICommentEditor, CommentEditor>();
+        services.AddScoped<IAttachmentUploader, AttachmentUploader>();
         services.AddScoped<INewTicketViewModel, NewTicketViewModel>();
         return services;
     }

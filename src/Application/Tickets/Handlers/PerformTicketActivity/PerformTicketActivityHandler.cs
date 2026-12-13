@@ -4,6 +4,7 @@ using Deskizr.Application.Shared.Domain;
 using Deskizr.Application.Tickets.Domain;
 using Deskizr.Application.Users.Queries.GetUserDisplayInfo;
 using LanguageExt;
+using ControllerStrings = Deskizr.Contracts.Localization.Controllers.Strings;
 using DomainStrings = Deskizr.Contracts.Localization.Domain.Strings;
 
 namespace Deskizr.Application.Tickets.Handlers.PerformTicketActivity;
@@ -26,7 +27,8 @@ public sealed class PerformTicketActivityHandler(
     IUnitOfWork unitOfWork,
     IClock clock,
     IGetUserDisplayInfoQuery userDisplayInfo,
-    ServerCultureSetting serverCulture) : IPerformTicketActivityHandler
+    ServerCultureSetting serverCulture,
+    IAttachmentStoreGateway attachments) : IPerformTicketActivityHandler
 {
     public async Task<Either<Error, Unit>> Handle(Contracts.Tickets.PerformTicketActivity command, CancellationToken cancellationToken)
     {
@@ -50,10 +52,35 @@ public sealed class PerformTicketActivityHandler(
             return await EditAsync(ticket, command, names, cancellationToken);
         }
 
+        var comment = values.Comment;
+        if (activity == TicketActivity.ModifyAttachments)
+        {
+            // Edit Attachments (roadmap item P-015, TicketActivityController.cs:154-208): nothing in demo mode; otherwise, once the user may
+            // use it on the ticket (DEV-35), the removed files deleted, the pending ones attached, and both listed after the comment.
+            if (command.DemoMode)
+            {
+                return Unit.Default;
+            }
+
+            if (!TicketActivities.ValidFor(ticket, command.UserId, command.IsAdministrator, command.IsHelpDeskUser, isInternalUser: true).Contains(activity))
+            {
+                return Error.Forbidden(DomainStrings.CheckSecurity_NotAuthorized);
+            }
+
+            var removed = TicketAttachments.RemovedFiles(values.DeleteFiles).Where(TicketAttachments.IsPlainFileName).ToArray();
+            foreach (var file in removed)
+            {
+                attachments.DeleteAttachment(ticket.TicketId, file);
+            }
+
+            var added = values.TempId is { } tempId ? attachments.CommitPending(tempId, ticket.TicketId) : [];
+            comment = TicketAttachments.ModifiedComment(comment, removed, added, ControllerStrings.RemovedFiles, ControllerStrings.NewFiles);
+        }
+
         var done = TicketWorkflow.Perform(
             ticket,
             activity,
-            new TicketActivityChange(values.Comment, values.AssignedTo, values.Priority, values.Reactivate),
+            new TicketActivityChange(comment, values.AssignedTo, values.Priority, values.Reactivate),
             new TicketActivityUser(command.UserId, command.IsAdministrator, command.IsHelpDeskUser),
             clock.Now.ToLocalTime(),
             (recorded, newPriority, assignedTo) => Describe(recorded, newPriority, assignedTo is null ? null : names.GetValueOrDefault(assignedTo)));

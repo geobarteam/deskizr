@@ -29,6 +29,13 @@ public class ParityFixture : IAsyncLifetime
     /// </summary>
     protected virtual bool RegisterEnabled => false;
 
+    /// <summary>
+    /// False when the application runs out of demo mode (roadmap item P-015, uploads): both are seeded with the demo data first, the
+    /// original by its Reset <c>--demo</c> and the port by a start in demo mode, then started with demo mode off, the original's Start
+    /// <c>--no-demo</c>; the demo data stays, as it does on the original when its setting changes.
+    /// </summary>
+    protected virtual bool DemoMode => true;
+
     /// <summary>The environment variable that names the application of the run.</summary>
     public const string TargetVariable = "PARITY_TARGET";
 
@@ -70,13 +77,26 @@ public class ParityFixture : IAsyncLifetime
     /// <c>App_Data/filestore</c> (<c>TicketDesk.IO/FileStorage/TicketDeskFileStorage.cs:39, 138-142</c>), in the Pack value Reference run
     /// folder; the port's under <c>artifacts/port-run/filestore</c>, where <c>_tools/port.mjs</c> starts the API's file store.
     /// </summary>
-    public string AttachmentFolder(int ticketId)
-    {
-        var store = Application == ParityApplication.Original
+    public string AttachmentFolder(int ticketId) =>
+        Path.Combine(FileStore(), "ticketdesk-attachments", ticketId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+    /// <summary>
+    /// The folder of the pending uploads (roadmap item P-015): <c>ticketdesk-attachments/pending</c>, each file named
+    /// <c>&lt;name&gt;.&lt;temporary id&gt;</c> (<c>TicketDeskFileStorage.cs:123-142</c>), on both.
+    /// </summary>
+    public string PendingFolder() => Path.Combine(FileStore(), "ticketdesk-attachments", "pending");
+
+    /// <summary>
+    /// Where a JSON or file request of the original goes on the application of the run (roadmap Q-3, item P-015): the original's
+    /// <c>/file/&lt;path&gt;</c> under its address, the API's <c>/api/file/&lt;path&gt;</c> under the port's API (DEV-27).
+    /// </summary>
+    public Uri FileEndpoint(string path) =>
+        Application == ParityApplication.Original ? new Uri(BaseUrl, $"file/{path}") : new Uri($"https://localhost:7028/api/file/{path}");
+
+    private string FileStore() =>
+        Application == ParityApplication.Original
             ? Path.Combine(ReferenceRunFolder(), "TicketDesk", "TicketDesk.Web.Client", "App_Data", "filestore")
             : Path.Combine(ProjectRoot(), "artifacts", "port-run", "filestore");
-        return Path.Combine(store, "ticketdesk-attachments", ticketId.ToString(System.Globalization.CultureInfo.InvariantCulture));
-    }
 
     /// <summary>The selectors of the application of this run.</summary>
     public ParitySelectors Selectors => ParitySelectors.For(Application);
@@ -92,13 +112,18 @@ public class ParityFixture : IAsyncLifetime
             {
                 await RunNodeAsync("_port/reference/reset.mjs", "--demo");
                 startRequested = true;
-                await RunNodeAsync("_port/reference/start.mjs", RegisterEnabled ? ["--register"] : []);
+                await RunNodeAsync("_port/reference/start.mjs", [.. RegisterEnabled ? ["--register"] : Array.Empty<string>(), .. DemoMode ? Array.Empty<string>() : ["--no-demo"]]);
             }
             else
             {
                 await RunNodeAsync("_tools/port.mjs", "reset");
                 startRequested = true;
                 await RunNodeAsync("_tools/port.mjs", RegisterEnabled ? ["start", "--demo", "--register"] : ["start", "--demo"]);
+                if (!DemoMode)
+                {
+                    await RunNodeAsync("_tools/port.mjs", "stop");
+                    await RunNodeAsync("_tools/port.mjs", "start");
+                }
             }
 
             var installed = Microsoft.Playwright.Program.Main(["install", "chromium"]);
@@ -263,4 +288,20 @@ public sealed class RegistrationParityFixture : ParityFixture
 public sealed class RegistrationParityGroup : ICollectionFixture<RegistrationParityFixture>
 {
     public const string Name = "Parity with registration";
+}
+
+/// <summary>Both applications out of demo mode (roadmap item P-015): uploads accepted, on the demo data.</summary>
+public sealed class UploadParityFixture : ParityFixture
+{
+    protected override bool DemoMode => false;
+}
+
+/// <summary>
+/// The parity tests that need demo mode off share one <see cref="UploadParityFixture"/>; the group runs alone, as the registration
+/// group does, since it starts the same application on the same addresses.
+/// </summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class UploadParityGroup : ICollectionFixture<UploadParityFixture>
+{
+    public const string Name = "Parity with uploads";
 }

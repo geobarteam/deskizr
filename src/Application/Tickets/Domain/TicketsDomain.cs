@@ -141,7 +141,7 @@ public delegate string DescribeTicketActivity(TicketActivity activity, string? n
 
 /// <summary>
 /// The ticket workflow (roadmap item P-012): the original's <c>TicketActionManager</c> (<c>TicketDesk.Domain/TicketActionManager.cs</c>) for
-/// the activities on a saved ticket but Edit (P-013) and Edit Attachments (P-015), with what the original's save adds to a changed ticket
+/// the activities on a saved ticket but Edit (P-013), Edit Attachments (P-015) recording its event only, with what the original's save adds to a changed ticket
 /// (<c>TdDomainContext.PrePopulateModifiedTicket</c>, <c>Ticket.EnsureSubscribers</c>). Each event notifies the ticket's subscribers (P-014).
 /// </summary>
 public static class TicketWorkflow
@@ -151,7 +151,7 @@ public static class TicketWorkflow
     [
         TicketActivity.AddComment, TicketActivity.SupplyMoreInfo, TicketActivity.CancelMoreInfo, TicketActivity.RequestMoreInfo, TicketActivity.TakeOver,
         TicketActivity.Resolve, TicketActivity.Assign, TicketActivity.ReAssign, TicketActivity.Pass, TicketActivity.Close, TicketActivity.ReOpen,
-        TicketActivity.GiveUp, TicketActivity.ForceClose,
+        TicketActivity.GiveUp, TicketActivity.ForceClose, TicketActivity.ModifyAttachments,
     ];
 
     private const TicketActivity CommentRequired =
@@ -516,15 +516,102 @@ public interface ITicketTextGateway
     string ToSafeHtml(string? text, bool isHtml);
 }
 
-/// <summary>The files attached to tickets (the original's <c>TicketDeskFileStore</c> on its file system).</summary>
+/// <summary>
+/// The files attached to tickets (the original's <c>TicketDeskFileStore</c> on its file system): a ticket's files in its own folder, the
+/// files uploaded to a form pending under the form's temporary id until the ticket is saved. Every file name is a plain one
+/// (<see cref="TicketAttachments.IsPlainFileName"/>), checked by the caller.
+/// </summary>
 public interface IAttachmentStoreGateway
 {
     /// <summary>The names of the files attached to the ticket, none when it has none.</summary>
     IReadOnlyList<string> ListAttachments(int ticketId);
+
+    /// <summary>The files attached to the ticket with their sizes, by name.</summary>
+    IReadOnlyList<(string Name, long Size)> ListAttachmentSizes(int ticketId);
+
+    /// <summary>The file attached to the ticket, open to read, or null when there is none.</summary>
+    Stream? OpenAttachment(int ticketId, string fileName);
+
+    /// <summary>Stores the file as pending under the form's temporary id, replacing one of the same name.</summary>
+    Task SavePendingAsync(Guid tempId, string fileName, byte[] content, CancellationToken cancellationToken);
+
+    /// <summary>Deletes the pending file, when there is one.</summary>
+    void DeletePending(Guid tempId, string fileName);
+
+    /// <summary>Deletes the file attached to the ticket, when there is one.</summary>
+    void DeleteAttachment(int ticketId, string fileName);
+
+    /// <summary>
+    /// Moves every pending file of the form to the ticket's folder, under a free name (<see cref="TicketAttachments.FreeName"/>); answers the
+    /// names they were uploaded under.
+    /// </summary>
+    IReadOnlyList<string> CommitPending(Guid tempId, int ticketId);
 }
 
 /// <summary>Where the API keeps the attached files: its file store folder (roadmap Q-5).</summary>
 public sealed record FileStoreSetting(string Path);
+
+/// <summary>
+/// The attachments' rules (roadmap item P-015): which file names the store takes (DEV-35), the files Edit Attachments removes, the name a
+/// file gets where the ticket has one already (<c>TicketDeskFileStorage.MoveFile</c>), and the comment of Edit Attachments' event
+/// (<c>TicketActivityController.ModifyAttachments</c>).
+/// </summary>
+public static class TicketAttachments
+{
+    /// <summary>The line end of the original's <c>StringBuilder.AppendLine</c> on its Windows server, whatever the API runs on.</summary>
+    private const string NewLine = "\r\n";
+
+    /// <summary>
+    /// DEV-35: a plain file name: not blank, not <c>.</c> or <c>..</c>, without a folder separator of either kind and without a character
+    /// the file system refuses; any other name could reach outside its folder.
+    /// </summary>
+    public static bool IsPlainFileName(string? name) =>
+        !string.IsNullOrWhiteSpace(name)
+        && name is not "." and not ".."
+        && name.IndexOfAny(['/', '\\']) < 0
+        && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0;
+
+    /// <summary>The attached files the form removed: the names between its commas, none for nothing (<c>deleteFiles.Split(',')</c>).</summary>
+    public static IReadOnlyList<string> RemovedFiles(string? deleteFiles) =>
+        string.IsNullOrEmpty(deleteFiles) ? [] : deleteFiles.Split(',');
+
+    /// <summary>The name itself when free, otherwise the first <c>name(n).ext</c> that is (<c>TicketDeskFileStorage.cs:58-66</c>).</summary>
+    public static string FreeName(string name, Func<string, bool> isTaken)
+    {
+        ArgumentNullException.ThrowIfNull(isTaken);
+        var candidate = name;
+        var count = 1;
+        while (isTaken(candidate))
+        {
+            candidate = $"{Path.GetFileNameWithoutExtension(name)}({count++}){Path.GetExtension(name)}";
+        }
+
+        return candidate;
+    }
+
+    /// <summary>
+    /// Edit Attachments' comment (<c>TicketActivityController.cs:169-200</c>): the comment as written, then the list of the removed files and
+    /// the list of the new ones, each only when it names a file, as the original's <c>StringBuilder</c> writes them.
+    /// </summary>
+    public static string ModifiedComment(string? comment, IReadOnlyList<string> removed, IReadOnlyList<string> added, string removedTitle, string addedTitle)
+    {
+        ArgumentNullException.ThrowIfNull(removed);
+        ArgumentNullException.ThrowIfNull(added);
+        var text = new System.Text.StringBuilder(comment);
+        foreach (var (files, title) in new[] { (removed, removedTitle), (added, addedTitle) }.Where(list => list.Item1.Count > 0))
+        {
+            text.Append(NewLine).Append("<dl><dt>").Append(NewLine).Append(title).Append(NewLine).Append("</dt>").Append(NewLine);
+            foreach (var file in files)
+            {
+                text.Append("<dd>    ").Append(file).Append("</dd>").Append(NewLine);
+            }
+
+            text.Append("</dl>").Append(NewLine);
+        }
+
+        return text.ToString();
+    }
+}
 
 /// <summary>A project tickets belong to (<c>dbo.Projects</c>, <c>TicketDesk.Domain/Model/Project.cs</c>).</summary>
 public sealed class Project

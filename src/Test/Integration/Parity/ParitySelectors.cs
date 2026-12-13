@@ -115,7 +115,14 @@ public sealed record ParitySelectors(
     string EditTagChoices,
     string EditTagRemove,
     string EditTagInput,
-    string EditFieldErrors)
+    string EditFieldErrors,
+    string DropzoneInput,
+    string DropzonePreviews,
+    string DropzoneDonePreviews,
+    string DropzonePreviewNames,
+    string DropzonePreviewSizes,
+    string DropzoneRemoveLinks,
+    string ActivityFilesAlert)
 {
     /// <summary>
     /// The original's markup: <c>TicketDesk.Web.Client/Views/Home/About.cshtml</c>, <c>Index.cshtml</c>, <c>AccessDenied.cshtml</c>,
@@ -233,7 +240,14 @@ public sealed record ParitySelectors(
         EditTagChoices: "#activityPanel #s2id_ticketTags li.select2-search-choice",
         EditTagRemove: "a.select2-search-choice-close",
         EditTagInput: "#activityPanel #s2id_ticketTags input",
-        EditFieldErrors: "#activityPanel .field-validation-error");
+        EditFieldErrors: "#activityPanel .field-validation-error",
+        DropzoneInput: "input.dz-hidden-input",
+        DropzonePreviews: "#attachmentsDropZone .dz-preview",
+        DropzoneDonePreviews: "#attachmentsDropZone .dz-preview.dz-success",
+        DropzonePreviewNames: "#attachmentsDropZone .dz-preview .dz-filename",
+        DropzonePreviewSizes: "#attachmentsDropZone .dz-preview .dz-size",
+        DropzoneRemoveLinks: "#attachmentsDropZone .dz-preview .dz-remove",
+        ActivityFilesAlert: "#activityPanel .alert-warning");
 
     /// <summary>
     /// The port's markup, which keeps the original's but for a field's validation message (Blazor's <c>ValidationMessage</c>) and the

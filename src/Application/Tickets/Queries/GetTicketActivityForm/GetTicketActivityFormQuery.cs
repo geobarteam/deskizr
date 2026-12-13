@@ -49,7 +49,8 @@ public sealed class GetTicketActivityFormQuery(IReadOnlyDataStore store, IGetUse
             changesAssignment ? [.. (await HelpDeskAsync(cancellationToken)).Where(user => user.Id != ticket.AssignedTo)] : null,
             changesAssignment ? settings.SelectLists().PriorityList : null,
             changesAssignment ? ticket.Priority : null,
-            activity == TicketActivity.EditTicketInfo ? await EditAsync(ticket, settings, query.IsHelpDeskUser, cancellationToken) : null);
+            activity == TicketActivity.EditTicketInfo ? await EditAsync(ticket, settings, query.IsHelpDeskUser, cancellationToken) : null,
+            activity == TicketActivity.ModifyAttachments && query.DemoMode);
     }
 
     /// <summary>

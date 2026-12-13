@@ -24,6 +24,9 @@ public sealed class TicketController(IConfiguration configuration) : ControllerB
 {
     private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
 
+    /// <summary>The original's <c>ticketdesk:DemoModeEnabled</c>.</summary>
+    private bool DemoMode => configuration.GetValue<bool>("TicketDesk:DemoModeEnabled");
+
     /// <summary>
     /// The new ticket form (roadmap item P-011, the original's <c>TicketController.New</c>): the help desk includes the administrators,
     /// as the original's <c>IsTdHelpDeskUser</c> does.
@@ -34,7 +37,7 @@ public sealed class TicketController(IConfiguration configuration) : ControllerB
             new GetNewTicketForm(
                 UserId,
                 User.IsInRole(TicketDeskRoles.HelpDeskUsers) || User.IsInRole(TicketDeskRoles.Administrators),
-                configuration.GetValue<bool>("TicketDesk:DemoModeEnabled")),
+                DemoMode),
             cancellationToken)).ToActionResult(this, Ok);
 
     /// <summary>The form's post: 400 with each field's messages when it is not valid, the ticket created otherwise.</summary>
@@ -52,7 +55,7 @@ public sealed class TicketController(IConfiguration configuration) : ControllerB
     [HttpGet("{ticketId:int}/activity/{activity}")]
     public async Task<IActionResult> GetActivityForm(int ticketId, string activity, [FromServices] IGetTicketActivityFormQuery query, CancellationToken cancellationToken) =>
         (await query.Execute(
-            new GetTicketActivityForm(ticketId, activity, User.IsInRole(TicketDeskRoles.HelpDeskUsers) || User.IsInRole(TicketDeskRoles.Administrators)),
+            new GetTicketActivityForm(ticketId, activity, User.IsInRole(TicketDeskRoles.HelpDeskUsers) || User.IsInRole(TicketDeskRoles.Administrators), DemoMode),
             cancellationToken)).ToActionResult(this, Ok);
 
     /// <summary>
@@ -63,7 +66,7 @@ public sealed class TicketController(IConfiguration configuration) : ControllerB
     public async Task<IActionResult> PerformActivity(
         int ticketId, string activity, [FromBody] TicketActivityValues values, [FromServices] IPerformTicketActivityHandler handler, CancellationToken cancellationToken) =>
         (await handler.Handle(
-            new PerformTicketActivity(UserId, User.IsInRole(TicketDeskRoles.Administrators), User.IsInRole(TicketDeskRoles.HelpDeskUsers), ticketId, activity, values),
+            new PerformTicketActivity(UserId, User.IsInRole(TicketDeskRoles.Administrators), User.IsInRole(TicketDeskRoles.HelpDeskUsers), ticketId, activity, values, DemoMode),
             cancellationToken)).ToFormResult(this, _ => NoContent());
 
     [HttpPost("{ticketId:int}/change-subscription")]

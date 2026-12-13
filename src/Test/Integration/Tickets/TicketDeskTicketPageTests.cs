@@ -98,7 +98,7 @@ public sealed class TicketDeskTicketPageTests : BunitContext
         cut.Find("#watch i").ClassList.ShouldContain("fa-eye");
         Texts(cut, "#attachmentsPanel .panel-heading").ShouldBe(["Files:"]);
         Texts(cut, "#attachmentsPanel li a").ShouldBe(["notes.txt", "b-list.csv"]);
-        cut.Find("#attachmentsPanel li a").GetAttribute("href").ShouldBe("/file/4/notes.txt");
+        cut.Find("#attachmentsPanel li a").GetAttribute("href").ShouldBe("https://localhost:7028/api/file/4/notes.txt");
     }
 
     /// <summary>An owner who is no user is named by nothing (written after the code, for the mutation check).</summary>
