@@ -84,7 +84,7 @@ public sealed class GetTicketQuery(
     }
 
     /// <summary>The label of an activity's button: its <c>Display</c> name (<c>TicketDesk.Domain/Model/TicketActivity.cs</c>).</summary>
-    private static string DisplayName(TicketActivity activity) => activity switch
+    internal static string DisplayName(TicketActivity activity) => activity switch
     {
         TicketActivity.AddComment => DomainStrings.TicketActivity_Comment,
         TicketActivity.SupplyMoreInfo => DomainStrings.TicketActivity_ProvideInfo,

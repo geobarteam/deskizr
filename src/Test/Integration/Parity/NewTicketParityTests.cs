@@ -226,6 +226,92 @@ public sealed class NewTicketParityTests(ParityFixture fixture) : IAsyncLifetime
     }
 
     /// <summary>
+    /// The Due Date's calendar (<c>New.cshtml:59-61</c>: bootstrap-datepicker with <c>autoclose</c>, <c>clearBtn</c> and
+    /// <c>todayBtn: "linked"</c>): it opens on a click, a day picked is written into the field and closes it, Clear empties the
+    /// field, Today writes today's date. The browser is in US English, so the date reads month/day/year on both.
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-011")]
+    public async Task The_due_dates_calendar_picks_a_day_today_and_clears()
+    {
+        var page = await SignedInPageAsync(Staff);
+        await page.GotoAsync("ticket/new");
+        await Assertions.Expect(page.Locator(S.NewTicketHtmlEditor)).ToBeVisibleAsync();
+        var dueDate = page.Locator("#DueDateAsString");
+        var calendar = page.Locator(".datepicker.dropdown-menu");
+
+        await dueDate.ClickAsync();
+        await Assertions.Expect(calendar).ToBeVisibleAsync();
+        await calendar.Locator(".datepicker-days td.day:not(.old):not(.new)", new() { HasTextRegex = new Regex("^15$") }).ClickAsync();
+        await Assertions.Expect(dueDate).ToHaveValueAsync(new Regex(@"^\d{2}/15/\d{4}$"));
+        await Assertions.Expect(calendar).ToBeHiddenAsync();
+
+        await dueDate.ClickAsync();
+        await calendar.Locator(".datepicker-days tfoot th.clear").ClickAsync();
+        await Assertions.Expect(dueDate).ToHaveValueAsync(string.Empty);
+
+        await dueDate.ClickAsync();
+        await calendar.Locator(".datepicker-days tfoot th.today").ClickAsync();
+        await Assertions.Expect(dueDate).ToHaveValueAsync(DateTime.Today.ToString("MM/dd/yyyy", System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>
+    /// Leaving the New Ticket page by Back to List, with its editors started, raises no script error and shows no error: the ticket
+    /// center opens as on any other navigation.
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-011")]
+    public async Task Leaving_the_form_shows_no_error()
+    {
+        var page = await SignedInPageAsync(Staff);
+        var errors = new List<string>();
+        page.PageError += (_, error) => errors.Add(error);
+        await page.GotoAsync("ticket/new");
+        await Assertions.Expect(page.Locator(S.NewTicketHtmlEditor)).ToBeVisibleAsync();
+
+        await page.Locator(S.NewTicketBackLink).ClickAsync();
+
+        await Assertions.Expect(page).ToHaveURLAsync(new Uri(fixture.BaseUrl, "tickets").ToString());
+        await Assertions.Expect(page.Locator("#blazor-error-ui")).ToBeHiddenAsync();
+        errors.ShouldBeEmpty();
+    }
+
+    /// <summary>
+    /// With the Markdown editor, Preview shows the details rendered and Edit the text again, on the same page
+    /// (<c>New.cshtml:189-204</c>, Bootstrap's tabs).
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-011")]
+    public async Task The_markdown_editors_preview_and_edit_tabs_stay_on_the_page()
+    {
+        await ExecuteAsync("""UPDATE dbo.ApplicationSettings SET ClientSettingsJson = N'{"Settings":{"DefaultTextEditorType":"markdown"}}';""");
+        try
+        {
+            var page = await SignedInPageAsync(Staff);
+            await page.GotoAsync("ticket/new");
+            await Assertions.Expect(page.Locator(S.NewTicketMarkdownEditor)).ToBeVisibleAsync();
+            await page.Locator(S.NewTicketMarkdownEditor).FillAsync("Some **bold** text");
+
+            await page.Locator("a[href='#tab2']").ClickAsync();
+
+            await Assertions.Expect(page.Locator("#wmd-preview-ticketDetails strong")).ToHaveTextAsync("bold");
+            await Assertions.Expect(page.Locator("#wmd-preview-ticketDetails")).ToBeVisibleAsync();
+            await Assertions.Expect(page.Locator(S.NewTicketMarkdownEditor)).ToBeHiddenAsync();
+            await Assertions.Expect(page).ToHaveURLAsync(new Regex(@"/ticket/new(#tab2)?$"));
+
+            await page.Locator("a[href='#tab1']").ClickAsync();
+
+            await Assertions.Expect(page.Locator(S.NewTicketMarkdownEditor)).ToBeVisibleAsync();
+            await Assertions.Expect(page.Locator(S.NewTicketMarkdownEditor)).ToHaveValueAsync("Some **bold** text");
+            await Assertions.Expect(page).ToHaveURLAsync(new Regex(@"/ticket/new(#tab[12])?$"));
+        }
+        finally
+        {
+            await ExecuteAsync("""UPDATE dbo.ApplicationSettings SET ClientSettingsJson = N'{"Settings":{}}';""");
+        }
+    }
+
+    /// <summary>
     /// The created ticket's row: creator, owner, assigned user, status, priority, affects customer, estimated duration, tags, whether the
     /// details are HTML, and the details, read with the same SQL on both.
     /// </summary>

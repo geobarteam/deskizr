@@ -34,6 +34,7 @@ function style(href) {
 }
 
 let current = null;
+let bootstrapDatepicker = null;
 
 async function libraries(isHtml, allowTags, culture) {
   style('lib/bootstrap-datepicker/bootstrap-datepicker3.min.css');
@@ -46,6 +47,8 @@ async function libraries(isHtml, allowTags, culture) {
     window.jQuery(document).off('.bs.modal.data-api').off('.bs.collapse.data-api');
   }
   await script('lib/bootstrap-datepicker/bootstrap-datepicker.min.js');
+  // jQuery UI's full build carries a datepicker of its own under the same name; the form's date pickers are bootstrap-datepicker's.
+  bootstrapDatepicker ??= window.jQuery.fn.datepicker;
   if (isHtml) {
     style('lib/summernote/summernote.min.css');
     await script('lib/summernote/summernote.min.js');
@@ -65,12 +68,13 @@ async function libraries(isHtml, allowTags, culture) {
     }
     await script('lib/jquery-ui/jquery-ui.min.js');
   }
+  window.jQuery.fn.datepicker = bootstrapDatepicker;
 }
 
 /** ticket-details.js: summernote with the original's toolbar, or the Markdown editor with the original's converter hooks. */
-function details($, isHtml, culture) {
+function details($, isHtml, culture, suffix = '-ticketDetails') {
   if (isHtml) {
-    $('#wmd-input-ticketDetails').summernote({
+    $(`#wmd-input${suffix}`).summernote({
       height: 200,
       lang: culture,
       toolbar: [
@@ -92,7 +96,14 @@ function details($, isHtml, culture) {
   converter.hooks.chain('preBlockGamut', (text, rbg) =>
     text.replace(/^ {0,3}""" *\n((?:.*?\n)+?) {0,3}""" *$/gm, (whole, inner) => `<blockquote>${rbg(inner)}</blockquote>\n`));
   converter.hooks.chain('postSpanGamut', (text) => text.replace(/\n/g, ' <br>\n'));
-  new window.Markdown.Editor(converter, '-ticketDetails').run();
+  new window.Markdown.Editor(converter, suffix).run();
+  // The Edit and Preview tabs (New.cshtml's data-toggle="tab"): Blazor's link handling on the document would take `#tab1` and `#tab2`,
+  // under the page's base address, as a navigation before Bootstrap's own handler sees the click, so the links show their tab themselves.
+  $('a[data-toggle="tab"][href="#tab1"], a[data-toggle="tab"][href="#tab2"]').on('click.ticketEditor', function (event) {
+    event.preventDefault();
+    event.stopPropagation();
+    $(this).tab('show');
+  });
 }
 
 /**
@@ -144,17 +155,65 @@ export async function start(isHtml, allowTags, culture, suggestions) {
   current = { isHtml, allowTags };
 }
 
+/**
+ * The HTML editor's text as the original's summernote 0.6.7 gave it. That version started on an empty editing area, so an untouched
+ * editor was an empty text (the details' required message) and the first line typed was plain text; summernote 0.9 starts on an empty
+ * paragraph, so its empty editor is `<p><br></p>` and its first line is wrapped in a paragraph: the empty editor reads as empty and that
+ * first paragraph is unwrapped, the rest kept as the editor holds it.
+ */
+function htmlDetails($, selector = '#wmd-input-ticketDetails') {
+  const $editor = $(selector);
+  if ($editor.summernote('isEmpty')) {
+    return '';
+  }
+  const container = document.createElement('div');
+  container.innerHTML = $editor.summernote('code');
+  const first = container.firstChild;
+  if (first && first.nodeName === 'P' && first.attributes.length === 0) {
+    first.replaceWith(...first.childNodes);
+  }
+  return container.innerHTML;
+}
+
 /** The values the form sends: the details as the editor holds them, the tags as the picker joins them, the dates as typed. */
 export function read() {
   const $ = window.jQuery;
   const isHtml = current?.isHtml ?? false;
   return {
-    details: isHtml ? $('#wmd-input-ticketDetails').summernote('code') : $('#wmd-input-ticketDetails').val(),
+    details: isHtml ? htmlDetails($) : $('#wmd-input-ticketDetails').val(),
     tagList: current?.allowTags ? ($('#ticketTags').val() ?? []).join(',') : '',
     dueDate: $('#DueDateAsString').val() ?? '',
     targetDate: $('#TargetDateAsString').val() ?? '',
     resolutionDate: $('#ResolutionDateAsString').val() ?? '',
   };
+}
+
+let comment = null;
+
+/**
+ * An activity's comment editor (roadmap item P-012): edit-ticket.js's configureCommentEditor, the same editors as the details' on the
+ * form's `wmd-input-activity` (summernote with the original's toolbar, or the Markdown editor with the suffix `-activity`).
+ */
+export async function startComment(isHtml, culture) {
+  await libraries(isHtml, false, culture);
+  window.currentCulture = culture;
+  details(window.jQuery, isHtml, culture, '-activity');
+  comment = { isHtml };
+}
+
+/** The comment as the editor holds it; summernote's empty editor reads as empty, as for the details. */
+export function readComment() {
+  const $ = window.jQuery;
+  return comment?.isHtml ? htmlDetails($, '#wmd-input-activity') : ($('#wmd-input-activity').val() ?? '');
+}
+
+/** Takes the comment editor off the form, which the page then removes. */
+export function stopComment() {
+  const $ = window.jQuery;
+  if ($ && comment?.isHtml && $('#wmd-input-activity').length) {
+    $('#wmd-input-activity').summernote('destroy');
+  }
+  comment = null;
 }
 
 /** Takes the editors off the page's elements, which the page then removes. */

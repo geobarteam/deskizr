@@ -103,7 +103,15 @@ public sealed record ParitySelectors(
     string NewTicketAssignedTo,
     string NewTicketFilesAlert,
     string NewTicketSubmit,
-    string NewTicketBackLink)
+    string NewTicketBackLink,
+    string ActivityLabels,
+    string ActivitySubmit,
+    string ActivityCancel,
+    string ActivityCommentEditor,
+    string ActivityCommentError,
+    string ActivityAssignedTo,
+    string ActivityPriority,
+    string ActivityCheckbox)
 {
     /// <summary>
     /// The original's markup: <c>TicketDesk.Web.Client/Views/Home/About.cshtml</c>, <c>Index.cshtml</c>, <c>AccessDenied.cshtml</c>,
@@ -209,7 +217,15 @@ public sealed record ParitySelectors(
         NewTicketAssignedTo: "#AssignedTo",
         NewTicketFilesAlert: "main form .alert-warning",
         NewTicketSubmit: "main button[type=submit]",
-        NewTicketBackLink: "main .panel-footer a");
+        NewTicketBackLink: "main .panel-footer a",
+        ActivityLabels: "#activityPanel label.control-label",
+        ActivitySubmit: "#activityPanel button[type=submit]",
+        ActivityCancel: "#activityPanel .panel-footer a",
+        ActivityCommentEditor: "#activityPanel .note-editable",
+        ActivityCommentError: "#activityPanel .field-validation-error",
+        ActivityAssignedTo: "#activityPanel #AssignedTo",
+        ActivityPriority: "#activityPanel #Priority",
+        ActivityCheckbox: "#activityPanel label.checkbox-inline input");
 
     /// <summary>
     /// The port's markup, which keeps the original's but for a field's validation message (Blazor's <c>ValidationMessage</c>) and the
@@ -221,6 +237,7 @@ public sealed record ParitySelectors(
         SessionCookie = "TicketDesk.Session",
         TicketWatchTitleAttribute = "title",
         NewTicketTagInput = "#ticketTags + .select2-container .select2-search__field",
+        ActivityCommentError = "#activityPanel .validation-message",
     };
 
     public static ParitySelectors For(ParityApplication application) =>

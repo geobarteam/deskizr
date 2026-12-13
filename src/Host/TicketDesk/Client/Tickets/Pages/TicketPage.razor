@@ -4,6 +4,8 @@
 @using Texts = Deskizr.Contracts.Localization.Views.TicketCenter.Index
 @using TicketTexts = Deskizr.Contracts.Localization.Views.Ticket.Index
 @using DomainStrings = Deskizr.Contracts.Localization.Domain.Strings
+@using ModelStrings = Deskizr.Contracts.Localization.Models.Strings
+@using ActivityTexts = Deskizr.Contracts.Localization.Views.TicketActivity.Strings
 
 @* The original's ticket page (TicketDesk.Web.Client/Views/Ticket/Index.cshtml with _TicketDetails, _TicketEvents, _TicketFiles and
    TicketActivity/_ActivityButtons): the same panels, one page fed by the API (DEV-27). The watch button's text and title are the
@@ -120,12 +122,105 @@
                     <div id="activityButtonsPanel">
                         @foreach (var activity in ticket.Activities)
                         {
-                            <button type="button" data-ticket-activity="@activity.Name" class="btn btn-default btn-sm">@activity.DisplayName</button>
+                            <button type="button" data-ticket-activity="@activity.Name" class="btn btn-default btn-sm" @onclick="() => OpenActivityAsync(activity.Name)">@activity.DisplayName</button>
                         }
                     </div>
                 </div>
             </div>
-            <section id="activityPanel"></section>
+            <section id="activityPanel">
+                @if (ViewModel.ActivityForm is { } form)
+                {
+                    <form class="form-horizontal" @onsubmit="SubmitActivityAsync">
+                        <div id="activityBody" class="panel-body">
+                            @if (form.AssignedUsers is { } assignedUsers)
+                            {
+                                <div class="form-group form-group-sm">
+                                    <label class="col-sm-2 control-label" for="AssignedTo">@DomainStrings.TicketAssignedTo</label>
+                                    <div class="col-sm-8">
+                                        <select id="AssignedTo" name="AssignedTo" class="form-control input-sm" tabindex="1" @bind="ViewModel.ActivityInput.AssignedTo">
+                                            @foreach (var user in assignedUsers)
+                                            {
+                                                <option value="@user.Id">@user.DisplayName</option>
+                                            }
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="form-group form-group-sm">
+                                    <label class="col-sm-2  control-label" for="Priority">@DomainStrings.TicketPriority</label>
+                                    <div class="col-sm-8">
+                                        <select id="Priority" name="Priority" class="form-control input-sm" tabindex="2" @bind="ViewModel.ActivityInput.Priority">
+                                            <option value="">@ModelStrings.SelectList_DefaultItem</option>
+                                            @foreach (var priority in form.Priorities ?? [])
+                                            {
+                                                <option value="@priority">@priority</option>
+                                            }
+                                        </select>
+                                    </div>
+                                </div>
+                            }
+                            @if (form.Activity is "SupplyMoreInfo" or "ReOpen")
+                            {
+                                var supply = form.Activity == "SupplyMoreInfo";
+                                <div class="form-group form-group-sm">
+                                    <label class="col-sm-2 control-label">@(supply ? ActivityTexts.SupplyMoreInfo_Label : ActivityTexts.ReOpen_Label)</label>
+                                    <div class="col-sm-8">
+                                        <label class="checkbox-inline" for="@(supply ? "reactivate" : "assignToMe")">
+                                            <input name="reactivate" type="checkbox" id="@(supply ? "reactivate" : "assignToMe")" tabindex="1" value="true" @bind="ViewModel.ActivityInput.Checked" />
+                                            @(supply ? ActivityTexts.SupplyMoreInfo_ReactivateTicket : ActivityTexts.ReOpen_AssignToMe)
+                                        </label>
+                                        <div class="small" style="text-indent: 2em;">
+                                            <em>@(supply ? ActivityTexts.SupplyMoreInfo_Instructions : ActivityTexts.ReOpen_Instructions)</em>
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                            <div class="form-group form-group-sm">
+                                <label class="col-sm-2 control-label " for="wmd-input-activity">@ActivityTexts.Comment_Label</label>
+                                @if (form.IsHtml)
+                                {
+                                    <div class="col-sm-8">
+                                        <textarea id="wmd-input-activity" name="Comment"></textarea>
+                                        @if (ViewModel.CommentError is { } error)
+                                        {
+                                            <div class="validation-message">@error</div>
+                                        }
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class=" col-sm-8 wmd-panel">
+                                        <div class="tabbable tabs-below">
+                                            <div class="tab-content">
+                                                <div class="tab-pane fade in active" id="tab1">
+                                                    <div id="wmd-button-bar-activity" class="" style="display: inline-block"></div>
+                                                    <textarea id="wmd-input-activity" name="Comment" class="wmd-input form-control" tabindex="15" style="height:150px"></textarea>
+                                                </div>
+                                                <div class="tab-pane fade" id="tab2">
+                                                    <div class="row" style="min-height: 35px;"></div>
+                                                    <div id="wmd-preview-activity" class="wmd-panel wmd-preview form-control"></div>
+                                                </div>
+                                            </div>
+                                            <ul class="nav nav-tabs navbar-right">
+                                                <li class="active"><a href="#tab1" data-toggle="tab"><i class="fa fa-edit"></i>&nbsp;@ActivityTexts.Comment_EditOption</a></li>
+                                                <li><a href="#tab2" data-toggle="tab"><i class="fa fa-eye"></i>&nbsp;@ActivityTexts.Comment_PreviewOption</a></li>
+                                            </ul>
+                                        </div>
+                                        @if (ViewModel.CommentError is { } error)
+                                        {
+                                            <div class="validation-message">@error</div>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                        <div class="panel-footer">
+                            <div>
+                                <button type="submit" class="btn btn-success" tabindex="25">@form.DisplayName</button>&nbsp;&nbsp;<a href="#" @onclick="CancelActivityAsync" @onclick:preventDefault>@ActivityTexts.Form_CancelOption</a>
+                            </div>
+                        </div>
+                    </form>
+                }
+            </section>
         </div>
         <div id="attachmentsPanel">
             @if (ticket.Files.Length > 0)
@@ -187,4 +282,12 @@
     protected override Task OnParametersSetAsync() => ViewModel.LoadAsync(TicketId, CancellationToken.None);
 
     private Task ChangeSubscriptionAsync() => ViewModel.ChangeSubscriptionAsync(CancellationToken.None);
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => ViewModel.StartCommentEditorAsync();
+
+    private Task OpenActivityAsync(string activity) => ViewModel.OpenActivityAsync(activity, CancellationToken.None);
+
+    private Task SubmitActivityAsync() => ViewModel.SubmitActivityAsync(CancellationToken.None);
+
+    private Task CancelActivityAsync() => ViewModel.CancelActivityAsync();
 }

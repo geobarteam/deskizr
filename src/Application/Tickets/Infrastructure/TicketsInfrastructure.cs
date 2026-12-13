@@ -161,10 +161,13 @@ public sealed class ProjectRepository(DataStore store) : IProjectRepository
         store.Set<Project>().AnyAsync(project => project.ProjectId == projectId, cancellationToken);
 }
 
-/// <summary>The tickets added on the data store (roadmap item P-011).</summary>
+/// <summary>The tickets added (roadmap item P-011) and changed (P-012) on the data store.</summary>
 public sealed class TicketRepository(DataStore store) : ITicketRepository
 {
     public void Add(Ticket ticket) => store.Add(ticket);
+
+    public Task<Ticket?> FindAsync(int ticketId, CancellationToken cancellationToken) =>
+        store.Set<Ticket>().Include(ticket => ticket.TicketSubscribers).SingleOrDefaultAsync(ticket => ticket.TicketId == ticketId, cancellationToken);
 }
 
 /// <summary>The domain data on the data store.</summary>
