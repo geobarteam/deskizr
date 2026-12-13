@@ -68,7 +68,7 @@ The run, 2026-12-13, from the item's base `60e4dca`. Before the code the port ha
 
 ## Review
 
-- **Verdict**: <PARITY, DIFFERENCES (n) or NOT WALKED>, <YYYY-MM-DD>, <report path>
+- **Verdict**: PARITY, 2026-12-13, artifacts/P-014-parity-report.md
 
 ## Questions
 
@@ -79,8 +79,8 @@ None.
 ## Cost
 
 - **Start**: 2026-12-13 18:40
-- **End**: pending
-- **Elapsed**: pending
+- **End**: 2026-12-13 19:21
+- **Elapsed**: 0h 41m
 - **Agent cost**: pending
 - **Owner time**: pending
 
