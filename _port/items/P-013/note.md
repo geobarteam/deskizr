@@ -116,7 +116,9 @@ What the port does not carry over, none of which a user sees: after a refused po
 
 A bare `Q-3` is this note's own question or the roadmap's; a question of another artefact is named with that artefact before its id, `inventory Q-12` or `reference run Q-5`, never put in backticks.
 
-None.
+| # | Question | Recommended answer | Answer | Date |
+|---|---|---|---|---|
+| Q-1 | The approved roadmap row of P-013 names "owner and assigned" among Edit's fields, but the original's Edit has no Assigned To field (`TicketDesk/TicketDesk.Web.Client/Views/TicketActivity/_EditTicketInfo.cshtml` has none, and `TicketDesk/TicketDesk.Web.Client/Controllers/TicketActivityController.cs:277-302` takes none); assignment is the Assign and Reassign activities of P-012. A verify job (01M9R1390WXQ2B81WFE143V110) found P-013 not in line with the row. Is the row's "assigned" to be read as covered by P-012? | Yes: follow the original (BR-1). Assigned To stays out of Edit's form and is covered by P-012's Assign, Reassign and Take Over activities; the row's wording is corrected by the owner. Alternative: add Assigned To to Edit as a Change deviation, which the original does not have | open | |
 
 ## Cost
 
