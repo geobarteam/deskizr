@@ -109,8 +109,8 @@ What the port does not carry over, none of which a user sees: after a refused po
 
 ## Review
 
-- **Verdict**: pending
-- **Walk-through**: pending
+- **Verdict**: PARITY, 2026-12-13, artifacts/P-013-parity-report.md
+- **Walk-through**: 5 flows EQUIVALENT, 2026-12-13
 
 ## Questions
 
