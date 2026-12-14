@@ -93,12 +93,13 @@ public sealed class TicketDeskProjectSettingsApiTests(ApiFixture<Deskizr.Host.Ti
     {
         using var client = await SignedInClientAsync(Admin);
         var nullSoft = await ProjectIdAsync("NullSoft");
+        await SeedDatabase.ExecuteAsync(api, "INSERT INTO dbo.Projects (ProjectName, ProjectDescription) VALUES (N'Alpha', NULL);");
 
         var edit = await client.GetFromJsonAsync<ProjectEditDto>($"/api/admin/projects/{nullSoft}");
 
         edit!.Project.ShouldBe(new ProjectDetailsDto(nullSoft, "NullSoft", "NullSoft Rocks"));
         edit.EnableDelete.ShouldBeTrue();
-        edit.ReassignList.ShouldBe([new ProjectMenuItemDto(await ProjectIdAsync("Default"), "Default")]);
+        edit.ReassignList.ShouldBe([new ProjectMenuItemDto(await ProjectIdAsync("Default"), "Default"), new ProjectMenuItemDto(await ProjectIdAsync("Alpha"), "Alpha")]);
     }
 
     [Fact]

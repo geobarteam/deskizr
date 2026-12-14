@@ -7,7 +7,7 @@
 mutation: score 93.8% (killed 60, survived 4, no coverage 0, timeout 0)
 outside the slice: 443 (not scored)
 
-- Base: `b1a7076c8c9c`
+- Base: `b1a7076`
 - Threshold: 80%
 - Report: `artifacts/mutation/P-018/` (not committed)
 
@@ -15,21 +15,21 @@ outside the slice: 443 (not scored)
 
 <!-- Only the lines the slice added or modified are mutated and scored; a survivor outside them is never a reason to add a test. -->
 
-- `src/Application/Tickets/Domain/ProjectSettingsDomain.cs` (whole file, new in the slice)
+- `src/Application/Tickets/Domain/ProjectSettingsDomain.cs` lines 1-25
 - `src/Application/Tickets/Domain/TicketListsDomain.cs` lines 373-385
-- `src/Application/Tickets/Handlers/CreateProject/CreateProjectHandler.cs` (whole file, new in the slice)
-- `src/Application/Tickets/Handlers/DeleteProject/DeleteProjectHandler.cs` (whole file, new in the slice)
-- `src/Application/Tickets/Handlers/UpdateProject/UpdateProjectHandler.cs` (whole file, new in the slice)
+- `src/Application/Tickets/Handlers/CreateProject/CreateProjectHandler.cs` lines 1-23
+- `src/Application/Tickets/Handlers/DeleteProject/DeleteProjectHandler.cs` lines 1-46
+- `src/Application/Tickets/Handlers/UpdateProject/UpdateProjectHandler.cs` lines 1-34
 - `src/Application/Tickets/Infrastructure/TicketsInfrastructure.cs` lines 232-243
-- `src/Application/Tickets/Queries/GetProjectEdit/GetProjectEditQuery.cs` (whole file, new in the slice)
-- `src/Application/Tickets/Queries/GetProjects/GetProjectsQuery.cs` (whole file, new in the slice)
-- `src/Contracts/Tickets/ProjectSettingsContracts.cs` (whole file, new in the slice)
-- `src/Host/TicketDesk/Api/Controllers/ProjectSettingsController.cs` (whole file, new in the slice)
+- `src/Application/Tickets/Queries/GetProjectEdit/GetProjectEditQuery.cs` lines 1-31
+- `src/Application/Tickets/Queries/GetProjects/GetProjectsQuery.cs` lines 1-31
+- `src/Contracts/Tickets/ProjectSettingsContracts.cs` lines 1-93
+- `src/Host/TicketDesk/Api/Controllers/ProjectSettingsController.cs` lines 1-50
 - `src/Host/TicketDesk/Client/ClientRegistration.cs` lines 45-50, 107-109, 122, 142-144
-- `src/Host/TicketDesk/Client/Tickets/Pages/EditProjectPage.razor.cs` (whole file, new in the slice)
-- `src/Host/TicketDesk/Client/Tickets/Pages/NewProjectPage.razor.cs` (whole file, new in the slice)
-- `src/Host/TicketDesk/Client/Tickets/Pages/ProjectsPage.razor.cs` (whole file, new in the slice)
-- `src/Host/TicketDesk/Client/Tickets/ProjectSettingsViewModels.cs` (whole file, new in the slice)
+- `src/Host/TicketDesk/Client/Tickets/Pages/EditProjectPage.razor.cs` lines 1-14
+- `src/Host/TicketDesk/Client/Tickets/Pages/NewProjectPage.razor.cs` lines 1-9
+- `src/Host/TicketDesk/Client/Tickets/Pages/ProjectsPage.razor.cs` lines 1-11
+- `src/Host/TicketDesk/Client/Tickets/ProjectSettingsViewModels.cs` lines 1-215
 
 ## Survivors
 
