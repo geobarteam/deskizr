@@ -29,7 +29,8 @@ public sealed class PerformTicketActivityHandler(
     IGetUserDisplayInfoQuery userDisplayInfo,
     ServerCultureSetting serverCulture,
     IAttachmentStoreGateway attachments,
-    ISearchIndexQueueGateway searchIndex) : IPerformTicketActivityHandler
+    ISearchIndexQueueGateway searchIndex,
+    INotificationQueueGateway notifications) : IPerformTicketActivityHandler
 {
     public async Task<Either<Error, Unit>> Handle(Contracts.Tickets.PerformTicketActivity command, CancellationToken cancellationToken)
     {
@@ -90,9 +91,20 @@ public sealed class PerformTicketActivityHandler(
             return Error.Forbidden(DomainStrings.CheckSecurity_NotAuthorized);
         }
 
+        await SaveAsync(ticket, cancellationToken);
+        return Unit.Default;
+    }
+
+    /// <summary>
+    /// The ticket saved once, then queued for the search index (P-016, DEV-13) and the events the save added for the notification queue
+    /// (P-021, <c>TdDomainContext.RaiseNotificationsCreated</c>).
+    /// </summary>
+    private async Task SaveAsync(Ticket ticket, CancellationToken cancellationToken)
+    {
+        var added = ticket.TicketEvents.Where(ticketEvent => ticketEvent.EventId == 0).ToArray();
         await unitOfWork.SaveAsync(cancellationToken);
         searchIndex.Enqueue([ticket.TicketId]);
-        return Unit.Default;
+        notifications.Enqueue([.. added.Select(ticketEvent => ticketEvent.EventId)], []);
     }
 
     /// <summary>MVC 5's message for a posted value its binding cannot read (<c>Common_ValueNotValidForProperty</c>, the original ships no language pack of MVC).</summary>
@@ -158,8 +170,7 @@ public sealed class PerformTicketActivityHandler(
             case TicketEditOutcome.Invalid:
                 return Error.Invalid("The ticket could not be saved.");
             default:
-                await unitOfWork.SaveAsync(cancellationToken);
-                searchIndex.Enqueue([ticket.TicketId]);
+                await SaveAsync(ticket, cancellationToken);
                 return Unit.Default;
         }
     }
