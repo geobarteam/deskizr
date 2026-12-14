@@ -88,8 +88,9 @@ DEV-7, DEV-8
 
 ## Review
 
-- **Verdict**: <PARITY, DIFFERENCES (n) or NOT WALKED>, <YYYY-MM-DD>, <report path>
-- **Walk-through**: <n> flows EQUIVALENT, <YYYY-MM-DD> <!-- only for an item with flows; after the owner's manual validation it ends with ", by the owner", and the next port-item run on the item sets it reviewed -->
+- **Verdict**: PARITY, 2026-12-14, artifacts/P-019-parity-report.md
+- **Walk-through**: 5 flows EQUIVALENT, 2026-12-14
+- **Walk details**: by the parity reviewer, W-1 to W-5 walked on the original and then the port, en-US on both; the logon domain field (DEV-8) and the roles' order (random keys) are no differences. Noted, not counted: a first Backspace in the empty roles input highlights the last choice on the original (select2 3) and removes it at once on the port (select2 4); Pending Approval stays on both (the library's upgrade, BR-30)
 
 ## Questions
 
