@@ -167,6 +167,24 @@ public sealed class TicketDeskTicketActivityApiTests(ApiFixture<Deskizr.Host.Tic
     [InlineData(Admin, 0, "other", null, "Resolve", HttpStatusCode.Forbidden)]
     [InlineData(Admin, 0, "other", "other", "Resolve", HttpStatusCode.NoContent)]
     [InlineData(Admin, 3, "other", null, "Close", HttpStatusCode.Forbidden)]
+    [InlineData(Internal, 1, "me", null, "AddComment", HttpStatusCode.Forbidden)]
+    [InlineData(Internal, 3, "me", null, "AddComment", HttpStatusCode.Forbidden)]
+    [InlineData(Internal, 0, "me", null, "SupplyMoreInfo", HttpStatusCode.Forbidden)]
+    [InlineData(Internal, 2, "me", null, "SupplyMoreInfo", HttpStatusCode.Forbidden)]
+    [InlineData(Internal, 0, "me", null, "ReOpen", HttpStatusCode.Forbidden)]
+    [InlineData(Internal, 1, "me", null, "ForceClose", HttpStatusCode.NoContent)]
+    [InlineData(Internal, 2, "me", null, "ForceClose", HttpStatusCode.Forbidden)]
+    [InlineData(Internal, 3, "me", null, "ForceClose", HttpStatusCode.Forbidden)]
+    [InlineData(Staff, 2, "me", "other", "Close", HttpStatusCode.NoContent)]
+    [InlineData(Staff, 2, "other", null, "AddComment", HttpStatusCode.Forbidden)]
+    [InlineData(Staff, 3, "other", null, "ReOpen", HttpStatusCode.NoContent)]
+    [InlineData(Staff, 2, "other", null, "TakeOver", HttpStatusCode.NoContent)]
+    [InlineData(Staff, 2, "other", null, "Assign", HttpStatusCode.NoContent)]
+    [InlineData(Staff, 1, "other", "me", "Pass", HttpStatusCode.NoContent)]
+    [InlineData(Staff, 2, "other", "me", "GiveUp", HttpStatusCode.NoContent)]
+    [InlineData(Staff, 1, "other", "me", "Resolve", HttpStatusCode.Forbidden)]
+    [InlineData(Staff, 2, "other", "me", "RequestMoreInfo", HttpStatusCode.Forbidden)]
+    [InlineData(Staff, 3, "other", "me", "ForceClose", HttpStatusCode.Forbidden)]
     public Task Each_role_may_use_an_activity_only_where_the_ticket_allows_it(
         string userName, int status, string owner, string? assignedTo, string activity, HttpStatusCode expected) =>
         PostOnTicketCAsync(userName, status, owner, assignedTo, activity, expected, DemoData.AdminUser);
@@ -223,6 +241,13 @@ public sealed class TicketDeskTicketActivityApiTests(ApiFixture<Deskizr.Host.Tic
     [InlineData(1, "SupplyMoreInfo")]
     [InlineData(2, "Close")]
     [InlineData(3, "ReOpen")]
+    [InlineData(1, "CancelMoreInfo")]
+    [InlineData(0, "RequestMoreInfo")]
+    [InlineData(0, "Resolve")]
+    [InlineData(0, "Assign")]
+    [InlineData(0, "ReAssign")]
+    [InlineData(0, "Pass")]
+    [InlineData(0, "GiveUp")]
     public async Task A_pending_user_is_refused_every_activity(int status, string activity)
     {
         var id = await TicketIdAsync("Test Ticket C");
@@ -283,11 +308,10 @@ public sealed class TicketDeskTicketActivityApiTests(ApiFixture<Deskizr.Host.Tic
         (comment.DisplayName, comment.CommentRequired, comment.AssignedUsers, comment.Priorities).ShouldBe(("Comment", true, (UserOptionDto[]?)null, (string[]?)null));
     }
 
-    /// <summary>A ticket that does not exist, or an activity this item does not port or that does not exist, is not found.</summary>
+    /// <summary>A ticket or an activity that does not exist is not found (Edit Attachments, which P-012 left out, is P-015's since then).</summary>
     [Theory]
     [Trait("Item", "P-012")]
     [InlineData("/api/ticket/999999/activity/AddComment", "No ticket 999999.")]
-    [InlineData("/api/ticket/{id}/activity/EditTicketInfo", "No activity EditTicketInfo.")]
     [InlineData("/api/ticket/{id}/activity/Nothing", "No activity Nothing.")]
     public async Task A_ticket_or_an_activity_that_does_not_exist_is_not_found(string route, string title)
     {

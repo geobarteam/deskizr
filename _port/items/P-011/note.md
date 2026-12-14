@@ -88,6 +88,16 @@ Both applications started on their demo data in their first state: the original 
 | W-6 | As `staff@example.com` on New Ticket, click Due Date | A calendar opens under the field; choosing a day writes it into the field and closes the calendar; Clear empties it |
 | W-7 | With the Markdown editor as the default (`UPDATE dbo.ApplicationSettings SET ClientSettingsJson = N'{"Settings":{"DefaultTextEditorType":"markdown"}}'` on each database, the settings page being P-019's), as `staff@example.com` on New Ticket type `Some **bold** text` in Details, click Preview, then Edit; create the ticket with Project Default, a title, Type Question, Category Software | The Markdown editor with its button bar; Preview shows the text with bold rendered, Edit the text again; the ticket's page shows the text with bold rendered |
 
+## Walk findings
+
+Each fault the walk found that no parity test saw (BR-37), with the parity test that now covers it. Found by the parity review of 2026-12-12 after the libraries' upgrade, repaired in `ticket-editor.js`, and pinned by job 01M9N7EP658PN82CNJ10VF0KXK (Proof).
+
+| Finding | Flow | Covered by |
+|---|---|---|
+| The due date's calendar: Today and Clear did nothing | W-6 | `NewTicketParityTests.The_due_dates_calendar_picks_a_day_today_and_clears` |
+| Leaving the page by Back to List showed an error banner | W-1 | `NewTicketParityTests.Leaving_the_form_shows_no_error` |
+| The Markdown editor's Preview and Edit tabs navigated away from the page | W-7 | `NewTicketParityTests.The_markdown_editors_preview_and_edit_tabs_stay_on_the_page` |
+
 ## Deviations
 
 DEV-27 (approved, port-wide): the form's post becomes the client page's JSON request to `POST /api/ticket/new`, the form's data comes from `GET /api/ticket/new`; the client checks with the same data annotations and messages before it sends, and the API checks again and answers 400 with each field's messages, which the page shows at their fields; the redirect after the save becomes the client's navigation to the ticket's page; summernote, the Markdown editor, the tag picker and the date pickers are the original's scripts kept through JavaScript interop. The tag picker asks its suggestions of the client, which asks the API's tag list with the session, in place of the original's Ajax call. No parity test carries a deviation.

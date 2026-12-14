@@ -32,7 +32,7 @@ public sealed class TicketDeskTicketApiTests(ApiFixture<Deskizr.Host.TicketDesk.
             .UseSetting("TicketDesk:DemoModeEnabled", "true")
             .UseSetting("TicketDesk:FileStorePath", fileStore));
         _ = host.Server; // The start seeds the demo data: the tickets and the demo users.
-        await SeedDatabase.ExecuteAsync(api, "DELETE FROM dbo.TicketSubscribers;");
+        await SeedDatabase.ExecuteAsync(api, "DELETE FROM dbo.TicketEventNotifications; DELETE FROM dbo.TicketSubscribers;");
     }
 
     public async Task DisposeAsync()
@@ -138,6 +138,29 @@ public sealed class TicketDeskTicketApiTests(ApiFixture<Deskizr.Host.TicketDesk.
         var unwatched = await GetTicketAsync(client, id);
         unwatched.IsSubscribed.ShouldBeFalse();
         unwatched.Subscribers.ShouldBeEmpty();
+    }
+
+    /// <summary>
+    /// P-014: unwatching a ticket the user got a notification from ends the subscription and removes the user's notifications with it, as
+    /// the original's save does (<c>TicketController.ChangeTicketSubscription</c>); another subscriber's notification stays.
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-014")]
+    public async Task Unwatch_removes_the_users_notifications_with_the_subscription()
+    {
+        var id = await TicketIdAsync("Test Ticket F");
+        await SeedDatabase.ExecuteAsync(api, $"""
+            DELETE FROM dbo.TicketEventNotifications WHERE TicketId = {id};
+            INSERT INTO dbo.TicketSubscribers (TicketId, SubscriberId) SELECT {id}, Id FROM dbo.IdentityUsers WHERE UserName IN (N'{Staff}', N'{Regular}');
+            INSERT INTO dbo.TicketEventNotifications (TicketId, EventId, SubscriberId, IsNew, IsRead)
+            SELECT e.TicketId, e.EventId, s.SubscriberId, 1, 0 FROM dbo.TicketEvents e JOIN dbo.TicketSubscribers s ON s.TicketId = e.TicketId WHERE e.TicketId = {id};
+            """);
+        using var client = await SignedInClientAsync(Staff);
+
+        (await ChangeSubscriptionAsync(client, id)).IsSubscribed.ShouldBeFalse();
+
+        (await SeedDatabase.LinesAsync(api, $"SELECT u.UserName FROM dbo.TicketEventNotifications n JOIN dbo.IdentityUsers u ON u.Id = n.SubscriberId WHERE n.TicketId = {id};"))
+            .ShouldBe([Regular]);
     }
 
     /// <summary>A subscriber who is no user is listed without a name (written after the code, for the mutation check).</summary>

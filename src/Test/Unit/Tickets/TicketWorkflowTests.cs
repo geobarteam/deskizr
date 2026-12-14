@@ -152,6 +152,23 @@ public sealed class TicketWorkflowTests
         ticket.TicketSubscribers.ShouldBeEmpty();
     }
 
+    /// <summary>
+    /// P-014: the event notifies every subscriber once, a watcher and those the activity subscribed: new and unread, and read for the user
+    /// who wrote it (<c>TicketEvent.CreateSubscriberEventNotifications</c>).
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-014")]
+    public void The_event_notifies_every_subscriber_and_is_read_for_its_writer()
+    {
+        var ticket = NewTicket(TicketStatus.Active, Owner, Me);
+        ticket.TicketSubscribers.Add(new TicketSubscriber { TicketId = 7, SubscriberId = Other });
+
+        Perform(ticket, TicketActivity.AddComment, new TicketActivityChange("Seen.", null, null, false));
+
+        ticket.TicketEvents.Single().TicketEventNotifications.Select(n => (n.SubscriberId, n.IsNew, n.IsRead))
+            .ShouldBe([(Other, true, false), (Owner, true, false), (Me, false, true)]);
+    }
+
     /// <summary>The activities whose comment the form requires (<c>CommentRequired</c> on <c>TicketActivity</c>).</summary>
     [Fact]
     [Trait("Item", "P-012")]
@@ -159,7 +176,7 @@ public sealed class TicketWorkflowTests
     {
         TicketWorkflow.Activities.Where(TicketWorkflow.IsCommentRequired).ShouldBe(
             [TicketActivity.AddComment, TicketActivity.SupplyMoreInfo, TicketActivity.RequestMoreInfo, TicketActivity.Resolve, TicketActivity.ReOpen, TicketActivity.GiveUp, TicketActivity.ForceClose]);
-        TicketWorkflow.Activities.Count.ShouldBe(13);
+        TicketWorkflow.Activities.Count.ShouldBe(14); // 13 of P-012 and Edit Attachments of P-015 (DEV-32)
     }
 
     private static Ticket NewTicket(TicketStatus status, string owner, string? assignedTo) => new()

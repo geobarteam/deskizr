@@ -29,6 +29,15 @@ public sealed class Program
                 ? fileStore
                 : Path.Combine(builder.Environment.ContentRootPath, "App_Data", "filestore")));
 
+        // The search index's folder (roadmap Q-5): TicketDesk:SearchIndexPath, else App_Data/ticketdesk-searchindex under the API's content
+        // root, where the original keeps its index (TicketDesk.Search.Lucene/LuceneSearchConnector.cs:33-44); rebuilt at start (DEV-12) and
+        // kept up by the background queue (DEV-13).
+        builder.Services.AddSingleton(SearchIndexSetting.From(builder.Configuration["TicketDesk:SearchIndexPath"], builder.Environment.ContentRootPath));
+        builder.Services.AddHostedService<SearchIndexService>();
+
+        // The server's own culture, read before any request sets the visitor's: the original binds Edit's durations in it (P-013).
+        builder.Services.AddSingleton(new ServerCultureSetting(System.Globalization.CultureInfo.CurrentCulture));
+
         builder.Services.AddControllers();
         builder.Services.AddProblemDetails();
         builder.Services.AddExceptionHandler<UnexpectedExceptionHandler>();

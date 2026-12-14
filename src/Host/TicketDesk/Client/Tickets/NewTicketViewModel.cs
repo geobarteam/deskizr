@@ -35,9 +35,11 @@ public interface INewTicketViewModel
     Task SubmitAsync(EditContext context, CancellationToken cancellationToken);
 }
 
-public sealed class NewTicketViewModel(ITicketServiceDelegate tickets, ITicketEditor editor, NavigationManager navigation) : INewTicketViewModel
+public sealed class NewTicketViewModel(ITicketServiceDelegate tickets, ITicketEditor editor, NavigationManager navigation, IAttachmentUploader uploader) : INewTicketViewModel
 {
     private bool editorsStarted;
+
+    private bool uploaderStarted;
 
     private ValidationMessageStore? messages;
 
@@ -57,10 +59,13 @@ public sealed class NewTicketViewModel(ITicketServiceDelegate tickets, ITicketEd
             IsHtml = form.IsHtml,
             Owner = form.Owners is null ? null : form.Owner,
             AssignedTo = form.AssignedUsers is null ? null : string.Empty,
+            // The form's hidden tempId (TicketController.cs:73, roadmap item P-015): the uploads go under it, none in demo mode.
+            TempId = form.DemoMode ? null : Guid.NewGuid(),
         };
         Errors = [];
         messages = null;
         editorsStarted = false;
+        uploaderStarted = false;
         Form = form;
     }
 
@@ -70,10 +75,26 @@ public sealed class NewTicketViewModel(ITicketServiceDelegate tickets, ITicketEd
         {
             editorsStarted = true;
             await editor.StartAsync(form.IsHtml, form.AllowEditTags);
+            if (Model.TempId is { } tempId)
+            {
+                uploaderStarted = true;
+                await uploader.StartAsync(tempId, null);
+            }
         }
     }
 
-    public Task StopEditorsAsync() => editorsStarted ? editor.StopAsync() : Task.CompletedTask;
+    public async Task StopEditorsAsync()
+    {
+        if (editorsStarted)
+        {
+            await editor.StopAsync();
+        }
+
+        if (uploaderStarted)
+        {
+            await uploader.StopAsync();
+        }
+    }
 
     public async Task SubmitAsync(EditContext context, CancellationToken cancellationToken)
     {

@@ -273,6 +273,10 @@ public sealed record NewTicket
     [StringLength(256, ErrorMessageResourceName = nameof(Validation.FieldMaximumLength), ErrorMessageResourceType = typeof(Validation))]
     [Display(Name = nameof(DomainStrings.TicketAssignedTo), ResourceType = typeof(DomainStrings))]
     public string? AssignedTo { get; set; }
+
+    /// <summary>The temporary id of the files uploaded to the form (roadmap item P-015, the original's hidden <c>tempId</c>), attached once the ticket is saved; none in demo mode.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? TempId { get; set; }
 }
 
 /// <summary>
@@ -302,12 +306,14 @@ public sealed record CreatedTicketDto(int TicketId);
 /// <summary>
 /// The API's own query (roadmap item P-012): the form of one activity on a ticket (the original's <c>/ticket-activity/load-activity</c>).
 /// </summary>
-public sealed record GetTicketActivityForm(int TicketId, string Activity);
+public sealed record GetTicketActivityForm(int TicketId, string Activity, bool IsHelpDeskUser = false, bool DemoMode = false);
 
 /// <summary>
 /// An activity's form (the original's <c>Views/TicketActivity/_ActivityForm.cshtml</c> and its partials): the activity, the label of its
 /// button, whether its comment is required, the comment's editor (summernote, HTML, or Markdown), and for Assign, Re-assign and Pass the
-/// help desk but the assignee by their display names and the priorities with the ticket's own (<c>_ChangeAssignment.cshtml</c>).
+/// help desk but the assignee by their display names and the priorities with the ticket's own (<c>_ChangeAssignment.cshtml</c>); for Edit
+/// Attachments (roadmap item P-015, <c>_ModifyAttachments.cshtml</c>) whether the API runs in demo mode, its notice then in place of the
+/// upload area.
 /// </summary>
 public sealed record TicketActivityFormDto(
     string Activity,
@@ -316,17 +322,119 @@ public sealed record TicketActivityFormDto(
     bool IsHtml,
     UserOptionDto[]? AssignedUsers,
     string[]? Priorities,
-    string? Priority);
+    string? Priority,
+    TicketEditFormDto? Edit = null,
+    bool DemoMode = false);
+
+/// <summary>
+/// Edit's fields (roadmap item P-013; the original's <c>Views/TicketActivity/_EditTicketInfo.cshtml</c>): the projects by name when there are
+/// more than one, the ticket's values as the form shows them (the dates as short dates and the durations as numbers in the request's culture),
+/// the settings' lists, and what the user's role and the permissions allow: the priority list (null when not), the tags (null when not), the
+/// owners, every ticket user by display name (null when not). The details are edited in the ticket's own editor (summernote when HTML).
+/// </summary>
+public sealed record TicketEditFormDto(
+    bool IsMultiProject,
+    ProjectMenuItemDto[] Projects,
+    int ProjectId,
+    string Title,
+    string[] TicketTypes,
+    string TicketType,
+    string[] Categories,
+    string Category,
+    string[]? Priorities,
+    string? Priority,
+    string[]? Tags,
+    string DueDate,
+    string TargetDate,
+    string ResolutionDate,
+    string EstimatedDuration,
+    string ActualDuration,
+    bool IsHtml,
+    string Details,
+    UserOptionDto[]? Owners,
+    string Owner);
+
+/// <summary>
+/// Edit's post (the original's <c>TicketActivityController.EditTicketInfo</c> parameters): each value as the form sends it, null for a field
+/// the form does not show; the durations as typed, read in the server's culture as the original's binding reads them.
+/// </summary>
+public sealed record TicketEditValues(
+    int ProjectId,
+    string? Title,
+    string? TicketType,
+    string? Category,
+    string? Priority,
+    string? TagList,
+    string? DueDate,
+    string? TargetDate,
+    string? ResolutionDate,
+    string? EstimatedDuration,
+    string? ActualDuration,
+    string? Details,
+    string? Owner);
 
 /// <summary>
 /// An activity's post (the original's <c>TicketActivityController</c> actions): the comment, for Assign, Re-assign and Pass the user and the
 /// priority chosen, for Provide Info whether the ticket is reactivated. Re-open has no value of its own: the original's form posts its box
-/// under a name its action does not read, so a ticket is always re-opened unassigned.
+/// under a name its action does not read, so a ticket is always re-opened unassigned. Edit Attachments (roadmap item P-015) sends the temporary
+/// id of the files uploaded to its form and the attached files removed, their names joined by commas (the original's <c>tempId</c> and
+/// <c>deleteFiles</c>).
 /// </summary>
-public sealed record TicketActivityValues(string? Comment, string? AssignedTo, string? Priority, bool Reactivate);
+public sealed record TicketActivityValues(
+    string? Comment,
+    string? AssignedTo,
+    string? Priority,
+    bool Reactivate,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] TicketEditValues? Edit = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] Guid? TempId = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? DeleteFiles = null);
 
-/// <summary>The API's own command: the signed-in ticket user performs an activity on a ticket.</summary>
-public sealed record PerformTicketActivity(string UserId, bool IsAdministrator, bool IsHelpDeskUser, int TicketId, string Activity, TicketActivityValues Values);
+/// <summary>The API's own command: the signed-in ticket user performs an activity on a ticket; Edit Attachments does nothing in demo mode (P-015).</summary>
+public sealed record PerformTicketActivity(
+    string UserId, bool IsAdministrator, bool IsHelpDeskUser, int TicketId, string Activity, TicketActivityValues Values, bool DemoMode = false);
+
+/// <summary>
+/// A file uploaded to a form (roadmap item P-015; the original's dropzone post to <c>/file/upload</c>): the form's temporary id, the file's
+/// name and its bytes, sent as JSON (DEV-7).
+/// </summary>
+public sealed record AttachmentUpload(Guid TempId, string FileName, byte[] Content);
+
+/// <summary>The API's own command: an upload by a ticket user, stored as a pending file, or ignored in demo mode.</summary>
+public sealed record UploadPendingAttachment(AttachmentUpload Upload, bool DemoMode);
+
+/// <summary>A pending file removed from a form (the original's <c>/file/delete</c>): the form's temporary id and the file's name.</summary>
+public sealed record DeletePendingAttachment(Guid TempId, string FileName);
+
+/// <summary>The API's own query: the files attached to a ticket (the original's <c>/file/get-attachments-info</c> with an id).</summary>
+public sealed record GetAttachmentsInfo(int TicketId);
+
+/// <summary>A file attached to a ticket, by name and size in bytes.</summary>
+public sealed record AttachmentFileDto(string Name, long Size);
+
+/// <summary>
+/// A file of the attachment info (<c>FileController.GetAttachmentsInfo</c>): its name, its size in bytes, attached (true) or pending, its
+/// content type by its extension, and the address it downloads from.
+/// </summary>
+public sealed record AttachmentInfoDto(string Name, long Size, bool IsAttached, string Type, string Url);
+
+/// <summary>The API's own query: one file attached to a ticket, to download (the original's <c>/file/&lt;id&gt;/&lt;name&gt;</c>).</summary>
+public sealed record GetAttachedFile(int TicketId, string FileName);
+
+/// <summary>The attachments' API for the ticket users (roadmap item P-015): the route equals the controller's.</summary>
+public interface IFileApi
+{
+    /// <summary>Stores the file as pending under the form's temporary id; nothing in demo mode.</summary>
+    [Post("/api/file/upload")]
+    Task UploadAsync([Body] AttachmentUpload upload, CancellationToken cancellationToken);
+
+    /// <summary>Removes a pending file of the form.</summary>
+    [Post("/api/file/delete")]
+    Task DeleteAsync([Body] DeletePendingAttachment removal, CancellationToken cancellationToken);
+
+    /// <summary>The files attached to the ticket.</summary>
+    [Get("/api/file/get-attachments-info")]
+    Task<AttachmentInfoDto[]> GetAttachmentsInfoAsync(int id, CancellationToken cancellationToken);
+}
 
 /// <summary>A ticket's page for the ticket users (roadmap item P-010): the route equals the controller's.</summary>
 public interface ITicketApi
@@ -354,6 +462,66 @@ public interface ITicketApi
     /// <summary>Subscribes the user to the ticket, or ends the subscription; 404 for a ticket that does not exist.</summary>
     [Post("/api/ticket/{ticketId}/change-subscription")]
     Task<TicketSubscriptionDto> ChangeSubscriptionAsync(int ticketId, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// The API's own command (roadmap item P-016): the tickets of the numbers into the search index after their save, or, with none, the
+/// index rebuilt from every ticket (DEV-12, at start).
+/// </summary>
+public sealed record UpdateSearchIndex(int[]? TicketIds);
+
+/// <summary>The API's own query: the signed-in user's search for <paramref name="Term"/> in the selected project (roadmap item P-016).</summary>
+public sealed record SearchTickets(string UserId, string? Term);
+
+/// <summary>
+/// A ticket found (<c>Views/Search/Index.cshtml</c>): its number, title and status, its project, tags, priority, category and type, its
+/// users by display name, its last update, and its details as text without markup, cut after 100 characters.
+/// </summary>
+public sealed record SearchResultDto(
+    int TicketId,
+    string Title,
+    string TicketStatusName,
+    string? ProjectName,
+    string[] Tags,
+    string? Priority,
+    string? Category,
+    string? TicketType,
+    string? AssignedToName,
+    string? OwnerName,
+    string? LastUpdateByName,
+    DateTimeOffset LastUpdateDate,
+    string DetailsText);
+
+/// <summary>
+/// The search page: the line that names the projects searched, shown when a term was searched and more than one project exists, and
+/// the tickets found, best match first.
+/// </summary>
+public sealed record SearchResultsDto(string? ProjectLine, SearchResultDto[] Tickets);
+
+/// <summary>The search's API for the ticket users (roadmap item P-016): the route equals the controller's.</summary>
+public interface ISearchApi
+{
+    /// <summary>The tickets found for the term in the user's selected project; none without a term.</summary>
+    [Get("/api/search")]
+    Task<SearchResultsDto> SearchAsync([Query] string? term, CancellationToken cancellationToken);
+}
+
+/// <summary>The API's own command (roadmap item P-017): the search index removed, every entry gone, until it is populated or a ticket saved.</summary>
+public sealed record RemoveSearchIndex;
+
+/// <summary>
+/// The search index management's API for administrators (roadmap item P-017; the original's <c>SearchManagerController</c>), its actions
+/// POSTs (DEV-7): the route equals the controller's.
+/// </summary>
+public interface ISearchManagerApi
+{
+    /// <summary>The index removed; 204.</summary>
+    [Post("/api/admin/search-manager/remove-index")]
+    Task RemoveIndexAsync(CancellationToken cancellationToken);
+
+    /// <summary>The index rebuilt from every ticket; 204.</summary>
+    [Post("/api/admin/search-manager/populate-index")]
+    Task PopulateIndexAsync(CancellationToken cancellationToken);
 }
 
 /// <summary>The project selection's API for every signed-in user (roadmap item P-009, DEV-10): the route equals the controller's.</summary>

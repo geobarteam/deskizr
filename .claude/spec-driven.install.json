@@ -1,9 +1,6 @@
 {
   "kitVersion": "3.31.0",
   "updatedFrom": "3.29.0",
-  "kit": {
-    "commit": "7ea107f2ec2450de2b5bf36c0506d376f85cd92b"
-  },
   "level": 2,
   "manualSkills": false,
   "packs": [

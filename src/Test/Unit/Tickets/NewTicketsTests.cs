@@ -55,6 +55,20 @@ public sealed class NewTicketsTests
             .ShouldBe((TicketActivity.CreateOnBehalfOf, Me, Now, "on behalf of Other", false, (string?)null));
     }
 
+    /// <summary>P-014: the create event notifies each subscriber, new and unread; the creator, when subscribed, has it read.</summary>
+    [Theory]
+    [Trait("Item", "P-014")]
+    [InlineData(Other, "helper", "other new|helper new")]
+    [InlineData(Me, "helper", "me read|helper new")]
+    public void The_create_event_notifies_each_subscriber(string owner, string assignedTo, string expected)
+    {
+        var ticket = NewTickets.Create(Values() with { Owner = owner, AssignedTo = assignedTo }, Me, Now, "created");
+
+        string.Join('|', ticket.TicketEvents.Single().TicketEventNotifications
+            .Select(n => $"{n.SubscriberId} {(n.IsNew, n.IsRead) switch { (true, false) => "new", (false, true) => "read", _ => "both" }}"))
+            .ShouldBe(expected);
+    }
+
     [Fact]
     [Trait("Item", "P-011")]
     public void A_create_without_values_is_refused_by_name() =>

@@ -1,5 +1,6 @@
 using Deskizr.Application.Shared.Domain;
 using Deskizr.Application.Shared.Infrastructure;
+using Deskizr.Application.Tickets.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -19,6 +20,10 @@ public static class ApplicationRegistration
 
         // The user display name cache of the original's MemoryCache.Default (GetUserDisplayInfoQuery).
         services.AddMemoryCache();
+
+        // The search index and the queue of the tickets saved, one each for the API's life (roadmap item P-016, DEV-12, DEV-13).
+        services.AddSingleton<LuceneSearchIndex>();
+        services.AddSingleton<SavedTicketsChannel>();
 
         var assembly = typeof(ApplicationRegistration).Assembly;
         var implementations = assembly.GetTypes()

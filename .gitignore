@@ -24,5 +24,6 @@ local.settings.json
 .env
 *.local.env
 StrykerOutput/
+App_Data/
 .playwright-mcp/
 .claude/zyggy.lock

@@ -26,6 +26,16 @@ if (process.argv.includes('--register')) {
   writeFileSync(webConfig, xml.replace(re, '$1true$2'));
   console.log('start: Web.config RegisterEnabled=true');
 }
+// --no-demo (roadmap item P-015): the copy's Web.config gets ticketdesk:DemoModeEnabled=false after Reset --demo seeded the demo data,
+// so the original accepts uploads (FileController.cs:34-38). Only the copy changes; the next Reset writes its own value again.
+if (process.argv.includes('--no-demo')) {
+  const webConfig = join(WEB, 'Web.config');
+  const re = /(<add key="ticketdesk:DemoModeEnabled" value=")[^"]*(")/;
+  const xml = readFileSync(webConfig, 'utf8');
+  if (!re.test(xml)) throw new Error("the copy's Web.config has no ticketdesk:DemoModeEnabled");
+  writeFileSync(webConfig, xml.replace(re, '$1false$2'));
+  console.log('start: Web.config DemoModeEnabled=false');
+}
 mkdirSync(STATE, { recursive: true });
 const logFile = join(STATE, 'iisexpress.log');
 const log = openSync(logFile, 'w');

@@ -48,14 +48,52 @@ public sealed class GetTicketActivityFormQuery(IReadOnlyDataStore store, IGetUse
             settings.DefaultTextEditorType() == "summernote",
             changesAssignment ? [.. (await HelpDeskAsync(cancellationToken)).Where(user => user.Id != ticket.AssignedTo)] : null,
             changesAssignment ? settings.SelectLists().PriorityList : null,
-            changesAssignment ? ticket.Priority : null);
+            changesAssignment ? ticket.Priority : null,
+            activity == TicketActivity.EditTicketInfo ? await EditAsync(ticket, settings, query.IsHelpDeskUser, cancellationToken) : null,
+            activity == TicketActivity.ModifyAttachments && query.DemoMode);
     }
 
-    /// <summary>The original's <c>GetTdHelpDeskUsers</c>: the members of the help desk and administrators roles, each once, by their display names.</summary>
-    private async Task<UserOptionDto[]> HelpDeskAsync(CancellationToken cancellationToken)
+    /// <summary>
+    /// Edit's fields (roadmap item P-013; <c>_EditTicketInfo.cshtml</c>, <c>SetProjectInfoForModelAsync</c>, <c>TicketExtensions.cs:89-176</c>):
+    /// the projects by name and whether there are more than one, the ticket's values as the form's text boxes show them in the request's
+    /// culture, the settings' lists, and as the role and the permissions allow the priorities, the tags and every ticket user as owner.
+    /// </summary>
+    private async Task<TicketEditFormDto> EditAsync(Ticket ticket, ApplicationSetting settings, bool isHelpDeskUser, CancellationToken cancellationToken)
+    {
+        var culture = System.Globalization.CultureInfo.CurrentCulture;
+        var projects = await store.Query<Project>().OrderBy(project => project.ProjectName).Select(project => new ProjectMenuItemDto(project.ProjectId, project.ProjectName)).ToArrayAsync(cancellationToken);
+        var permissions = settings.Permissions();
+        var lists = settings.SelectLists();
+        return new TicketEditFormDto(
+            projects.Length > 1,
+            projects,
+            ticket.ProjectId,
+            ticket.Title,
+            lists.TicketTypesList,
+            ticket.TicketType,
+            lists.CategoryList,
+            ticket.Category,
+            isHelpDeskUser || permissions.AllowInternalUsersToEditPriority ? lists.PriorityList : null,
+            ticket.Priority,
+            isHelpDeskUser || permissions.AllowInternalUsersToEditTags ? string.IsNullOrEmpty(ticket.TagList) ? [] : ticket.TagList.Split(',') : null,
+            TicketWorkflow.ShortDate(ticket.DueDate, culture),
+            TicketWorkflow.ShortDate(ticket.TargetDate, culture),
+            TicketWorkflow.ShortDate(ticket.ResolutionDate, culture),
+            ticket.EstimatedDuration?.ToString(culture) ?? string.Empty,
+            ticket.ActualDuration?.ToString(culture) ?? string.Empty,
+            ticket.IsHtml,
+            ticket.Details,
+            isHelpDeskUser || permissions.AllowInternalUsersToSetOwner
+                ? await UsersAsync([TicketDeskRoles.InternalUsers, TicketDeskRoles.HelpDeskUsers, TicketDeskRoles.Administrators], cancellationToken)
+                : null,
+            ticket.Owner);
+    }
+
+    /// <summary>The members of the roles, each once, by their display names (<c>TicketDeskRoleManager.GetUsersInRole</c>).</summary>
+    private async Task<UserOptionDto[]> UsersAsync(string[] roleNames, CancellationToken cancellationToken)
     {
         var users = new List<UserOptionDto>();
-        foreach (var roleName in new[] { TicketDeskRoles.HelpDeskUsers, TicketDeskRoles.Administrators })
+        foreach (var roleName in roleNames)
         {
             var members = (await usersInRole.Execute(new GetUsersInRole(roleName), cancellationToken)).IfLeft([]);
             users.AddRange(members.Where(member => users.TrueForAll(found => found.Id != member.Id)));
@@ -63,4 +101,8 @@ public sealed class GetTicketActivityFormQuery(IReadOnlyDataStore store, IGetUse
 
         return [.. users.OrderBy(user => user.DisplayName, StringComparer.CurrentCulture)];
     }
+
+    /// <summary>The original's <c>GetTdHelpDeskUsers</c>: the members of the help desk and administrators roles, each once, by their display names.</summary>
+    private Task<UserOptionDto[]> HelpDeskAsync(CancellationToken cancellationToken) =>
+        UsersAsync([TicketDeskRoles.HelpDeskUsers, TicketDeskRoles.Administrators], cancellationToken);
 }

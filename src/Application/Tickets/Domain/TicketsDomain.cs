@@ -141,8 +141,8 @@ public delegate string DescribeTicketActivity(TicketActivity activity, string? n
 
 /// <summary>
 /// The ticket workflow (roadmap item P-012): the original's <c>TicketActionManager</c> (<c>TicketDesk.Domain/TicketActionManager.cs</c>) for
-/// the activities on a saved ticket but Edit (P-013) and Edit Attachments (P-015), with what the original's save adds to a changed ticket
-/// (<c>TdDomainContext.PrePopulateModifiedTicket</c>, <c>Ticket.EnsureSubscribers</c>). Event notifications are P-014's.
+/// the activities on a saved ticket but Edit (P-013), Edit Attachments (P-015) recording its event only, with what the original's save adds to a changed ticket
+/// (<c>TdDomainContext.PrePopulateModifiedTicket</c>, <c>Ticket.EnsureSubscribers</c>). Each event notifies the ticket's subscribers (P-014).
 /// </summary>
 public static class TicketWorkflow
 {
@@ -151,7 +151,7 @@ public static class TicketWorkflow
     [
         TicketActivity.AddComment, TicketActivity.SupplyMoreInfo, TicketActivity.CancelMoreInfo, TicketActivity.RequestMoreInfo, TicketActivity.TakeOver,
         TicketActivity.Resolve, TicketActivity.Assign, TicketActivity.ReAssign, TicketActivity.Pass, TicketActivity.Close, TicketActivity.ReOpen,
-        TicketActivity.GiveUp, TicketActivity.ForceClose,
+        TicketActivity.GiveUp, TicketActivity.ForceClose, TicketActivity.ModifyAttachments,
     ];
 
     private const TicketActivity CommentRequired =
@@ -219,25 +219,40 @@ public static class TicketWorkflow
                 break;
         }
 
-        ticket.TicketEvents.Add(new TicketEvent
-        {
-            TicketId = ticket.TicketId,
-            ForActivity = recorded,
-            Comment = change.Comment,
-            EventBy = user.Id,
-            EventDate = now,
-            EventDescription = describe(recorded, newPriority, assignedName),
-            IsHtml = false,
-        });
-        ticket.LastUpdateBy = user.Id;
-        ticket.LastUpdateDate = now;
+        Record(ticket, recorded, change.Comment, user.Id, now, describe(recorded, newPriority, assignedName), ticket.Owner, assignedBefore);
         if (ticket.TicketStatus != status)
         {
             ticket.CurrentStatusDate = now;
             ticket.CurrentStatusSetBy = user.Id;
         }
 
-        foreach (var subscriber in new[] { ticket.Owner, ticket.AssignedTo, ticket.AssignedTo == assignedBefore ? null : assignedBefore }.OfType<string>())
+        return true;
+    }
+
+    /// <summary>
+    /// What every activity adds: its event, who updated the ticket and when (<c>TdDomainContext.PrePopulateModifiedTicket</c>), and the
+    /// owner, the assignee, and the owner and the assignee before when they changed, subscribed once each (<c>Ticket.EnsureSubscribers</c>).
+    /// </summary>
+    private static void Record(
+        Ticket ticket, TicketActivity activity, string? comment, string userId, DateTimeOffset now, string description, string ownerBefore, string? assignedBefore)
+    {
+        ticket.TicketEvents.Add(new TicketEvent
+        {
+            TicketId = ticket.TicketId,
+            ForActivity = activity,
+            Comment = comment,
+            EventBy = userId,
+            EventDate = now,
+            EventDescription = description,
+            IsHtml = false,
+        });
+        ticket.LastUpdateBy = userId;
+        ticket.LastUpdateDate = now;
+        var subscribers = new[]
+        {
+            ticket.Owner, ticket.AssignedTo, ticket.Owner == ownerBefore ? null : ownerBefore, ticket.AssignedTo == assignedBefore ? null : assignedBefore,
+        };
+        foreach (var subscriber in subscribers.OfType<string>())
         {
             if (ticket.TicketSubscribers.TrueForAll(found => found.SubscriberId != subscriber))
             {
@@ -245,8 +260,162 @@ public static class TicketWorkflow
             }
         }
 
-        return true;
+        ticket.TicketEvents[^1].CreateSubscriberEventNotifications(ticket.TicketSubscribers);
     }
+
+    /// <summary>
+    /// Edit (roadmap item P-013), the original's <c>TicketActionManager.EditTicketInfo</c> (<c>TicketActionManager.cs:113-230</c>) as
+    /// <paramref name="user"/> at <paramref name="now"/>, with what its save adds and checks: refused, and nothing changed, where the ticket's
+    /// state and the user's role do not allow it; otherwise each value that differs set, and listed after the comment in the original's
+    /// order: the priority and the tags only for the help desk or with their permission, the owner only for the help desk; the dates
+    /// compared as the form shows them and set only when they read as dates in <paramref name="culture"/>. Invalid where the original's
+    /// save fails: a value its entity validation refuses, a project that does not exist, a tag list changed to none.
+    /// </summary>
+    public static TicketEditOutcome Edit(
+        Ticket ticket, TicketEdit edit, string? comment, TicketActivityUser user, PermissionsSetting permissions, DateTimeOffset now, TicketEditTexts texts,
+        Func<string?, string?> userName, System.Globalization.CultureInfo culture, string description)
+    {
+        ArgumentNullException.ThrowIfNull(ticket);
+        ArgumentNullException.ThrowIfNull(edit);
+        ArgumentNullException.ThrowIfNull(user);
+        ArgumentNullException.ThrowIfNull(permissions);
+        ArgumentNullException.ThrowIfNull(texts);
+        ArgumentNullException.ThrowIfNull(userName);
+        if (!TicketActivities.ValidFor(ticket, user.Id, user.IsAdministrator, user.IsHelpDeskUser, isInternalUser: true).Contains(TicketActivity.EditTicketInfo))
+        {
+            return TicketEditOutcome.Refused;
+        }
+
+        var isHelpDesk = user.IsAdministrator || user.IsHelpDeskUser;
+        var lines = new System.Text.StringBuilder(comment).Append(NewLine).Append("<dl><dt>").Append(NewLine).Append(texts.Changes).Append(NewLine).Append("</dt>").Append(NewLine);
+        void Line(string name) => lines.Append("<dd>    ").Append(name).Append("</dd>").Append(NewLine);
+        void FromTo(string name, object? from, object? to) => Line(string.Format(culture, texts.FromTo, name, from, to));
+
+        var ownerBefore = ticket.Owner;
+        var assignedBefore = ticket.AssignedTo;
+        var tagsChanged = false;
+        if (ticket.Title != edit.Title)
+        {
+            Line(texts.Title);
+            ticket.Title = edit.Title!;
+        }
+
+        if (ticket.ProjectId != edit.ProjectId)
+        {
+            if (edit.ProjectName is null)
+            {
+                return TicketEditOutcome.Invalid;
+            }
+
+            FromTo(texts.Project, ticket.Project?.ProjectName, edit.ProjectName);
+            ticket.ProjectId = edit.ProjectId;
+        }
+
+        if (ticket.Details != edit.Details)
+        {
+            Line(texts.Details);
+            ticket.Details = edit.Details!;
+        }
+
+        if ((isHelpDesk || permissions.AllowInternalUsersToEditTags) && ticket.TagList != edit.TagList)
+        {
+            Line(texts.Tags);
+            ticket.TagList = edit.TagList;
+            tagsChanged = true;
+        }
+
+        if ((isHelpDesk || permissions.AllowInternalUsersToEditPriority) && ticket.Priority != edit.Priority)
+        {
+            FromTo(texts.Priority, ticket.Priority, edit.Priority);
+            ticket.Priority = edit.Priority;
+        }
+
+        ticket.DueDate = EditDate(ticket.DueDate, edit.DueDate, texts.DueDate, culture, FromTo);
+        ticket.TargetDate = EditDate(ticket.TargetDate, edit.TargetDate, texts.TargetDate, culture, FromTo);
+        ticket.ResolutionDate = EditDate(ticket.ResolutionDate, edit.ResolutionDate, texts.ResolutionDate, culture, FromTo);
+        if (ticket.TicketType != edit.TicketType)
+        {
+            FromTo(texts.TicketType, ticket.TicketType, edit.TicketType);
+            ticket.TicketType = edit.TicketType!;
+        }
+
+        if (ticket.Category != edit.Category)
+        {
+            FromTo(texts.Category, ticket.Category, edit.Category);
+            ticket.Category = edit.Category!;
+        }
+
+        if (ticket.EstimatedDuration != edit.EstimatedDuration)
+        {
+            FromTo(texts.EstimatedDuration, ticket.EstimatedDuration, edit.EstimatedDuration);
+            ticket.EstimatedDuration = edit.EstimatedDuration;
+        }
+
+        if (ticket.ActualDuration != edit.ActualDuration)
+        {
+            FromTo(texts.ActualDuration, ticket.ActualDuration, edit.ActualDuration);
+            ticket.ActualDuration = edit.ActualDuration;
+        }
+
+        if (isHelpDesk && ticket.Owner != edit.Owner)
+        {
+            FromTo(texts.Owner, userName(ticket.Owner), userName(edit.Owner));
+            ticket.Owner = edit.Owner!;
+        }
+
+        if (!IsValid(ticket) || (tagsChanged && ticket.TagList is null))
+        {
+            return TicketEditOutcome.Invalid;
+        }
+
+        if (tagsChanged)
+        {
+            // TdDomainContext.cs:336-350 as it runs: the rows of tags no longer listed go, and each row still listed gets a second one.
+            var names = ticket.TagList!.Split(',');
+            var kept = ticket.TicketTags.Where(tag => names.Contains(tag.TagName)).ToArray();
+            ticket.TicketTags.RemoveAll(tag => !kept.Contains(tag));
+            ticket.TicketTags.AddRange(names.Where(name => kept.Any(tag => tag.TagName == name)).Select(name => new TicketTag { TagName = name, TicketId = ticket.TicketId }));
+        }
+
+        lines.Append("</dl>").Append(NewLine);
+        Record(ticket, TicketActivity.EditTicketInfo, lines.ToString(), user.Id, now, description, ownerBefore, assignedBefore);
+        return TicketEditOutcome.Done;
+    }
+
+    /// <summary>A date as Edit's form shows it and compares it: the short date of the date's own day in the culture, empty for none.</summary>
+    public static string ShortDate(DateTimeOffset? date, System.Globalization.CultureInfo culture) =>
+        date?.Date.ToString("d", culture) ?? string.Empty;
+
+    /// <summary>The lines of the original's text: Windows's, whatever the server's.</summary>
+    private const string NewLine = "\r\n";
+
+    /// <summary>
+    /// One date of Edit (<c>Ticket.DueDateAsString</c> and the two like it): listed when the text differs from the date as the form shows it;
+    /// then none for an empty text, the date read for one that reads as a date, and the date kept otherwise.
+    /// </summary>
+    private static DateTimeOffset? EditDate(DateTimeOffset? date, string? text, string name, System.Globalization.CultureInfo culture, Action<string, object?, object?> fromTo)
+    {
+        var shown = ShortDate(date, culture);
+        if (shown == text)
+        {
+            return date;
+        }
+
+        fromTo(name, shown, text);
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return null;
+        }
+
+        return DateTime.TryParse(text, culture, System.Globalization.DateTimeStyles.None, out var read) ? new DateTimeOffset(read) : date;
+    }
+
+    /// <summary>What the original's entity validation checks of the values Edit changes (<c>TicketDesk.Domain/Model/Ticket.cs</c>'s attributes).</summary>
+    private static bool IsValid(Ticket ticket) =>
+        Required(ticket.Title, 500) && Required(ticket.TicketType, 50) && Required(ticket.Category, 50) && Required(ticket.Details, int.MaxValue) &&
+        Required(ticket.Owner, 256) && (ticket.Priority?.Length ?? 0) <= 25 && (ticket.TagList?.Length ?? 0) <= 100;
+
+    private static bool Required(string? value, int maximumLength) => !string.IsNullOrWhiteSpace(value) && value.Length <= maximumLength;
 
     /// <summary>A priority chosen is set; the event names it only when it changed the ticket's.</summary>
     private static string? ChangePriority(Ticket ticket, string? priority)
@@ -261,13 +430,56 @@ public static class TicketWorkflow
     }
 }
 
+/// <summary>What Edit's form sends, read: the project with its name (null for one that does not exist), the durations as numbers.</summary>
+public sealed record TicketEdit(
+    int ProjectId,
+    string? ProjectName,
+    string? Title,
+    string? TicketType,
+    string? Category,
+    string? Priority,
+    string? TagList,
+    string? DueDate,
+    string? TargetDate,
+    string? ResolutionDate,
+    decimal? EstimatedDuration,
+    decimal? ActualDuration,
+    string? Details,
+    string? Owner);
+
+/// <summary>The words of Edit's list of changes: its title, the line of a change from one value to another, and each field's name.</summary>
+public sealed record TicketEditTexts(
+    string Changes,
+    string FromTo,
+    string Title,
+    string Project,
+    string Details,
+    string Tags,
+    string Priority,
+    string DueDate,
+    string TargetDate,
+    string ResolutionDate,
+    string TicketType,
+    string Category,
+    string EstimatedDuration,
+    string ActualDuration,
+    string Owner);
+
+/// <summary>What Edit did: done, refused where the ticket and the role do not allow it, or invalid where the original's save fails.</summary>
+public enum TicketEditOutcome
+{
+    Done,
+    Refused,
+    Invalid,
+}
+
 /// <summary>An activity of the workflow by its name in an address, as the original's routes and buttons name it.</summary>
 public static class TicketActivityNames
 {
-    /// <summary>The activity of the workflow named <paramref name="name"/>, exactly; false for any other name.</summary>
+    /// <summary>The activity of the workflow, or Edit (P-013), named <paramref name="name"/>, exactly; false for any other name.</summary>
     public static bool TryParse(string? name, out TicketActivity activity)
     {
-        activity = TicketWorkflow.Activities.FirstOrDefault(found => found.ToString() == name);
+        activity = TicketWorkflow.Activities.Append(TicketActivity.EditTicketInfo).FirstOrDefault(found => found.ToString() == name);
         return activity != TicketActivity.None;
     }
 }
@@ -304,15 +516,102 @@ public interface ITicketTextGateway
     string ToSafeHtml(string? text, bool isHtml);
 }
 
-/// <summary>The files attached to tickets (the original's <c>TicketDeskFileStore</c> on its file system).</summary>
+/// <summary>
+/// The files attached to tickets (the original's <c>TicketDeskFileStore</c> on its file system): a ticket's files in its own folder, the
+/// files uploaded to a form pending under the form's temporary id until the ticket is saved. Every file name is a plain one
+/// (<see cref="TicketAttachments.IsPlainFileName"/>), checked by the caller.
+/// </summary>
 public interface IAttachmentStoreGateway
 {
     /// <summary>The names of the files attached to the ticket, none when it has none.</summary>
     IReadOnlyList<string> ListAttachments(int ticketId);
+
+    /// <summary>The files attached to the ticket with their sizes, by name.</summary>
+    IReadOnlyList<(string Name, long Size)> ListAttachmentSizes(int ticketId);
+
+    /// <summary>The file attached to the ticket, open to read, or null when there is none.</summary>
+    Stream? OpenAttachment(int ticketId, string fileName);
+
+    /// <summary>Stores the file as pending under the form's temporary id, replacing one of the same name.</summary>
+    Task SavePendingAsync(Guid tempId, string fileName, byte[] content, CancellationToken cancellationToken);
+
+    /// <summary>Deletes the pending file, when there is one.</summary>
+    void DeletePending(Guid tempId, string fileName);
+
+    /// <summary>Deletes the file attached to the ticket, when there is one.</summary>
+    void DeleteAttachment(int ticketId, string fileName);
+
+    /// <summary>
+    /// Moves every pending file of the form to the ticket's folder, under a free name (<see cref="TicketAttachments.FreeName"/>); answers the
+    /// names they were uploaded under.
+    /// </summary>
+    IReadOnlyList<string> CommitPending(Guid tempId, int ticketId);
 }
 
 /// <summary>Where the API keeps the attached files: its file store folder (roadmap Q-5).</summary>
 public sealed record FileStoreSetting(string Path);
+
+/// <summary>
+/// The attachments' rules (roadmap item P-015): which file names the store takes (DEV-35), the files Edit Attachments removes, the name a
+/// file gets where the ticket has one already (<c>TicketDeskFileStorage.MoveFile</c>), and the comment of Edit Attachments' event
+/// (<c>TicketActivityController.ModifyAttachments</c>).
+/// </summary>
+public static class TicketAttachments
+{
+    /// <summary>The line end of the original's <c>StringBuilder.AppendLine</c> on its Windows server, whatever the API runs on.</summary>
+    private const string NewLine = "\r\n";
+
+    /// <summary>
+    /// DEV-35: a plain file name: not blank, not <c>.</c> or <c>..</c>, without a folder separator of either kind and without a character
+    /// the file system refuses; any other name could reach outside its folder.
+    /// </summary>
+    public static bool IsPlainFileName(string? name) =>
+        !string.IsNullOrWhiteSpace(name)
+        && name is not "." and not ".."
+        && name.IndexOfAny(['/', '\\']) < 0
+        && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0;
+
+    /// <summary>The attached files the form removed: the names between its commas, none for nothing (<c>deleteFiles.Split(',')</c>).</summary>
+    public static IReadOnlyList<string> RemovedFiles(string? deleteFiles) =>
+        string.IsNullOrEmpty(deleteFiles) ? [] : deleteFiles.Split(',');
+
+    /// <summary>The name itself when free, otherwise the first <c>name(n).ext</c> that is (<c>TicketDeskFileStorage.cs:58-66</c>).</summary>
+    public static string FreeName(string name, Func<string, bool> isTaken)
+    {
+        ArgumentNullException.ThrowIfNull(isTaken);
+        var candidate = name;
+        var count = 1;
+        while (isTaken(candidate))
+        {
+            candidate = $"{Path.GetFileNameWithoutExtension(name)}({count++}){Path.GetExtension(name)}";
+        }
+
+        return candidate;
+    }
+
+    /// <summary>
+    /// Edit Attachments' comment (<c>TicketActivityController.cs:169-200</c>): the comment as written, then the list of the removed files and
+    /// the list of the new ones, each only when it names a file, as the original's <c>StringBuilder</c> writes them.
+    /// </summary>
+    public static string ModifiedComment(string? comment, IReadOnlyList<string> removed, IReadOnlyList<string> added, string removedTitle, string addedTitle)
+    {
+        ArgumentNullException.ThrowIfNull(removed);
+        ArgumentNullException.ThrowIfNull(added);
+        var text = new System.Text.StringBuilder(comment);
+        foreach (var (files, title) in new[] { (removed, removedTitle), (added, addedTitle) }.Where(list => list.Item1.Count > 0))
+        {
+            text.Append(NewLine).Append("<dl><dt>").Append(NewLine).Append(title).Append(NewLine).Append("</dt>").Append(NewLine);
+            foreach (var file in files)
+            {
+                text.Append("<dd>    ").Append(file).Append("</dd>").Append(NewLine);
+            }
+
+            text.Append("</dl>").Append(NewLine);
+        }
+
+        return text.ToString();
+    }
+}
 
 /// <summary>A project tickets belong to (<c>dbo.Projects</c>, <c>TicketDesk.Domain/Model/Project.cs</c>).</summary>
 public sealed class Project
@@ -408,6 +707,45 @@ public sealed class TicketEvent
     public DateTimeOffset EventDate { get; set; }
 
     public TicketActivity ForActivity { get; set; }
+
+    public List<TicketEventNotification> TicketEventNotifications { get; } = [];
+
+    /// <summary>
+    /// One notification per subscriber of the ticket (roadmap item P-014, <c>TicketEvent.CreateSubscriberEventNotifications</c>): new and
+    /// unread for every subscriber but the user who wrote the event, read and not new for that user.
+    /// </summary>
+    public void CreateSubscriberEventNotifications(IEnumerable<TicketSubscriber> subscribers)
+    {
+        ArgumentNullException.ThrowIfNull(subscribers);
+        foreach (var subscriber in subscribers)
+        {
+            var isSubscriberEvent = EventBy == subscriber.SubscriberId;
+            TicketEventNotifications.Add(new TicketEventNotification
+            {
+                TicketId = TicketId,
+                SubscriberId = subscriber.SubscriberId,
+                IsNew = !isSubscriberEvent,
+                IsRead = isSubscriberEvent,
+            });
+        }
+    }
+}
+
+/// <summary>
+/// An event's notification of one subscriber (<c>dbo.TicketEventNotifications</c>, <c>TicketDesk.Domain/Model/TicketEventNotification.cs</c>):
+/// the new and read markers.
+/// </summary>
+public sealed class TicketEventNotification
+{
+    public int TicketId { get; set; }
+
+    public int EventId { get; set; }
+
+    public required string SubscriberId { get; init; }
+
+    public bool IsNew { get; set; }
+
+    public bool IsRead { get; set; }
 }
 
 /// <summary>A tag of a ticket (<c>dbo.TicketTags</c>, <c>TicketDesk.Domain/Model/TicketTag.cs</c>).</summary>
@@ -577,6 +915,7 @@ public static class NewTickets
             ticket.TicketSubscribers.Add(new TicketSubscriber { SubscriberId = subscriber });
         }
 
+        ticket.TicketEvents[0].CreateSubscriberEventNotifications(ticket.TicketSubscribers);
         return ticket;
     }
 
@@ -596,9 +935,21 @@ public interface ITicketRepository
 {
     void Add(Ticket ticket);
 
-    /// <summary>The ticket with its subscribers, to change; null when it does not exist.</summary>
+    /// <summary>The ticket with its subscribers, its tags and its project, to change; null when it does not exist.</summary>
     Task<Ticket?> FindAsync(int ticketId, CancellationToken cancellationToken);
+
+    /// <summary>The name of the project, null for one that does not exist (P-013).</summary>
+    Task<string?> ProjectNameAsync(int projectId, CancellationToken cancellationToken);
+
+    /// <summary>The application settings, the defaults while none are written (P-013).</summary>
+    Task<ApplicationSetting> SettingsAsync(CancellationToken cancellationToken);
 }
+
+/// <summary>
+/// The culture of the server's own thread, which the original's model binding reads a posted number in (MVC binds an action's parameters
+/// before its localization filter sets the visitor's culture): Edit's durations (P-013).
+/// </summary>
+public sealed record ServerCultureSetting(System.Globalization.CultureInfo Culture);
 
 /// <summary>
 /// The demo data the original seeds (<c>TicketDesk.Domain/Migrations/DemoDataManager.cs:38-119</c>): the NullSoft project and 37
