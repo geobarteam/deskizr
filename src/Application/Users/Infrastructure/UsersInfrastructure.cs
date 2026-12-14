@@ -106,6 +106,8 @@ public sealed class UserRepository(DataStore store) : IUserRepository
     public void Add(TicketDeskUser user) => store.Add(user);
 
     public void Add(SubscriberNotificationSetting settings) => store.Add(settings);
+
+    public void Remove(TicketDeskUser user) => store.Remove(user);
 }
 
 /// <summary>

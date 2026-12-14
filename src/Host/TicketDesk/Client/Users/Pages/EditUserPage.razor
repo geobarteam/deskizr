@@ -1,0 +1,142 @@
+@page "/admin/user/{Id}"
+@implements IAsyncDisposable
+@using System.Globalization
+@using Deskizr.Host.TicketDesk.Client.Users
+@using Texts = Deskizr.Contracts.Localization.Views.UserAdministration.Edit
+@using ModelStrings = Deskizr.Contracts.Localization.Models.Strings
+
+@* The original's edit user page (TicketDesk.Web.Client/Views/UserAdministration/Edit.cshtml): the user name, e-mail address and display
+   name, the lock with its end, the disabled account, the roles (taken over by select2, wwwroot/js/admin-edit-user.js, so it holds no
+   binding and is read when the form is sent) with their descriptions, and the delete with its dialog. The dialog was a Bootstrap modal its
+   script opened; here the page opens and closes it. *@
+
+<PageTitle>@Texts.Title</PageTitle>
+<main>
+    <div class="container">
+        <fieldset>
+            <legend class="col-lg-8 col-lg-offset-2 col-md-9 col-md-offset-1 col-sm-12">@Texts.Legend</legend>
+            <div class="col-lg-7 col-lg-offset-3 col-md-8 col-md-offset-2 col-sm-12">
+                <EditForm Model="ViewModel.Model" OnValidSubmit="ViewModel.SubmitAsync" OnInvalidSubmit="ViewModel.Refused" Context="form" class="form-horizontal" role="form">
+                    <DataAnnotationsValidator />
+                    <div class="panel panel-info">
+                        <div class="panel-heading">
+                            <h2 class="panel-title">@Texts.Header</h2>
+                        </div>
+                        <div class="panel-body">
+                            <AccountValidationSummary Form="form" Errors="ViewModel.Errors" />
+                            <div class="form-group">
+                                <label class="col-sm-3 control-label" for="User_UserName">UserName</label>
+                                <div class="col-sm-9">
+                                    <InputText id="User_UserName" class="form-control" @bind-Value="ViewModel.Model.UserName" />
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label class="col-sm-3 control-label" for="User_Email">Email</label>
+                                <div class="col-sm-9">
+                                    <InputText id="User_Email" class="form-control" @bind-Value="ViewModel.Model.Email" />
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label class="col-sm-3 control-label" for="User_DisplayName">@ModelStrings.DisplayName</label>
+                                <div class="col-sm-9">
+                                    <InputText id="User_DisplayName" class="form-control" @bind-Value="ViewModel.Model.DisplayName" />
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label class="col-sm-3 control-label" for="IsLocked">@ModelStrings.Locked</label>
+                                <div class="col-sm-9">
+                                    <label class="checkbox-inline">
+                                        <InputCheckbox id="IsLocked" @bind-Value="ViewModel.Model.IsLocked" />
+                                        @ModelStrings.Locked_Prompt
+                                        @if (ViewModel.UnlockAt is { } unlockAt)
+                                        {
+                                            <span class="text-muted small">
+                                                (unlock at: @unlockAt.ToLocalTime().ToString(CultureInfo.CurrentCulture))
+                                            </span>
+                                        }
+                                    </label>
+                                    <span class="help-block">@ModelStrings.IsLocked_Description</span>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label class="col-sm-3 control-label" for="IsDisabled">@ModelStrings.Disabled</label>
+                                <div class="col-sm-9">
+                                    <label class="checkbox-inline">
+                                        <InputCheckbox id="IsDisabled" @bind-Value="ViewModel.Model.IsDisabled" />
+                                        @ModelStrings.Disabled_Prompt
+                                    </label>
+                                    <span class="help-block">@ModelStrings.IsDisabled_Description</span>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label class="col-sm-3 control-label" for="userroles">Roles</label>
+                                <div class="col-sm-9">
+                                    <div class="input-group input-group-sm">
+                                        <select id="userroles" multiple="multiple" class="form-control input-sm"></select>
+                                        <span class="input-group-btn" title="@Texts.ShowRoleDescriptions">
+                                            <button class="btn btn-default btn-sm" type="button" aria-expanded="@(ViewModel.ShowRoleDescriptions ? "true" : "false")"
+                                                    aria-controls="collapseRoleDescription" @onclick="ViewModel.ToggleRoleDescriptions">
+                                                <i class="fa fa-info"></i>
+                                            </button>
+                                        </span>
+                                    </div>
+                                    <div class="collapse @(ViewModel.ShowRoleDescriptions ? "in" : null)" id="collapseRoleDescription">
+                                        <div class="well" style="margin-top: 5px;">
+                                            <dl class="list list-inline">
+                                                <dt>@Texts.PendingApproval</dt>
+                                                <dd class="text-muted">@Texts.PendingApproval_Description</dd>
+                                                <dt>@Texts.InternalUsers</dt>
+                                                <dd class="text-muted">@Texts.InternalUsers_Description</dd>
+                                                <dt>@Texts.HelpDeskStaff</dt>
+                                                <dd class="text-muted">@Texts.HelpDeskStaff_Description</dd>
+                                                <dt>@Texts.Administrators</dt>
+                                                <dd class="text-muted">@Texts.Administrators_Description</dd>
+                                            </dl>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="panel-footer">
+                            <div class="pull-right">
+                                <a href="#" class="btn btn-danger" @onclick="ViewModel.OpenDeleteDialog" @onclick:preventDefault="true">
+                                    <i class="fa fa-remove"></i>&nbsp;&nbsp;@Texts.DeleteOption
+                                </a>
+                            </div>
+                            <div class="">
+                                <button type="submit" class="btn btn-success" tabindex="10"><i class="fa fa-save"></i>&nbsp;&nbsp;@Texts.SaveOption</button>&nbsp;&nbsp;
+                                <a href="@UserPages.List">@Texts.BackOption</a>
+                            </div>
+                        </div>
+                    </div>
+                </EditForm>
+            </div>
+        </fieldset>
+    </div>
+    <div class="modal fade @(ViewModel.DeleteDialogOpen ? "in" : null)" id="delete-confirm" tabindex="-1" role="dialog" aria-labelledby="delete-confirm-label"
+         aria-hidden="@(ViewModel.DeleteDialogOpen ? "false" : "true")" style="display: @(ViewModel.DeleteDialogOpen ? "block" : "none");">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button type="button" class="close" aria-label="@Texts.CloseOption" @onclick="ViewModel.CloseDeleteDialog"><span aria-hidden="true">&times;</span></button>
+                    <h4 class="modal-title" id="delete-confirm-label">@Texts.DeleteConfirmation</h4>
+                </div>
+                <div class="modal-body">
+                    <div class="form-group">
+                        <div class="alert alert-danger">
+                            @Texts.DeleteAlert
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" @onclick="ViewModel.CloseDeleteDialog">@Texts.CancelOption</button>
+                    <button type="button" class="btn btn-primary" @onclick="ViewModel.DeleteAsync">@Texts.DeleteOption</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    @if (ViewModel.DeleteDialogOpen)
+    {
+        <div class="modal-backdrop fade in"></div>
+    }
+</main>
