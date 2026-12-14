@@ -46,6 +46,7 @@ public sealed class UserAdministrationTests
     [InlineData(null, 0, false, false)]
     [InlineData("2026-12-14T12:03:00", 0, true, false)]
     [InlineData("2026-12-14T11:57:00", 0, false, false)]
+    [InlineData("2026-12-14T12:00:00", 0, false, false)]
     [InlineData("9999-12-31T23:59:59.997", 0, true, false)]
     [InlineData("2026-12-14T12:03:00", 1, false, false)]
     [InlineData("2026-12-14T12:03:00", -1, true, false)]

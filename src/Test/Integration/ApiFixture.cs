@@ -22,8 +22,13 @@ public sealed class ApiFixture<TEntryPoint, TTestClass> : WebApplicationFactory<
     /// </summary>
     private const string LaneVariable = "TEST_DATABASE_LANE";
 
+    /// <summary>
+    /// The test class's database, ended by the test process's id: Stryker.NET runs mutants side by side in test processes of their own,
+    /// each running the same test classes, and with one name per class each process dropped and re-created the database under the others'
+    /// running tests, so tests failed at random and mutants that no test can kill were reported killed (P-020's mutation evidence).
+    /// </summary>
     private static readonly string DatabaseName =
-        $"Deskizr_Test_{Clean(typeof(TTestClass).Name)}{(Environment.GetEnvironmentVariable(LaneVariable) is { Length: > 0 } lane ? $"_{Clean(lane)}" : string.Empty)}";
+        $"Deskizr_Test_{Clean(typeof(TTestClass).Name)}{(Environment.GetEnvironmentVariable(LaneVariable) is { Length: > 0 } lane ? $"_{Clean(lane)}" : string.Empty)}_p{Environment.ProcessId}";
 
     public FakeClock Clock { get; } = new();
 
@@ -54,7 +59,7 @@ public sealed class ApiFixture<TEntryPoint, TTestClass> : WebApplicationFactory<
         }
     }
 
-    /// <summary>Drops the database of this test class when the class ends.</summary>
+    /// <summary>Drops the database of this test class when the class ends (a test process that is killed leaves its database behind).</summary>
     async Task IAsyncLifetime.DisposeAsync()
     {
         await DisposeAsync();

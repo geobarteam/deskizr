@@ -120,6 +120,45 @@ public sealed class TicketDeskUserAdministrationApiTests(ApiFixture<Deskizr.Host
         list.Users[0].Roles.ShouldBeEmpty();
     }
 
+    /// <summary>Exactly one page's worth of users is one page (the original's paged list rounds up, never past a full page).</summary>
+    [Fact]
+    [Trait("Item", "P-020")]
+    public async Task The_list_of_exactly_25_users_is_one_page()
+    {
+        using var client = await SignedInClientAsync(host!, Admin);
+        await SeedDatabase.ExecuteAsync(api, """
+            INSERT INTO dbo.IdentityUsers (Id, UserName, Email, DisplayName, EmailConfirmed, PhoneNumberConfirmed, TwoFactorEnabled, LockoutEnabled, AccessFailedCount)
+            SELECT CONCAT(N'paged-', n), CONCAT(N'paged', n), CONCAT(N'paged', n, N'@example.org'), CONCAT(N'Zed ', FORMAT(n, '00')), 0, 0, 0, 1, 0
+            FROM (SELECT TOP (22) ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) AS n FROM sys.objects) numbers;
+            """);
+
+        var list = await client.GetFromJsonAsync<UserListDto>("/api/admin/users?page=1");
+
+        list!.Users.Length.ShouldBe(25);
+        list.PageCount.ShouldBe(1);
+    }
+
+    /// <summary>
+    /// The edit page of a user with several roles ticks each of them, and offers every role, both in the order of the role table's key
+    /// (the original's <c>RoleManager.Roles</c>).
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-020")]
+    public async Task The_edit_page_gives_a_users_roles_and_every_role_in_the_order_of_the_role_tables_key()
+    {
+        using var client = await SignedInClientAsync(host!, Admin);
+        await SeedDatabase.ExecuteAsync(api, $"""
+            INSERT INTO dbo.IdentityUserRoles (UserId, RoleId) SELECT N'{StaffId}', Id FROM dbo.IdentityRoles WHERE Name = N'TdInternalUsers';
+            """);
+        var everyRole = await SeedDatabase.LinesAsync(api, "SELECT Name FROM dbo.IdentityRoles ORDER BY Id;");
+        var staffRoles = await SeedDatabase.LinesAsync(api, "SELECT Name FROM dbo.IdentityRoles WHERE Name IN (N'TdHelpDeskUsers', N'TdInternalUsers') ORDER BY Id;");
+
+        var page = await client.GetFromJsonAsync<UserEditDto>($"/api/admin/users/{StaffId}");
+
+        page!.Roles.Select(role => role.Name).ShouldBe(everyRole);
+        page.Account!.Roles.ShouldBe(staffRoles);
+    }
+
     [Fact]
     [Trait("Item", "P-020")]
     public async Task The_list_gives_a_users_roles_in_the_order_of_the_role_tables_key()
@@ -488,6 +527,29 @@ public sealed class TicketDeskUserAdministrationApiTests(ApiFixture<Deskizr.Host
     public async Task A_user_who_is_no_administrator_is_refused(string userName, string method, string address)
     {
         using var client = await SignedInClientAsync(host!, userName);
+        await RefusedAsync(client, method, address);
+    }
+
+    /// <summary>A user with only the Pending Approval role is refused too (the original's <c>TdAuthorize(Roles = "TdAdministrators")</c>).</summary>
+    [Theory]
+    [Trait("Item", "P-020")]
+    [InlineData("GET", "/api/admin/users?page=1")]
+    [InlineData("GET", "/api/admin/users/17f78f38-fa68-445f-90de-38896140db28")]
+    [InlineData("POST", "/api/admin/users/17f78f38-fa68-445f-90de-38896140db28")]
+    [InlineData("POST", "/api/admin/users/17f78f38-fa68-445f-90de-38896140db28/delete")]
+    [InlineData("POST", "/api/admin/new-user")]
+    public async Task A_user_with_only_the_pending_role_is_refused(string method, string address)
+    {
+        await SeedDatabase.ExecuteAsync(api, $"""
+            DELETE FROM dbo.IdentityUserRoles WHERE UserId = N'{UserId}';
+            INSERT INTO dbo.IdentityUserRoles (UserId, RoleId) SELECT N'{UserId}', Id FROM dbo.IdentityRoles WHERE Name = N'TdPendingUsers';
+            """);
+        using var client = await SignedInClientAsync(host!, "user@example.com");
+        await RefusedAsync(client, method, address);
+    }
+
+    private async Task RefusedAsync(HttpClient client, string method, string address)
+    {
         using var request = new HttpRequestMessage(new HttpMethod(method), address);
         request.Content = method == "POST" ? JsonContent.Create(NewUser("morgan.diaz", "morgan.diaz@example.org")) : null;
 
