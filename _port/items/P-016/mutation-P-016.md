@@ -35,4 +35,4 @@ outside the slice: 231 (not scored)
 
 | Mutant | Status | Classification | Why |
 |---|---|---|---|
-| `src/Application/Tickets/Queries/SearchTickets/SearchTicketsQuery.cs:58 Conditional (false) mutation` | survived | unclassified |  |
+| `src/Application/Tickets/Infrastructure/SearchInfrastructure.cs:126 Block removal mutation` | survived | equivalent | Without the filter the repository reads every ticket and the index update replaces each ticket's document by its id with the same content it already holds, so the index after the update is the same; only the work done differs, which no test can observe |

@@ -177,6 +177,32 @@ public sealed class TicketDeskSearchApiTests(ApiFixture<Deskizr.Host.TicketDesk.
         Directory.GetFiles(indexFolder).Select(Path.GetFileName).ShouldContain("segments.gen");
     }
 
+    /// <summary>
+    /// With one project the results have no project line, as the original shows it only when more than one project exists (written after the
+    /// code, for the mutation check).
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-016")]
+    public async Task With_one_project_the_results_have_no_project_line()
+    {
+        var nullSoft = await ProjectIdAsync("NullSoft");
+        await SeedDatabase.ExecuteAsync(api, "DELETE FROM dbo.Projects WHERE ProjectName = N'NullSoft';");
+        try
+        {
+            using var client = await SignedInClientAsync(Staff);
+
+            var found = await FoundAsync(client, "K1", 1);
+
+            found.ProjectLine.ShouldBeNull();
+            found.Tickets.Select(ticket => ticket.Title).ShouldBe(["Test Ticket K1"]);
+        }
+        finally
+        {
+            await SeedDatabase.ExecuteAsync(api,
+                $"SET IDENTITY_INSERT dbo.Projects ON; INSERT INTO dbo.Projects (ProjectId, ProjectName, ProjectDescription) VALUES ({nullSoft}, N'NullSoft', N'NullSoft Rocks'); SET IDENTITY_INSERT dbo.Projects OFF;");
+        }
+    }
+
     /// <summary>A pending user is no ticket user: the search is refused (the original's <c>TdAuthorize</c> roles).</summary>
     [Fact]
     [Trait("Item", "P-016")]
