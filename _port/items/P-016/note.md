@@ -28,7 +28,7 @@ API: `src/Host/TicketDesk/Api/Controllers/SearchController.cs`, `src/Host/Ticket
 
 Client: `src/Host/TicketDesk/Client/Tickets/Pages/SearchPage.razor`, `src/Host/TicketDesk/Client/Tickets/Pages/SearchPage.razor.cs`, `src/Host/TicketDesk/Client/Tickets/SearchViewModel.cs`, `src/Host/TicketDesk/Client/Tickets/SearchServiceDelegate.cs`, `src/Host/TicketDesk/Client/ClientRegistration.cs`; the quick search box (`src/Host/TicketDesk/Client/Shared/QuickSearch.razor`) was the layout's already and is unchanged
 
-Run script: `_tools/port.mjs` (the API's search index in `artifacts/port-run/searchindex/`); `.gitignore` (the App_Data folders)
+Run script: `_tools/port.mjs` (the API's search index in the run folder's searchindex folder, under artifacts, made at start); `.gitignore` (the App_Data folders)
 
 Tests: `src/Test/Integration/Parity/SearchParityTests.cs`, `src/Test/Integration/Parity/ParitySelectors.cs`, `src/Test/Integration/Tickets/TicketDeskSearchApiTests.cs`, `src/Test/Integration/Tickets/TicketDeskSearchPageTests.cs` (with `TicketDeskSearchClientTests`), `src/Test/Integration/Tickets/TicketDeskSearchIndexServiceTests.cs`, `src/Test/Unit/Tickets/TicketSearchTests.cs`, `src/Test/Unit/Tickets/SearchViewModelTests.cs`, `src/Test/Integration/ApiFixture.cs` (a search index folder of its own per test host); the mutation evidence `_port/items/P-016/mutation-P-016.md`
 
