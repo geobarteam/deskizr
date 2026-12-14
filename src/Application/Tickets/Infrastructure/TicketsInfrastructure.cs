@@ -229,6 +229,18 @@ public sealed class ProjectRepository(DataStore store) : IProjectRepository
 {
     public Task<bool> ExistsAsync(int projectId, CancellationToken cancellationToken) =>
         store.Set<Project>().AnyAsync(project => project.ProjectId == projectId, cancellationToken);
+
+    public Task<Project?> FindAsync(int projectId, CancellationToken cancellationToken) =>
+        store.Set<Project>().SingleOrDefaultAsync(project => project.ProjectId == projectId, cancellationToken);
+
+    public Task<int> CountAsync(CancellationToken cancellationToken) => store.Set<Project>().CountAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Ticket>> TicketsOfAsync(int projectId, CancellationToken cancellationToken) =>
+        await store.Set<Ticket>().Where(ticket => ticket.ProjectId == projectId).ToListAsync(cancellationToken);
+
+    public void Add(Project project) => store.Add(project);
+
+    public void Remove(Project project) => store.Remove(project);
 }
 
 /// <summary>The tickets added (roadmap item P-011) and changed (P-012) on the data store.</summary>
