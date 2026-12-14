@@ -123,8 +123,8 @@ DEV-7
 
 ## Review
 
-- **Verdict**: pending
-- **Walk-through**: pending
+- **Verdict**: PARITY, 2026-12-14, artifacts/P-020-parity-report.md
+- **Walk-through**: 10 flows EQUIVALENT, 2026-12-14
 
 ## Questions
 
