@@ -89,8 +89,8 @@ The run, 2026-12-13, from the item's base `acff7a4`. Before the code the port ha
 
 ## Review
 
-- **Verdict**: <PARITY, DIFFERENCES (n) or NOT WALKED>, <YYYY-MM-DD>, <report path>
-- **Walk-through**: <n> flows EQUIVALENT, <YYYY-MM-DD>
+- **Verdict**: PARITY, 2026-12-14, artifacts/P-016-parity-report.md
+- **Walk-through**: 4 flows EQUIVALENT, 2026-12-14
 
 ## Questions
 
