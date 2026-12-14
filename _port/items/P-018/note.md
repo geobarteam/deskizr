@@ -81,7 +81,7 @@ The other parity tests, `ProjectSettingsParityTests.A_delete_without_a_project_f
 
 ## Deviations
 
-DEV-7
+DEV-7, DEV-36 (open)
 
 ## Proof
 
@@ -92,17 +92,18 @@ DEV-7
 
 ## Review
 
-- **Verdict**: <PARITY, DIFFERENCES (n) or NOT WALKED>, <YYYY-MM-DD>, <report path>
+- **Verdict**: DIFFERENCES (1), 2026-12-14, artifacts/P-018-parity-report.md
+- **Difference 1**: after "Please select a project." and a project chosen, the original's first click on Delete deletes nothing and a second click deletes; the port deletes on the first click, W-5 and W-6 (proposed as DEV-36, open; the reviewer also left W-2, W-4, W-7, W-8 and the info button unwalked, for lack of time, and did not check the browser's culture)
 
 ## Questions
 
-- Q-1: The original's delete dialog, after its "Please select a project." message, swallows the next click on Delete (jQuery validation moves the focus first; a second click submits); the port deletes on the first click once a project is chosen. Recommended: keep the port as it is, since this is the client script's quirk and not a behaviour of the original's code; the parity tests leave it out by testing the refusal and the delete apart. Alternative: the owner records it as a Change deviation.
+- Q-1 (now DEV-36, open): The original's delete dialog, after its "Please select a project." message, swallows the next click on Delete (jQuery validation moves the focus first; a second click submits); the port deletes on the first click once a project is chosen. Recommended: keep the port as it is, since this is the client script's quirk and not a behaviour of the original's code; the parity tests leave it out by testing the refusal and the delete apart. Alternative: the owner records it as a Change deviation.
 
 ## Cost
 
 - **Start**: 2026-12-14 06:07
-- **End**: pending
-- **Elapsed**: pending
+- **End**: 2026-12-14 07:20
+- **Elapsed**: 1h 13m
 - **Agent cost**: pending
 - **Owner time**: pending
 
