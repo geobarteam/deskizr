@@ -62,6 +62,8 @@ The other in-process tests were red in the same run before the port's code (asse
 
 Three in-process tests were written after the code, for the first mutation run's survivors and uncovered lines (75.6%): `TicketDeskApplicationSettingsApiTests.A_save_without_stored_settings_stores_them` (the settings added when none are stored), `TicketDeskApplicationSettingsPageTests.The_lists_script_is_loaded_once_and_stopped_when_the_page_goes` and `TicketDeskApplicationSettingsPageTests.The_lists_are_read_no_more_once_released` (the script module's life). They were not seen red (T-2); the second mutation run, 95.6%, shows each fails without the lines it covers.
 
+One unit test was added after the review, on Central's answer Q-2: `ApplicationSettingsEditorTests.Disposing_the_started_editor_releases_its_module` (a stand-in for the browser module; the page's lists release the module once on dispose). No production code changed, so it could not be seen red (T-2, T-4); the mutation runs of 2026-12-14 12:38 and 12:58 both kill the mutant at `ApplicationSettingsViewModels.cs:71`, which is its proof. The two runs disagree on one mutant only: the null guard at `TicketsDomain.cs:820`, killed at 12:38 (97.8%, 1 survivor) and survived at 12:58 (95.6%, 2 survivors); the evidence holds the second run, the guard accepted as a class (BR-33).
+
 The parity test `ApplicationSettingsParityTests.A_save_stores_the_settings_and_shows_the_page_again` changed after its first reference run: it waits for the save to reach the database before reading it (on the port the page shows the new state before the API answers); the reference gate ran again on it, green. It changed once more after the first feature gate, where a freshly reset port database gave the roles other random keys: the chosen roles' choices show in the order of those keys on both applications, so the test compares them as a set, as it compares the offered roles; the reference gate and the item gate ran again on it, green.
 
 ## Flows
@@ -76,15 +78,14 @@ The parity test `ApplicationSettingsParityTests.A_save_stores_the_settings_and_s
 
 ## Deviations
 
-DEV-7, DEV-8
+DEV-7, DEV-8, DEV-37
 
 ## Proof
 
 - **Reference gate**: Verification green: reference gate (against the original; tests: ApplicationSettingsParityTests).
 - **Seen red on the port**: `ApplicationSettingsParityTests.The_page_shows_the_stored_settings` red because the page is missing: Expect(page).ToHaveTitleAsync(expected) failed, Expected pattern: /Application Settings/, Received string: "TicketDesk"; `ApplicationSettingsParityTests.A_save_stores_the_settings_and_shows_the_page_again` red because the page is missing: Expect(locator).ToHaveTextAsync(expected) failed, Locator("#categories + .select2-container li.select2-selection__choice .select2-selection__choice__display"), Expected: ["Software", "Hardware", "Network"], Received: []; `TicketDeskApplicationSettingsPageTests.The_page_shows_the_stored_settings_and_starts_the_lists_on_them` assertion failed: The assertion did not pass within the timeout period, No elements were found that matches the selector '#Permissions_AllowInternalUsersToEditTags'; `TicketDeskApplicationSettingsApiTests.A_save_stores_each_part_and_answers_the_page_again` assertion failed: page.Settings.DefaultRoles should be ["TdInternalUsers", "TdPendingUsers"] but was ["TdInternalUsers"]
 - **Item gate**: Verification green: roadmap item gate (integration tests: ApplicationSettingsParityTests, TicketDeskApplicationSettingsApiTests, TicketDeskApplicationSettingsPageTests, TicketDeskApplicationSettingsClientTests).
-- **Mutation**: mutation: score 95.6% (killed 43, survived 2, no coverage 0, timeout 0)
-- **Flaky**: feature gate failed and passed on an immediate re-run: `NewTicketParityTests.The_markdown_editors_preview_and_edit_tabs_stay_on_the_page`
+- **Mutation**: mutation: score 95.6% (killed 43, survived 2, no coverage 0, timeout 0)- **Flaky**: feature gate failed and passed on an immediate re-run: `NewTicketParityTests.The_markdown_editors_preview_and_edit_tabs_stay_on_the_page`
 
 ## Review
 
@@ -94,7 +95,11 @@ DEV-7, DEV-8
 
 ## Questions
 
-None.
+| # | Question | Answer |
+|---|---|---|
+| Q-1 | The default new user roles show in the order of the role table's random keys, which differs between the two databases: compare the roles as a set, or pin an order? | Compare as a set, as built; no deviation (Central for the owner, 2026-12-14, decision 01M9T2PS) |
+| Q-2 | The page's script module released on dispose survived the mutation check (`ApplicationSettingsViewModels.cs:71`): accept it, or add a test? | Not accepted: as the owner ruled for P-012 (`TicketEditor.cs:120`, 2026-12-12), a unit test with a stand-in for the browser module, `ApplicationSettingsEditorTests.Disposing_the_started_editor_releases_its_module`; no production code changed, so it could not be seen red, and the mutation run is its proof (Central for the owner, 2026-12-14) |
+| Q-3 | A first Backspace in the empty roles input removes the last role at once on the port (select2 4) where the original only highlights it: a deviation? | Yes, DEV-37, a Change approved by Central for the owner on 2026-12-14; no code change; Pending Approval stays on both |
 
 ## Cost
 
