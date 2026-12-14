@@ -76,8 +76,8 @@ DEV-7
 
 ## Review
 
-- **Verdict**: <PARITY, DIFFERENCES (n) or NOT WALKED>, <YYYY-MM-DD>, <report path>
-- **Walk-through**: <n> flows EQUIVALENT, <YYYY-MM-DD>
+- **Verdict**: PARITY, 2026-12-14, artifacts/P-017-parity-report.md
+- **Walk-through**: 4 flows EQUIVALENT, 2026-12-14
 
 ## Questions
 
@@ -86,8 +86,8 @@ DEV-7
 ## Cost
 
 - **Start**: 2026-12-14 04:32
-- **End**: pending
-- **Elapsed**: pending
+- **End**: 2026-12-14 05:16
+- **Elapsed**: 0h 44m
 - **Agent cost**: pending
 - **Owner time**: pending
 
