@@ -1,0 +1,116 @@
+# Port note: P-018 Project administration
+
+## Item
+
+- **Id**: P-018
+- **Name**: Project administration: list, create, edit, delete a project when another exists, moving its tickets to a chosen project
+- **Class**: Port
+
+## Source paths
+
+Here and in Target paths a code span that looks like a path (it holds a / or ends in a file extension, such as Web.config, with its lines if any) is checked as one: it exists, and so do its lines; any other code span is not read as a path.
+
+`TicketDesk/TicketDesk.Web.Client/Controllers/ProjectSettingsController.cs`
+`TicketDesk/TicketDesk.Web.Client/Views/ProjectSettings/Index.cshtml`
+`TicketDesk/TicketDesk.Web.Client/Views/ProjectSettings/New.cshtml`
+`TicketDesk/TicketDesk.Web.Client/Views/ProjectSettings/Edit.cshtml`
+`TicketDesk/TicketDesk.Domain/Model/Project.cs`
+
+## Target paths
+
+`src/Contracts/Tickets/ProjectSettingsContracts.cs`
+`src/Application/Tickets/Domain/ProjectSettingsDomain.cs`
+`src/Application/Tickets/Domain/TicketListsDomain.cs`
+`src/Application/Tickets/Infrastructure/TicketsInfrastructure.cs`
+`src/Application/Tickets/Handlers/CreateProject/CreateProjectHandler.cs`
+`src/Application/Tickets/Handlers/UpdateProject/UpdateProjectHandler.cs`
+`src/Application/Tickets/Handlers/DeleteProject/DeleteProjectHandler.cs`
+`src/Application/Tickets/Queries/GetProjects/GetProjectsQuery.cs`
+`src/Application/Tickets/Queries/GetProjectEdit/GetProjectEditQuery.cs`
+`src/Host/TicketDesk/Api/Controllers/ProjectSettingsController.cs`
+`src/Host/TicketDesk/Client/ClientRegistration.cs`
+`src/Host/TicketDesk/Client/Tickets/ProjectSettingsViewModels.cs`
+`src/Host/TicketDesk/Client/Tickets/Pages/ProjectsPage.razor`
+`src/Host/TicketDesk/Client/Tickets/Pages/ProjectsPage.razor.cs`
+`src/Host/TicketDesk/Client/Tickets/Pages/NewProjectPage.razor`
+`src/Host/TicketDesk/Client/Tickets/Pages/NewProjectPage.razor.cs`
+`src/Host/TicketDesk/Client/Tickets/Pages/EditProjectPage.razor`
+`src/Host/TicketDesk/Client/Tickets/Pages/EditProjectPage.razor.cs`
+`src/Test/Integration/Parity/ProjectSettingsParityTests.cs`
+`src/Test/Integration/Tickets/TicketDeskProjectSettingsApiTests.cs`
+`src/Test/Integration/Tickets/TicketDeskProjectSettingsPageTests.cs`
+
+## Behaviour
+
+| Behaviour | Source | Parity test |
+|---|---|---|
+| `/admin/projects`, from the administrator menu's "Manage Projects": title "Project Settings", legend "Manage Projects" with its more information shown on the info button, each project by id with its description and number of tickets, its name a link to its edit page, and "New Project" | `TicketDesk/TicketDesk.Web.Client/Controllers/ProjectSettingsController.cs:25-31` | `ProjectSettingsParityTests.The_list_shows_each_project_with_its_description_and_its_tickets` |
+| A click anywhere on a row opens the project's edit page (the `clickable` row script); the edit page shows the name and description and offers Delete | `TicketDesk/TicketDesk.Web.Client/Views/ProjectSettings/Index.cshtml:13-15` | `ProjectSettingsParityTests.A_click_on_a_row_opens_the_projects_edit_page` |
+| A new project without a name is refused with "The Project Name field is required."; with one it is created and the list shows it | `TicketDesk/TicketDesk.Web.Client/Controllers/ProjectSettingsController.cs:39-53` | `ProjectSettingsParityTests.A_new_project_needs_a_name_and_is_then_listed` |
+| A change is saved and the list shows; a save that changes nothing counts no row and shows the edit page again; an emptied description is stored as null | `TicketDesk/TicketDesk.Web.Client/Controllers/ProjectSettingsController.cs:103-117` | `ProjectSettingsParityTests.A_change_is_saved_and_listed_and_a_save_without_change_stays_on_the_page` |
+| The delete dialog asks for the project the tickets move to (the other projects); the delete moves the tickets, removes the project and lands on the list (the original's fall-through to the deleted project's edit page, which redirects to the list) | `TicketDesk/TicketDesk.Web.Client/Controllers/ProjectSettingsController.cs:55-89` | `ProjectSettingsParityTests.A_delete_moves_the_tickets_to_the_chosen_project_and_lands_on_the_list` |
+| A delete without a project chosen is refused with "Please select a project." | `TicketDesk/TicketDesk.Web.Client/Views/ProjectSettings/Edit.cshtml:84-85` | `ProjectSettingsParityTests.A_delete_without_a_project_for_the_tickets_is_refused` |
+| The dialog's Cancel closes it and deletes nothing | `TicketDesk/TicketDesk.Web.Client/Views/ProjectSettings/Edit.cshtml:92-93` | `ProjectSettingsParityTests.Cancel_closes_the_delete_dialog_and_deletes_nothing` |
+| With one project left its edit page offers no delete; the server refuses a delete with one project or no project to move to and shows the edit page again | `TicketDesk/TicketDesk.Web.Client/Controllers/ProjectSettingsController.cs:66-71` | `ProjectSettingsParityTests.With_one_project_the_edit_page_offers_no_delete` |
+| Administrators only: another user is refused every action (the pages' refusal is P-004's, pinned there with `admin/projects`) | `TicketDesk/TicketDesk.Web.Client/Controllers/ProjectSettingsController.cs:12-14` | `TicketDeskProjectSettingsApiTests.A_user_who_is_no_administrator_is_refused` (API only: the original's actions are pages, P-004 pins their refusal) |
+
+## Tests
+
+| Parity test | In-process twin | Behaviour |
+|---|---|---|
+| `ProjectSettingsParityTests.The_list_shows_each_project_with_its_description_and_its_tickets` | `TicketDeskProjectSettingsClientTests.Each_call_goes_to_its_route_and_its_answer_is_read` | The list, each call to its route, DEV-7 |
+| `ProjectSettingsParityTests.A_click_on_a_row_opens_the_projects_edit_page` | `TicketDeskProjectSettingsPageTests.A_click_on_a_row_opens_the_projects_edit_page` | A row's click opens the edit page |
+| `ProjectSettingsParityTests.A_new_project_needs_a_name_and_is_then_listed` | `TicketDeskProjectSettingsPageTests.A_new_project_the_api_refuses_shows_its_messages_and_stays` | A new project, its refusal in the validation summary |
+| `ProjectSettingsParityTests.A_change_is_saved_and_listed_and_a_save_without_change_stays_on_the_page` | `TicketDeskProjectSettingsPageTests.A_change_the_api_refuses_shows_its_message_and_stays` | The edit and its outcome |
+| `ProjectSettingsParityTests.A_delete_moves_the_tickets_to_the_chosen_project_and_lands_on_the_list` | `TicketDeskProjectSettingsApiTests.A_user_who_is_no_administrator_is_refused` | The delete, administrators only, a JSON request (DEV-7) |
+
+The other parity tests, `ProjectSettingsParityTests.A_delete_without_a_project_for_the_tickets_is_refused`, `ProjectSettingsParityTests.Cancel_closes_the_delete_dialog_and_deletes_nothing` and `ProjectSettingsParityTests.With_one_project_the_edit_page_offers_no_delete`, were seen red on the port before its code, each because the page was missing (the first two waiting for `main a.btn-danger`, the third for `#ProjectName`); the rest of the in-process tests of `TicketDeskProjectSettingsApiTests` and `TicketDeskProjectSettingsPageTests` were red in the same run on the missing route (404) or the missing page. `TicketDeskProjectSettingsPageTests.A_delete_reads_the_deleted_project_no_more` was written after the code, for the mutation check's survivor of the `return` after a delete: it was not seen red (T-2), and the mutation check shows that it fails without that line.
+
+## Flows
+
+| # | Flow | Outcome |
+|---|---|---|
+| W-1 | Signed in as `admin@example.com`, open the administrator menu (the gears) and choose "Manage Projects"; click the info button beside the legend | The "Project Settings" page: Default (Default project, 37) and NullSoft (NullSoft Rocks, 0), each name a link, "New Project"; the info button shows the text on projects |
+| W-2 | On the list, click NullSoft's description cell | NullSoft's edit page (`/admin/project/2`): "Edit Project", "Project Details", the name and description, Delete, Save and "Back to projects" |
+| W-3 | On the list choose "New Project", click Create with no name; then type `Alpha` and `The alpha project` and click Create | "The Project Name field is required." and the page stays; then the list with Alpha (The alpha project, 0) |
+| W-4 | On NullSoft's edit page click Save without a change; then change the name to `NullSoft Two`, empty the description and click Save | The edit page stays as it was; then the list with NullSoft Two, no description, 0 |
+| W-5 | On NullSoft's edit page click Delete; in the dialog click Delete with no project chosen; then Cancel | "Please select a project." under the list; Cancel closes the dialog and nothing is deleted |
+| W-6 | Move a ticket into NullSoft (or use the one W-4 left), open NullSoft's edit page, click Delete, choose Default, click Delete | The list with Default alone and every ticket in it |
+| W-7 | With one project left, open its edit page | No Delete offered |
+| W-8 | Signed in as `staff@example.com`, open `/admin/projects` | The access denied page |
+
+## Deviations
+
+DEV-7, DEV-36 (approved by Central for the owner, 2026-12-14)
+
+## Proof
+
+- **Reference gate**: Verification green: reference gate (against the original; tests: ProjectSettingsParityTests).
+- **Seen red on the port**: `ProjectSettingsParityTests.The_list_shows_each_project_with_its_description_and_its_tickets` red because the page is missing: Expect(page).ToHaveTitleAsync(expected) failed, Expected pattern: /Project Settings/, Received string: "TicketDesk"; `ProjectSettingsParityTests.A_click_on_a_row_opens_the_projects_edit_page` red because the page is missing: Locator.ClickAsync: Timeout 30000ms exceeded, waiting for Locator("main table tr.clickable td").GetByText("NullSoft Rocks", new() { Exact = true }); `ProjectSettingsParityTests.A_new_project_needs_a_name_and_is_then_listed` red because the page is missing: Locator.ClickAsync: Timeout 30000ms exceeded, waiting for Locator("main .panel-footer a"); `ProjectSettingsParityTests.A_change_is_saved_and_listed_and_a_save_without_change_stays_on_the_page` red because the page is missing: Expect(locator).ToHaveValueAsync(expected) failed, Locator("#ProjectName"), Error: element(s) not found; `ProjectSettingsParityTests.A_delete_moves_the_tickets_to_the_chosen_project_and_lands_on_the_list` red because the page is missing: Locator.ClickAsync: Timeout 30000ms exceeded, waiting for Locator("main a.btn-danger"); `TicketDeskProjectSettingsClientTests.Each_call_goes_to_its_route_and_its_answer_is_read` assertion failed: list.Error should be null but was "missing"; `TicketDeskProjectSettingsPageTests.A_click_on_a_row_opens_the_projects_edit_page` assertion failed: cut.FindAll("main table tr.clickable").Count should be 2 but was 0; `TicketDeskProjectSettingsPageTests.A_new_project_the_api_refuses_shows_its_messages_and_stays` assertion failed: No elements were found that matches the selector '#ProjectName'; `TicketDeskProjectSettingsPageTests.A_change_the_api_refuses_shows_its_message_and_stays` assertion failed: No elements were found that matches the selector '#ProjectName'; `TicketDeskProjectSettingsApiTests.A_user_who_is_no_administrator_is_refused` assertion failed: response.StatusCode should be HttpStatusCode.Forbidden but was HttpStatusCode.NotFound
+- **Item gate**: Verification green: roadmap item gate (integration tests: ProjectSettingsParityTests, TicketDeskProjectSettingsApiTests, TicketDeskProjectSettingsPageTests, TicketDeskProjectSettingsClientTests).
+- **Mutation**: mutation: score 93.8% (killed 60, survived 4, no coverage 0, timeout 0)
+
+DEV-36 was approved by Central for the owner on 2026-12-14; no code or test changed since the runs above, so every proof stands (BR-31) and the item is `ported` on it, 2026-12-14, then handed to the parity reviewer for the full walk of W-1 to W-8.
+
+## Review
+
+- **Verdict**: PARITY, 2026-12-14, artifacts/P-018-parity-report.md (second review; reference gate 8 of 8 and item gate 51 of 51 green in it)
+- **Walk-through**: 8 flows EQUIVALENT, 2026-12-14
+- **Walk details**: by the parity reviewer: every flow walked on the original and then on the port, each from a reset demo state, browser en-US on both (navigator.language en-US, date 12/24/2026, number 2.5): W-1 walked, equivalent (list and info button; the page reached by its address after sign-in, the administrator menu's link not clicked); W-2 walked, equivalent; W-3 walked, equivalent; W-4 walked, equivalent; W-5 walked, equivalent; W-6 walked, equivalent (Default deleted with its 37 tickets moved to Alpha, in place of a ticket moved into NullSoft); W-7 walked, equivalent; W-8 walked, equivalent. DEV-36 approved, not a difference; no walk findings
+- **Earlier review**: DIFFERENCES (1), 2026-12-14: after "Please select a project." and a project chosen, the original's first click on Delete deletes nothing and a second click deletes; the port deletes on the first click, W-5 and W-6 (proposed as DEV-36, open; the reviewer also left W-2, W-4, W-7, W-8 and the info button unwalked, for lack of time, and did not check the browser's culture)
+
+## Questions
+
+- Q-1 (now DEV-36, approved 2026-12-14): The original's delete dialog, after its "Please select a project." message, swallows the next click on Delete (jQuery validation moves the focus first; a second click submits); the port deletes on the first click once a project is chosen. Recommended: keep the port as it is, since this is the client script's quirk and not a behaviour of the original's code; the parity tests leave it out by testing the refusal and the delete apart. Alternative: the owner records it as a Change deviation.
+
+## Cost
+
+- **Start**: 2026-12-14 06:07
+- **End**: 2026-12-14 07:20
+- **Elapsed**: 1h 13m
+- **Agent cost**: pending
+- **Owner time**: pending
+
+## Lessons for the pack
+
+- A parity test that drives an original form with jQuery unobtrusive validation should not submit again right after a refused submit in the same test: the original's script takes the next click to move the focus, so the second submit may not reach the server; test the refusal and the success apart.

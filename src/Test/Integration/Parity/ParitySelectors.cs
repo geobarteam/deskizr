@@ -136,6 +136,9 @@ public sealed record ParitySelectors(
     string SearchManagerHeader,
     string SearchManagerActions,
     string SearchManagerOutcomes,
+    string SettingsChoices,
+    string SettingsChoiceTexts,
+    string SettingsInput,
     string ErrorPageMarker)
 {
     /// <summary>
@@ -275,6 +278,9 @@ public sealed record ParitySelectors(
         SearchManagerHeader: ".body-content .contentContainer h2",
         SearchManagerActions: ".body-content .contentContainer > div > a",
         SearchManagerOutcomes: ".body-content .contentContainer p span",
+        SettingsChoices: "#s2id_{0} li.select2-search-choice",
+        SettingsChoiceTexts: "#s2id_{0} li.select2-search-choice > div",
+        SettingsInput: "#s2id_{0} input.select2-input",
         ErrorPageMarker: "h1:has-text(\"Server Error\")");
 
     /// <summary>
@@ -293,6 +299,9 @@ public sealed record ParitySelectors(
         EditTagInput = "#activityPanel #ticketTags + .select2-container .select2-search__field",
         EditFieldErrors = "#activityPanel .validation-message",
         SearchManagerActions = ".body-content .contentContainer > div > button",
+        SettingsChoices = "#{0} + .select2-container li.select2-selection__choice",
+        SettingsChoiceTexts = "#{0} + .select2-container li.select2-selection__choice .select2-selection__choice__display",
+        SettingsInput = "#{0} + .select2-container .select2-search__field",
         ErrorPageMarker = "hgroup h1",
     };
 

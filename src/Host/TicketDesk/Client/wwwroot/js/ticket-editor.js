@@ -71,6 +71,24 @@ async function libraries(isHtml, allowTags, culture) {
   window.jQuery.fn.datepicker = bootstrapDatepicker;
 }
 
+/**
+ * jQuery, select2 and jQuery UI's sortable alone, once, in the order of the original's bundles, for the application settings' lists
+ * (roadmap item P-019); the date picker kept as the form's when jQuery UI comes first.
+ */
+export async function loadSelect2(culture) {
+  await script('lib/jquery/jquery-3.8.0.min.js');
+  style('lib/select2/select2.min.css');
+  await script('lib/select2/select2.min.js');
+  if (culture === 'pt-BR') {
+    await script('lib/select2/i18n/pt-BR.js');
+  }
+  const datepicker = window.jQuery.fn.datepicker;
+  await script('lib/jquery-ui/jquery-ui.min.js');
+  if (datepicker) {
+    window.jQuery.fn.datepicker = datepicker;
+  }
+}
+
 /** ticket-details.js: summernote with the original's toolbar, or the Markdown editor with the original's converter hooks. */
 function details($, isHtml, culture, suffix = '-ticketDetails') {
   if (isHtml) {
