@@ -31,6 +31,9 @@ public sealed class LuceneSearchIndex : IDisposable
     private readonly StandardAnalyzer analyzer = new(Version);
     private readonly IndexWriter writer;
 
+    /// <summary>Removed and not yet written again (roadmap item P-017).</summary>
+    private volatile bool removed;
+
     public LuceneSearchIndex(SearchIndexSetting setting)
     {
         ArgumentNullException.ThrowIfNull(setting);
@@ -48,6 +51,15 @@ public sealed class LuceneSearchIndex : IDisposable
         }
 
         writer.Commit();
+        removed = false;
+    }
+
+    /// <summary>Every entry removed and committed; a search fails until the next update or rebuild (roadmap item P-017).</summary>
+    public void Remove()
+    {
+        writer.DeleteAll();
+        writer.Commit();
+        removed = true;
     }
 
     /// <summary>Every entry removed, the tickets added, then committed.</summary>
@@ -63,6 +75,11 @@ public sealed class LuceneSearchIndex : IDisposable
     /// </summary>
     public IReadOnlyList<int> Search(string query, int projectId)
     {
+        if (removed)
+        {
+            throw new InvalidOperationException("The search index was removed: populate it first.");
+        }
+
         using var reader = DirectoryReader.Open(writer, applyAllDeletes: true);
         var searcher = new IndexSearcher(reader);
         var parsed = new MultiFieldQueryParser(Version, SearchedFields, analyzer).Parse(query);
@@ -108,6 +125,8 @@ public sealed class LuceneSearchIndexGateway(LuceneSearchIndex index) : ISearchI
     public void Update(IReadOnlyCollection<SearchIndexItem> items) => index.Update(items);
 
     public void Rebuild(IReadOnlyCollection<SearchIndexItem> items) => index.Rebuild(items);
+
+    public void Remove() => index.Remove();
 
     public IReadOnlyList<int> Search(string query, int projectId) => index.Search(query, projectId);
 }

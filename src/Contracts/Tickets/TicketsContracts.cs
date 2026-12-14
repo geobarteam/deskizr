@@ -506,6 +506,24 @@ public interface ISearchApi
     Task<SearchResultsDto> SearchAsync([Query] string? term, CancellationToken cancellationToken);
 }
 
+/// <summary>The API's own command (roadmap item P-017): the search index removed, every entry gone, until it is populated or a ticket saved.</summary>
+public sealed record RemoveSearchIndex;
+
+/// <summary>
+/// The search index management's API for administrators (roadmap item P-017; the original's <c>SearchManagerController</c>), its actions
+/// POSTs (DEV-7): the route equals the controller's.
+/// </summary>
+public interface ISearchManagerApi
+{
+    /// <summary>The index removed; 204.</summary>
+    [Post("/api/admin/search-manager/remove-index")]
+    Task RemoveIndexAsync(CancellationToken cancellationToken);
+
+    /// <summary>The index rebuilt from every ticket; 204.</summary>
+    [Post("/api/admin/search-manager/populate-index")]
+    Task PopulateIndexAsync(CancellationToken cancellationToken);
+}
+
 /// <summary>The project selection's API for every signed-in user (roadmap item P-009, DEV-10): the route equals the controller's.</summary>
 public interface INavigationApi
 {

@@ -132,7 +132,11 @@ public sealed record ParitySelectors(
     string SearchResultProject,
     string SearchResultTags,
     string SearchResultSummary,
-    string SearchResultDetails)
+    string SearchResultDetails,
+    string SearchManagerHeader,
+    string SearchManagerActions,
+    string SearchManagerOutcomes,
+    string ErrorPageMarker)
 {
     /// <summary>
     /// The original's markup: <c>TicketDesk.Web.Client/Views/Home/About.cshtml</c>, <c>Index.cshtml</c>, <c>AccessDenied.cshtml</c>,
@@ -267,7 +271,11 @@ public sealed record ParitySelectors(
         SearchResultProject: "main fieldset .panel.clickable .text-primary",
         SearchResultTags: "main fieldset .panel.clickable .text-muted.text-default > div",
         SearchResultSummary: "main fieldset .panel.clickable .pull-right + div > div:not(.hidden-sm)",
-        SearchResultDetails: "main fieldset .panel.clickable #detailsText");
+        SearchResultDetails: "main fieldset .panel.clickable #detailsText",
+        SearchManagerHeader: ".body-content .contentContainer h2",
+        SearchManagerActions: ".body-content .contentContainer > div > a",
+        SearchManagerOutcomes: ".body-content .contentContainer p span",
+        ErrorPageMarker: "h1:has-text(\"Server Error\")");
 
     /// <summary>
     /// The port's markup, which keeps the original's but for a field's validation message (Blazor's <c>ValidationMessage</c>) and the
@@ -284,6 +292,8 @@ public sealed record ParitySelectors(
         EditTagRemove = ".select2-selection__choice__remove",
         EditTagInput = "#activityPanel #ticketTags + .select2-container .select2-search__field",
         EditFieldErrors = "#activityPanel .validation-message",
+        SearchManagerActions = ".body-content .contentContainer > div > button",
+        ErrorPageMarker = "hgroup h1",
     };
 
     public static ParitySelectors For(ParityApplication application) =>

@@ -95,6 +95,9 @@ public static class ClientRegistration
         services.AddRefitGeneratedClient<ISearchApi>(ApiJsonContext.Default).ConfigureHttpClient(client => client.BaseAddress = api)
             .AddHttpMessageHandler<CookieHandler>().AddHttpMessageHandler<CultureHandler>();
 
+        services.AddRefitGeneratedClient<ISearchManagerApi>(ApiJsonContext.Default).ConfigureHttpClient(client => client.BaseAddress = api)
+            .AddHttpMessageHandler<CookieHandler>().AddHttpMessageHandler<CultureHandler>();
+
         // The session token is one for the client's life: the cookie handler of every client reads it.
         services.AddSingleton<ISessionTokenStore, SessionTokenStore>();
         services.AddScoped<ICurrentUserService, CurrentUserService>();
@@ -106,6 +109,7 @@ public static class ClientRegistration
         services.AddScoped<INavigationServiceDelegate, NavigationServiceDelegate>();
         services.AddScoped<ITicketServiceDelegate, TicketServiceDelegate>();
         services.AddScoped<ISearchServiceDelegate, SearchServiceDelegate>();
+        services.AddScoped<ISearchManagerServiceDelegate, SearchManagerServiceDelegate>();
         services.AddScoped<IAttachmentServiceDelegate>(provider => new AttachmentServiceDelegate(provider.GetRequiredService<IFileApi>(), api));
 
         services.AddScoped<ILayoutViewModel, LayoutViewModel>();
@@ -124,6 +128,7 @@ public static class ClientRegistration
         services.AddScoped<IAttachmentUploader, AttachmentUploader>();
         services.AddScoped<INewTicketViewModel, NewTicketViewModel>();
         services.AddScoped<ISearchViewModel, SearchViewModel>();
+        services.AddScoped<ISearchManagerViewModel, SearchManagerViewModel>();
         return services;
     }
 }

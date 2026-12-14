@@ -58,6 +58,12 @@ public interface ISearchIndexGateway
     void Rebuild(IReadOnlyCollection<SearchIndexItem> items);
 
     /// <summary>
+    /// Removes every entry (roadmap item P-017): until the next <see cref="Update"/> or <see cref="Rebuild"/> a search fails, as the
+    /// original's searcher finds no index files once they are deleted (<c>LuceneSearchLocatorProvider.cs:41</c>).
+    /// </summary>
+    void Remove();
+
+    /// <summary>
     /// The numbers of the tickets the query finds, best match first, at most <see cref="TicketSearch.MaxResults"/>; only the project's when
     /// <paramref name="projectId"/> is not 0.
     /// </summary>
