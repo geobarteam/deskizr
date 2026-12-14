@@ -165,6 +165,26 @@ public sealed class TicketDeskSearchApiTests(ApiFixture<Deskizr.Host.TicketDesk.
         (await FoundAsync(client, "zeppelin", 2)).Tickets.Select(found => found.TicketId).ShouldBe([id, 32]);
     }
 
+    /// <summary>
+    /// A save indexes only the tickets it saved: a ticket changed in the database behind the API's back is not indexed again when another
+    /// ticket is saved (written after the code, for the mutation check). The rebuild at start is waited for first, and the saved ticket's
+    /// word is found before the other ticket is searched, so the update the save queued has been committed: no timing decides the outcome.
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-016")]
+    public async Task A_save_indexes_only_the_tickets_it_saved()
+    {
+        using var client = await SignedInClientAsync(Staff);
+        (await FoundAsync(client, "K1", 1)).Tickets.Length.ShouldBe(1); // The rebuild at start is committed.
+        await SeedDatabase.ExecuteAsync(api, "UPDATE dbo.Tickets SET Title = N'Test Ticket L1 submarine' WHERE TicketId = 31;");
+        using var comment = await client.PostAsJsonAsync("/api/ticket/30/activity/AddComment", new TicketActivityValues("<p>Checked the bathysphere.</p>", null, null, false));
+        comment.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        (await FoundAsync(client, "bathysphere", 1)).Tickets.Select(found => found.TicketId).ShouldBe([30]);
+
+        (await SearchAsync(client, "submarine")).Tickets.ShouldBeEmpty();
+    }
+
     /// <summary>The index stands in the folder the setting names (roadmap Q-5; written after the code, for the mutation check).</summary>
     [Fact]
     [Trait("Item", "P-016")]

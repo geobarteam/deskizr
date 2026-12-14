@@ -4,7 +4,7 @@
      ('equivalent' only when no test could ever observe the change; else 'accepted', for the reviewer to approve) and one line why;
      the classifications are kept when the check runs again. -->
 
-mutation: score 99.1% (killed 116, survived 1, no coverage 0, timeout 0)
+mutation: score 100% (killed 117, survived 0, no coverage 0, timeout 0)
 outside the slice: 231 (not scored)
 
 - Base: `acff7a4`
@@ -33,6 +33,4 @@ outside the slice: 231 (not scored)
 
 ## Survivors
 
-| Mutant | Status | Classification | Why |
-|---|---|---|---|
-| `src/Application/Tickets/Infrastructure/SearchInfrastructure.cs:126 Block removal mutation` | survived | equivalent | Without the filter the repository reads every ticket and the index update replaces each ticket's document by its id with the same content it already holds, so the index after the update is the same; only the work done differs, which no test can observe |
+None.
