@@ -81,7 +81,7 @@ The other parity tests, `ProjectSettingsParityTests.A_delete_without_a_project_f
 
 ## Deviations
 
-DEV-7, DEV-36 (open)
+DEV-7, DEV-36 (approved by Central for the owner, 2026-12-14)
 
 ## Proof
 
@@ -90,6 +90,8 @@ DEV-7, DEV-36 (open)
 - **Item gate**: Verification green: roadmap item gate (integration tests: ProjectSettingsParityTests, TicketDeskProjectSettingsApiTests, TicketDeskProjectSettingsPageTests, TicketDeskProjectSettingsClientTests).
 - **Mutation**: mutation: score 93.8% (killed 60, survived 4, no coverage 0, timeout 0)
 
+DEV-36 was approved by Central for the owner on 2026-12-14; no code or test changed since the runs above, so every proof stands (BR-31) and the item is `ported` on it, 2026-12-14, then handed to the parity reviewer for the full walk of W-1 to W-8.
+
 ## Review
 
 - **Verdict**: DIFFERENCES (1), 2026-12-14, artifacts/P-018-parity-report.md
@@ -97,7 +99,7 @@ DEV-7, DEV-36 (open)
 
 ## Questions
 
-- Q-1 (now DEV-36, open): The original's delete dialog, after its "Please select a project." message, swallows the next click on Delete (jQuery validation moves the focus first; a second click submits); the port deletes on the first click once a project is chosen. Recommended: keep the port as it is, since this is the client script's quirk and not a behaviour of the original's code; the parity tests leave it out by testing the refusal and the delete apart. Alternative: the owner records it as a Change deviation.
+- Q-1 (now DEV-36, approved 2026-12-14): The original's delete dialog, after its "Please select a project." message, swallows the next click on Delete (jQuery validation moves the focus first; a second click submits); the port deletes on the first click once a project is chosen. Recommended: keep the port as it is, since this is the client script's quirk and not a behaviour of the original's code; the parity tests leave it out by testing the refusal and the delete apart. Alternative: the owner records it as a Change deviation.
 
 ## Cost
 
