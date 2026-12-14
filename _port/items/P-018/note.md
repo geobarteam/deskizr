@@ -94,8 +94,10 @@ DEV-36 was approved by Central for the owner on 2026-12-14; no code or test chan
 
 ## Review
 
-- **Verdict**: DIFFERENCES (1), 2026-12-14, artifacts/P-018-parity-report.md
-- **Difference 1**: after "Please select a project." and a project chosen, the original's first click on Delete deletes nothing and a second click deletes; the port deletes on the first click, W-5 and W-6 (proposed as DEV-36, open; the reviewer also left W-2, W-4, W-7, W-8 and the info button unwalked, for lack of time, and did not check the browser's culture)
+- **Verdict**: PARITY, 2026-12-14, artifacts/P-018-parity-report.md (second review; reference gate 8 of 8 and item gate 51 of 51 green in it)
+- **Walk-through**: 8 flows EQUIVALENT, 2026-12-14
+- **Walk details**: by the parity reviewer: every flow walked on the original and then on the port, each from a reset demo state, browser en-US on both (navigator.language en-US, date 12/24/2026, number 2.5): W-1 walked, equivalent (list and info button; the page reached by its address after sign-in, the administrator menu's link not clicked); W-2 walked, equivalent; W-3 walked, equivalent; W-4 walked, equivalent; W-5 walked, equivalent; W-6 walked, equivalent (Default deleted with its 37 tickets moved to Alpha, in place of a ticket moved into NullSoft); W-7 walked, equivalent; W-8 walked, equivalent. DEV-36 approved, not a difference; no walk findings
+- **Earlier review**: DIFFERENCES (1), 2026-12-14: after "Please select a project." and a project chosen, the original's first click on Delete deletes nothing and a second click deletes; the port deletes on the first click, W-5 and W-6 (proposed as DEV-36, open; the reviewer also left W-2, W-4, W-7, W-8 and the info button unwalked, for lack of time, and did not check the browser's culture)
 
 ## Questions
 
