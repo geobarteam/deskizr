@@ -53,6 +53,17 @@ public sealed class TicketDeskUser
         }
     }
 
+    /// <summary>
+    /// The original's <c>SetLockout</c> check (<c>UserAdministrationController.cs:286-289</c>): the form's lock or disabled account differs
+    /// from the lock that holds, a lock without end counting as disabled.
+    /// </summary>
+    public bool LockoutChanges(bool locked, bool disabled, DateTime nowUtc)
+    {
+        var currentlyLocked = IsLockedOut(nowUtc);
+        var currentlyDisabled = currentlyLocked && LockoutEndDateUtc == DateTime.MaxValue;
+        return currentlyDisabled != disabled || currentlyLocked != locked;
+    }
+
     /// <summary>A password that was right: the failures are forgotten (<c>ResetAccessFailedCountAsync</c>).</summary>
     public void AccessSucceeded() => AccessFailedCount = 0;
 
@@ -322,6 +333,9 @@ public interface IUserRepository
     void Add(TicketDeskUser user);
 
     void Add(SubscriberNotificationSetting settings);
+
+    /// <summary>A user taken away with their roles (the original's <c>UserManager.Delete</c>).</summary>
+    void Remove(TicketDeskUser user);
 }
 
 /// <summary>The sessions on the data store.</summary>
