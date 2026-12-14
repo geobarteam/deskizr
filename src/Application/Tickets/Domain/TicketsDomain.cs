@@ -789,7 +789,7 @@ public sealed class ApplicationSetting
         SelectListSettingsJson = JsonSerializer.Serialize(
             new SelectListSetting(["Software", "Hardware", "Network"], ["High", "Medium", "Low"], ["Problem", "Question", "Request"]), Json),
         SecuritySettingsJson = JsonSerializer.Serialize(new SecuritySetting(["TdPendingUsers"], DefaultLogonDomain: null), Json),
-        ClientSettingsJson = JsonSerializer.Serialize(new ClientSetting(new Dictionary<string, string>()), Json),
+        ClientSettingsJson = JsonSerializer.Serialize(new ClientSetting([]), Json),
     };
 
     /// <summary>The select lists of the forms (roadmap item P-011); the defaults while none is written.</summary>
@@ -802,14 +802,52 @@ public sealed class ApplicationSetting
 
     /// <summary>The editor of a ticket's text, <c>summernote</c> unless the settings name another (<c>ClientSettingExtensions.cs:7-19</c>).</summary>
     public string DefaultTextEditorType() =>
-        Read<ClientSetting>(ClientSettingsJson)?.Settings?.GetValueOrDefault("DefaultTextEditorType") ?? "summernote";
+        Read<ClientSetting>(ClientSettingsJson)?.Settings?.GetValueOrDefault(EditorKey) ?? "summernote";
+
+    /// <summary>
+    /// The roles a registered user gets, as stored, and TdPendingUsers after them when they lack it: the original's setter adds it whenever
+    /// the list is set, on its read as on its save (<c>ApplicaitonSettingsModel/ApplicationSecuritySetting.cs:41-52</c>).
+    /// </summary>
+    public IReadOnlyList<string> DefaultNewUserRoles() => WithPendingUsers(Read<SecuritySetting>(SecuritySettingsJson)?.DefaultNewUserRoles ?? []);
+
+    /// <summary>
+    /// The application settings page saved (roadmap item P-019; the original's <c>ApplicationSettingsController.Index</c> post): the
+    /// permissions, the lists and the default roles replaced, TdPendingUsers always among the roles; the text editor set beside the other
+    /// client settings, which stay; the default logon domain, no longer on the page (DEV-8), kept as stored.
+    /// </summary>
+    public void Change(PermissionsSetting permissions, SelectListSetting lists, IEnumerable<string> defaultNewUserRoles, string? defaultTextEditorType)
+    {
+        ArgumentNullException.ThrowIfNull(defaultNewUserRoles);
+        PermissionsSettingsJson = JsonSerializer.Serialize(permissions, Json);
+        SelectListSettingsJson = JsonSerializer.Serialize(lists, Json);
+        SecuritySettingsJson = JsonSerializer.Serialize(
+            new SecuritySetting([.. WithPendingUsers(defaultNewUserRoles)], Read<SecuritySetting>(SecuritySettingsJson)?.DefaultLogonDomain), Json);
+        var client = Read<ClientSetting>(ClientSettingsJson)?.Settings ?? [];
+        client[EditorKey] = defaultTextEditorType;
+        ClientSettingsJson = JsonSerializer.Serialize(new ClientSetting(client), Json);
+    }
+
+    private const string EditorKey = "DefaultTextEditorType";
+
+    private const string PendingUsers = "TdPendingUsers";
+
+    private static List<string> WithPendingUsers(IEnumerable<string> roles)
+    {
+        var list = roles.ToList();
+        if (!list.Contains(PendingUsers))
+        {
+            list.Add(PendingUsers);
+        }
+
+        return list;
+    }
 
     private static T? Read<T>(string? json)
         where T : class => string.IsNullOrEmpty(json) ? null : JsonSerializer.Deserialize<T>(json);
 
     private sealed record SecuritySetting(string[] DefaultNewUserRoles, string? DefaultLogonDomain);
 
-    private sealed record ClientSetting(Dictionary<string, string> Settings);
+    private sealed record ClientSetting(Dictionary<string, string?> Settings);
 }
 
 /// <summary>What the internal users may set on a ticket (the original's <c>ApplicaitonSettingsModel/ApplicationPermissionsSetting.cs</c>).</summary>
@@ -1055,6 +1093,15 @@ public interface ITicketDataRepository
     void Add(Project project);
 
     void Add(Ticket ticket);
+
+    void Add(ApplicationSetting settings);
+}
+
+/// <summary>What the application settings page needs from the data store (roadmap item P-019).</summary>
+public interface IApplicationSettingRepository
+{
+    /// <summary>TicketDesk's settings, tracked, or null when none are stored.</summary>
+    Task<ApplicationSetting?> FindAsync(CancellationToken cancellationToken);
 
     void Add(ApplicationSetting settings);
 }

@@ -264,6 +264,15 @@ public sealed class TicketRepository(DataStore store) : ITicketRepository
             ?? ApplicationSetting.Default();
 }
 
+/// <summary>The application settings on the data store (roadmap item P-019).</summary>
+public sealed class ApplicationSettingRepository(DataStore store) : IApplicationSettingRepository
+{
+    public Task<ApplicationSetting?> FindAsync(CancellationToken cancellationToken) =>
+        store.Set<ApplicationSetting>().SingleOrDefaultAsync(setting => setting.ApplicationName == ApplicationSetting.TicketDesk, cancellationToken);
+
+    public void Add(ApplicationSetting settings) => store.Add(settings);
+}
+
 /// <summary>The domain data on the data store.</summary>
 public sealed class TicketDataRepository(DataStore store) : ITicketDataRepository
 {

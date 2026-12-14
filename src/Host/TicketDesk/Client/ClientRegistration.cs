@@ -48,6 +48,8 @@ namespace Deskizr.Host.TicketDesk.Client;
 [JsonSerializable(typeof(ProjectSavedDto))]
 [JsonSerializable(typeof(ReassignProject))]
 [JsonSerializable(typeof(ProjectDeletedDto))]
+[JsonSerializable(typeof(ApplicationSettingsForm))]
+[JsonSerializable(typeof(ApplicationSettingsDto))]
 public sealed partial class ApiJsonContext : JsonSerializerContext;
 
 public static class ClientRegistration
@@ -107,6 +109,9 @@ public static class ClientRegistration
         services.AddRefitGeneratedClient<IProjectSettingsApi>(ApiJsonContext.Default).ConfigureHttpClient(client => client.BaseAddress = api)
             .AddHttpMessageHandler<CookieHandler>().AddHttpMessageHandler<CultureHandler>();
 
+        services.AddRefitGeneratedClient<IApplicationSettingsApi>(ApiJsonContext.Default).ConfigureHttpClient(client => client.BaseAddress = api)
+            .AddHttpMessageHandler<CookieHandler>().AddHttpMessageHandler<CultureHandler>();
+
         // The session token is one for the client's life: the cookie handler of every client reads it.
         services.AddSingleton<ISessionTokenStore, SessionTokenStore>();
         services.AddScoped<ICurrentUserService, CurrentUserService>();
@@ -142,6 +147,9 @@ public static class ClientRegistration
         services.AddScoped<IProjectListViewModel, ProjectListViewModel>();
         services.AddScoped<INewProjectViewModel, NewProjectViewModel>();
         services.AddScoped<IEditProjectViewModel, EditProjectViewModel>();
+        services.AddScoped<IApplicationSettingsServiceDelegate, ApplicationSettingsServiceDelegate>();
+        services.AddScoped<IApplicationSettingsEditor, ApplicationSettingsEditor>();
+        services.AddScoped<IApplicationSettingsViewModel, ApplicationSettingsViewModel>();
         return services;
     }
 }

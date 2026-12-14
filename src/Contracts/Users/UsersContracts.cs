@@ -18,3 +18,6 @@ public sealed record UserDisplayInfoDto(string Id, string? Email, string Display
 
 /// <summary>The API's own query (roadmap item P-008): the users of one role, by their display names.</summary>
 public sealed record GetUsersInRole(string RoleName);
+
+/// <summary>The API's own query (roadmap item P-019): every role, as the default new user roles offer them.</summary>
+public sealed record GetRoles;
