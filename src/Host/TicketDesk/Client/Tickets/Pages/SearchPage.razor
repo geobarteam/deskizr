@@ -4,8 +4,8 @@
 @using Texts = Deskizr.Contracts.Localization.Views.Search.Index
 
 @* The original's search page (TicketDesk.Web.Client/Views/Search/Index.cshtml): the legend, the project line, and each ticket found as a
-   panel whose title links to the ticket. The original's script makes the whole panel clickable (Scripts/ticketdesk/search.js); the title's
-   link is what goes to the ticket here. *@
+   panel whose title links to the ticket; a click anywhere on the panel opens the ticket, as the original's script makes it clickable to its
+   link (Scripts/ticketdesk/search.js, jquery.clickable). *@
 
 <PageTitle>@Texts.Title</PageTitle>
 <main>
@@ -23,7 +23,7 @@
                     }
                     @foreach (var item in results.Tickets)
                     {
-                        <div id="ticketDetailPanel" class="panel panel-info clickable">
+                        <div id="ticketDetailPanel" class="panel panel-info clickable" style="cursor: pointer;" @onclick="() => ViewModel.OpenTicket(item.TicketId)">
                             <div class="panel-heading" style="padding: 3px 5px;">
                                 <div class="row ">
                                     <div class="row-same-height row-full-height">

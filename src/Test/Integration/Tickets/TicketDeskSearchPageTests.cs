@@ -74,6 +74,21 @@ public sealed class TicketDeskSearchPageTests : BunitContext
         cut.FindAll("main fieldset .text-muted.text-default").ShouldBeEmpty();
     }
 
+    /// <summary>A click anywhere on a result's panel opens its ticket (the original's <c>Scripts/ticketdesk/search.js</c>).</summary>
+    [Fact]
+    [Trait("Item", "P-016")]
+    public void A_click_anywhere_on_a_result_panel_opens_its_ticket()
+    {
+        var navigation = Services.GetRequiredService<NavigationManager>();
+        navigation.NavigateTo("/search?term=periscope");
+        var cut = Render<SearchPage>();
+        cut.WaitForAssertion(() => cut.FindAll("main fieldset .panel.clickable").Count.ShouldBe(1));
+
+        cut.Find("main fieldset .panel.clickable").Click();
+
+        navigation.Uri.ShouldBe("http://localhost/ticket/30");
+    }
+
     /// <summary>
     /// The path's term comes before the query's, as MVC binds a route value before the query string (written after the code, for the
     /// mutation check).

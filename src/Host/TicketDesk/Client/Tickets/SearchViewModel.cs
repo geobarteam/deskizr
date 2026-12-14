@@ -1,4 +1,5 @@
 using Deskizr.Contracts.Tickets;
+using Microsoft.AspNetCore.Components;
 
 namespace Deskizr.Host.TicketDesk.Client.Tickets;
 
@@ -13,10 +14,15 @@ public interface ISearchViewModel
 
     /// <summary>Searches the term; nothing without one.</summary>
     Task LoadAsync(string? term, CancellationToken cancellationToken);
+
+    /// <summary>A click on a result's panel: its ticket opened (<c>Scripts/ticketdesk/search.js</c>, the panel clickable to its link).</summary>
+    void OpenTicket(int ticketId);
 }
 
-public sealed class SearchViewModel(ISearchServiceDelegate search) : ISearchViewModel
+public sealed class SearchViewModel(ISearchServiceDelegate search, NavigationManager navigation) : ISearchViewModel
 {
+    public void OpenTicket(int ticketId) => navigation.NavigateTo($"/ticket/{ticketId}");
+
     public SearchResultsDto? Results { get; private set; }
 
     public async Task LoadAsync(string? term, CancellationToken cancellationToken)

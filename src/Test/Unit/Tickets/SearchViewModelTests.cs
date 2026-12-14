@@ -16,7 +16,7 @@ public sealed class SearchViewModelTests
     {
         var search = Substitute.For<ISearchServiceDelegate>();
         search.SearchAsync("periscope", Arg.Any<CancellationToken>()).Returns(ServiceResult.Failed<SearchResultsDto>("The API answered Internal Server Error."));
-        var viewModel = new SearchViewModel(search);
+        var viewModel = new SearchViewModel(search, Substitute.For<Microsoft.AspNetCore.Components.NavigationManager>());
 
         var failure = await Should.ThrowAsync<InvalidOperationException>(() => viewModel.LoadAsync("periscope", CancellationToken.None));
 

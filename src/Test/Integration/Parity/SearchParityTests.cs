@@ -111,6 +111,24 @@ public sealed class SearchParityTests(ParityFixture fixture) : IAsyncLifetime
         await Assertions.Expect(page.Locator(S.SearchResults)).ToHaveCountAsync(1);
     }
 
+    /// <summary>
+    /// A click anywhere on a result's panel opens its ticket, as the original's <c>Scripts/ticketdesk/search.js</c> makes each panel
+    /// clickable to its first link (<c>Scripts/jquery.clickable-0.1.9.js</c>). The parity review's walk found it (BR-37).
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-016")]
+    public async Task A_click_anywhere_on_a_result_panel_opens_its_ticket()
+    {
+        var id = await TicketIdAsync("Test Ticket N1");
+        var page = await SignedInPageAsync(Staff);
+        await CommentAsync(page, id, "A bathysphere was seen.");
+        await FoundAsync(page, "search?term=bathysphere", 1);
+
+        await page.Locator(S.SearchResultDetails).ClickAsync();
+
+        await Assertions.Expect(page).ToHaveURLAsync(new Uri(fixture.BaseUrl, $"ticket/{id}").ToString());
+    }
+
     /// <summary><c>/search</c> without a term shows the legend and nothing else: no project line, no result.</summary>
     [Fact]
     [Trait("Item", "P-016")]
