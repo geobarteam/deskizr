@@ -3,6 +3,7 @@ using System.Text;
 using Deskizr.Test.Integration.Parity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Shouldly;
 
 namespace Deskizr.Test.Integration.Tickets;
@@ -22,6 +23,7 @@ public sealed class TicketDeskNotificationDeliveryRoundApiTests(ApiFixture<Deski
     private const string Mail = """{"Subject":"Ticket #7 : Printer jams","TicketId":7,"ForNewTicket":false,"IsMultiProject":true,"Html":"<p>html body</p>","Text":"text body"}""";
 
     private readonly SmtpSink sink = new(SinkPort);
+    private readonly ErrorLog logs = new();
 
     public async Task InitializeAsync()
     {
@@ -78,6 +80,7 @@ public sealed class TicketDeskNotificationDeliveryRoundApiTests(ApiFixture<Deski
 
         (await ItemsAsync()).ShouldBe(["admin@example.com Scheduled retries 0 send set", "staff@example.com Scheduled retries 0 send set"]);
         sink.Messages.ShouldBeEmpty();
+        logs.Errors.ShouldContain("A round of the notification delivery failed."); // DEV-15
     }
 
     /// <summary>
@@ -253,6 +256,7 @@ public sealed class TicketDeskNotificationDeliveryRoundApiTests(ApiFixture<Deski
         }
 
         (await ItemsAsync()).ShouldBe(["admin@example.com Scheduled retries 0 send set"]);
+        logs.Errors.ShouldContain("The notification delivery could not start."); // DEV-15
     }
 
     /// <summary>The reads the delivery and the rendering need: a destination by its id, not found for an unknown one; the site root of the client settings.</summary>
@@ -271,6 +275,21 @@ public sealed class TicketDeskNotificationDeliveryRoundApiTests(ApiFixture<Deski
         unknown.IsLeft.ShouldBeTrue();
         unknown.IfRight(_ => throw new InvalidOperationException()).Message.ShouldBe("No notification destination 999999.");
         root.ShouldBe("https://help.example.com/");
+    }
+
+    /// <summary>Without the TicketDesk application's settings row the site root is empty, as the original's <c>DefaultSiteRootUrl</c> without settings.</summary>
+    [Fact]
+    [Trait("Item", "P-022")]
+    public async Task The_site_root_is_empty_without_application_settings()
+    {
+        await using var host = await StartAsync(("TicketDesk:DemoModeEnabled", "true"));
+        await SeedDatabase.ExecuteAsync(api, "UPDATE dbo.ApplicationSettings SET ApplicationName = N'Elsewhere' WHERE ApplicationName = N'TicketDesk';");
+        await using var scope = host.Services.CreateAsyncScope();
+
+        var root = await scope.ServiceProvider.GetRequiredService<Deskizr.Application.Tickets.Domain.INotificationQueueRepository>().SiteRootUrlAsync(CancellationToken.None);
+        await SeedDatabase.ExecuteAsync(api, "UPDATE dbo.ApplicationSettings SET ApplicationName = N'TicketDesk' WHERE ApplicationName = N'Elsewhere';");
+
+        root.ShouldBe(string.Empty);
     }
 
     private static string Smtp(string extra = "") =>
@@ -295,6 +314,7 @@ public sealed class TicketDeskNotificationDeliveryRoundApiTests(ApiFixture<Deski
     {
         var host = api.WithWebHostBuilder(builder =>
         {
+            builder.ConfigureServices(services => services.AddSingleton<ILoggerProvider>(logs));
             foreach (var (key, value) in settings)
             {
                 builder.UseSetting(key, value);
@@ -333,5 +353,33 @@ public sealed class TicketDeskNotificationDeliveryRoundApiTests(ApiFixture<Deski
         context.Response.StatusCode = 202;
         context.Response.Close();
         return (context.Request.Url!.AbsolutePath, context.Request.Headers["Authorization"], body);
+    }
+
+    /// <summary>The API's log lines of level error, kept for the failures DEV-15 logs.</summary>
+    private sealed class ErrorLog : ILoggerProvider, ILogger
+    {
+        private readonly System.Collections.Concurrent.ConcurrentQueue<string> errors = new();
+
+        public IReadOnlyCollection<string> Errors => errors;
+
+        public ILogger CreateLogger(string categoryName) => this;
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Error;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            ArgumentNullException.ThrowIfNull(formatter);
+            if (IsEnabled(logLevel))
+            {
+                errors.Enqueue(formatter(state, exception));
+            }
+        }
+
+        public void Dispose()
+        {
+        }
     }
 }

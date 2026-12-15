@@ -98,7 +98,7 @@ public sealed class TicketEmailRendererTests
         rendered.Text.ShouldContain("12:00 AM\n\n    \n" + Rule);
     }
 
-    private const string Rule ="----------------------------------------------------------------";
+    private const string Rule = "----------------------------------------------------------------";
 
     private static EmailTicket Ticket(string details, string? assignedTo, string? priority) => new(
         7, "Printer jams", "Active", "Default", ["printer", "jam"], priority, "Hardware", "Problem", assignedTo, "Regular User", "HelpDesk User", Updated,
