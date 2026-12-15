@@ -121,8 +121,8 @@ The feature gate of 2026-12-15 (1,058 of 1,059 integration tests green, 488 unit
 
 ## Review
 
-- **Verdict**: <PARITY, DIFFERENCES (n) or NOT WALKED>, <YYYY-MM-DD>, <report path>
-- **Walk-through**: <n> flows EQUIVALENT, <YYYY-MM-DD>
+- **Verdict**: PARITY, 2026-12-15, artifacts/P-023-parity-report.md
+- **Walk-through**: 8 flows EQUIVALENT, 2026-12-15
 
 ## Questions
 
@@ -130,11 +130,13 @@ The feature gate of 2026-12-15 (1,058 of 1,059 integration tests green, 488 unit
 |---|---|---|
 | Q-1 | The original's delivery uses the provider configuration it loaded at its last start, so a provider configured on its page is used only after the next settings save restarts it; the port's delivery reads the providers at each round (P-022), so a configured provider is used at the next round. Record it as a Change? | Recommended: no change to the code; the port uses a saved provider at once, which is what the page promises. If the owner wants it on record, a Change deviation naming P-022 and P-023 |
 
+| Q-2 | The parity reviewer saw the original fail with HTTP 500 on its restart after a save with a custom broadcast address (a duplicate key on `IX_SubscriberDestination`, `TicketDesk/TicketDesk.Web.Client/App_Start/Startup.PushNotifications.cs:174`); the port keeps running. Record it as a Change? | Recommended: no change to the code (a crash is no behaviour to carry over); if the owner wants it on record, a Change deviation naming P-021 and P-023 |
+
 ## Cost
 
 - **Start**: 2026-12-15 14:48
-- **End**: END
-- **Elapsed**: ELAPSED
+- **End**: 2026-12-15 16:40
+- **Elapsed**: 1h 52m
 - **Agent cost**: pending
 - **Owner time**: pending
 
