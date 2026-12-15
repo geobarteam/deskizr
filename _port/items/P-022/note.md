@@ -75,6 +75,7 @@ Written after the code, for the rules a parity test cannot reach and for the mut
 ## Flows
 
 - **None**: the e-mail shows in no page of either application: it is sent in the background to a mail server, and the settings that switch it on are P-023's page; the parity tests drive the save in the browser on both, read the mail from the same local SMTP sink and the queue through the same SQL, and are its end-to-end comparison.
+- **Scope with P-023**: P-022 reads the notification settings (enabled, intervals, retries, provider and its configuration, site root); P-023 owns the settings page that writes them. SendGrid delivery is kept beside SMTP: the owner rejected DEV-18 on 2026-12-10.
 
 ## Deviations
 
@@ -85,7 +86,7 @@ DEV-14, DEV-16, DEV-17
 - **Reference gate**: Verification green: reference gate (against the original; tests: NotificationDeliveryParityTests).
 - **Seen red on the port**: `NotificationDeliveryParityTests.A_new_ticket_s_mail_is_sent_through_smtp_to_each_due_destination` assertion failed: mails should be [five mails from "TicketDesk" <helpdesk@example.com>] but was []; `NotificationDeliveryParityTests.The_mail_s_text_body_shows_the_ticket_and_its_activity` assertion failed: should have single item but had 0 items and was []; `NotificationDeliveryParityTests.The_mail_s_html_body_links_the_ticket_and_shows_its_activity` assertion failed: should have single item but had 0 items and was []; `TicketDeskNotificationDeliveryApiTests.A_new_ticket_s_mail_is_rendered_and_sent_through_smtp_at_the_next_round` assertion failed: mails should be [five mails from "TicketDesk" <helpdesk@example.com>] but was []
 - **Item gate**: Verification green: roadmap item gate (integration tests: NotificationDeliveryParityTests, TicketDeskNotificationDeliveryApiTests, TicketDeskNotificationQueueApiTests, NotificationQueueParityTests).
-- **Mutation**: mutation: score 98.1% (killed 210, survived 4, no coverage 0, timeout 0)
+- **Mutation**: mutation: score 98.6% (killed 211, survived 3, no coverage 0, timeout 0)
 
 ## Review
 

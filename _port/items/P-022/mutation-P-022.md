@@ -4,7 +4,7 @@
      ('equivalent' only when no test could ever observe the change; else 'accepted', for the reviewer to approve) and one line why;
      the classifications are kept when the check runs again. -->
 
-mutation: score 98.1% (killed 210, survived 4, no coverage 0, timeout 0)
+mutation: score 98.6% (killed 211, survived 3, no coverage 0, timeout 0)
 outside the slice: 685 (not scored)
 
 - Base: `bb028bf`
@@ -37,5 +37,4 @@ outside the slice: 685 (not scored)
 |---|---|---|---|
 | `src/Application/Tickets/Domain/NotificationDeliveryDomain.cs:31 Block removal mutation` | survived | equivalent | without its block the catch falls out of the method body to the same null a message that is no queued mail gives; no caller can tell the two |
 | `src/Application/Tickets/Domain/NotificationDeliveryDomain.cs:176 String mutation` | survived | accepted | the text of an exception for a corrupt provider setting; no user and no test reads the message, only that it throws |
-| `src/Host/TicketDesk/Api/Hosting/NotificationDeliveryService.cs:30 String mutation` | survived | accepted | the message of the exception for a schedule that cannot be read; the log line DEV-15 asks for is asserted, the exception's own text is read by no user and no test |
-| `src/Host/TicketDesk/Api/Hosting/TicketEmailRenderer.cs:81 Statement mutation` | survived | accepted | argument null guard (ArgumentNullException.ThrowIfNull), accepted as a class by roadmap Class rulings and porting BR-33 |
+| `src/Host/TicketDesk/Api/Hosting/NotificationDeliveryService.cs:30 String mutation` | survived | accepted | the message of the exception for a schedule that cannot be read; the log line DEV-15 asks for is asserted, the exception's own text is read by no user and no test (accepted by Central's decision 01M9WA23, 2026-12-15); killed in the first of the two runs of 2026-12-15 and survived in the second, recorded here |
