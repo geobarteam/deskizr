@@ -1,6 +1,7 @@
 using Deskizr.Application.Shared.Domain;
 using Deskizr.Application.Tickets.Domain;
 using Deskizr.Application.Tickets.Handlers.QueueTicketNotifications;
+using Deskizr.Application.Tickets.Queries.GetTicket;
 using Deskizr.Application.Users.Queries.GetNotificationSubscriber;
 using Deskizr.Contracts.Tickets;
 using Deskizr.Contracts.Users;
@@ -36,11 +37,55 @@ public sealed class QueueTicketNotificationsHandlerTests
         clock.Now.Returns(new DateTimeOffset(2026, 3, 2, 10, 0, 0, TimeSpan.Zero));
         var added = new List<TicketPushNotificationItem>();
         queue.Add(Arg.Do<TicketPushNotificationItem>(added.Add));
-        var handler = new QueueTicketNotificationsHandler(queue, subscribers, Substitute.For<IUnitOfWork>(), clock);
+        queue.SiteRootUrlAsync(Arg.Any<CancellationToken>()).Returns(string.Empty);
+        var tickets = Substitute.For<IGetTicketQuery>();
+        tickets.Execute(Arg.Any<GetTicket>(), Arg.Any<CancellationToken>()).Returns(Either<Error, TicketDto>.Right(Ticket));
+        var emails = Substitute.For<ITicketEmailRenderer>();
+        emails.RenderAsync(Arg.Any<TicketEmail>(), Arg.Any<CancellationToken>()).Returns(new RenderedTicketEmail("html", "text"));
+        var handler = new QueueTicketNotificationsHandler(
+            queue, subscribers, Substitute.For<IUnitOfWork>(), clock, tickets, emails, new ServerCultureSetting(System.Globalization.CultureInfo.InvariantCulture));
 
         (await handler.Handle(new QueueTicketNotifications([70], [], "en-US"), CancellationToken.None)).IsRight.ShouldBeTrue();
 
         added.Single().PushNotificationItem.MessageContent
-            .ShouldBe($$"""{"Subject":"Ticket #7 : Printer jams","TicketId":7,"ForNewTicket":false,"IsMultiProject":{{expected}}}""");
+            .ShouldBe($$"""{"Subject":"Ticket #7 : Printer jams","TicketId":7,"ForNewTicket":false,"IsMultiProject":{{expected}},"Html":"html","Text":"text"}""");
     }
+
+    /// <summary>
+    /// Roadmap item P-022: the new ticket broadcast's mail is rendered as the new ticket's (<c>TicketEventNotificationExtensions.cs:46-56</c>),
+    /// in the request's language with the server's formats, under the site root; the queue's work leaves the thread's culture as it found it.
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-022")]
+    public async Task The_broadcast_s_mail_is_rendered_for_a_new_ticket_and_the_culture_is_left_as_it_was()
+    {
+        var queue = Substitute.For<INotificationQueueRepository>();
+        queue.ProjectCountAsync(Arg.Any<CancellationToken>()).Returns(2);
+        queue.SiteRootUrlAsync(Arg.Any<CancellationToken>()).Returns("https://help.example.com/");
+        queue.EventNotificationsAsync(Arg.Is<IReadOnlyCollection<int>>(ids => ids.Count == 1), Arg.Any<CancellationToken>())
+            .Returns([new QueuedEventNotification(7, 70, "user-1", false, "Printer jams")]);
+        queue.EventNotificationsAsync(Arg.Is<IReadOnlyCollection<int>>(ids => ids.Count == 0), Arg.Any<CancellationToken>()).Returns([]);
+        var subscribers = Substitute.For<IGetNotificationSubscriberQuery>();
+        subscribers.Execute(Arg.Any<GetNotificationSubscriber>(), Arg.Any<CancellationToken>())
+            .Returns(Either<Error, NotificationSubscriberDto>.Right(new NotificationSubscriberDto("new ticket broadcast", true, [3])));
+        var tickets = Substitute.For<IGetTicketQuery>();
+        tickets.Execute(Arg.Any<GetTicket>(), Arg.Any<CancellationToken>()).Returns(Either<Error, TicketDto>.Right(Ticket));
+        var rendered = new List<TicketEmail>();
+        var emails = Substitute.For<ITicketEmailRenderer>();
+        emails.RenderAsync(Arg.Do<TicketEmail>(rendered.Add), Arg.Any<CancellationToken>()).Returns(new RenderedTicketEmail("html", "text"));
+        var server = System.Globalization.CultureInfo.GetCultureInfo("fr-BE");
+        var handler = new QueueTicketNotificationsHandler(queue, subscribers, Substitute.For<IUnitOfWork>(), Substitute.For<IClock>(), tickets, emails, new ServerCultureSetting(server));
+        var before = System.Globalization.CultureInfo.CurrentUICulture;
+
+        await handler.Handle(new QueueTicketNotifications([], [70], "de-DE"), CancellationToken.None);
+
+        var email = rendered.ShouldHaveSingleItem();
+        (email.ForNewTicket, email.IsMultiProject, email.SiteRootUrl, email.Language.Name, email.Formats.Name, email.Ticket.Title)
+            .ShouldBe((true, true, "https://help.example.com/", "de-DE", "fr-BE", "Printer jams"));
+        System.Globalization.CultureInfo.CurrentUICulture.ShouldBe(before);
+    }
+
+    private static readonly TicketDto Ticket = new(
+        7, "Printer jams", "Active", "Active", "Default", [], null, "Hardware", "Problem", null, null, null, DateTimeOffset.MinValue, null,
+        DateTimeOffset.MinValue, null, DateTimeOffset.MinValue, null, null, null, null, null, string.Empty, [], false, [], [], []);
 }

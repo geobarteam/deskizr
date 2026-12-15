@@ -100,9 +100,9 @@ public sealed class TicketDeskNotificationQueueApiTests(ApiFixture<Deskizr.Host.
         ]);
         var subject = $"Ticket #{id} : {TitlePrefix}Printer jams";
         (await SeedDatabase.LinesAsync(api, $"SELECT MessageContent FROM notifications.PushNotificationItems WHERE ContentSourceId = {id} AND ContentSourceType = N'ticket';"))
-            .ShouldAllBe(content => content == $$"""{"Subject":"{{subject}}","TicketId":{{id}},"ForNewTicket":false,"IsMultiProject":true}""");
+            .ShouldAllBe(content => content.StartsWith($$"""{"Subject":"{{subject}}","TicketId":{{id}},"ForNewTicket":false,"IsMultiProject":true,"Html":""", StringComparison.Ordinal));
         (await SeedDatabase.LinesAsync(api, $"SELECT MessageContent FROM notifications.PushNotificationItems WHERE ContentSourceId = {id} AND ContentSourceType = N'new ticket';"))
-            .ShouldAllBe(content => content == $$"""{"Subject":"[New] {{subject}}","TicketId":{{id}},"ForNewTicket":true,"IsMultiProject":true}""");
+            .ShouldAllBe(content => content.StartsWith($$"""{"Subject":"[New] {{subject}}","TicketId":{{id}},"ForNewTicket":true,"IsMultiProject":true,"Html":""", StringComparison.Ordinal));
     }
 
     private static async Task CommentAsync(HttpClient client, int ticketId, string comment)

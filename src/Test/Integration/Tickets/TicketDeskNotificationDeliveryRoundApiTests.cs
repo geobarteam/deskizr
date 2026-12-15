@@ -1,0 +1,337 @@
+using System.Net;
+using System.Text;
+using Deskizr.Test.Integration.Parity;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Shouldly;
+
+namespace Deskizr.Test.Integration.Tickets;
+
+/// <summary>
+/// Roadmap item P-022 on the API: one round of the delivery, the one the API's hosted service makes at its start, over items queued before
+/// the start (the clock stands still at noon), through the real container on a real database: through SMTP to a local sink of its own,
+/// through SendGrid to a stand-in of its API, a refused SMTP send, a destination without a provider and an item not yet due. Each case with
+/// its expected value from the original's code (<c>PushNotificationDeliveryManager.cs</c>, <c>Delivery/</c>). Written after the code, for the
+/// mutation check (T-2).
+/// </summary>
+public sealed class TicketDeskNotificationDeliveryRoundApiTests(ApiFixture<Deskizr.Host.TicketDesk.Api.Program, TicketDeskNotificationDeliveryRoundApiTests> api)
+    : IClassFixture<ApiFixture<Deskizr.Host.TicketDesk.Api.Program, TicketDeskNotificationDeliveryRoundApiTests>>, IAsyncLifetime, IAsyncDisposable
+{
+    private const int SinkPort = 2528;
+    private const int SendGridPort = 2529;
+    private const string Mail = """{"Subject":"Ticket #7 : Printer jams","TicketId":7,"ForNewTicket":false,"IsMultiProject":true,"Html":"<p>html body</p>","Text":"text body"}""";
+
+    private readonly SmtpSink sink = new(SinkPort);
+
+    public async Task InitializeAsync()
+    {
+        await SeedDatabase.StartAsync(api, ("TicketDesk:DemoModeEnabled", "true"));
+        await SeedDatabase.ExecuteAsync(api, NotificationQueueParityFixture.NotificationSettingsSql);
+        await SeedDatabase.ExecuteAsync(api,
+            """
+            INSERT INTO notifications.PushNotificationDestinations (SubscriberName, DestinationAddress, DestinationType, SubscriberId)
+            VALUES (N'Admin User', N'555-0100', N'sms', N'64165817-9cb5-472f-8bfb-6a35ca54be6a');
+            """);
+    }
+
+    public async Task DisposeAsync() => await sink.DisposeAsync();
+
+    ValueTask IAsyncDisposable.DisposeAsync() => sink.DisposeAsync();
+
+    /// <summary>
+    /// SMTP: the item due is sent to its destination with the subscriber's name, from the configured sender, with its text and HTML bodies,
+    /// and is sent with no send date left; the destination of another type has no provider and is not available; the item not yet due stays.
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-022")]
+    public async Task A_round_sends_the_items_due_through_smtp()
+    {
+        await QueueAsync(Smtp(), ("admin@example.com", "11:00"), ("555-0100", "11:30"), ("staff@example.com", "13:00"));
+
+        await using (await StartAsync())
+        {
+            await UntilAsync(async () => (await ItemsAsync()).Contains("555-0100 NotAvailable retries 0 send none"));
+        }
+
+        (await ItemsAsync()).ShouldBe(["555-0100 NotAvailable retries 0 send none", "admin@example.com Sent retries 0 send none", "staff@example.com Scheduled retries 0 send set"]);
+        var mail = sink.Messages.ShouldHaveSingleItem();
+        $"{mail.To.Single()} from {mail.From.Single()}: {mail.Subject}".ShouldBe("\"Admin User\" <admin@example.com> from \"TicketDesk\" <helpdesk@example.com>: Ticket #7 : Printer jams");
+        mail.TextBody.ShouldBe("text body");
+        mail.HtmlBody.ShouldBe("<p>html body</p>");
+    }
+
+    /// <summary>
+    /// SMTP refused: the send throws, as the original's provider rethrows, and the round ends with nothing of the item saved: it stays
+    /// scheduled, no retry counted; the item after it is not reached.
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-022")]
+    public async Task A_refused_smtp_send_ends_the_round_with_the_items_left_as_they_were()
+    {
+        sink.Refused["admin@example.com"] = true;
+        await QueueAsync(Smtp(), ("admin@example.com", "11:00"), ("staff@example.com", "11:30"));
+
+        await using (await StartAsync())
+        {
+            await Task.Delay(TimeSpan.FromSeconds(5));
+        }
+
+        (await ItemsAsync()).ShouldBe(["admin@example.com Scheduled retries 0 send set", "staff@example.com Scheduled retries 0 send set"]);
+        sink.Messages.ShouldBeEmpty();
+    }
+
+    /// <summary>
+    /// SendGrid: the HTML body only, to the destination with the subscriber's name, from the configured sender, with click tracking as
+    /// configured, through the API key; sent whatever the API answers.
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-022")]
+    public async Task A_round_sends_the_items_due_through_sendgrid()
+    {
+        using var standIn = new HttpListener();
+        standIn.Prefixes.Add($"http://localhost:{SendGridPort}/");
+        standIn.Start();
+        var received = AnswerOnceAsync(standIn);
+        await QueueAsync(
+            """[{"ProviderAssemblyQualifiedName":"TicketDesk.PushNotifications.Delivery.SendGridDeliveryProvider, TicketDesk.PushNotifications","IsEnabled":true,"ProviderConfigurationData":{"ApiKey":"test-key","FromAddress":"helpdesk@example.com","FromDisplayName":"TicketDesk","EnableClickTracking":true,"EnableOpenTracking":false}}]""",
+            ("admin@example.com", "11:00"));
+
+        await using (await StartAsync(("TicketDesk:SendGridHost", $"http://localhost:{SendGridPort}")))
+        {
+            var (path, authorization, body) = await received.WaitAsync(TimeSpan.FromSeconds(60));
+            path.ShouldBe("/v3/mail/send");
+            authorization.ShouldBe("Bearer test-key");
+            body.ShouldContain("\"from\":{\"name\":\"TicketDesk\",\"email\":\"helpdesk@example.com\"}");
+            body.ShouldContain("\"to\":[{\"name\":\"Admin User\",\"email\":\"admin@example.com\"}]");
+            body.ShouldContain("\"subject\":\"Ticket #7 : Printer jams\"");
+            body.ShouldContain("\"content\":[{\"type\":\"text/html\",\"value\":\"\\u003Cp\\u003Ehtml body\\u003C/p\\u003E\"}]");
+            body.ShouldContain("\"click_tracking\":{\"enable\":true}");
+            await UntilAsync(async () => (await ItemsAsync()).Contains("admin@example.com Sent retries 0 send none"));
+        }
+
+        (await ItemsAsync()).ShouldBe(["admin@example.com Sent retries 0 send none"]);
+    }
+
+    /// <summary>
+    /// SendGrid with open tracking on: the original's message has no open tracking to switch on, so every send fails. Each retry moves the
+    /// send date by the interval XOR the count (11:02, 11:05, 11:05, 11:06, 11:12, 11:19), each still due at noon, so the same round takes
+    /// the item again until its sixth retry fails it, with no send date left, as the original's loop does.
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-022")]
+    public async Task A_sendgrid_send_with_open_tracking_fails_and_is_retried_in_the_round_until_it_fails()
+    {
+        await QueueAsync(
+            """[{"ProviderAssemblyQualifiedName":"TicketDesk.PushNotifications.Delivery.SendGridDeliveryProvider, TicketDesk.PushNotifications","IsEnabled":true,"ProviderConfigurationData":{"ApiKey":"test-key","FromAddress":"helpdesk@example.com","FromDisplayName":"TicketDesk","EnableOpenTracking":true}}]""",
+            ("admin@example.com", "11:00"));
+
+        await using (await StartAsync(("TicketDesk:SendGridHost", $"http://localhost:{SendGridPort}")))
+        {
+            await UntilAsync(async () => (await ItemsAsync()).Contains("admin@example.com Failed retries 6 send none"));
+        }
+
+        (await ItemsAsync()).ShouldBe(["admin@example.com Failed retries 6 send none"]);
+    }
+
+    /// <summary>In demo mode nothing is delivered, as the original configures no notification work then (<c>Startup.PushNotifications.cs:40-46</c>).</summary>
+    [Fact]
+    [Trait("Item", "P-022")]
+    public async Task In_demo_mode_nothing_is_delivered()
+    {
+        await QueueAsync(Smtp(), ("admin@example.com", "11:00"));
+
+        await using (await StartAsync(("TicketDesk:DemoModeEnabled", "true")))
+        {
+            await Task.Delay(TimeSpan.FromSeconds(5));
+        }
+
+        (await ItemsAsync()).ShouldBe(["admin@example.com Scheduled retries 0 send set"]);
+        sink.Messages.ShouldBeEmpty();
+    }
+
+    /// <summary>A queued mail without bodies (queued before its bodies were stored) is sent with empty ones.</summary>
+    [Fact]
+    [Trait("Item", "P-022")]
+    public async Task A_queued_mail_without_bodies_is_sent_with_empty_ones()
+    {
+        await QueueAsync(Smtp(), ("admin@example.com", "11:00"));
+        await SeedDatabase.ExecuteAsync(api, """UPDATE notifications.PushNotificationItems SET MessageContent = N'{"Subject":"Ticket #7 : Printer jams","TicketId":7,"ForNewTicket":false,"IsMultiProject":true}';""");
+
+        await using (await StartAsync())
+        {
+            await UntilAsync(async () => (await ItemsAsync()).Contains("admin@example.com Sent retries 0 send none"));
+        }
+
+        var mail = sink.Messages.ShouldHaveSingleItem();
+        (mail.TextBody ?? string.Empty).ShouldBeEmpty();
+        (mail.HtmlBody ?? string.Empty).ShouldBeEmpty();
+    }
+
+    /// <summary>SendGrid unreachable: the send fails, so the item is retried in the round until it fails, as with any failure the original catches.</summary>
+    [Fact]
+    [Trait("Item", "P-022")]
+    public async Task An_unreachable_sendgrid_fails_the_send_and_the_item_is_retried_until_it_fails()
+    {
+        await QueueAsync(
+            """[{"ProviderAssemblyQualifiedName":"TicketDesk.PushNotifications.Delivery.SendGridDeliveryProvider, TicketDesk.PushNotifications","IsEnabled":true,"ProviderConfigurationData":{"ApiKey":"test-key","FromAddress":"helpdesk@example.com","FromDisplayName":"TicketDesk"}}]""",
+            ("admin@example.com", "11:00"));
+
+        await using (await StartAsync(("TicketDesk:SendGridHost", $"http://localhost:{SendGridPort}")))
+        {
+            await UntilAsync(async () => (await ItemsAsync()).Contains("admin@example.com Failed retries 6 send none"));
+        }
+
+        (await ItemsAsync()).ShouldBe(["admin@example.com Failed retries 6 send none"]);
+    }
+
+    /// <summary>After the round at start, a round comes every delivery interval and sends what became due since.</summary>
+    [Fact]
+    [Trait("Item", "P-022")]
+    public async Task A_round_comes_every_delivery_interval()
+    {
+        await QueueAsync(Smtp());
+        var time = new Microsoft.Extensions.Time.Testing.FakeTimeProvider(DateTimeOffset.UtcNow);
+        await using var host = api.WithWebHostBuilder(builder => builder.ConfigureServices(services => services.AddSingleton<TimeProvider>(time)));
+        _ = host.Server;
+        await Task.Delay(TimeSpan.FromSeconds(3)); // the round at start, with nothing due
+        await QueueAsync(Smtp(), ("admin@example.com", "11:00"));
+
+        time.Advance(TimeSpan.FromMinutes(600));
+        await UntilAsync(async () => (await ItemsAsync()).Contains("admin@example.com Sent retries 0 send none"));
+
+        (await ItemsAsync()).ShouldBe(["admin@example.com Sent retries 0 send none"]);
+    }
+
+    /// <summary>With a user name the SMTP client gets credentials; a server that asks for none (the sink) takes the mail all the same.</summary>
+    [Fact]
+    [Trait("Item", "P-022")]
+    public async Task A_configured_smtp_user_name_still_delivers_to_a_server_that_asks_no_sign_in()
+    {
+        await QueueAsync(Smtp("\"SmtpUserName\":\"desk\",\"SmtpPassword\":\"not-a-secret\","), ("admin@example.com", "11:00"));
+
+        await using (await StartAsync())
+        {
+            await UntilAsync(async () => (await ItemsAsync()).Contains("admin@example.com Sent retries 0 send none"));
+        }
+
+        sink.Messages.ShouldHaveSingleItem();
+    }
+
+    /// <summary>SendGrid with a queued mail without bodies: an empty HTML content.</summary>
+    [Fact]
+    [Trait("Item", "P-022")]
+    public async Task A_queued_mail_without_bodies_is_sent_through_sendgrid_with_an_empty_html_content()
+    {
+        using var standIn = new HttpListener();
+        standIn.Prefixes.Add($"http://localhost:{SendGridPort}/");
+        standIn.Start();
+        var received = AnswerOnceAsync(standIn);
+        await QueueAsync(
+            """[{"ProviderAssemblyQualifiedName":"TicketDesk.PushNotifications.Delivery.SendGridDeliveryProvider, TicketDesk.PushNotifications","IsEnabled":true,"ProviderConfigurationData":{"ApiKey":"test-key","FromAddress":"helpdesk@example.com","FromDisplayName":"TicketDesk"}}]""",
+            ("admin@example.com", "11:00"));
+        await SeedDatabase.ExecuteAsync(api, """UPDATE notifications.PushNotificationItems SET MessageContent = N'{"Subject":"Ticket #7 : Printer jams","TicketId":7,"ForNewTicket":false,"IsMultiProject":true}';""");
+
+        await using (await StartAsync(("TicketDesk:SendGridHost", $"http://localhost:{SendGridPort}")))
+        {
+            (await received.WaitAsync(TimeSpan.FromSeconds(60))).Body.ShouldContain("\"content\":[{\"type\":\"text/html\",\"value\":\"\"}]");
+        }
+    }
+
+    /// <summary>Settings that cannot be read stop the delivery at start (the failure logged), and the API goes on: nothing is sent.</summary>
+    [Fact]
+    [Trait("Item", "P-022")]
+    public async Task Unreadable_settings_stop_the_delivery_and_the_api_goes_on()
+    {
+        await QueueAsync(Smtp(), ("admin@example.com", "11:00"));
+        await SeedDatabase.ExecuteAsync(api, "UPDATE notifications.ApplicationPushNotificationSettings SET PushNotificationSettingsJson = N'not json';");
+
+        await using (var host = await StartAsync())
+        {
+            await Task.Delay(TimeSpan.FromSeconds(5));
+            using var client = host.CreateClient();
+            (await client.GetAsync("/health/live")).StatusCode.ShouldBe(HttpStatusCode.OK);
+        }
+
+        (await ItemsAsync()).ShouldBe(["admin@example.com Scheduled retries 0 send set"]);
+    }
+
+    /// <summary>The reads the delivery and the rendering need: a destination by its id, not found for an unknown one; the site root of the client settings.</summary>
+    [Fact]
+    [Trait("Item", "P-022")]
+    public async Task The_destination_and_the_site_root_are_read_from_the_store()
+    {
+        await using var host = await StartAsync(("TicketDesk:DemoModeEnabled", "true"));
+        await SeedDatabase.ExecuteAsync(api, """UPDATE dbo.ApplicationSettings SET ClientSettingsJson = N'{"Settings":{"DefaultSiteRootUrl":"https://help.example.com/"}}';""");
+        await using var scope = host.Services.CreateAsyncScope();
+
+        var unknown = await scope.ServiceProvider.GetRequiredService<Deskizr.Application.Users.Queries.GetNotificationDestination.IGetNotificationDestinationQuery>()
+            .Execute(new Deskizr.Contracts.Users.GetNotificationDestination(999_999), CancellationToken.None);
+        var root = await scope.ServiceProvider.GetRequiredService<Deskizr.Application.Tickets.Domain.INotificationQueueRepository>().SiteRootUrlAsync(CancellationToken.None);
+
+        unknown.IsLeft.ShouldBeTrue();
+        unknown.IfRight(_ => throw new InvalidOperationException()).Message.ShouldBe("No notification destination 999999.");
+        root.ShouldBe("https://help.example.com/");
+    }
+
+    private static string Smtp(string extra = "") =>
+        """[{"ProviderAssemblyQualifiedName":"TicketDesk.PushNotifications.Delivery.SmtpDeliveryProvider, TicketDesk.PushNotifications","IsEnabled":true,"ProviderConfigurationData":{"""
+        + extra + "\"SmtpServer\":\"localhost\",\"SmtpPort\":2528,\"SmtpFromAddress\":\"helpdesk@example.com\",\"SmtpFromDisplayName\":\"TicketDesk\"}}]";
+
+    /// <summary>The settings on, with these providers and a delivery interval of ten hours, and an item per destination address, due at its time of the clock's day.</summary>
+    private Task QueueAsync(string providers, params (string Address, string Due)[] items) => SeedDatabase.ExecuteAsync(api,
+        $"""
+        DELETE FROM notifications.TicketPushNotificationItems;
+        DELETE FROM notifications.PushNotificationItems;
+        UPDATE notifications.ApplicationPushNotificationSettings SET PushNotificationSettingsJson =
+            N'{"{"}"DeliveryProviderSettings":{providers},"IsEnabled":true,"DeliveryIntervalMinutes":600,"RetryAttempts":5,"RetryIntervalMinutes":2{"}"}';
+        {string.Concat(items.Select(item => $"""
+            INSERT INTO notifications.PushNotificationItems (ContentSourceId, ContentSourceType, SubscriberId, DestinationId, CreatedDate, ScheduledSendDate, DeliveryStatus, RetryCount, MessageContent)
+            SELECT 7, N'ticket', d.SubscriberId, d.DestinationId, '2026-01-01T{item.Due}:00+00:00', '2026-01-01T{item.Due}:00+00:00', 0, 0, N'{Mail}'
+            FROM notifications.PushNotificationDestinations d WHERE d.DestinationAddress = N'{item.Address}' AND d.SubscriberId <> N'new ticket broadcast';
+            """))}
+        """);
+
+    private async Task<WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>> StartAsync(params (string Key, string Value)[] settings)
+    {
+        var host = api.WithWebHostBuilder(builder =>
+        {
+            foreach (var (key, value) in settings)
+            {
+                builder.UseSetting(key, value);
+            }
+        });
+        _ = host.Server;
+        await Task.Yield();
+        return host;
+    }
+
+    private Task<List<string>> ItemsAsync() => LinesAsync(
+        """
+        SELECT CONCAT(d.DestinationAddress, ' ', CHOOSE(i.DeliveryStatus + 1, 'Scheduled', 'Sent', 'Retrying', 'Failed', 'Canceled', 'Disabled', 'NotAvailable'),
+            ' retries ', i.RetryCount, ' send ', CASE WHEN i.ScheduledSendDate IS NULL THEN 'none' ELSE 'set' END)
+        FROM notifications.PushNotificationItems i JOIN notifications.PushNotificationDestinations d ON d.DestinationId = i.DestinationId
+        ORDER BY d.DestinationAddress;
+        """);
+
+    private Task<List<string>> LinesAsync(string sql) => SeedDatabase.LinesAsync(api, sql);
+
+    private static async Task UntilAsync(Func<Task<bool>> condition)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(30);
+        while (!await condition() && DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(200);
+        }
+    }
+
+    /// <summary>The stand-in of SendGrid's API: one request kept (its path, its authorization and its body) and answered 202.</summary>
+    private static async Task<(string Path, string? Authorization, string Body)> AnswerOnceAsync(HttpListener listener)
+    {
+        var context = await listener.GetContextAsync();
+        using var reader = new StreamReader(context.Request.InputStream, Encoding.UTF8);
+        var body = await reader.ReadToEndAsync();
+        context.Response.StatusCode = 202;
+        context.Response.Close();
+        return (context.Request.Url!.AbsolutePath, context.Request.Headers["Authorization"], body);
+    }
+}

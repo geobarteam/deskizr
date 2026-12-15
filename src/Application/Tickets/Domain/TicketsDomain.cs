@@ -804,6 +804,10 @@ public sealed class ApplicationSetting
     public string DefaultTextEditorType() =>
         Read<ClientSetting>(ClientSettingsJson)?.Settings?.GetValueOrDefault(EditorKey) ?? "summernote";
 
+    /// <summary>The root of the links in the ticket e-mail, empty unless the settings name one (<c>ClientSettingExtensions.cs:12-15</c>).</summary>
+    public string DefaultSiteRootUrl() =>
+        Read<ClientSetting>(ClientSettingsJson)?.Settings?.GetValueOrDefault("DefaultSiteRootUrl") ?? string.Empty;
+
     /// <summary>
     /// The roles a registered user gets, as stored, and TdPendingUsers after them when they lack it: the original's setter adds it whenever
     /// the list is set, on its read as on its save (<c>ApplicaitonSettingsModel/ApplicationSecuritySetting.cs:41-52</c>).

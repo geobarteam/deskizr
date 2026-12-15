@@ -244,9 +244,7 @@ public static class NotificationQueueRules
     /// rendering needs to write its bodies (roadmap item P-022), as JSON in place of the original's serialized mail.
     /// </summary>
     public static string Message(string subject, int ticketId, bool forNewTicket, bool isMultiProject) =>
-        JsonSerializer.Serialize(new QueuedMail(subject, ticketId, forNewTicket, isMultiProject));
-
-    private sealed record QueuedMail(string Subject, int TicketId, bool ForNewTicket, bool IsMultiProject);
+        new QueuedMail(subject, ticketId, forNewTicket, isMultiProject).ToJson();
 }
 
 /// <summary>What the notification queue needs from the data store.</summary>
@@ -262,6 +260,15 @@ public interface INotificationQueueRepository
 
     /// <summary>The ticket notifications of a ticket and a subscriber still scheduled, as stored (those added and not yet saved not among them).</summary>
     Task<IReadOnlyList<TicketPushNotificationItem>> ScheduledItemsAsync(int ticketId, string subscriberId, CancellationToken cancellationToken);
+
+    /// <summary>The client setting <c>DefaultSiteRootUrl</c> of the application settings, empty when none is set (<c>ClientSettingExtensions.cs:12-15</c>).</summary>
+    Task<string> SiteRootUrlAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The next item due (<c>PushNotificationDeliveryManager.cs:99-121</c>): scheduled or retrying, its send date not after
+    /// <paramref name="now"/>, the earliest send date first; null when none is.
+    /// </summary>
+    Task<PushNotificationItem?> NextDueAsync(DateTimeOffset now, CancellationToken cancellationToken);
 
     void Add(ApplicationPushNotificationSetting settings);
 

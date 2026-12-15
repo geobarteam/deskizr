@@ -1,6 +1,7 @@
 using Deskizr.Application;
 using Deskizr.Application.Home.Domain;
 using Deskizr.Application.Tickets.Domain;
+using Deskizr.Application.Tickets.Infrastructure;
 using Deskizr.Host.TicketDesk.Api.CrossSite;
 using Deskizr.Host.TicketDesk.Api.Hosting;
 using Deskizr.Host.TicketDesk.Api.Identity;
@@ -35,6 +36,13 @@ public sealed class Program
         builder.Services.AddSingleton(SearchIndexSetting.From(builder.Configuration["TicketDesk:SearchIndexPath"], builder.Environment.ContentRootPath));
         builder.Services.AddHostedService<SearchIndexService>();
         builder.Services.AddHostedService<NotificationQueueService>();
+
+        // The ticket e-mail rendered by the API (P-022, DEV-16) and delivered by its hosted service (DEV-17); SendGrid's own API unless
+        // TicketDesk:SendGridHost names a stand-in.
+        builder.Services.AddSingleton<ITicketEmailRenderer, TicketEmailRenderer>();
+        builder.Services.AddSingleton(new SendGridSetting(builder.Configuration["TicketDesk:SendGridHost"]));
+        builder.Services.AddSingleton(TimeProvider.System);
+        builder.Services.AddHostedService<NotificationDeliveryService>();
 
         // The server's own culture, read before any request sets the visitor's: the original binds Edit's durations in it (P-013).
         builder.Services.AddSingleton(new ServerCultureSetting(System.Globalization.CultureInfo.CurrentCulture));

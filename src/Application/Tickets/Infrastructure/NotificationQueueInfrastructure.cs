@@ -70,6 +70,17 @@ public sealed class NotificationQueueRepository(DataStore store) : INotification
                 && item.PushNotificationItem.DeliveryStatus == PushNotificationItemStatus.Scheduled)
             .ToListAsync(cancellationToken);
 
+    public async Task<string> SiteRootUrlAsync(CancellationToken cancellationToken) =>
+        (await store.Set<ApplicationSetting>().AsNoTracking().SingleOrDefaultAsync(settings => settings.ApplicationName == ApplicationSetting.TicketDesk, cancellationToken))
+            ?.DefaultSiteRootUrl() ?? string.Empty;
+
+    public Task<PushNotificationItem?> NextDueAsync(DateTimeOffset now, CancellationToken cancellationToken) =>
+        store.Set<PushNotificationItem>()
+            .Where(item => (item.DeliveryStatus == PushNotificationItemStatus.Scheduled || item.DeliveryStatus == PushNotificationItemStatus.Retrying)
+                && item.ScheduledSendDate <= now)
+            .OrderBy(item => item.ScheduledSendDate)
+            .FirstOrDefaultAsync(cancellationToken);
+
     public void Add(ApplicationPushNotificationSetting settings) => store.Add(settings);
 
     public void Add(PushNotificationItem item) => store.Add(item);
