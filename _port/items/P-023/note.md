@@ -64,6 +64,7 @@ Here and in Target paths a code span that looks like a path (it holds a / or end
 | Administrators only: a help desk user and an internal user are refused every call (the pages' refusal is P-004's) | `TicketDesk/TicketDesk.Web.Client/Controllers/PushNotificationSettingsController.cs:29-31` | `TicketDeskPushNotificationSettingsApiTests.A_user_who_is_no_administrator_is_refused` (API only, as P-018's and P-019's) |
 | After a save the background notification work runs on the new settings: the original restarts itself (`UnloadAppDomain`), the port's queue and delivery read the settings again; a newly configured delivery provider is used at the next round (DEV-38) | `TicketDesk/TicketDesk.Web.Client/Controllers/PushNotificationSettingsController.cs:70` | `TicketDeskNotificationQueueServiceTests.Settings_saved_on_are_read_again_before_the_next_save`, `TicketDeskNotificationDeliveryServiceTests.Settings_saved_on_start_the_delivery_that_was_off` (in process: no page shows it) |
 | After a save with a custom broadcast address the next start adds that address only when it is missing, so the queue stays on; the original fails at that restart with HTTP 500 on the unique index (DEV-39) | `TicketDesk/TicketDesk.Web.Client/App_Start/Startup.PushNotifications.cs:174` | `TicketDeskNotificationSettingsApiTests.A_second_start_with_a_custom_broadcast_address_keeps_the_queue_on` (port only, DEV-39: the original crashes) |
+| After a save to all staff and then a save with a custom broadcast address, a new ticket is broadcast to the custom address only; the original's restart after the first save adds admin and staff as well (DEV-40) | `TicketDesk/TicketDesk.Web.Client/App_Start/Startup.PushNotifications.cs:112-129` | `TicketDeskNotificationSettingsApiTests.A_save_to_all_staff_then_to_a_custom_address_broadcasts_a_new_ticket_to_the_custom_address_only` (port only, DEV-40) |
 
 SendGrid is kept (DEV-18 rejected): its form and save are the SMTP provider's with its own fields; the API tests pin them (`TicketDeskPushNotificationSettingsApiTests.A_provider_never_configured_shows_its_defaults`, `Saving_a_provider_never_configured_adds_it_with_its_password`).
 
@@ -95,6 +96,8 @@ Two tests changed after they were written, before the port's code existed: `Noti
 
 DEV-39 (2026-12-15, after the first review): `TicketDeskNotificationSettingsApiTests.A_second_start_with_a_custom_broadcast_address_keeps_the_queue_on` was written before the fix and seen red, `await SeedDatabase.LinesAsync(api, "SELECT CONVERT(nvarchar(10), COUNT(*)) FROM notifications.PushNotificationItems WHERE ContentSourceType = N'ticket';") should not be ["0"] but was ["0"]` (the second start failed on `IX_SubscriberDestination` and switched the queue off); then green after `SubscriberNotificationSetting.SetBroadcastDestinations` (`src/Application/Users/Domain/UsersDomain.cs`) added the custom address only when it is missing. It answers P-021 note Q-1 too.
 
+DEV-40 (2026-12-15, after the walk of job 01M9XTKG): `TicketDeskNotificationSettingsApiTests.A_save_to_all_staff_then_to_a_custom_address_broadcasts_a_new_ticket_to_the_custom_address_only` was written after the code (T-2) and green on its first run, not seen red: the port already behaved so, and no production code changed. With notifications off at the start, a save to all staff and then a save with `helpdesk@example.com` queue a new ticket's broadcast for that address alone; it pins the walk finding of Q-3 under DEV-40 (port only: the original's restart adds admin and staff as well).
+
 ## Flows
 
 | # | Flow | Outcome |
@@ -112,7 +115,7 @@ DEV-39 (2026-12-15, after the first review): `TicketDeskNotificationSettingsApiT
 
 | Finding | Flow | Covered by |
 |---|---|---|
-| After a save in mode "all" and then a save with a custom address, the original's broadcast destinations keep admin and staff beside the custom address (its restart after the first save added them; a custom-mode start never removes), the port's hold the custom address alone (it runs no broadcast set-up between saves) | W-2 | none: no test was written in the walk job, which changes no test; it waits for the owner's answer to Q-3 |
+| After a save in mode "all" and then a save with a custom address, the original's broadcast destinations keep admin and staff beside the custom address (its restart after the first save added them; a custom-mode start never removes), the port's hold the custom address alone (it runs no broadcast set-up between saves) | W-2 | `TicketDeskNotificationSettingsApiTests.A_save_to_all_staff_then_to_a_custom_address_broadcasts_a_new_ticket_to_the_custom_address_only` (port only, DEV-40) |
 
 ## Deviations
 
