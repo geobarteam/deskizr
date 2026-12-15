@@ -98,6 +98,27 @@ public sealed class TicketDeskNotificationSettingsApiTests(ApiFixture<Deskizr.Ho
             .ShouldBe(["1"]);
     }
 
+    /// <summary>
+    /// A help desk user who also holds another role is still one of the role's members (<c>TdIdentityExtensions.cs:27</c>, the role's own
+    /// list of users), so the new ticket broadcast keeps their destination at the start. Every demo user has one role. Written after the
+    /// code, for a mutation survivor (T-2).
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-021")]
+    public async Task A_help_desk_user_with_a_second_role_stays_a_destination_of_the_new_ticket_broadcast()
+    {
+        await SeedDatabase.StartAsync(api, ("TicketDesk:DemoModeEnabled", "true"));
+        await SeedDatabase.ExecuteAsync(api, NotificationQueueParityFixture.NotificationSettingsSql + """
+            INSERT INTO dbo.IdentityUserRoles (UserId, RoleId) SELECT u.Id, r.Id FROM dbo.IdentityUsers u CROSS JOIN dbo.IdentityRoles r
+                WHERE u.UserName = N'staff@example.com' AND r.Name = N'TdInternalUsers';
+            """);
+
+        await CommentAsync(api.WithWebHostBuilder(_ => { }));
+
+        (await SeedDatabase.LinesAsync(api, "SELECT DestinationAddress FROM notifications.PushNotificationDestinations WHERE SubscriberId = N'new ticket broadcast' ORDER BY DestinationAddress;"))
+            .ShouldBe(["admin@example.com", "staff@example.com"]);
+    }
+
     /// <summary>A comment by the administrator on Test Ticket A, then time for the background work; the host stopped afterwards.</summary>
     private async Task CommentAsync(WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program> host)
     {
