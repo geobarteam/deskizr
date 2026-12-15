@@ -12,18 +12,28 @@ namespace Deskizr.Host.TicketDesk.Api.Hosting;
 /// <c>App_Start/Startup.PushNotifications.cs:38-96</c>). At start, out of demo mode, the push notification settings are read (stored with
 /// their defaults when none are); when they say on, the new ticket broadcast's destinations are set, and then the events of each save are
 /// taken into the queue, one save after the other. Off, or in demo mode, the events saved are let go, as the original registers no handler
-/// then. A failure is logged and the work goes on with the next save, where the original's empty catch goes on silently (DEV-15).
+/// then. A failure is logged and the work goes on with the next save, where the original's empty catch goes on silently (DEV-15). When the
+/// settings are saved (roadmap item P-023), the next save's events find them read again, as after the original's restart.
 /// </summary>
 public sealed partial class NotificationQueueService(
-    IServiceScopeFactory scopes, SavedEventsChannel queue, IConfiguration configuration, ILogger<NotificationQueueService> logger) : BackgroundService
+    IServiceScopeFactory scopes, SavedEventsChannel queue, NotificationSettingsSignal settingsChanged, IConfiguration configuration, ILogger<NotificationQueueService> logger)
+    : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        var enabled = !configuration.GetValue<bool>("TicketDesk:DemoModeEnabled") && await StartQueueAsync(stoppingToken);
+        var demoMode = configuration.GetValue<bool>("TicketDesk:DemoModeEnabled");
+        var changed = settingsChanged.Changed;
+        var enabled = !demoMode && await StartQueueAsync(stoppingToken);
         while (await queue.Reader.WaitToReadAsync(stoppingToken))
         {
             while (queue.Reader.TryRead(out var saved))
             {
+                if (changed.IsCancellationRequested)
+                {
+                    changed = settingsChanged.Changed;
+                    enabled = !demoMode && await StartQueueAsync(stoppingToken);
+                }
+
                 if (enabled)
                 {
                     await QueueAsync(saved, stoppingToken);

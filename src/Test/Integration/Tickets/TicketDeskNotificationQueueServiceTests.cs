@@ -76,6 +76,31 @@ public sealed class TicketDeskNotificationQueueServiceTests
         await service.StopAsync(CancellationToken.None);
     }
 
+    /// <summary>P-023: settings saved on while the queue was off are read again before the next save's events, as after the original's restart.</summary>
+    [Fact]
+    [Trait("Item", "P-023")]
+    public async Task Settings_saved_on_are_read_again_before_the_next_save()
+    {
+        var (handlers, queued) = Handlers(On with { IsEnabled = false });
+        var channel = new SavedEventsChannel();
+        using var signal = new NotificationSettingsSignal();
+        using var service = Service(handlers, channel, new RecordingLogger(), demoMode: false, signal);
+        await service.StartAsync(CancellationToken.None);
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (!handlers.Settings.ReceivedCalls().Any() && DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(20);
+        }
+
+        handlers.Settings.Handle(Arg.Any<EnsurePushNotificationSettings>(), Arg.Any<CancellationToken>()).Returns(On);
+        signal.Raise();
+        channel.Add(new QueueTicketNotifications([3], [], "en-US"));
+
+        (await queued.Task.WaitAsync(TimeSpan.FromSeconds(10))).ShouldBe([3]);
+        await handlers.Broadcast.Received(1).Handle(new Contracts.Users.EnsureBroadcastDestinations(true, false, null, null), Arg.Any<CancellationToken>());
+        await service.StopAsync(CancellationToken.None);
+    }
+
     private static (FakeHandlers Handlers, TaskCompletionSource<int[]> Queued) Handlers(PushNotificationSettingsDto settings)
     {
         var handlers = new FakeHandlers(
@@ -91,12 +116,15 @@ public sealed class TicketDeskNotificationQueueServiceTests
         return (handlers, queued);
     }
 
-    private static NotificationQueueService Service(FakeHandlers handlers, SavedEventsChannel channel, RecordingLogger logger, bool demoMode)
+    private static NotificationQueueService Service(FakeHandlers handlers, SavedEventsChannel channel, RecordingLogger logger, bool demoMode, NotificationSettingsSignal? signal = null)
     {
         var services = new ServiceCollection().AddSingleton(handlers.Settings).AddSingleton(handlers.Broadcast).AddSingleton(handlers.Queue).BuildServiceProvider();
         var configuration = new ConfigurationBuilder().AddInMemoryCollection([new("TicketDesk:DemoModeEnabled", demoMode ? "true" : "false")]).Build();
-        return new NotificationQueueService(services.GetRequiredService<IServiceScopeFactory>(), channel, configuration, logger);
+        return new NotificationQueueService(services.GetRequiredService<IServiceScopeFactory>(), channel, signal ?? Unchanged, configuration, logger);
     }
+
+    /// <summary>A signal no test raises.</summary>
+    private static readonly NotificationSettingsSignal Unchanged = new();
 
     private sealed record FakeHandlers(IEnsurePushNotificationSettingsHandler Settings, IEnsureBroadcastDestinationsHandler Broadcast, IQueueTicketNotificationsHandler Queue);
 
