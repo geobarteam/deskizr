@@ -2,11 +2,13 @@ using System.Globalization;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.RegularExpressions;
+using Deskizr.Application.Tickets.Infrastructure;
 using Deskizr.Contracts.Tickets;
 using Deskizr.Contracts.Users;
 using Deskizr.Test.Integration.Parity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.DependencyInjection;
 using MimeKit;
 using Shouldly;
 
@@ -69,6 +71,7 @@ public sealed class TicketDeskNotificationDeliveryApiTests(ApiFixture<Deskizr.Ho
         created.IsSuccessStatusCode.ShouldBeTrue();
         var id = int.Parse((await SeedDatabase.LinesAsync(api, $"SELECT CONVERT(nvarchar(10), TicketId) FROM dbo.Tickets WHERE Title = N'{Title}';")).Single(), CultureInfo.InvariantCulture);
         var subject = $"Ticket #{id} : {Title}";
+        await RoundNowAsync(id);
 
         var mails = await MailsAsync(5);
 
@@ -80,7 +83,7 @@ public sealed class TicketDeskNotificationDeliveryApiTests(ApiFixture<Deskizr.Ho
             $"\"HelpDesk User\" <staff@example.com> from \"TicketDesk\" <helpdesk@example.com>: [New] {subject}",
             $"\"HelpDesk User\" <staff@example.com> from \"TicketDesk\" <helpdesk@example.com>: [New] {subject}",
         ]);
-        (await QueueAsync(id)).ShouldBe(
+        (await DeliveredQueueAsync(id)).ShouldBe(
         [
             "new ticket admin@example.com Sent retries 0 send none", "new ticket admin@example.com Sent retries 0 send none",
             "new ticket staff@example.com Sent retries 0 send none", "new ticket staff@example.com Sent retries 0 send none",
@@ -128,7 +131,36 @@ public sealed class TicketDeskNotificationDeliveryApiTests(ApiFixture<Deskizr.Ho
             .Select(line => Regex.Replace(line, @"\b\d{1,2}:\d{2}( [AP]M)?", "<time>")),
     ];
 
-    /// <summary>The mail of the hosted service's next round, which comes within a minute: waited for until the count is there, or for 150 seconds.</summary>
+    /// <summary>
+    /// Once the ticket's six items are queued, the settings signal starts a delivery round at once, as a save of the settings does, so the
+    /// test does not wait on the interval's wall-clock tick (which made it fail at random under the mutation run's load).
+    /// </summary>
+    private async Task RoundNowAsync(int ticketId)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(60);
+        while ((await QueueAsync(ticketId)).Count < 6 && DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(200);
+        }
+
+        host!.Services.GetRequiredService<NotificationSettingsSignal>().Raise();
+    }
+
+    /// <summary>The ticket's queue once no item of it is still scheduled (each mail sent is marked a moment after the sink has it), or after 30 seconds.</summary>
+    private async Task<List<string>> DeliveredQueueAsync(int ticketId)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(30);
+        var queue = await QueueAsync(ticketId);
+        while (queue.Exists(line => line.Contains(" Scheduled ", StringComparison.Ordinal)) && DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(200);
+            queue = await QueueAsync(ticketId);
+        }
+
+        return queue;
+    }
+
+    /// <summary>The mail of the round: waited for until the count is there, or for 150 seconds.</summary>
     private async Task<List<MimeMessage>> MailsAsync(int count)
     {
         var deadline = DateTime.UtcNow.AddSeconds(150);

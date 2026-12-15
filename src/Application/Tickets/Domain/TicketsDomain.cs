@@ -831,6 +831,17 @@ public sealed class ApplicationSetting
         ClientSettingsJson = JsonSerializer.Serialize(new ClientSetting(client), Json);
     }
 
+    /// <summary>
+    /// The push notification settings page's site root URL saved (roadmap item P-023, <c>PushNotificationSettingsController.cs:63</c>): its
+    /// last slashes cut, an empty one stored empty, beside the other client settings, which stay.
+    /// </summary>
+    public void ChangeSiteRootUrl(string? siteRootUrl)
+    {
+        var client = Read<ClientSetting>(ClientSettingsJson)?.Settings ?? [];
+        client["DefaultSiteRootUrl"] = (siteRootUrl ?? string.Empty).TrimEnd('/');
+        ClientSettingsJson = JsonSerializer.Serialize(new ClientSetting(client), Json);
+    }
+
     private const string EditorKey = "DefaultTextEditorType";
 
     private const string PendingUsers = "TdPendingUsers";

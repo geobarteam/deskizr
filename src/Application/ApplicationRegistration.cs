@@ -28,6 +28,9 @@ public static class ApplicationRegistration
         // The queue of the events saved, for the notification queue's hosted service (roadmap item P-021).
         services.AddSingleton<SavedEventsChannel>();
 
+        // The push notification settings' changes, for the hosted services of the queue and the delivery (roadmap item P-023).
+        services.AddSingleton<NotificationSettingsSignal>();
+
         var assembly = typeof(ApplicationRegistration).Assembly;
         var implementations = assembly.GetTypes()
             .Where(type => type.IsClass && !type.IsAbstract && !type.IsNested)

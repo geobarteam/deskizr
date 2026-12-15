@@ -54,6 +54,10 @@ namespace Deskizr.Host.TicketDesk.Client;
 [JsonSerializable(typeof(UserEditDto))]
 [JsonSerializable(typeof(UserAccountForm))]
 [JsonSerializable(typeof(UserDeletedDto))]
+[JsonSerializable(typeof(NotificationSettingsForm))]
+[JsonSerializable(typeof(NotificationSettingsDto))]
+[JsonSerializable(typeof(DeliveryProviderConfigurationDto))]
+[JsonSerializable(typeof(DeliveryProviderForm))]
 public sealed partial class ApiJsonContext : JsonSerializerContext;
 
 public static class ClientRegistration
@@ -119,6 +123,9 @@ public static class ClientRegistration
         services.AddRefitGeneratedClient<IUserAdministrationApi>(ApiJsonContext.Default).ConfigureHttpClient(client => client.BaseAddress = api)
             .AddHttpMessageHandler<CookieHandler>().AddHttpMessageHandler<CultureHandler>();
 
+        services.AddRefitGeneratedClient<INotificationSettingsApi>(ApiJsonContext.Default).ConfigureHttpClient(client => client.BaseAddress = api)
+            .AddHttpMessageHandler<CookieHandler>().AddHttpMessageHandler<CultureHandler>();
+
         // The session token is one for the client's life: the cookie handler of every client reads it.
         services.AddSingleton<ISessionTokenStore, SessionTokenStore>();
         services.AddScoped<ICurrentUserService, CurrentUserService>();
@@ -162,6 +169,9 @@ public static class ClientRegistration
         services.AddScoped<INewUserViewModel, NewUserViewModel>();
         services.AddScoped<IUserRolesEditor, UserRolesEditor>();
         services.AddScoped<IEditUserViewModel, EditUserViewModel>();
+        services.AddScoped<INotificationSettingsServiceDelegate, NotificationSettingsServiceDelegate>();
+        services.AddScoped<INotificationSettingsViewModel, NotificationSettingsViewModel>();
+        services.AddScoped<IConfigureDeliveryProviderViewModel, ConfigureDeliveryProviderViewModel>();
         return services;
     }
 }

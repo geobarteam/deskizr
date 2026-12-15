@@ -98,6 +98,33 @@ public sealed class SavedEventsChannel
     public void Add(QueueTicketNotifications events) => saved.Writer.TryWrite(events);
 }
 
+/// <summary>
+/// The push notification settings' changes, for the API's life (roadmap item P-023): a token that is cancelled when the settings change,
+/// and a new one for the next change. The hosted services of the queue and the delivery read the settings again then, in place of the
+/// original's restart after a save.
+/// </summary>
+public sealed class NotificationSettingsSignal : IDisposable
+{
+    private CancellationTokenSource changes = new();
+
+    /// <summary>Cancelled at the next change of the settings.</summary>
+    public CancellationToken Changed => Volatile.Read(ref changes).Token;
+
+    public void Raise()
+    {
+        using var previous = Interlocked.Exchange(ref changes, new CancellationTokenSource());
+        previous.Cancel();
+    }
+
+    public void Dispose() => changes.Dispose();
+}
+
+/// <summary>Each save of the push notification settings raises the signal.</summary>
+public sealed class NotificationSettingsSignalGateway(NotificationSettingsSignal signal) : INotificationSettingsGateway
+{
+    public void Changed() => signal.Raise();
+}
+
 /// <summary>Each save's events, with the culture of the request that saved them.</summary>
 public sealed class SavedEventsChannelGateway(SavedEventsChannel queue) : INotificationQueueGateway
 {

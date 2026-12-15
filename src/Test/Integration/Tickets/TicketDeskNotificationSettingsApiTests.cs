@@ -119,6 +119,96 @@ public sealed class TicketDeskNotificationSettingsApiTests(ApiFixture<Deskizr.Ho
             .ShouldBe(["admin@example.com", "staff@example.com"]);
     }
 
+    /// <summary>
+    /// P-023, DEV-39: with the new ticket broadcast sent to a custom address, a second start finds its destination already there and adds
+    /// none, so the queue stays on and the second start's comment is queued; the original fails at that restart on the unique index.
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-023")]
+    public async Task A_second_start_with_a_custom_broadcast_address_keeps_the_queue_on()
+    {
+        await SeedDatabase.StartAsync(api, ("TicketDesk:DemoModeEnabled", "true"));
+        await SeedDatabase.ExecuteAsync(api, NotificationQueueParityFixture.NotificationSettingsSql + """
+            UPDATE notifications.ApplicationPushNotificationSettings SET PushNotificationSettingsJson = REPLACE(REPLACE(REPLACE(PushNotificationSettingsJson,
+                N'"BroadcastMode":0', N'"BroadcastMode":1'), N'"SendToCustomEmailAddress":null', N'"SendToCustomEmailAddress":"helpdesk@example.com"'),
+                N'"SendToCustomEmailDisplayName":null', N'"SendToCustomEmailDisplayName":"Help Desk"');
+            """);
+        await CommentAsync(api.WithWebHostBuilder(_ => { }));
+        await SeedDatabase.ExecuteAsync(api, "DELETE FROM notifications.TicketPushNotificationItems; DELETE FROM notifications.PushNotificationItems;");
+
+        await CommentAsync(api.WithWebHostBuilder(_ => { }));
+
+        (await SeedDatabase.LinesAsync(api, "SELECT CONVERT(nvarchar(10), COUNT(*)) FROM notifications.PushNotificationItems WHERE ContentSourceType = N'ticket';")).ShouldNotBe(["0"]);
+        (await SeedDatabase.LinesAsync(api, "SELECT DestinationAddress FROM notifications.PushNotificationDestinations WHERE SubscriberId = N'new ticket broadcast';"))
+            .ShouldBe(["helpdesk@example.com"]);
+    }
+
+    /// <summary>
+    /// P-023, DEV-40: a save to all staff and then a save with a custom address, with notifications off at the start, queue a new ticket's
+    /// broadcast for the custom address alone; the original's restart after the first save adds admin and staff as well. Written after the
+    /// code (T-2).
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-023")]
+    public async Task A_save_to_all_staff_then_to_a_custom_address_broadcasts_a_new_ticket_to_the_custom_address_only()
+    {
+        await SeedDatabase.StartAsync(api, ("TicketDesk:DemoModeEnabled", "true"));
+        await SeedDatabase.ExecuteAsync(api, NotificationQueueParityFixture.NotificationSettingsSql
+            + "UPDATE notifications.ApplicationPushNotificationSettings SET PushNotificationSettingsJson = REPLACE(PushNotificationSettingsJson, N'\"IsEnabled\":true,\"IsBackgroundQueueEnabled\"', N'\"IsEnabled\":false,\"IsBackgroundQueueEnabled\"');");
+
+        await using var host = api.WithWebHostBuilder(_ => { });
+        using var client = await SignedInClientAsync(host);
+        await SaveAsync(client, broadcastMode: 0, address: null, displayName: null);
+        await SaveAsync(client, broadcastMode: 1, address: "helpdesk@example.com", displayName: "Help Desk");
+        var projectId = (await SeedDatabase.LinesAsync(api, "SELECT CONVERT(nvarchar(10), ProjectId) FROM dbo.Projects WHERE ProjectName = N'Default';")).Single();
+        using var created = await client.PostAsJsonAsync("/api/ticket/new", new NewTicket
+        {
+            ProjectId = int.Parse(projectId, System.Globalization.CultureInfo.InvariantCulture),
+            Title = "P023 Printer jam",
+            TicketType = "Problem",
+            Category = "Hardware",
+            Details = "The printer jams.",
+            IsHtml = true,
+        });
+        created.StatusCode.ShouldBe(HttpStatusCode.OK);
+        await Task.Delay(TimeSpan.FromSeconds(3));
+
+        (await SeedDatabase.LinesAsync(api, "SELECT d.DestinationAddress FROM notifications.PushNotificationItems i JOIN notifications.PushNotificationDestinations d ON d.DestinationId = i.DestinationId WHERE i.ContentSourceType = N'new ticket';"))
+            .ShouldBe(["helpdesk@example.com"]);
+    }
+
+    private static async Task SaveAsync(HttpClient client, int broadcastMode, string? address, string? displayName)
+    {
+        using var response = await client.PostAsJsonAsync("/api/admin/push-notification-settings", new NotificationSettingsForm
+        {
+            IsEnabled = true,
+            IsBackgroundQueueEnabled = true,
+            SiteRootUrl = string.Empty,
+            DeliveryIntervalMinutes = 600,
+            RetryAttempts = 5,
+            RetryIntervalMinutes = 2,
+            IsBroadcastEnabled = true,
+            BroadcastMode = broadcastMode,
+            SendToCustomEmailAddress = address,
+            SendToCustomEmailDisplayName = displayName,
+            ExcludeSubscriberEvents = true,
+            IsConsolidationEnabled = true,
+            InitialConsolidationDelayMinutes = 2,
+            MaxConsolidationDelayMinutes = 10,
+        });
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    private static async Task<HttpClient> SignedInClientAsync(WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program> host)
+    {
+        using var anonymous = host.CreateClient();
+        using var signIn = await anonymous.PostAsJsonAsync("/api/auth/sign-in", new SignIn { UserNameOrEmail = "admin@example.com", Password = "123456" });
+        signIn.EnsureSuccessStatusCode();
+        var client = host.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", (await signIn.Content.ReadFromJsonAsync<SessionDto>())!.Token);
+        return client;
+    }
+
     /// <summary>A comment by the administrator on Test Ticket A, then time for the background work; the host stopped afterwards.</summary>
     private async Task CommentAsync(WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program> host)
     {
