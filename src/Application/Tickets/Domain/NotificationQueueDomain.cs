@@ -165,11 +165,7 @@ public sealed class TicketPushNotificationItem
         }
 
         var waited = (now - item.CreatedDate).Minutes;
-        var delay = antiNoise.InitialConsolidationDelayMinutes;
-        if (delay + waited > antiNoise.MaxConsolidationDelayMinutes)
-        {
-            delay = antiNoise.MaxConsolidationDelayMinutes - waited;
-        }
+        var delay = Math.Min(antiNoise.InitialConsolidationDelayMinutes, antiNoise.MaxConsolidationDelayMinutes - waited);
 
         return now.AddMinutes(delay);
     }
