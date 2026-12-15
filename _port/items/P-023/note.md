@@ -116,7 +116,7 @@ DEV-39 (2026-12-15, after the first review): `TicketDeskNotificationSettingsApiT
 
 ## Deviations
 
-DEV-7, DEV-19, DEV-38, DEV-39
+DEV-7, DEV-19, DEV-38, DEV-39, DEV-40
 
 ## Proof
 
@@ -140,7 +140,7 @@ The feature gate of 2026-12-15 (1,058 of 1,059 integration tests green, 488 unit
 | Q-1 | The original's delivery uses the provider configuration it loaded at its last start, so a provider configured on its page is used only after the next settings save restarts it; the port's delivery reads the providers at each round (P-022), so a configured provider is used at the next round. Record it as a Change? | Answered 2026-12-15 by Central for the owner (decision 01M9X5VH): recorded as DEV-38, no code change |
 
 | Q-2 | The parity reviewer saw the original fail with HTTP 500 on its restart after a save with a custom broadcast address (a duplicate key on `IX_SubscriberDestination`, `TicketDesk/TicketDesk.Web.Client/App_Start/Startup.PushNotifications.cs:174`); the port keeps running. Record it as a Change? | Answered 2026-12-15 by Central for the owner (decision 01M9X5VH): recorded as DEV-39, and the port's start adds the custom address only when it is missing |
-| Q-3 | The walk of 2026-12-15 saw the original keep admin and staff as new-ticket broadcast recipients beside a custom address saved after a save in mode "all" (its self-restart after each save runs the broadcast set-up, which in custom mode adds and never removes, `TicketDesk/TicketDesk.Web.Client/App_Start/Startup.PushNotifications.cs:112-129`); the port, which re-reads the settings without that set-up, sends to the custom address alone. Recommended: record it as a Change (the port's recipients are what the page promises), with a test that pins the port's list; otherwise run the broadcast set-up on each settings save, as the original's restart does | open |
+| Q-3 | The walk of 2026-12-15 saw the original keep admin and staff as new-ticket broadcast recipients beside a custom address saved after a save in mode "all" (its self-restart after each save runs the broadcast set-up, which in custom mode adds and never removes, `TicketDesk/TicketDesk.Web.Client/App_Start/Startup.PushNotifications.cs:112-129`); the port, which re-reads the settings without that set-up, sends to the custom address alone. Recommended: record it as a Change (the port's recipients are what the page promises), with a test that pins the port's list; otherwise run the broadcast set-up on each settings save, as the original's restart does | Answered 2026-12-15 by Central for the owner: recorded as DEV-40, the port mails the custom address only, which is what the settings page says; no production code change |
 
 ## Cost
 
