@@ -119,6 +119,30 @@ public sealed class TicketDeskNotificationSettingsApiTests(ApiFixture<Deskizr.Ho
             .ShouldBe(["admin@example.com", "staff@example.com"]);
     }
 
+    /// <summary>
+    /// P-023, DEV-39: with the new ticket broadcast sent to a custom address, a second start finds its destination already there and adds
+    /// none, so the queue stays on and the second start's comment is queued; the original fails at that restart on the unique index.
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-023")]
+    public async Task A_second_start_with_a_custom_broadcast_address_keeps_the_queue_on()
+    {
+        await SeedDatabase.StartAsync(api, ("TicketDesk:DemoModeEnabled", "true"));
+        await SeedDatabase.ExecuteAsync(api, NotificationQueueParityFixture.NotificationSettingsSql + """
+            UPDATE notifications.ApplicationPushNotificationSettings SET PushNotificationSettingsJson = REPLACE(REPLACE(REPLACE(PushNotificationSettingsJson,
+                N'"BroadcastMode":0', N'"BroadcastMode":1'), N'"SendToCustomEmailAddress":null', N'"SendToCustomEmailAddress":"helpdesk@example.com"'),
+                N'"SendToCustomEmailDisplayName":null', N'"SendToCustomEmailDisplayName":"Help Desk"');
+            """);
+        await CommentAsync(api.WithWebHostBuilder(_ => { }));
+        await SeedDatabase.ExecuteAsync(api, "DELETE FROM notifications.TicketPushNotificationItems; DELETE FROM notifications.PushNotificationItems;");
+
+        await CommentAsync(api.WithWebHostBuilder(_ => { }));
+
+        (await SeedDatabase.LinesAsync(api, "SELECT CONVERT(nvarchar(10), COUNT(*)) FROM notifications.PushNotificationItems WHERE ContentSourceType = N'ticket';")).ShouldNotBe(["0"]);
+        (await SeedDatabase.LinesAsync(api, "SELECT DestinationAddress FROM notifications.PushNotificationDestinations WHERE SubscriberId = N'new ticket broadcast';"))
+            .ShouldBe(["helpdesk@example.com"]);
+    }
+
     /// <summary>A comment by the administrator on Test Ticket A, then time for the background work; the host stopped afterwards.</summary>
     private async Task CommentAsync(WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program> host)
     {

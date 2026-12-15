@@ -263,7 +263,7 @@ public sealed class SubscriberNotificationSetting
 
     /// <summary>
     /// The original's <c>EnsureBroadcastNotificaitonsConfiguration</c> (<c>Startup.PushNotifications.cs:98-175</c>) on the broadcast's
-    /// settings: with a custom address, a destination for it added; otherwise the e-mail destinations made to match <paramref name="staff"/>
+    /// settings: with a custom address, a destination for it added when it is not there yet (DEV-39); otherwise the e-mail destinations made to match <paramref name="staff"/>
     /// by address and display name, those of nobody there taken out of the list and one added for each one missing; then on or off as the
     /// broadcast is.
     /// </summary>
@@ -272,7 +272,11 @@ public sealed class SubscriberNotificationSetting
         ArgumentNullException.ThrowIfNull(staff);
         if (toCustomAddress && !string.IsNullOrEmpty(address))
         {
-            Destinations.Add(new NotificationDestination { SubscriberId = NewTicketBroadcast, DestinationAddress = address, DestinationType = EmailDestination, SubscriberName = displayName });
+            // DEV-39: the original adds the custom address again at every start and fails there on the unique index; the port adds it once.
+            if (!Destinations.Any(destination => destination.DestinationType == EmailDestination && destination.DestinationAddress == address))
+            {
+                Destinations.Add(new NotificationDestination { SubscriberId = NewTicketBroadcast, DestinationAddress = address, DestinationType = EmailDestination, SubscriberName = displayName });
+            }
         }
         else
         {
