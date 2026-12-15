@@ -4,7 +4,7 @@
      ('equivalent' only when no test could ever observe the change; else 'accepted', for the reviewer to approve) and one line why;
      the classifications are kept when the check runs again. -->
 
-mutation: score 94.8% (killed 272, survived 15, no coverage 0, timeout 0)
+mutation: score 94.1% (killed 270, survived 17, no coverage 0, timeout 0)
 outside the slice: 820 (not scored)
 
 - Base: `f67400a`
@@ -36,9 +36,13 @@ outside the slice: 820 (not scored)
 
 ## Survivors
 
+Runs compared: the first run (several lanes) scored 92.5% with 21 survivors; the earlier job's single-lane run 94.8% with 15; this single-lane run (2026-12-15, `--parallel 1`) 94.1% with 17. The runs disagreed on `NotificationSettingsDomain.cs` lines 50, 51, 52, 53 and 64 (Boolean) and `NotificationDeliveryService.cs` line 36 (Logical, survived only in the first run). Not chased further, as Central asked.
+
 | Mutant | Status | Classification | Why |
 |---|---|---|---|
 | `src/Application/Tickets/Domain/NotificationSettingsDomain.cs:31 Statement mutation` | survived | accepted | Argument null guard (`ArgumentNullException.ThrowIfNull(field)`), accepted as a class (porting BR-33, roadmap Class rulings) |
+| `src/Application/Tickets/Domain/NotificationSettingsDomain.cs:50 Boolean mutation` | survived | accepted | A checkbox field marked required: a checkbox posts true or false, never null, so no save is refused for it. Not classified equivalent: the same mutant on lines 51-53 was killed in this run, so a test can see the flag. The runs disagreed: the first (parallel) run let lines 50-53 and 64 survive, the earlier job's single-lane run (94.8%) killed all five, this single-lane run of 2026-12-15 lets 50 and 64 survive; not chased further |
+| `src/Application/Tickets/Domain/NotificationSettingsDomain.cs:64 Boolean mutation` | survived | accepted | As line 50, for SMTP's Enable SSL checkbox; the same disagreement between the runs |
 | `src/Application/Tickets/Domain/NotificationSettingsDomain.cs:127 Statement mutation` | survived | accepted | Argument null guard (`ArgumentNullException.ThrowIfNull(values)`), accepted as a class (porting BR-33, roadmap Class rulings) |
 | `src/Application/Tickets/Domain/NotificationSettingsDomain.cs:174 Statement mutation` | survived | accepted | Argument null guard (`ArgumentNullException.ThrowIfNull(type)`), accepted as a class (porting BR-33, roadmap Class rulings) |
 | `src/Application/Tickets/Domain/NotificationSettingsDomain.cs:175 Statement mutation` | survived | accepted | Argument null guard (`ArgumentNullException.ThrowIfNull(posted)`), accepted as a class (porting BR-33, roadmap Class rulings) |
