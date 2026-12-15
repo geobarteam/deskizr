@@ -133,8 +133,10 @@ The feature gate of 2026-12-15 (1,058 of 1,059 integration tests green, 488 unit
 
 ## Review
 
-- **Verdict**: DIFFERENCES, 2026-12-15, artifacts/P-023-parity-report.md (the review after the DEV-39 fix; the first review of 2026-12-15, before the fix, was PARITY with 8 flows equivalent; a review of the same day ended NOT WALKED on the browser's connection)
-- **Walk-through**: walked 2026-12-15 (job 01M9XTKG), browser en-US, both out of demo mode on the demo data: the settings page, the plain save and the save with `Help Desk` and `helpdesk@example.com` show the same on both; restarted with the project's tools, the original answers HTTP 500 on `IX_SubscriberDestination` at its second start (DEV-39) where the port keeps running and queues the broadcast of a new ticket. One difference outside DEV-38 and DEV-39: after the same two saves the original's broadcast goes to admin, staff and the custom address, the port's to the custom address alone (Q-3); the item stays `ported`
+- **Verdict**: PARITY, 2026-12-15, artifacts/P-023-parity-report-2.md (a fresh parity reviewer pass after DEV-40 was approved, judging the walk recorded below without a new browser walk, as the job asked; the one difference of that walk is DEV-40, approved and pinned by a port-only test). Earlier: DIFFERENCES, 2026-12-15, artifacts/P-023-parity-report.md (the review after the DEV-39 fix; the first review of 2026-12-15, before the fix, was PARITY with 8 flows equivalent; a review of the same day ended NOT WALKED on the browser's connection)
+- **Walk-through**: 8 flows EQUIVALENT, 2026-12-15
+
+The walk of record: walked 2026-12-15 (job 01M9XTKG), browser en-US, both out of demo mode on the demo data: the settings page, the plain save and the save with `Help Desk` and `helpdesk@example.com` show the same on both; restarted with the project's tools, the original answers HTTP 500 on `IX_SubscriberDestination` at its second start (DEV-39) where the port keeps running and queues the broadcast of a new ticket. One difference outside DEV-38 and DEV-39: after the same two saves the original's broadcast goes to admin, staff and the custom address, the port's to the custom address alone (Q-3, now DEV-40, approved); W-1 to W-8 walked on both: EQUIVALENT apart from the approved DEV-38, DEV-39 and DEV-40
 
 ## Questions
 
