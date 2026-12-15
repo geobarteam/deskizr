@@ -108,6 +108,12 @@ DEV-39 (2026-12-15, after the first review): `TicketDeskNotificationSettingsApiT
 | W-7 | In demo mode, signed in as `admin@example.com`, open the page | Only the demo mode alert under the legend |
 | W-8 | Signed in as `staff@example.com`, open `/admin/push-notification-settings` | The access denied page |
 
+## Walk findings
+
+| Finding | Flow | Covered by |
+|---|---|---|
+| After a save in mode "all" and then a save with a custom address, the original's broadcast destinations keep admin and staff beside the custom address (its restart after the first save added them; a custom-mode start never removes), the port's hold the custom address alone (it runs no broadcast set-up between saves) | W-2 | none: no test was written in the walk job, which changes no test; it waits for the owner's answer to Q-3 |
+
 ## Deviations
 
 DEV-7, DEV-19, DEV-38, DEV-39
@@ -124,8 +130,8 @@ The feature gate of 2026-12-15 (1,058 of 1,059 integration tests green, 488 unit
 
 ## Review
 
-- **Verdict**: NOT WALKED, 2026-12-15, artifacts/P-023-parity-report.md (review again after the DEV-39 fix; the first review of 2026-12-15, before the fix, was PARITY with 8 flows equivalent)
-- **Walk-through**: not walked, 2026-12-15: blocking step, the browser tool: the MCP server `playwright` failed to connect at the session's start (CONNECT_TIMEOUT after 30000 ms), so no `mcp__playwright__*` tool was there; waiting for the owner's manual validation of the save with a custom broadcast address followed by a restart of the port (BR-29)
+- **Verdict**: DIFFERENCES, 2026-12-15, artifacts/P-023-parity-report.md (the review after the DEV-39 fix; the first review of 2026-12-15, before the fix, was PARITY with 8 flows equivalent; a review of the same day ended NOT WALKED on the browser's connection)
+- **Walk-through**: walked 2026-12-15 (job 01M9XTKG), browser en-US, both out of demo mode on the demo data: the settings page, the plain save and the save with `Help Desk` and `helpdesk@example.com` show the same on both; restarted with the project's tools, the original answers HTTP 500 on `IX_SubscriberDestination` at its second start (DEV-39) where the port keeps running and queues the broadcast of a new ticket. One difference outside DEV-38 and DEV-39: after the same two saves the original's broadcast goes to admin, staff and the custom address, the port's to the custom address alone (Q-3); the item stays `ported`
 
 ## Questions
 
@@ -134,6 +140,7 @@ The feature gate of 2026-12-15 (1,058 of 1,059 integration tests green, 488 unit
 | Q-1 | The original's delivery uses the provider configuration it loaded at its last start, so a provider configured on its page is used only after the next settings save restarts it; the port's delivery reads the providers at each round (P-022), so a configured provider is used at the next round. Record it as a Change? | Answered 2026-12-15 by Central for the owner (decision 01M9X5VH): recorded as DEV-38, no code change |
 
 | Q-2 | The parity reviewer saw the original fail with HTTP 500 on its restart after a save with a custom broadcast address (a duplicate key on `IX_SubscriberDestination`, `TicketDesk/TicketDesk.Web.Client/App_Start/Startup.PushNotifications.cs:174`); the port keeps running. Record it as a Change? | Answered 2026-12-15 by Central for the owner (decision 01M9X5VH): recorded as DEV-39, and the port's start adds the custom address only when it is missing |
+| Q-3 | The walk of 2026-12-15 saw the original keep admin and staff as new-ticket broadcast recipients beside a custom address saved after a save in mode "all" (its self-restart after each save runs the broadcast set-up, which in custom mode adds and never removes, `TicketDesk/TicketDesk.Web.Client/App_Start/Startup.PushNotifications.cs:112-129`); the port, which re-reads the settings without that set-up, sends to the custom address alone. Recommended: record it as a Change (the port's recipients are what the page promises), with a test that pins the port's list; otherwise run the broadcast set-up on each settings save, as the original's restart does | open |
 
 ## Cost
 
