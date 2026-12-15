@@ -90,7 +90,8 @@ DEV-14, DEV-16, DEV-17
 
 ## Review
 
-- **Verdict**: pending
+- **Verdict**: PARITY, 2026-12-15, artifacts/P-022-parity-report.md
+- No flows to walk: the note's Flows holds the None line; the reviewer checked against the original's code that no page a user sees shows this item's behaviour (the e-mail test page is dropped by DEV-22, the settings page is P-023's); reference gate and item gate green in the review
 
 ## Questions
 
