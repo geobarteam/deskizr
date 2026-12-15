@@ -124,8 +124,8 @@ The feature gate of 2026-12-15 (1,058 of 1,059 integration tests green, 488 unit
 
 ## Review
 
-- **Verdict**: PARITY, 2026-12-15, artifacts/P-023-parity-report.md
-- **Walk-through**: 8 flows EQUIVALENT, 2026-12-15
+- **Verdict**: NOT WALKED, 2026-12-15, artifacts/P-023-parity-report.md (review again after the DEV-39 fix; the first review of 2026-12-15, before the fix, was PARITY with 8 flows equivalent)
+- **Walk-through**: not walked, 2026-12-15: blocking step, the browser tool: the MCP server `playwright` failed to connect at the session's start (CONNECT_TIMEOUT after 30000 ms), so no `mcp__playwright__*` tool was there; waiting for the owner's manual validation of the save with a custom broadcast address followed by a restart of the port (BR-29)
 
 ## Questions
 
