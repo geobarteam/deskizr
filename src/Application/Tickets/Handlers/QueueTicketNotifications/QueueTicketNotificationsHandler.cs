@@ -1,6 +1,7 @@
 using System.Globalization;
 using Deskizr.Application.Shared.Domain;
 using Deskizr.Application.Tickets.Domain;
+using Deskizr.Application.Tickets.Queries.GetTicket;
 using Deskizr.Application.Users.Queries.GetNotificationSubscriber;
 using Deskizr.Contracts.Users;
 using LanguageExt;
@@ -26,12 +27,30 @@ public sealed class QueueTicketNotificationsHandler(
     INotificationQueueRepository queue,
     IGetNotificationSubscriberQuery subscribers,
     IUnitOfWork unitOfWork,
-    IClock clock) : IQueueTicketNotificationsHandler
+    IClock clock,
+    IGetTicketQuery tickets,
+    ITicketEmailRenderer emails,
+    ServerCultureSetting serverCulture) : IQueueTicketNotificationsHandler
 {
     public async Task<Either<Error, Unit>> Handle(Contracts.Tickets.QueueTicketNotifications command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
         var culture = CultureInfo.GetCultureInfo(command.Culture);
+        var previousCulture = CultureInfo.CurrentUICulture;
+        CultureInfo.CurrentUICulture = culture; // The ticket's texts (its status's name) in the culture of the request that saved.
+        try
+        {
+            return await QueueAsync(command, culture, cancellationToken);
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previousCulture;
+        }
+    }
+
+    private async Task<Either<Error, Unit>> QueueAsync(Contracts.Tickets.QueueTicketNotifications command, CultureInfo culture, CancellationToken cancellationToken)
+    {
+        var siteRootUrl = await queue.SiteRootUrlAsync(cancellationToken);
         var settings = ((await queue.SettingsAsync(cancellationToken))?.Settings())
             ?? new ApplicationPushNotificationSetting { ApplicationName = ApplicationPushNotificationSetting.TicketDesk }.Settings();
         var multiProject = await queue.ProjectCountAsync(cancellationToken) > 1;
@@ -43,7 +62,7 @@ public sealed class QueueTicketNotificationsHandler(
             var broadcast = await SubscriberAsync(NotificationQueueRules.NewTicketBroadcast, cancellationToken);
             foreach (var note in created)
             {
-                var message = NotificationQueueRules.Message(Subject(note, forNewTicket: true, culture), note.TicketId, forNewTicket: true, multiProject);
+                var message = await MessageAsync(note, forNewTicket: true, multiProject, siteRootUrl, culture, cancellationToken);
                 foreach (var item in NotificationQueueRules.NewTicketItems(note.TicketId, message, broadcast, now))
                 {
                     queue.Add(item);
@@ -55,7 +74,7 @@ public sealed class QueueTicketNotificationsHandler(
         {
             var subscriber = await SubscriberAsync(note.SubscriberId, cancellationToken);
             var cancel = settings.AntiNoise.ExcludeSubscriberEvents && note.IsRead;
-            var message = NotificationQueueRules.Message(Subject(note, forNewTicket: false, culture), note.TicketId, forNewTicket: false, multiProject);
+            var message = await MessageAsync(note, forNewTicket: false, multiProject, siteRootUrl, culture, cancellationToken);
             var existing = await queue.ScheduledItemsAsync(note.TicketId, note.SubscriberId, cancellationToken);
             foreach (var item in existing)
             {
@@ -73,6 +92,23 @@ public sealed class QueueTicketNotificationsHandler(
 
         await unitOfWork.SaveAsync(cancellationToken);
         return Unit.Default;
+    }
+
+    /// <summary>
+    /// The queued mail of a notification (roadmap item P-022): the subject, and the bodies rendered now from the ticket as it stands, as the
+    /// original renders the mail when it queues it (<c>TicketEventNotificationExtensions.cs:75-92</c>).
+    /// </summary>
+    private async Task<string> MessageAsync(
+        QueuedEventNotification note, bool forNewTicket, bool multiProject, string siteRootUrl, CultureInfo culture, CancellationToken cancellationToken)
+    {
+        var ticket = (await tickets.Execute(new Contracts.Tickets.GetTicket(string.Empty, false, false, note.TicketId), cancellationToken))
+            .OrThrow("The ticket of a notification could not be read");
+        var emailTicket = new EmailTicket(
+            ticket.TicketId, ticket.Title, ticket.TicketStatusName, ticket.ProjectName, ticket.Tags, ticket.Priority, ticket.Category, ticket.TicketType,
+            ticket.AssignedToName, ticket.OwnerName, ticket.LastUpdateByName, ticket.LastUpdateDate, ticket.DetailsHtml,
+            [.. ticket.Events.Select(found => new EmailTicketEvent(found.EventByName, found.EventDescription, found.EventDate, found.CommentHtml))]);
+        var rendered = await emails.RenderAsync(new TicketEmail(emailTicket, siteRootUrl, multiProject, forNewTicket, culture, serverCulture.Culture), cancellationToken);
+        return new QueuedMail(Subject(note, forNewTicket, culture), note.TicketId, forNewTicket, multiProject, rendered.Html, rendered.Text).ToJson();
     }
 
     /// <summary>The subject of the original's e-mail view (<c>Views/Emails/Ticket.cshtml:18</c>): marked new in the broadcast.</summary>
