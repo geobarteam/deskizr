@@ -83,6 +83,12 @@ public sealed class UserRepository(DataStore store) : IUserRepository
     public Task<TicketDeskUser?> FindByEmailAsync(string email, CancellationToken cancellationToken) =>
         store.Set<TicketDeskUser>().SingleOrDefaultAsync(user => user.Email == email, cancellationToken);
 
+    public async Task<IReadOnlyList<TicketDeskUser>> UsersInRoleAsync(string roleName, CancellationToken cancellationToken)
+    {
+        var roleIds = store.Set<TicketDeskRole>().Where(role => role.Name == roleName).Select(role => role.Id);
+        return await store.Set<TicketDeskUser>().Where(user => user.Roles.Any(userRole => roleIds.Contains(userRole.RoleId))).ToListAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyList<string>> RoleNamesAsync(string userId, CancellationToken cancellationToken) =>
         await store.Set<TicketDeskUserRole>()
             .Where(userRole => userRole.UserId == userId)

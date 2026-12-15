@@ -22,7 +22,8 @@ public interface ICreateTicketHandler
 /// MVC's binding and <c>Ticket.DueDateAsString</c> read them, a date that is none left empty; then the ticket added as the domain's save
 /// adds it (<c>TdDomainContext.PrePopulateNewTicket</c>), its event described in the request's culture with the owner's display name. The
 /// form's pending files are attached once the ticket is saved (P-015, <c>TicketController.CreateTicketAsync</c>); the event notifications are
-/// P-014's; the ticket saved is queued for the search index (P-016, DEV-13).
+/// P-014's; the ticket saved is queued for the search index (P-016, DEV-13), and its create event for the notification queue as an event and
+/// as a new ticket (P-021, <c>TdDomainContext.RaiseEntityChangeEvents</c>).
 /// </summary>
 public sealed class CreateTicketHandler(
     ITicketRepository tickets,
@@ -30,7 +31,8 @@ public sealed class CreateTicketHandler(
     IClock clock,
     IGetUserDisplayInfoQuery userDisplayInfo,
     IAttachmentStoreGateway attachments,
-    ISearchIndexQueueGateway searchIndex) : ICreateTicketHandler
+    ISearchIndexQueueGateway searchIndex,
+    INotificationQueueGateway notifications) : ICreateTicketHandler
 {
     public async Task<Either<Error, CreatedTicketDto>> Handle(Contracts.Tickets.CreateTicket command, CancellationToken cancellationToken)
     {
@@ -79,6 +81,8 @@ public sealed class CreateTicketHandler(
         tickets.Add(ticket);
         await unitOfWork.SaveAsync(cancellationToken);
         searchIndex.Enqueue([ticket.TicketId]);
+        int[] created = [.. ticket.TicketEvents.Select(ticketEvent => ticketEvent.EventId)];
+        notifications.Enqueue(created, created);
         if (form.TempId is { } tempId)
         {
             attachments.CommitPending(tempId, ticket.TicketId);

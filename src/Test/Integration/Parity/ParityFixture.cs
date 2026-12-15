@@ -36,6 +36,12 @@ public class ParityFixture : IAsyncLifetime
     /// </summary>
     protected virtual bool DemoMode => true;
 
+    /// <summary>
+    /// SQL run on the application's database after the demo data is seeded and before the application starts for the tests (roadmap
+    /// item P-021): settings the original reads only at start, the same SQL on both. None by default.
+    /// </summary>
+    protected virtual string? BeforeStartSql => null;
+
     /// <summary>The environment variable that names the application of the run.</summary>
     public const string TargetVariable = "PARITY_TARGET";
 
@@ -111,8 +117,18 @@ public class ParityFixture : IAsyncLifetime
             if (Application == ParityApplication.Original)
             {
                 await RunNodeAsync("_port/reference/reset.mjs", "--demo");
+                string[] startArguments = [.. RegisterEnabled ? ["--register"] : Array.Empty<string>(), .. DemoMode ? Array.Empty<string>() : ["--no-demo"]];
                 startRequested = true;
-                await RunNodeAsync("_port/reference/start.mjs", [.. RegisterEnabled ? ["--register"] : Array.Empty<string>(), .. DemoMode ? Array.Empty<string>() : ["--no-demo"]]);
+                if (BeforeStartSql is not null)
+                {
+                    // The original creates its notifications schema, and its default notification settings, at its first start out of
+                    // demo mode (Startup.PushNotifications.cs:49-57, TdPushNotificationContext.cs:69-89): started once and stopped first.
+                    await RunNodeAsync("_port/reference/start.mjs", startArguments);
+                    await RunNodeAsync("_port/reference/stop.mjs");
+                    await RunBeforeStartSqlAsync();
+                }
+
+                await RunNodeAsync("_port/reference/start.mjs", startArguments);
             }
             else
             {
@@ -122,6 +138,7 @@ public class ParityFixture : IAsyncLifetime
                 if (!DemoMode)
                 {
                     await RunNodeAsync("_tools/port.mjs", "stop");
+                    await RunBeforeStartSqlAsync();
                     await RunNodeAsync("_tools/port.mjs", "start");
                 }
             }
@@ -202,6 +219,20 @@ public class ParityFixture : IAsyncLifetime
         {
             await RunNodeAsync("_tools/port.mjs", "stop");
         }
+    }
+
+    private async Task RunBeforeStartSqlAsync()
+    {
+        if (BeforeStartSql is not { } sql)
+        {
+            return;
+        }
+
+        await using var connection = new Microsoft.Data.SqlClient.SqlConnection(DatabaseConnectionString);
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        await command.ExecuteNonQueryAsync();
     }
 
     private static async Task RunNodeAsync(string script, params string[] arguments)

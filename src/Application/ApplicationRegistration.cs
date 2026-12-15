@@ -25,6 +25,9 @@ public static class ApplicationRegistration
         services.AddSingleton<LuceneSearchIndex>();
         services.AddSingleton<SavedTicketsChannel>();
 
+        // The queue of the events saved, for the notification queue's hosted service (roadmap item P-021).
+        services.AddSingleton<SavedEventsChannel>();
+
         var assembly = typeof(ApplicationRegistration).Assembly;
         var implementations = assembly.GetTypes()
             .Where(type => type.IsClass && !type.IsAbstract && !type.IsNested)

@@ -34,6 +34,7 @@ public sealed class Program
         // kept up by the background queue (DEV-13).
         builder.Services.AddSingleton(SearchIndexSetting.From(builder.Configuration["TicketDesk:SearchIndexPath"], builder.Environment.ContentRootPath));
         builder.Services.AddHostedService<SearchIndexService>();
+        builder.Services.AddHostedService<NotificationQueueService>();
 
         // The server's own culture, read before any request sets the visitor's: the original binds Edit's durations in it (P-013).
         builder.Services.AddSingleton(new ServerCultureSetting(System.Globalization.CultureInfo.CurrentCulture));
