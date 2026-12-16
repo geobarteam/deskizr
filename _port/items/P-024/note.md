@@ -79,6 +79,8 @@ One parity test carries every behaviour: create-database ends the empty first st
 
 The mutation check (one run, `--parallel 1`, as the job allowed) scored 63.6%, below the threshold of 80%: the item stays `in progress` (BR-4). After it, tests were added for the survivors that a test can observe, written after the code and so never seen red (testing T-2): `TicketDeskFirstRunSetupEmptyApiTests.Create_database_has_the_notification_work_read_its_settings_again`, `TicketDeskFirstRunSetupEmptyApiTests.In_demo_mode_an_existing_user_name_becomes_administrator_and_the_demo_tickets_are_searched`, `TicketDeskFirstRunSetupPageTests.The_form_starts_empty`, `TicketDeskFirstRunSetupPageTests.With_the_setup_off_the_page_goes_home`, `TicketDeskFirstRunSetupPageTests.A_signed_in_visitor_is_signed_out_by_the_setup_page`, `TicketDeskFirstRunSetupPageTests.An_anonymous_visitor_is_not_signed_out` and the four of `FirstRunSetupViewModelTests`. The next run of the mutation check is to show them killing what the evidence names; every other survivor is classified there.
 
+The first feature gate was red on 8 tests: the gate around the router rendered again on every navigation, so the sign-in page reached from a protected page showed the error page (seven `SignInParityTests` cases), and `TicketDeskNotFoundTests`, which renders the whole client, waited on the new state call to an API it had not faked. Both were repaired (the gate renders again only when its answer changes, and treats an API it cannot reach as a state it cannot read; the not-found test fakes the new API client like its others), the item gate ran again green (Unit 494, Architecture 20, Integration 19), and the feature gate then ran green: Unit 494, Architecture 20, Integration 1080, the format check without a change. The gate fix came after the mutation run, so the next run covers it.
+
 ## Flows
 
 | # | Flow | Outcome |
@@ -114,11 +116,13 @@ DEV-7, DEV-20
 ## Cost
 
 - **Start**: 2026-12-16 08:04
-- **End**: pending
-- **Elapsed**: pending
+- **End**: 2026-12-16 10:53
+- **Elapsed**: 2h 49m
 - **Agent cost**: pending
 - **Owner time**: pending
 
 ## Lessons for the pack
 
-none yet
+- A component placed around the router (here the first-run setup's gate) must not render again on every navigation: a render of the router in the middle of its own navigation broke the page it was showing (the sign-in parity tests showed the error page). Render it again only when its own answer changes.
+- A bUnit test that renders the whole `App` needs every API client the components around the router call faked, or the test waits on a real connection to an address with nothing behind it.
+- An item whose first state is no database needs its API to start without one: the start's seed has to wait for the setup before the empty-database tests can fail on an assertion rather than on the start's exception.
