@@ -89,6 +89,21 @@ public sealed class FirstRunSetupViewModelTests
         await Should.ThrowAsync<InvalidOperationException>(page.LoadAsync);
     }
 
+    /// <summary>An API that cannot be reached at all (Refit's generated client throws its <c>ApiRequestException</c>) is a failure the gate and the page read, never an exception.</summary>
+    [Fact]
+    [Trait("Item", "P-024")]
+    public async Task An_api_that_cannot_be_reached_is_a_failed_state()
+    {
+        var api = Substitute.For<IFirstRunSetupApi>();
+        using var request = new HttpRequestMessage(HttpMethod.Get, "https://localhost:7028/api/first-run-setup");
+        api.GetStateAsync(Arg.Any<CancellationToken>())
+            .Returns<DatabaseStateDto>(_ => throw new Refit.ApiRequestException(request, HttpMethod.Get, new Refit.RefitSettings(), new HttpRequestException("No connection could be made")));
+
+        var state = await new FirstRunSetupServiceDelegate(api).GetStateAsync(CancellationToken.None);
+
+        (state.Value, state.Error).ShouldBe((null, ServiceCalls.Unreachable));
+    }
+
     [Theory]
     [Trait("Item", "P-024")]
     [InlineData(true, "Express Edition", "LocalDb - Express Edition")]

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using Bunit;
+using Bunit.TestDoubles;
 using Deskizr.Contracts.Tickets;
 using Deskizr.Host.TicketDesk.Client;
 using Deskizr.Host.TicketDesk.Client.Shared;
@@ -155,6 +156,21 @@ public sealed class TicketDeskFirstRunSetupPageTests : BunitContext
         Render<FirstRunSetupPage>();
 
         navigation.Uri.ShouldBe("http://localhost/");
+    }
+
+    /// <summary>Home replaces the setup page in the browser's history, as the original's redirect leaves no entry behind for Back to return to.</summary>
+    [Fact]
+    [Trait("Item", "P-024")]
+    public void With_the_setup_off_home_replaces_the_setup_page_in_the_history()
+    {
+        api.GetStateAsync(Arg.Any<CancellationToken>()).Returns(Ready with { SetupEnabled = false });
+        var navigation = Services.GetRequiredService<BunitNavigationManager>();
+        navigation.NavigateTo("/first-run-setup");
+
+        Render<FirstRunSetupPage>();
+
+        var last = navigation.History.First();
+        (last.Uri, last.Options.ReplaceHistoryEntry).ShouldBe(("/", true));
     }
 
     /// <summary>The original signs the visitor out each time it shows the setup page (<c>FirstRunSetupController.SetupCompleteInfo</c>).</summary>

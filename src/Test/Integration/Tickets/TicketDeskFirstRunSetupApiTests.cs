@@ -1,12 +1,15 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using Deskizr.Application.Shared.Infrastructure;
+using Deskizr.Application.Tickets.Domain;
 using Deskizr.Application.Tickets.Infrastructure;
 using Deskizr.Contracts.Tickets;
 using Deskizr.Contracts.Users;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 
@@ -158,6 +161,47 @@ public sealed class TicketDeskFirstRunSetupEmptyApiTests(ApiFixture<Deskizr.Host
         oldPassword.StatusCode.ShouldNotBe(HttpStatusCode.OK);
         var found = await signedIn.GetFromJsonAsync<SearchResultsDto>("/api/search?term=K1");
         found!.Tickets.Select(ticket => ticket.Title).ShouldBe(["Test Ticket K1"]);
+    }
+
+    /// <summary>The demo data's reset at start (<c>TicketDesk:ResetDemoDataOnStartup</c>, the original's <c>ticketdesk:ResetDemoDataOnStartup</c>) reaches the setting the seed after create-database reads.</summary>
+    [Fact]
+    [Trait("Item", "P-024")]
+    public async Task The_demo_reset_at_start_is_read_from_its_setting()
+    {
+        await using var reset = api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:ResetDemoDataOnStartup", "true"));
+        _ = reset.Server;
+
+        reset.Services.GetRequiredService<SetupSetting>().ResetDemoData.ShouldBeTrue();
+    }
+
+    /// <summary>
+    /// A database name that holds a closing bracket and a quote is escaped in the statements create-database sends to the server, so the
+    /// database of that name is made and brought to the schema (<c>DatabaseConfig.cs:85-187</c> creates whatever catalog the connection names).
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-024")]
+    public async Task A_database_name_with_a_bracket_and_a_quote_is_created()
+    {
+        var name = new SqlConnectionStringBuilder(api.ConnectionString).InitialCatalog + "_Odd]Name'";
+        var connectionString = new SqlConnectionStringBuilder(api.ConnectionString) { InitialCatalog = name }.ConnectionString;
+        await using var store = new DataStore(new DbContextOptionsBuilder<DataStore>().UseSqlServer(connectionString).Options);
+        var gateway = new DatabaseSetupGateway(store);
+        try
+        {
+            await gateway.CreateAsync(CancellationToken.None);
+
+            var state = await gateway.ReadStateAsync(CancellationToken.None);
+            (state.DatabaseName, state.DatabaseExists, state.IsReady).ShouldBe((name, true, true));
+        }
+        finally
+        {
+            SqlConnection.ClearAllPools();
+            await using var master = new SqlConnection(new SqlConnectionStringBuilder(api.ConnectionString) { InitialCatalog = "master" }.ConnectionString);
+            await master.OpenAsync();
+            await using var drop = master.CreateCommand();
+            drop.CommandText = $"IF DB_ID(N'{name.Replace("'", "''", StringComparison.Ordinal)}') IS NOT NULL BEGIN ALTER DATABASE [{name.Replace("]", "]]", StringComparison.Ordinal)}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{name.Replace("]", "]]", StringComparison.Ordinal)}]; END";
+            await drop.ExecuteNonQueryAsync();
+        }
     }
 
     private static async Task<HttpClient> SignedInClientAsync(WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program> host, string userName, string password)
