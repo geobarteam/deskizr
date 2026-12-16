@@ -53,6 +53,42 @@ public sealed class FirstRunSetupViewModelTests
         page.State.ShouldBe(Empty);
     }
 
+    /// <summary>A refusal that names another field beside the password is no password refusal: the page fails (DEV-41 covers the password only).</summary>
+    [Fact]
+    [Trait("Item", "P-024")]
+    [Trait("Deviation", "DEV-41")]
+    public async Task A_refusal_beside_the_password_fails_the_page()
+    {
+        setup.GetStateAsync(Arg.Any<CancellationToken>()).Returns(ServiceResult.Ok(Empty));
+        setup.CreateDatabaseAsync(Arg.Any<CreateDatabase>(), Arg.Any<CancellationToken>())
+            .Returns([new KeyValuePair<string, string>("Password", "Passwords must be at least 5 characters."), new KeyValuePair<string, string>("Email", "The Email field is required.")]);
+        var page = new FirstRunSetupViewModel(setup, Substitute.For<ICurrentUserService>());
+        await page.LoadAsync();
+
+        await Should.ThrowAsync<InvalidOperationException>(page.CreateDatabaseAsync);
+        page.Refusals.ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("Item", "P-024")]
+    public async Task With_the_setup_on_the_page_loads()
+    {
+        setup.GetStateAsync(Arg.Any<CancellationToken>()).Returns(ServiceResult.Ok(Empty));
+        var page = new FirstRunSetupViewModel(setup, Substitute.For<ICurrentUserService>());
+
+        (await page.LoadAsync()).ShouldBeTrue();
+    }
+
+    [Fact]
+    [Trait("Item", "P-024")]
+    public async Task A_state_the_api_cannot_give_fails_the_page()
+    {
+        setup.GetStateAsync(Arg.Any<CancellationToken>()).Returns(ServiceResult.Failed<DatabaseStateDto>(ServiceCalls.Unreachable));
+        var page = new FirstRunSetupViewModel(setup, Substitute.For<ICurrentUserService>());
+
+        await Should.ThrowAsync<InvalidOperationException>(page.LoadAsync);
+    }
+
     [Theory]
     [Trait("Item", "P-024")]
     [InlineData(true, "Express Edition", "LocalDb - Express Edition")]
