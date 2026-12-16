@@ -4,7 +4,8 @@
 //
 //   node _tools/port.mjs reset   the port's own data in its first state: the local database Deskizr dropped,
 //                                created again and brought to the current schema by the migration runner; later runs
-//                                restore a backup of that state while the scripts and the runner's build are unchanged
+//                                restore a backup of that state while the scripts and the runner's build are unchanged;
+//                                with --empty the database is only dropped: the first-run setup's first state (P-024)
 //   node _tools/port.mjs start   the API on https://localhost:7028/ and the client on https://localhost:7070/ (their launch
 //                                profile "https", which also listens on http://localhost:5037/ and http://localhost:5178/),
 //                                started from the build output, and waits until both answer; with --demo the API runs in
@@ -91,10 +92,17 @@ function sqlcmd(query) {
   return spawnSync('sqlcmd', [...SQLCMD, '-Q', query], { stdio: 'inherit', windowsHide: true }).status ?? 1;
 }
 
-function reset() {
+function reset(empty) {
   if (!stop()) throw new Error('port reset: stopped before the drop: a process start began may still hold the database');
   rmSync(FILE_STORE, { recursive: true, force: true });
   drop();
+  // --empty (roadmap item P-024): no database at all, as the reference run's Reset without --demo leaves the original; the
+  // API then shows its first-run setup, whose create-database makes the database and its schema.
+  if (empty) {
+    rmSync(SEARCH_INDEX, { recursive: true, force: true });
+    console.log(`port reset: no database ${DATABASE} on ${SERVER}, first-run setup`);
+    return;
+  }
   // The backup (kit 3.27.0, from Deskizr's fast gates): a freshly migrated database is backed up into SQL Server's default
   // backup folder (outside the project), stamped with the hash of the migration project. A matching stamp restores it in
   // place of the create and the migration run; any other stamp, or a failed restore, migrates as before and replaces it.
@@ -186,7 +194,8 @@ async function start(demo, register) {
     // --demo: the API in demo mode, as the reference run's Reset --demo puts the original (roadmap Q-4, item P-003).
     // --register (roadmap item P-006): registration on, as the reference run's Start --register puts the original: the API's
     // TicketDesk:RegisterEnabled, which the client asks the API for.
-    const env = demo ? { ...process.env, TicketDesk__DemoModeEnabled: 'true' } : { ...process.env };
+    // --demo also switches the first-run setup off, as the reference run's Reset --demo writes ticketdesk:SetupEnabled=false (roadmap Q-4, item P-024).
+    const env = demo ? { ...process.env, TicketDesk__DemoModeEnabled: 'true', TicketDesk__SetupEnabled: 'false' } : { ...process.env };
     if (register) env.TicketDesk__RegisterEnabled = 'true';
     // The API's attached files (roadmap item P-010, roadmap Q-5) stand in artifacts/port-run/filestore, emptied by reset.
     env.TicketDesk__FileStorePath = resolve(FILE_STORE);
@@ -279,7 +288,7 @@ function stop() {
 }
 
 const command = process.argv[2];
-if (command === 'reset') reset();
+if (command === 'reset') reset(process.argv.includes('--empty'));
 else if (command === 'start') await start(process.argv.includes('--demo'), process.argv.includes('--register'));
 else if (command === 'stop') { if (!stop()) process.exit(1); }
 else {

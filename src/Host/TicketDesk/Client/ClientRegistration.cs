@@ -170,6 +170,7 @@ public static class ClientRegistration
         services.AddScoped<IUserRolesEditor, UserRolesEditor>();
         services.AddScoped<IEditUserViewModel, EditUserViewModel>();
         services.AddScoped<INotificationSettingsServiceDelegate, NotificationSettingsServiceDelegate>();
+        services.AddScoped<IFirstRunSetupServiceDelegate, FirstRunSetupServiceDelegate>();
         services.AddScoped<INotificationSettingsViewModel, NotificationSettingsViewModel>();
         services.AddScoped<IConfigureDeliveryProviderViewModel, ConfigureDeliveryProviderViewModel>();
         return services;

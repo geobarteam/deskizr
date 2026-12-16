@@ -1,0 +1,161 @@
+using System.Net;
+using System.Text;
+using Bunit;
+using Deskizr.Contracts.Tickets;
+using Deskizr.Host.TicketDesk.Client;
+using Deskizr.Host.TicketDesk.Client.Shared;
+using Deskizr.Host.TicketDesk.Client.Tickets;
+using Deskizr.Host.TicketDesk.Client.Tickets.Pages;
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Http;
+using NSubstitute;
+using Shouldly;
+
+namespace Deskizr.Test.Integration.Tickets;
+
+/// <summary>
+/// P-024: the first-run setup page and the gate in front of every page, rendered with bUnit on the client's real registrations (BR-13), only
+/// the API clients and the browser faked: the in-process twin of <c>FirstRunSetupParityTests</c> for what the page shows
+/// (<c>Views/FirstRunSetup/Index.cshtml</c> and its partials) and for the redirect of the original's <c>DbSetupFilter</c>.
+/// </summary>
+public sealed class TicketDeskFirstRunSetupPageTests : BunitContext
+{
+    private static readonly DatabaseStateDto Empty = new(true, false, false, "Developer Edition (64-bit)", true, "localhost", null, false, "Deskizr", null, null);
+
+    private static readonly DatabaseStateDto Ready = Empty with { DatabaseExists = true, IsDatabaseReady = true };
+
+    private readonly IFirstRunSetupApi api = Substitute.For<IFirstRunSetupApi>();
+
+    public TicketDeskFirstRunSetupPageTests()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["Api:BaseAddress"] = "https://localhost:7028/" })
+            .Build();
+        Services.AddClient(configuration);
+        Services.AddFakeAuthApi();
+        Services.RemoveAll<IFirstRunSetupApi>();
+        Services.AddSingleton(api);
+        JSInterop.Mode = JSRuntimeMode.Loose;
+    }
+
+    [Fact]
+    [Trait("Item", "P-024")]
+    public void An_empty_database_shows_its_state_and_the_create_database_form()
+    {
+        api.GetStateAsync(Arg.Any<CancellationToken>()).Returns(Empty);
+
+        var cut = Render<FirstRunSetupPage>();
+
+        cut.WaitForAssertion(() => cut.FindAll(".panel > .panel-heading").Select(Text).ShouldBe(["Application Insights Info", "Database Configuration", "Create Database"]));
+        cut.Find("h1").TextContent.ShouldBe("TicketDesk - First-Run Setup");
+        cut.FindAll(".panel-body > .row > .col-sm-3").Select(Text).ShouldBe(["Application Insights", "Server Type", "Server Name", "Database Name", "Database Type"]);
+        cut.FindAll(".panel-body > .row > .col-sm-8").Select(Text).ShouldBe(["Disabled", "LocalDb - Developer Edition (64-bit)", "localhost", "Deskizr", "SQL Catalog"]);
+        cut.FindAll(".panel-footer.text-success").ShouldBeEmpty();
+        cut.Find("form .alert-warning").TextContent.Trim().ShouldBe("Enter credentials for the initial administrator user account.");
+        cut.FindAll("#Email, #Password, #DisplayName").Select(input => input.GetAttribute("type")).ShouldBe(["email", "password", null]);
+        cut.FindAll("#Email[required], #Password[required], #DisplayName[required]").Count.ShouldBe(3);
+    }
+
+    [Fact]
+    [Trait("Item", "P-024")]
+    public async Task Create_database_posts_the_form_and_shows_setup_complete()
+    {
+        api.GetStateAsync(Arg.Any<CancellationToken>()).Returns(Empty, Ready);
+        var cut = Render<FirstRunSetupPage>();
+        cut.WaitForAssertion(() => cut.Find("#Email"));
+
+        cut.Find("#Email").Change("owner@example.com");
+        cut.Find("#Password").Change("Setup-Pass1");
+        cut.Find("#DisplayName").Change("Site Owner");
+        await cut.Find("form").SubmitAsync();
+
+        cut.WaitForAssertion(() => cut.Find(".panel-footer.text-success").TextContent.Trim().ShouldBe("Your database is configured and ready to use!"));
+        await api.Received(1).CreateDatabaseAsync(new CreateDatabase { Email = "owner@example.com", Password = "Setup-Pass1", DisplayName = "Site Owner" }, Arg.Any<CancellationToken>());
+        cut.FindAll(".panel > .panel-heading").Select(Text).ShouldBe(["Application Insights Info", "Database Configuration", "Setup Complete"]);
+        cut.FindAll("#Email").ShouldBeEmpty();
+        cut.Find(".panel-success a").GetAttribute("href").ShouldBe("/");
+        cut.Find(".panel-success a").TextContent.Trim().ShouldBe("Go to TicketDesk");
+    }
+
+    [Fact]
+    [Trait("Item", "P-024")]
+    public void A_page_goes_to_the_setup_page_while_the_database_is_not_ready()
+    {
+        api.GetStateAsync(Arg.Any<CancellationToken>()).Returns(Empty);
+        var navigation = Services.GetRequiredService<NavigationManager>();
+        navigation.NavigateTo("/tickets");
+
+        var cut = Render<SetupGate>(parameters => parameters.AddChildContent("<p id=\"page\">the page</p>"));
+
+        cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/first-run-setup"));
+        cut.FindAll("#page").ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("Item", "P-024")]
+    public void A_page_shows_once_the_database_is_ready()
+    {
+        api.GetStateAsync(Arg.Any<CancellationToken>()).Returns(Ready);
+        var navigation = Services.GetRequiredService<NavigationManager>();
+        navigation.NavigateTo("/tickets");
+
+        var cut = Render<SetupGate>(parameters => parameters.AddChildContent("<p id=\"page\">the page</p>"));
+
+        cut.WaitForAssertion(() => cut.Find("#page"));
+        navigation.Uri.ShouldBe("http://localhost/tickets");
+    }
+
+    private static string Text(AngleSharp.Dom.IElement element) => string.Join(' ', element.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+}
+
+/// <summary>P-024 on the client's real registrations with its real Refit client, only the network faked: the state is read and create-database posted on their routes (DEV-7).</summary>
+public sealed class TicketDeskFirstRunSetupClientTests : BunitContext
+{
+    private readonly List<(HttpMethod Method, Uri? Uri, string? Body)> requested = [];
+
+    public TicketDeskFirstRunSetupClientTests()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["Api:BaseAddress"] = "https://localhost:7028/" })
+            .Build();
+        Services.AddClient(configuration);
+        JSInterop.Mode = JSRuntimeMode.Loose;
+        Services.ConfigureAll<HttpClientFactoryOptions>(options => options.HttpMessageHandlerBuilderActions.Add(builder => builder.PrimaryHandler = new RecordingHandler(requested)));
+    }
+
+    [Fact]
+    [Trait("Item", "P-024")]
+    public async Task The_state_is_read_and_create_database_is_posted_on_their_routes()
+    {
+        var setup = Services.GetRequiredService<IFirstRunSetupServiceDelegate>();
+
+        var state = await setup.GetStateAsync(CancellationToken.None);
+        var created = await setup.CreateDatabaseAsync(new CreateDatabase { Email = "owner@example.com", Password = "Setup-Pass1", DisplayName = "Site Owner" }, CancellationToken.None);
+
+        state.Value.ShouldBe(new DatabaseStateDto(true, false, false, "Express Edition", true, "localhost", null, false, "Deskizr", null, null));
+        created.Error.ShouldBeNull();
+        requested.ShouldBe([
+            (HttpMethod.Get, new Uri("https://localhost:7028/api/first-run-setup"), null),
+            (HttpMethod.Post, new Uri("https://localhost:7028/api/first-run-setup/create-database"), """{"email":"owner@example.com","password":"Setup-Pass1","displayName":"Site Owner"}""")]);
+    }
+
+    private sealed class RecordingHandler(List<(HttpMethod Method, Uri? Uri, string? Body)> requested) : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            requested.Add((request.Method, request.RequestUri, request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken)));
+            return request.Method == HttpMethod.Get
+                ? new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(
+                        """{"setupEnabled":true,"databaseExists":false,"isDatabaseReady":false,"dbEdition":"Express Edition","isLocalDb":true,"serverName":"localhost","sqlInstance":null,"isFileDatabase":false,"databaseName":"Deskizr","azureWebSiteName":null,"azureSqlService":null}""",
+                        Encoding.UTF8,
+                        "application/json"),
+                }
+                : new HttpResponseMessage(HttpStatusCode.NoContent);
+        }
+    }
+}

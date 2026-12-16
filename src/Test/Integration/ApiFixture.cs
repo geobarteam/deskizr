@@ -59,6 +59,16 @@ public sealed class ApiFixture<TEntryPoint, TTestClass> : WebApplicationFactory<
         }
     }
 
+    /// <summary>
+    /// Drops the database of this test class, for a test of the first-run setup (roadmap item P-024), whose first state is no database:
+    /// call it before the host starts.
+    /// </summary>
+    public async Task DropDatabaseAsync()
+    {
+        SqlConnection.ClearAllPools();
+        await DropAsync();
+    }
+
     /// <summary>Drops the database of this test class when the class ends (a test process that is killed leaves its database behind).</summary>
     async Task IAsyncLifetime.DisposeAsync()
     {
