@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using Deskizr.Application.Tickets.Infrastructure;
 using Deskizr.Contracts.Tickets;
 using Deskizr.Contracts.Users;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
@@ -92,6 +93,27 @@ public sealed class TicketDeskFirstRunSetupEmptyApiTests(ApiFixture<Deskizr.Host
         using var signedIn = await SignedInClientAsync(Host, "owner@example.com", "Setup-Pass1");
         using var search = await signedIn.GetAsync("/api/search?term=anything");
         search.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    /// <summary>
+    /// A password the original's password rules refuse (<c>TicketDeskUserManager.cs:59-66</c>, at least 5 characters) is refused with the
+    /// rule's message before anything is made, where the original fails with a server error and leaves a database without an administrator
+    /// (DEV-41).
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-024")]
+    [Trait("Deviation", "DEV-41")]
+    public async Task A_password_the_rules_refuse_is_refused_before_anything_is_made()
+    {
+        using var client = Host.CreateClient();
+
+        using var refused = await client.PostAsJsonAsync(
+            "/api/first-run-setup/create-database", new CreateDatabase { Email = "owner@example.com", Password = "abcd", DisplayName = "Site Owner" });
+
+        refused.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await refused.Content.ReadFromJsonAsync<ValidationProblemDetails>())!.Errors["Password"].ShouldBe(["Passwords must be at least 5 characters."]);
+        var state = await client.GetFromJsonAsync<DatabaseStateDto>("/api/first-run-setup");
+        (state!.DatabaseExists, state.IsDatabaseReady, state.NeedsSetup).ShouldBe((false, false, true));
     }
 
     /// <summary>The notification queue and delivery read their settings again after the schema, as the original's <c>Startup.ConfigurePushNotifications()</c> starts them.</summary>

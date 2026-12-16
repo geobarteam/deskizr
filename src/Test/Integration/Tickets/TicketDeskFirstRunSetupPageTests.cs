@@ -82,6 +82,28 @@ public sealed class TicketDeskFirstRunSetupPageTests : BunitContext
         cut.Find(".panel-success a").TextContent.Trim().ShouldBe("Go to TicketDesk");
     }
 
+    /// <summary>A password the rules refuse: the rule's message above the form, the form kept, the state not read again (DEV-41).</summary>
+    [Fact]
+    [Trait("Item", "P-024")]
+    [Trait("Deviation", "DEV-41")]
+    public async Task A_refused_password_shows_the_rules_message_and_keeps_the_form()
+    {
+        api.GetStateAsync(Arg.Any<CancellationToken>()).Returns(Empty);
+        api.CreateDatabaseAsync(Arg.Any<CreateDatabase>(), Arg.Any<CancellationToken>())
+            .Returns(_ => throw PasswordRefused());
+        var cut = Render<FirstRunSetupPage>();
+        cut.WaitForAssertion(() => cut.Find("#Email"));
+
+        cut.Find("#Email").Change("owner@example.com");
+        cut.Find("#Password").Change("abcd");
+        cut.Find("#DisplayName").Change("Site Owner");
+        await cut.Find("form").SubmitAsync();
+
+        cut.WaitForAssertion(() => cut.FindAll("form .validation-summary-errors li").Select(Text).ShouldBe(["Passwords must be at least 5 characters."]));
+        cut.Find("#Email").GetAttribute("value").ShouldBe("owner@example.com");
+        cut.FindAll(".panel-footer.text-success").ShouldBeEmpty();
+    }
+
     [Fact]
     [Trait("Item", "P-024")]
     public void A_page_goes_to_the_setup_page_while_the_database_is_not_ready()
@@ -160,6 +182,21 @@ public sealed class TicketDeskFirstRunSetupPageTests : BunitContext
         authApi.DidNotReceiveWithAnyArgs().SignOutAsync(default);
     }
 
+    /// <summary>The API's 400 for a password the rules refuse, as the Refit client throws it.</summary>
+    private static Refit.ApiException PasswordRefused()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "https://localhost:7028/api/first-run-setup/create-database");
+        using var response = new HttpResponseMessage(HttpStatusCode.BadRequest)
+        {
+            RequestMessage = request,
+            Content = new StringContent(
+                """{"title":"One or more validation errors occurred.","status":400,"errors":{"Password":["Passwords must be at least 5 characters."]}}""",
+                Encoding.UTF8,
+                "application/problem+json"),
+        };
+        return Refit.ApiException.Create(request, HttpMethod.Post, response, Refit.RefitSettings.ForJsonContext(ApiJsonContext.Default)).GetAwaiter().GetResult();
+    }
+
     private static string Text(AngleSharp.Dom.IElement element) => string.Join(' ', element.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 }
 
@@ -188,7 +225,7 @@ public sealed class TicketDeskFirstRunSetupClientTests : BunitContext
         var created = await setup.CreateDatabaseAsync(new CreateDatabase { Email = "owner@example.com", Password = "Setup-Pass1", DisplayName = "Site Owner" }, CancellationToken.None);
 
         state.Value.ShouldBe(new DatabaseStateDto(true, false, false, "Express Edition", true, "localhost", null, false, "Deskizr", null, null));
-        created.Error.ShouldBeNull();
+        created.ShouldBeEmpty();
         requested.ShouldBe([
             (HttpMethod.Get, new Uri("https://localhost:7028/api/first-run-setup"), null),
             (HttpMethod.Post, new Uri("https://localhost:7028/api/first-run-setup/create-database"), """{"email":"owner@example.com","password":"Setup-Pass1","displayName":"Site Owner"}""")]);

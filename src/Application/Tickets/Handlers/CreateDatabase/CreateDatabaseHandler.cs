@@ -21,6 +21,9 @@ public interface ICreateDatabaseHandler
 /// </summary>
 public sealed class CreateDatabaseHandler(IDatabaseSetupGateway database, INotificationSettingsGateway notifications, SetupSetting setting) : ICreateDatabaseHandler
 {
+    /// <summary>The original's password rule (<c>TicketDeskUserManager.cs:59-66</c>): at least 5 characters, nothing else required. Checked before anything is made (DEV-41).</summary>
+    public const int MinimumPasswordLength = 5;
+
     public async Task<Either<Error, CreatedDatabaseDto>> Handle(Contracts.Tickets.CreateDatabase command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
@@ -32,6 +35,11 @@ public sealed class CreateDatabaseHandler(IDatabaseSetupGateway database, INotif
         if ((await database.ReadStateAsync(cancellationToken)).IsReady)
         {
             return Error.Conflict("The database is ready: the first-run setup cannot create it again.");
+        }
+
+        if (command.Password.Length < MinimumPasswordLength)
+        {
+            return Error.Invalid(nameof(command.Password), $"Passwords must be at least {MinimumPasswordLength} characters.");
         }
 
         await database.CreateAsync(cancellationToken);

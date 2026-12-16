@@ -49,7 +49,7 @@ public sealed class FirstRunSetupController : ControllerBase
         var created = await createDatabase.Handle(form, cancellationToken);
         if (created.IsLeft)
         {
-            return created.ToActionResult(this, _ => NoContent());
+            return created.ToFormResult(this, _ => NoContent());
         }
 
         var demo = created.OrThrow("The database could not be created");

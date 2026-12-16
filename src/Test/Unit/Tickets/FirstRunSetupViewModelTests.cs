@@ -45,7 +45,7 @@ public sealed class FirstRunSetupViewModelTests
     public async Task A_failed_create_database_fails_the_page()
     {
         setup.GetStateAsync(Arg.Any<CancellationToken>()).Returns(ServiceResult.Ok(Empty));
-        setup.CreateDatabaseAsync(Arg.Any<CreateDatabase>(), Arg.Any<CancellationToken>()).Returns(ServiceResult.Failed<bool>("The database is ready: the first-run setup cannot create it again."));
+        setup.CreateDatabaseAsync(Arg.Any<CreateDatabase>(), Arg.Any<CancellationToken>()).Returns([new KeyValuePair<string, string>(string.Empty, "The database is ready: the first-run setup cannot create it again.")]);
         var page = new FirstRunSetupViewModel(setup, Substitute.For<ICurrentUserService>());
         await page.LoadAsync();
 

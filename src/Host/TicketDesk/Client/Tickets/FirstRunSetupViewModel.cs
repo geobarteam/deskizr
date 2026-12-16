@@ -10,7 +10,8 @@ public interface IFirstRunSetupServiceDelegate
 {
     Task<ServiceResult<DatabaseStateDto>> GetStateAsync(CancellationToken cancellationToken);
 
-    Task<ServiceResult<bool>> CreateDatabaseAsync(CreateDatabase form, CancellationToken cancellationToken);
+    /// <summary>No refusal on success; otherwise each message of the API with its field (a password the rules refuse, DEV-41), or its title.</summary>
+    Task<IReadOnlyList<KeyValuePair<string, string>>> CreateDatabaseAsync(CreateDatabase form, CancellationToken cancellationToken);
 }
 
 public sealed class FirstRunSetupServiceDelegate(IFirstRunSetupApi api) : IFirstRunSetupServiceDelegate
@@ -28,8 +29,8 @@ public sealed class FirstRunSetupServiceDelegate(IFirstRunSetupApi api) : IFirst
         }
     }
 
-    public Task<ServiceResult<bool>> CreateDatabaseAsync(CreateDatabase form, CancellationToken cancellationToken) =>
-        ServiceCalls.CallAsync(() => api.CreateDatabaseAsync(form, cancellationToken));
+    public Task<IReadOnlyList<KeyValuePair<string, string>>> CreateDatabaseAsync(CreateDatabase form, CancellationToken cancellationToken) =>
+        ServiceCalls.FieldRefusalAsync(() => api.CreateDatabaseAsync(form, cancellationToken));
 }
 
 /// <summary>
@@ -65,7 +66,7 @@ public sealed class SetupGateViewModel(IFirstRunSetupServiceDelegate setup) : IS
 /// The setup page (<c>Views/FirstRunSetup/Index.cshtml</c> and its partials, the original's <c>FirstRunSetupController</c>): the database's
 /// state, the Create Database form while the database is neither ready nor (the Drop's) legacy, and Setup Complete once it is ready; with
 /// the setup off, home (<c>WhenSetupEnabledAttribute</c>). The original signs the visitor out each time it shows the page
-/// (<c>SetupCompleteInfo</c>). A failed create-database shows the error page, as the original's failing action does.
+/// (<c>SetupCompleteInfo</c>). A password the rules refuse is named above the form (DEV-41); any other failed create-database shows the error page, as the original's failing action does.
 /// </summary>
 public interface IFirstRunSetupViewModel
 {
@@ -76,6 +77,9 @@ public interface IFirstRunSetupViewModel
     string Password { get; set; }
 
     string DisplayName { get; set; }
+
+    /// <summary>The password rule's refusal of the last create-database, shown above the form (DEV-41); empty otherwise.</summary>
+    IReadOnlyList<string> Refusals { get; }
 
     /// <summary>The server type as the original shows it: "LocalDb - " before the edition when the server answered its <c>IsLocalDB</c>.</summary>
     string ServerType { get; }
@@ -95,6 +99,8 @@ public sealed class FirstRunSetupViewModel(IFirstRunSetupServiceDelegate setup, 
     public string Password { get; set; } = string.Empty;
 
     public string DisplayName { get; set; } = string.Empty;
+
+    public IReadOnlyList<string> Refusals { get; private set; } = [];
 
     public string ServerType => (State?.IsLocalDb == true ? "LocalDb - " : string.Empty) + State?.DbEdition;
 
@@ -117,7 +123,19 @@ public sealed class FirstRunSetupViewModel(IFirstRunSetupServiceDelegate setup, 
 
     public async Task CreateDatabaseAsync()
     {
-        Done(await setup.CreateDatabaseAsync(new CreateDatabase { Email = Email, Password = Password, DisplayName = DisplayName }, CancellationToken.None));
+        var refused = await setup.CreateDatabaseAsync(new CreateDatabase { Email = Email, Password = Password, DisplayName = DisplayName }, CancellationToken.None);
+        if (refused.Count > 0 && refused.All(refusal => refusal.Key == nameof(CreateDatabase.Password)))
+        {
+            Refusals = [.. refused.Select(refusal => refusal.Value)];
+            return;
+        }
+
+        if (refused.Count > 0)
+        {
+            throw new InvalidOperationException(refused[0].Value);
+        }
+
+        Refusals = [];
         State = Done(await setup.GetStateAsync(CancellationToken.None));
     }
 

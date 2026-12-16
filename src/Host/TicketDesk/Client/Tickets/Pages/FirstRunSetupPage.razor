@@ -102,6 +102,17 @@
                             <div class="panel-body">
                                 <div class="col-lg-7 col-md-8 col-sm-12">
                                     <p class="alert alert-warning">Enter credentials for the initial administrator user account.</p>
+                                    @if (ViewModel.Refusals.Count > 0)
+                                    {
+                                        <div class="validation-summary-errors text-danger">
+                                            <ul>
+                                                @foreach (var refusal in ViewModel.Refusals)
+                                                {
+                                                    <li>@refusal</li>
+                                                }
+                                            </ul>
+                                        </div>
+                                    }
                                     <div class="form-group">
                                         <label class="col-sm-3 control-label">Email</label>
                                         <div class="col-sm-9">
