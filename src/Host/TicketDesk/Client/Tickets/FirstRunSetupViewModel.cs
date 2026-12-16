@@ -1,6 +1,7 @@
 using Deskizr.Contracts.Tickets;
 using Deskizr.Host.TicketDesk.Client.Shared.Services;
 using Deskizr.Host.TicketDesk.Client.Users;
+using Refit;
 
 namespace Deskizr.Host.TicketDesk.Client.Tickets;
 
@@ -14,8 +15,18 @@ public interface IFirstRunSetupServiceDelegate
 
 public sealed class FirstRunSetupServiceDelegate(IFirstRunSetupApi api) : IFirstRunSetupServiceDelegate
 {
-    public Task<ServiceResult<DatabaseStateDto>> GetStateAsync(CancellationToken cancellationToken) =>
-        ServiceCalls.CallAsync(() => api.GetStateAsync(cancellationToken));
+    /// <summary>The state; an API that cannot be reached is a failure like any other (Refit's generated client wraps it in its <c>ApiRequestException</c>).</summary>
+    public async Task<ServiceResult<DatabaseStateDto>> GetStateAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await ServiceCalls.CallAsync(() => api.GetStateAsync(cancellationToken));
+        }
+        catch (ApiRequestException)
+        {
+            return ServiceResult.Failed<DatabaseStateDto>(ServiceCalls.Unreachable);
+        }
+    }
 
     public Task<ServiceResult<bool>> CreateDatabaseAsync(CreateDatabase form, CancellationToken cancellationToken) =>
         ServiceCalls.CallAsync(() => api.CreateDatabaseAsync(form, cancellationToken));

@@ -27,6 +27,12 @@ public sealed class TicketDeskNotFoundTests : BunitContext
         Services.AddFakeAuthApi();
         Services.RemoveAll<IHomeApi>();
         Services.AddSingleton(Substitute.For<IHomeApi>());
+
+        // The first-run setup's gate in front of the router (roadmap item P-024) asks the API for the database's state: a ready database.
+        var setup = Substitute.For<Contracts.Tickets.IFirstRunSetupApi>();
+        setup.GetStateAsync(Arg.Any<CancellationToken>()).Returns(new Contracts.Tickets.DatabaseStateDto(true, true, true, null, false, null, null, false, null, null, null));
+        Services.RemoveAll<Contracts.Tickets.IFirstRunSetupApi>();
+        Services.AddSingleton(setup);
         var time = Substitute.For<TimeProvider>();
         time.GetUtcNow().Returns(new DateTimeOffset(2026, 6, 1, 12, 0, 0, TimeSpan.Zero));
         time.LocalTimeZone.Returns(TimeZoneInfo.Utc);

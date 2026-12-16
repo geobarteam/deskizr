@@ -31,10 +31,16 @@ else if (checkedState)
         await CheckAsync();
     }
 
+    // Rendered again only when the answer changes: a render of the router in the middle of its own navigation would disturb the page it
+    // is showing.
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => _ = InvokeAsync(async () =>
     {
+        var before = needsSetup;
         await CheckAsync();
-        StateHasChanged();
+        if (needsSetup != before)
+        {
+            StateHasChanged();
+        }
     });
 
     private async Task CheckAsync()
