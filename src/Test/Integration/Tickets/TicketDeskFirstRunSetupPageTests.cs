@@ -29,13 +29,15 @@ public sealed class TicketDeskFirstRunSetupPageTests : BunitContext
 
     private readonly IFirstRunSetupApi api = Substitute.For<IFirstRunSetupApi>();
 
+    private readonly Contracts.Users.IAuthApi authApi;
+
     public TicketDeskFirstRunSetupPageTests()
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { ["Api:BaseAddress"] = "https://localhost:7028/" })
             .Build();
         Services.AddClient(configuration);
-        Services.AddFakeAuthApi();
+        authApi = Services.AddFakeAuthApi();
         Services.RemoveAll<IFirstRunSetupApi>();
         Services.AddSingleton(api);
         JSInterop.Mode = JSRuntimeMode.Loose;
@@ -106,6 +108,56 @@ public sealed class TicketDeskFirstRunSetupPageTests : BunitContext
 
         cut.WaitForAssertion(() => cut.Find("#page"));
         navigation.Uri.ShouldBe("http://localhost/tickets");
+    }
+
+    [Fact]
+    [Trait("Item", "P-024")]
+    public void The_form_starts_empty()
+    {
+        api.GetStateAsync(Arg.Any<CancellationToken>()).Returns(Empty);
+
+        var cut = Render<FirstRunSetupPage>();
+
+        cut.WaitForAssertion(() => cut.FindAll("#Email, #Password, #DisplayName").Select(input => input.GetAttribute("value") ?? string.Empty).ShouldBe([string.Empty, string.Empty, string.Empty]));
+    }
+
+    /// <summary>With the setup off the page gives way to home, as the original's <c>WhenSetupEnabled</c> redirects every setup action there.</summary>
+    [Fact]
+    [Trait("Item", "P-024")]
+    public void With_the_setup_off_the_page_goes_home()
+    {
+        api.GetStateAsync(Arg.Any<CancellationToken>()).Returns(Ready with { SetupEnabled = false });
+        var navigation = Services.GetRequiredService<NavigationManager>();
+        navigation.NavigateTo("/first-run-setup");
+
+        Render<FirstRunSetupPage>();
+
+        navigation.Uri.ShouldBe("http://localhost/");
+    }
+
+    /// <summary>The original signs the visitor out each time it shows the setup page (<c>FirstRunSetupController.SetupCompleteInfo</c>).</summary>
+    [Fact]
+    [Trait("Item", "P-024")]
+    public void A_signed_in_visitor_is_signed_out_by_the_setup_page()
+    {
+        api.GetStateAsync(Arg.Any<CancellationToken>()).Returns(Ready);
+        authApi.SignedIn(new Contracts.Users.CurrentUserDto("admin@example.com", "Admin User", ["TdAdministrators"]));
+
+        var cut = Render<FirstRunSetupPage>();
+
+        cut.WaitForAssertion(() => authApi.Received(1).SignOutAsync(Arg.Any<CancellationToken>()));
+    }
+
+    [Fact]
+    [Trait("Item", "P-024")]
+    public void An_anonymous_visitor_is_not_signed_out()
+    {
+        api.GetStateAsync(Arg.Any<CancellationToken>()).Returns(Ready);
+
+        var cut = Render<FirstRunSetupPage>();
+
+        cut.WaitForAssertion(() => cut.Find(".panel-success"));
+        authApi.DidNotReceiveWithAnyArgs().SignOutAsync(default);
     }
 
     private static string Text(AngleSharp.Dom.IElement element) => string.Join(' ', element.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));

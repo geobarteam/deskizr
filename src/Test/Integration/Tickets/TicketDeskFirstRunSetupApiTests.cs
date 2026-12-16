@@ -1,10 +1,12 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using Deskizr.Application.Tickets.Infrastructure;
 using Deskizr.Contracts.Tickets;
 using Deskizr.Contracts.Users;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 
 namespace Deskizr.Test.Integration.Tickets;
@@ -90,6 +92,50 @@ public sealed class TicketDeskFirstRunSetupEmptyApiTests(ApiFixture<Deskizr.Host
         using var signedIn = await SignedInClientAsync(Host, "owner@example.com", "Setup-Pass1");
         using var search = await signedIn.GetAsync("/api/search?term=anything");
         search.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    /// <summary>The notification queue and delivery read their settings again after the schema, as the original's <c>Startup.ConfigurePushNotifications()</c> starts them.</summary>
+    [Fact]
+    [Trait("Item", "P-024")]
+    public async Task Create_database_has_the_notification_work_read_its_settings_again()
+    {
+        using var client = Host.CreateClient();
+        var changed = Host.Services.GetRequiredService<NotificationSettingsSignal>().Changed;
+
+        using var created = await client.PostAsJsonAsync(
+            "/api/first-run-setup/create-database", new CreateDatabase { Email = "owner@example.com", Password = "Setup-Pass1", DisplayName = "Site Owner" });
+
+        created.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        changed.IsCancellationRequested.ShouldBeTrue();
+    }
+
+    /// <summary>
+    /// In demo mode the seed after the schema seeds the demo data (the original's migrations' seed and identity initializer), so a demo user
+    /// name given to the setup is that user: their password reset, their display name set, TdAdministrators added beside their role
+    /// (<c>FirstRunSetupController.cs:203-216</c>); and the search index holds the demo tickets at once.
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-024")]
+    public async Task In_demo_mode_an_existing_user_name_becomes_administrator_and_the_demo_tickets_are_searched()
+    {
+        await using var demo = api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:DemoModeEnabled", "true"));
+        using var client = demo.CreateClient();
+
+        using var created = await client.PostAsJsonAsync(
+            "/api/first-run-setup/create-database", new CreateDatabase { Email = "user@example.com", Password = "Setup-Pass1", DisplayName = "Site Owner" });
+
+        created.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await LinesAsync("""
+            SELECT u.UserName + '|' + u.DisplayName + '|' + STRING_AGG(r.Name, ',') WITHIN GROUP (ORDER BY r.Name)
+            FROM dbo.IdentityUsers u JOIN dbo.IdentityUserRoles ur ON ur.UserId = u.Id JOIN dbo.IdentityRoles r ON r.Id = ur.RoleId
+            WHERE u.UserName = 'user@example.com' GROUP BY u.UserName, u.DisplayName
+            """)).ShouldBe(["user@example.com|Site Owner|TdAdministrators,TdInternalUsers"]);
+        using var signedIn = await SignedInClientAsync(demo, "user@example.com", "Setup-Pass1");
+        using var anonymous = demo.CreateClient();
+        using var oldPassword = await anonymous.PostAsJsonAsync("/api/auth/sign-in", new SignIn { UserNameOrEmail = "user@example.com", Password = "123456" });
+        oldPassword.StatusCode.ShouldNotBe(HttpStatusCode.OK);
+        var found = await signedIn.GetFromJsonAsync<SearchResultsDto>("/api/search?term=K1");
+        found!.Tickets.Select(ticket => ticket.Title).ShouldBe(["Test Ticket K1"]);
     }
 
     private static async Task<HttpClient> SignedInClientAsync(WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program> host, string userName, string password)
