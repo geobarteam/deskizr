@@ -50,7 +50,7 @@ public interface IFirstRunSetupApi
     [Get("/api/first-run-setup")]
     Task<DatabaseStateDto> GetStateAsync(CancellationToken cancellationToken);
 
-    /// <summary>The database, its schema and its first administrator; 204, 400 for a form not filled in, 404 with the setup off, 409 on a ready database.</summary>
+    /// <summary>The database, its schema and its first administrator; 204, 404 with the setup off, 409 on a ready database. As on the original, only the form's fields require their values.</summary>
     [Post("/api/first-run-setup/create-database")]
     Task CreateDatabaseAsync([Body] CreateDatabase form, CancellationToken cancellationToken);
 }

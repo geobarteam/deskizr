@@ -24,7 +24,31 @@ Here and in Target paths a code span that looks like a path (it holds a / or end
 
 ## Target paths
 
-Written in step 3.
+`src/Contracts/Tickets/SetupContracts.cs`
+`src/Contracts/Users/UserAdministrationContracts.cs`
+`src/Application/Deskizr.Application.csproj`
+`src/Application/Tickets/Domain/SetupDomain.cs`
+`src/Application/Tickets/Infrastructure/SetupInfrastructure.cs`
+`src/Application/Tickets/Queries/GetDatabaseState/GetDatabaseStateQuery.cs`
+`src/Application/Tickets/Handlers/CreateDatabase/CreateDatabaseHandler.cs`
+`src/Application/Users/Handlers/SetUpAdministrator/SetUpAdministratorHandler.cs`
+`src/Host/TicketDesk/Api/Controllers/FirstRunSetupController.cs`
+`src/Host/TicketDesk/Api/Hosting/DatabaseSeeding.cs`
+`src/Host/TicketDesk/Api/Program.cs`
+`src/Host/TicketDesk/Api/appsettings.json`
+`src/Host/TicketDesk/Client/App.razor`
+`src/Host/TicketDesk/Client/ClientRegistration.cs`
+`src/Host/TicketDesk/Client/Layout/SetupLayout.razor`
+`src/Host/TicketDesk/Client/Shared/SetupGate.razor`
+`src/Host/TicketDesk/Client/Tickets/FirstRunSetupViewModel.cs`
+`src/Host/TicketDesk/Client/Tickets/Pages/FirstRunSetupPage.razor`
+`src/Host/TicketDesk/Client/Tickets/Pages/FirstRunSetupPage.razor.cs`
+`src/Test/Integration/ApiFixture.cs`
+`src/Test/Integration/Parity/ParityFixture.cs`
+`src/Test/Integration/Parity/FirstRunSetupParityTests.cs`
+`src/Test/Integration/Tickets/TicketDeskFirstRunSetupApiTests.cs`
+`src/Test/Integration/Tickets/TicketDeskFirstRunSetupPageTests.cs`
+`_tools/port.mjs`
 
 ## Behaviour
 
@@ -70,7 +94,7 @@ DEV-7, DEV-20
 
 - **Reference gate**: Verification green: reference gate (against the original; tests: FirstRunSetupParityTests).
 - **Seen red on the port**: `FirstRunSetupParityTests.Every_page_goes_to_setup_until_create_database_makes_the_administrator` red because the page is missing: Expect(page).ToHaveURLAsync(expected) failed, Expected: "https://localhost:7070/first-run-setup", Received: "https://localhost:7070/"; `TicketDeskFirstRunSetupPageTests.A_page_goes_to_the_setup_page_while_the_database_is_not_ready` assertion failed: The assertion did not pass within the timeout period (navigation.Uri should be "http://localhost/first-run-setup"); `TicketDeskFirstRunSetupPageTests.An_empty_database_shows_its_state_and_the_create_database_form` assertion failed: The assertion did not pass within the timeout period (no panel headings); `TicketDeskFirstRunSetupEmptyApiTests.An_empty_database_is_not_ready_and_its_state_names_the_server_and_the_catalog` assertion failed: response.StatusCode should be HttpStatusCode.OK but was HttpStatusCode.Unauthorized; `TicketDeskFirstRunSetupEmptyApiTests.Create_database_makes_the_schema_the_administrator_and_their_settings` assertion failed: created.StatusCode should be HttpStatusCode.NoContent but was HttpStatusCode.Unauthorized; `TicketDeskFirstRunSetupPageTests.Create_database_posts_the_form_and_shows_setup_complete` assertion failed: The assertion did not pass within the timeout period (no #Email field); `TicketDeskFirstRunSetupApiTests.Create_database_is_refused_once_the_database_is_ready_and_the_user_is_kept` assertion failed: refused.StatusCode should be HttpStatusCode.Conflict but was HttpStatusCode.Unauthorized; `TicketDeskFirstRunSetupApiTests.With_setup_disabled_the_setup_is_refused` assertion failed: response.StatusCode should be HttpStatusCode.OK but was HttpStatusCode.Unauthorized; `TicketDeskFirstRunSetupClientTests.The_state_is_read_and_create_database_is_posted_on_their_routes` assertion failed: state.Value should be DatabaseStateDto { SetupEnabled = True, … } but was null; not seen red: DEV-7 keeps behaviour the port already has (`TicketDeskFirstRunSetupApiTests.Create_database_from_another_origin_is_refused`)
-- **Item gate**: pending
+- **Item gate**: Verification green: roadmap item gate (integration tests: FirstRunSetupParityTests, TicketDeskFirstRunSetupEmptyApiTests, TicketDeskFirstRunSetupApiTests, TicketDeskFirstRunSetupPageTests, TicketDeskFirstRunSetupClientTests).
 - **Mutation**: pending
 
 ## Review
