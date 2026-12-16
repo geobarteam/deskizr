@@ -246,6 +246,23 @@ public sealed class TicketDeskFirstRunSetupEmptyApiTests(ApiFixture<Deskizr.Host
         }
     }
 
+    /// <summary>
+    /// A connection string that attaches a file names the file as the database, and the state says it is a file database
+    /// (<c>Models/SystemInfoViewModel.cs</c>: <c>IsFileDatabase</c> and the database name from <c>AttachDBFilename</c>).
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-024")]
+    public async Task A_connection_that_attaches_a_file_names_the_file_as_the_database()
+    {
+        const string file = @"C:\Data\Deskizr.mdf";
+        var connectionString = new SqlConnectionStringBuilder(api.ConnectionString) { AttachDBFilename = file }.ConnectionString;
+        await using var store = new DataStore(new DbContextOptionsBuilder<DataStore>().UseSqlServer(connectionString).Options);
+
+        var state = await new DatabaseSetupGateway(store).ReadStateAsync(CancellationToken.None);
+
+        (state.IsFileDatabase, state.DatabaseName, state.DatabaseExists).ShouldBe((true, file, false));
+    }
+
     private static async Task<HttpClient> SignedInClientAsync(WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program> host, string userName, string password)
     {
         using var anonymous = host.CreateClient();
