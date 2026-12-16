@@ -204,6 +204,48 @@ public sealed class TicketDeskFirstRunSetupEmptyApiTests(ApiFixture<Deskizr.Host
         }
     }
 
+    /// <summary>
+    /// An empty database whose name holds a quote and a closing bracket, already on the server, is found by the existence check
+    /// create-database runs: it is not created again (which the server would refuse) but brought to the schema, as the original's
+    /// migrations bring whatever catalog the connection names (<c>DatabaseConfig.cs:85-187</c>).
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-024")]
+    public async Task An_existing_empty_database_with_a_quote_and_a_bracket_is_found_and_brought_to_the_schema()
+    {
+        var name = new SqlConnectionStringBuilder(api.ConnectionString).InitialCatalog + "_Empty]Odd'Name";
+        var quoted = name.Replace("'", "''", StringComparison.Ordinal);
+        var bracketed = name.Replace("]", "]]", StringComparison.Ordinal);
+        var connectionString = new SqlConnectionStringBuilder(api.ConnectionString) { InitialCatalog = name }.ConnectionString;
+        var masterConnection = new SqlConnectionStringBuilder(api.ConnectionString) { InitialCatalog = "master" }.ConnectionString;
+        await using (var master = new SqlConnection(masterConnection))
+        {
+            await master.OpenAsync();
+            await using var create = master.CreateCommand();
+            create.CommandText = $"IF DB_ID(N'{quoted}') IS NULL CREATE DATABASE [{bracketed}];";
+            await create.ExecuteNonQueryAsync();
+        }
+
+        await using var store = new DataStore(new DbContextOptionsBuilder<DataStore>().UseSqlServer(connectionString).Options);
+        var gateway = new DatabaseSetupGateway(store);
+        try
+        {
+            await gateway.CreateAsync(CancellationToken.None);
+
+            var state = await gateway.ReadStateAsync(CancellationToken.None);
+            (state.DatabaseName, state.DatabaseExists, state.IsReady).ShouldBe((name, true, true));
+        }
+        finally
+        {
+            SqlConnection.ClearAllPools();
+            await using var master = new SqlConnection(masterConnection);
+            await master.OpenAsync();
+            await using var drop = master.CreateCommand();
+            drop.CommandText = $"IF DB_ID(N'{quoted}') IS NOT NULL BEGIN ALTER DATABASE [{bracketed}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{bracketed}]; END";
+            await drop.ExecuteNonQueryAsync();
+        }
+    }
+
     private static async Task<HttpClient> SignedInClientAsync(WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program> host, string userName, string password)
     {
         using var anonymous = host.CreateClient();
