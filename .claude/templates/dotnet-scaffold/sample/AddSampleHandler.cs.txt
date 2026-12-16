@@ -11,11 +11,6 @@ using <Solution>.Contracts.Samples;
 
 namespace <Application.Namespace>.Samples.Handlers.AddSample;
 
-public interface IAddSampleHandler
-{
-    Task<Either<Error, SampleDto>> Handle(AddSampleCommand command, CancellationToken cancellationToken);
-}
-
 public sealed class AddSampleHandler(ISampleRepository repository, IUnitOfWork unitOfWork, IClock clock) : IAddSampleHandler
 {
     public async Task<Either<Error, SampleDto>> Handle(AddSampleCommand command, CancellationToken cancellationToken)
