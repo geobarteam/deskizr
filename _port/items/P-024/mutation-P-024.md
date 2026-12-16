@@ -4,7 +4,7 @@
      ('equivalent' only when no test could ever observe the change; else 'accepted', for the reviewer to approve) and one line why;
      the classifications are kept when the check runs again. -->
 
-mutation: score 86.8% (killed 125, survived 16, no coverage 3, timeout 0)
+mutation: score 86.1% (killed 124, survived 17, no coverage 3, timeout 0)
 outside the slice: 171 (not scored)
 
 - Base: `382d991`
@@ -34,11 +34,12 @@ outside the slice: 171 (not scored)
 
 Central for the owner, 2026-12-16 (decision on the report of job 01M9Z4F2), option A: survivors that change only a log message are accepted as a class, like the exception-message-text class of 2026-12-15; survivors the evidence shows no in-process test can create are accepted one by one with that reason. A survivor that fits neither reason is open, and P-024 stays `in progress`.
 
-Third run (2026-12-16, job 01M9ZB5X, `--parallel 1`, once, after the aimed tests of commit `827b916`): 86.8%, above the threshold; the check printed red only for its 3 mutants without coverage, each accepted one by one below. The run killed every mutant the ruling of job 01M9ZAZ5 had listed as open but one, and also killed `SetupInfrastructure.cs:57` and the String mutation of `FirstRunSetupPage.razor.cs:18`, which the ruling had accepted.
+Third run (2026-12-16, job 01M9ZB5X, `--parallel 1`, once): 86.8% (killed 125, survived 16, no coverage 3); one survivor open, `SetupInfrastructure.cs:43`.
+
+Fourth run (2026-12-16, job 01M9ZERW, `--parallel 1`, once, after commit `e81e7cf`, which added `TicketDeskFirstRunSetupEmptyApiTests.An_existing_empty_database_with_a_quote_and_a_bracket_is_found_and_brought_to_the_schema`; no production file changed): 86.1% (killed 124, survived 17, no coverage 3). The new test killed `SetupInfrastructure.cs:43`, and `DatabaseSeeding.cs:26` was killed too. Three mutants the third run had killed survived this run, with the same production code: `SetupDomain.cs:26`, `SetupInfrastructure.cs:25` and `GetDatabaseStateQuery.cs:34`. Each is a case a test can observe, so none fits the ruling: they are open, and P-024 stays `in progress`.
 
 Accepted as a class, only a log message:
 - `FirstRunSetupController.cs:55`, `:56`, `:57`, `:58`, `:59`, `:60` String mutations (OrThrow messages)
-- `DatabaseSeeding.cs:26` String mutation (OrThrow message)
 - `SetupInfrastructure.cs:52` String mutation (the message of a failing migration script)
 
 Accepted one by one, because no in-process test can create the case:
@@ -51,18 +52,22 @@ Owner class ruling of 2026-12-12 (argument null guards): `CreateDatabaseHandler.
 Equivalent, with reason: `SetUpAdministratorHandler.cs:28` and `SetupContracts.cs:33`, `:35`, `:37` (rows below).
 
 Open, because it fits neither reason:
-- `SetupInfrastructure.cs:43` String (`"''"` to `""` in the `IF DB_ID(N'…')` guard): the aimed test `TicketDeskFirstRunSetupEmptyApiTests.A_database_name_with_a_bracket_and_a_quote_is_created` makes a database that does not exist yet, so the mutated guard reads another name, finds nothing and creates the right database all the same. A test that first creates the empty database of that name (a database that exists without tables, which is not ready, so create-database runs) would kill it: the mutated guard misses it and `CREATE DATABASE` fails.
+- `SetupDomain.cs:26` Equality (`TableCount > 0` to `>= 0`): an existing database without tables would read as ready; a test that reads the state of an existing empty database (expects not ready) would kill it.
+- `SetupInfrastructure.cs:25` String: the attached-file flag; every test's connection names a catalog, none an `AttachDBFilename`; a test whose connection string attaches a file would kill it.
+- `GetDatabaseStateQuery.cs:34` Conditional (false): the Azure SQL service name; no test's edition names Azure; a unit test of the query with a gateway that answers an Azure edition would kill it.
 
 ## Survivors
 
 | Mutant | Status | Classification | Why |
 |---|---|---|---|
+| `src/Application/Tickets/Domain/SetupDomain.cs:26 Equality mutation` | survived | accepted | open (fits neither reason of the ruling of 2026-12-16): an existing empty database would read as ready; killed by the third run, survived the fourth with the same code; a test reading an existing empty database's state would kill it |
 | `src/Application/Tickets/Handlers/CreateDatabase/CreateDatabaseHandler.cs:29 Statement mutation` | survived | accepted | argument null guard: the owner class ruling of 2026-12-12 |
-| `src/Application/Tickets/Infrastructure/SetupInfrastructure.cs:43 String mutation` | survived | accepted | open (fits neither reason of the ruling of 2026-12-16): the quote's escape in the `IF DB_ID` guard; the aimed test's database did not exist yet, so the mutated guard still creates it; a test with the empty database of that name made first would kill it |
+| `src/Application/Tickets/Infrastructure/SetupInfrastructure.cs:25 String mutation` | survived | accepted | open (fits neither reason of the ruling of 2026-12-16): the attached-file flag; no test's connection attaches a file; killed by the third run, survived the fourth with the same code |
 | `src/Application/Tickets/Infrastructure/SetupInfrastructure.cs:48 Statement mutation` | survived | accepted | the pool clear matters only after a failed open on the missing database, which no in-process test provokes; the parity test runs that path |
 | `src/Application/Tickets/Infrastructure/SetupInfrastructure.cs:52 Statement mutation` | no coverage | accepted | a failing migration script; the scripts are pinned by the migration and schema tests |
 | `src/Application/Tickets/Infrastructure/SetupInfrastructure.cs:52 String mutation` | no coverage | accepted | the message of a failing migration script, only in the log |
 | `src/Application/Tickets/Infrastructure/SetupInfrastructure.cs:72 Block removal mutation` | no coverage | accepted | a server that does not answer, whose values the original leaves empty; no test stops the server |
+| `src/Application/Tickets/Queries/GetDatabaseState/GetDatabaseStateQuery.cs:34 Conditional (false) mutation` | survived | accepted | open (fits neither reason of the ruling of 2026-12-16): the Azure SQL service name; no test's edition names Azure; a unit test with a gateway answering an Azure edition would kill it; killed by the third run, survived the fourth with the same code |
 | `src/Application/Users/Handlers/SetUpAdministrator/SetUpAdministratorHandler.cs:27 Statement mutation` | survived | accepted | argument null guard: the owner class ruling of 2026-12-12 |
 | `src/Application/Users/Handlers/SetUpAdministrator/SetUpAdministratorHandler.cs:28 Linq method mutation (Single() to SingleOrDefault())` | survived | equivalent | the role always exists after the seed: Single and SingleOrDefault find the same row |
 | `src/Contracts/Tickets/SetupContracts.cs:33 String mutation` | survived | equivalent | a default the client always overwrites: it sends every field of the form |
@@ -75,4 +80,3 @@ Open, because it fits neither reason:
 | `src/Host/TicketDesk/Api/Controllers/FirstRunSetupController.cs:58 String mutation` | survived | accepted | an OrThrow message, only in the log of an unexpected failure |
 | `src/Host/TicketDesk/Api/Controllers/FirstRunSetupController.cs:59 String mutation` | survived | accepted | an OrThrow message, only in the log of an unexpected failure |
 | `src/Host/TicketDesk/Api/Controllers/FirstRunSetupController.cs:60 String mutation` | survived | accepted | an OrThrow message, only in the log of an unexpected failure |
-| `src/Host/TicketDesk/Api/Hosting/DatabaseSeeding.cs:26 String mutation` | survived | accepted | an OrThrow message, only in the log of an unexpected failure |
