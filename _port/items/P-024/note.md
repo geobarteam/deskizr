@@ -118,7 +118,7 @@ DEV-7, DEV-20, DEV-41
 
 ## Review
 
-- **Verdict**: PARITY (parity reviewer, 2026-12-16, job 01M9Z4F2; report `artifacts/P-024-parity-report.md`, not committed); reference gate green (FirstRunSetupParityTests), item gate green (Integration 21). The item stays `in progress`: its mutation check is red (76.4%), so it is not `ported`, and `reviewed` waits for that (BR-4)
+- **Verdict**: PARITY (parity reviewer, 2026-12-16, job 01M9Z4F2; report `artifacts/P-024-parity-report.md`, not committed); reference gate green (FirstRunSetupParityTests), item gate green (Integration 21). That verdict was given while the mutation check was red (76.4%); the item is `ported` since job 01M9ZK1J, its mutation check met under the owner's rulings
 - **Walk-through**: the reviewer walked W-1 to W-6 by hand on the original and then on the port, each from the empty-database first state: equivalent; W-5 differs only as DEV-41 says (the original a server error, the port the rule's message above the form). Not inspected: the administrator menu and the display name after sign-in in W-4 (the account menu was hidden from the snapshot); the browser's locale could not be read, and the walked pages show no date or number
 
 ## Questions
