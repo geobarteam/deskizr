@@ -30,6 +30,36 @@ outside the slice: 171 (not scored)
 - `src/Host/TicketDesk/Client/Tickets/FirstRunSetupViewModel.cs` lines 1-144
 - `src/Host/TicketDesk/Client/Tickets/Pages/FirstRunSetupPage.razor.cs` lines 1-21
 
+## Owner ruling of 2026-12-16
+
+Central for the owner, 2026-12-16 (decision on the report of job 01M9Z4F2), option A: survivors that change only a log message are accepted as a class, like the exception-message-text class of 2026-12-15; survivors the evidence shows no in-process test can create are accepted one by one with that reason; the score stays recorded as 76.4%. A survivor that fits neither reason is open, and P-024 stays `in progress`.
+
+Accepted as a class, only a log message:
+- `FirstRunSetupController.cs:55`, `:56`, `:57`, `:58`, `:59`, `:60` String mutations (OrThrow messages)
+- `DatabaseSeeding.cs:26` String mutation (OrThrow message)
+- `SetupInfrastructure.cs:52` String mutation (the message of a failing migration script)
+
+Accepted one by one, because no in-process test can create the case:
+- `SetupInfrastructure.cs:32` Conditional (false): every test server is a default instance, so there is never a named instance
+- `SetupInfrastructure.cs:48` Statement: the pool clear matters only after a failed open, which no in-process test provokes
+- `SetupInfrastructure.cs:52` Statement: a failing migration script; the shipped scripts do not fail
+- `SetupInfrastructure.cs:57` String: `master` is the login's default database on every test server
+- `SetupInfrastructure.cs:72` Block removal: a server that does not answer; no test stops the server
+- `FirstRunSetupPage.razor.cs:18` String: bUnit's navigation starts at the root, so "/" and "" leave the same address
+
+Already settled before this ruling: the argument null guards `CreateDatabaseHandler.cs:29`, `SetUpAdministratorHandler.cs:27` and `FirstRunSetupController.cs:48` (class ruling of 2026-12-12), and the four marked `equivalent`.
+
+Open, because they fit neither reason (the evidence shows an in-process test could kill them, or the aimed test has not been seen killing them):
+- `CreateDatabaseHandler.cs:32` and `:37` String: the problem titles of the 404 and 409, which an API test could assert
+- `CreateDatabaseHandler.cs:40` Equality: an aimed test was added but not run in a mutation run
+- `SetupInfrastructure.cs:38` and `:43` String: a test could name a database that holds a bracket or a quote
+- `SetUpAdministratorHandler.cs:46` Any to All: a test could seed a user who holds TdAdministrators and another role
+- `SetUpAdministratorHandler.cs:52` Statement: the save, hidden by a later save in the same unit of work; a test of the handler alone could see it
+- `Program.cs:31` String: an in-process test could start the API with the demo reset on
+- `FirstRunSetupViewModel.cs:27` Block removal: a fake can throw `ApiRequestException`
+- `FirstRunSetupViewModel.cs:121`, `:127`, `:143`: aimed tests were added but not run in a mutation run
+- `FirstRunSetupPage.razor.cs:18` Boolean: bUnit's navigation manager records whether the history entry was replaced
+
 ## Survivors
 
 | Mutant | Status | Classification | Why |
