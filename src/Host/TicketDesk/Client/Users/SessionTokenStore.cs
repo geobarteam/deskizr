@@ -14,7 +14,7 @@ public sealed class SessionTokenStore(IJSRuntime js, TimeProvider time) : ISessi
 
     public async Task LoadAsync()
     {
-        var stored = await Module(module => module.InvokeAsync<string?>("load"));
+        var stored = await InvokeModuleAsync(module => module.InvokeAsync<string?>("load"));
         var parts = stored?.Split(Separator);
         if (parts is [var value, var expiry] && DateTimeOffset.TryParse(expiry, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var parsed))
         {
@@ -29,22 +29,22 @@ public sealed class SessionTokenStore(IJSRuntime js, TimeProvider time) : ISessi
         _token = session.Token;
         _expires = session.Expires;
         var value = string.Join(Separator, session.Token, session.Expires.ToString("O", CultureInfo.InvariantCulture));
-        await Module(module => module.InvokeVoidAsync("save", value, session.Persistent));
+        await InvokeModuleAsync(module => module.InvokeVoidAsync("save", value, session.Persistent));
     }
 
     public async Task ClearAsync()
     {
         _token = null;
-        await Module(module => module.InvokeVoidAsync("clear"));
+        await InvokeModuleAsync(module => module.InvokeVoidAsync("clear"));
     }
 
-    private async Task<T> Module<T>(Func<IJSObjectReference, ValueTask<T>> call)
+    private async Task<T> InvokeModuleAsync<T>(Func<IJSObjectReference, ValueTask<T>> call)
     {
         await using var module = await js.InvokeAsync<IJSObjectReference>("import", "./js/session.js");
         return await call(module);
     }
 
-    private async Task Module(Func<IJSObjectReference, ValueTask> call)
+    private async Task InvokeModuleAsync(Func<IJSObjectReference, ValueTask> call)
     {
         await using var module = await js.InvokeAsync<IJSObjectReference>("import", "./js/session.js");
         await call(module);
