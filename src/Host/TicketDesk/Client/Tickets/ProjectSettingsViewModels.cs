@@ -138,7 +138,7 @@ public interface IEditProjectViewModel
 
 public sealed class EditProjectViewModel(IProjectSettingsServiceDelegate projects, NavigationManager navigation) : IEditProjectViewModel
 {
-    private int projectId;
+    private int _projectId;
 
     public ProjectForm Model { get; private set; } = new();
 
@@ -154,7 +154,7 @@ public sealed class EditProjectViewModel(IProjectSettingsServiceDelegate project
 
     public async Task LoadAsync(int projectId)
     {
-        this.projectId = projectId;
+        this._projectId = projectId;
         var edit = ProjectPages.Done(await projects.GetProjectAsync(projectId, CancellationToken.None));
         if (edit.Project is not { } project)
         {
@@ -174,7 +174,7 @@ public sealed class EditProjectViewModel(IProjectSettingsServiceDelegate project
 
     public async Task SubmitAsync()
     {
-        var result = await projects.UpdateAsync(projectId, Model with { }, CancellationToken.None);
+        var result = await projects.UpdateAsync(_projectId, Model with { }, CancellationToken.None);
         Errors = result.Error is { } error ? [error] : [];
         if (result.Value is { Saved: true })
         {
@@ -188,14 +188,14 @@ public sealed class EditProjectViewModel(IProjectSettingsServiceDelegate project
 
     public async Task DeleteAsync()
     {
-        var deleted = ProjectPages.Done(await projects.DeleteAsync(projectId, Choice with { }, CancellationToken.None));
+        var deleted = ProjectPages.Done(await projects.DeleteAsync(_projectId, Choice with { }, CancellationToken.None));
         if (deleted.BackToList)
         {
             navigation.NavigateTo(ProjectPages.List);
             return;
         }
 
-        await LoadAsync(projectId);
+        await LoadAsync(_projectId);
     }
 }
 

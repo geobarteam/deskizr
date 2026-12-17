@@ -121,7 +121,7 @@ public sealed class EditProfileViewModel(
     NavigationManager navigation) : IEditProfileViewModel
 {
     /// <summary>The signed-in user's user name, read with the profile and posted with the form (DEV-29).</summary>
-    private string? userName;
+    private string? _userName;
 
     public ProfileForm Model { get; } = new();
 
@@ -130,7 +130,7 @@ public sealed class EditProfileViewModel(
     public async Task LoadAsync(CancellationToken cancellationToken)
     {
         var profile = await account.GetProfileAsync(cancellationToken);
-        userName = profile.Value?.UserName;
+        _userName = profile.Value?.UserName;
         Model.Email = profile.Value?.Email;
         Model.DisplayName = profile.Value?.DisplayName;
         Errors = profile.Error is { } error ? [error] : [];
@@ -140,7 +140,7 @@ public sealed class EditProfileViewModel(
 
     public async Task SubmitAsync(CancellationToken cancellationToken)
     {
-        var result = await account.EditProfileAsync(new EditProfile { UserName = userName, Email = Model.Email, DisplayName = Model.DisplayName }, cancellationToken);
+        var result = await account.EditProfileAsync(new EditProfile { UserName = _userName, Email = Model.Email, DisplayName = Model.DisplayName }, cancellationToken);
         Errors = result.Errors;
         if (result.Value)
         {

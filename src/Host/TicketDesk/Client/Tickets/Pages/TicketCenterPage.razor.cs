@@ -7,7 +7,7 @@ namespace Deskizr.Host.TicketDesk.Client.Tickets.Pages;
 public sealed partial class TicketCenterPage
 {
     /// <summary>The page sizes of the filter bar (<c>FilterBarViewModel.ItemsPerPageSelectList</c>).</summary>
-    private static readonly int[] PageSizes = [10, 20, 30, 50, 100];
+    private static readonly int[] s_pageSizes = [10, 20, 30, 50, 100];
 
     [Inject]
     private ITicketCenterViewModel ViewModel { get; set; } = default!;

@@ -42,34 +42,34 @@ public interface IApplicationSettingsEditor
 
 public sealed class ApplicationSettingsEditor(IJSRuntime js) : IApplicationSettingsEditor, IAsyncDisposable, IDisposable
 {
-    private IJSObjectReference? module;
+    private IJSObjectReference? _module;
 
     /// <summary>A container disposed synchronously holds no module to release: the browser's runtime keeps none past the page.</summary>
-    public void Dispose() => module = null;
+    public void Dispose() => _module = null;
 
     public async Task StartAsync(ApplicationSettingsLists lists, IReadOnlyList<RoleOptionDto> roles)
     {
-        module ??= await js.InvokeAsync<IJSObjectReference>("import", "./js/application-settings.js");
-        await module.InvokeVoidAsync("start", lists, roles, CultureInfo.CurrentUICulture.Name);
+        _module ??= await js.InvokeAsync<IJSObjectReference>("import", "./js/application-settings.js");
+        await _module.InvokeVoidAsync("start", lists, roles, CultureInfo.CurrentUICulture.Name);
     }
 
     public async Task<ApplicationSettingsLists> ReadAsync() =>
-        await (module ?? throw new InvalidOperationException("The lists are not started.")).InvokeAsync<ApplicationSettingsLists>("read");
+        await (_module ?? throw new InvalidOperationException("The lists are not started.")).InvokeAsync<ApplicationSettingsLists>("read");
 
     public async Task StopAsync()
     {
-        if (module is not null)
+        if (_module is not null)
         {
-            await module.InvokeVoidAsync("stop");
+            await _module.InvokeVoidAsync("stop");
         }
     }
 
     public async ValueTask DisposeAsync()
     {
-        if (module is not null)
+        if (_module is not null)
         {
-            await module.DisposeAsync();
-            module = null;
+            await _module.DisposeAsync();
+            _module = null;
         }
     }
 }
@@ -95,9 +95,9 @@ public interface IApplicationSettingsViewModel
 
 public sealed class ApplicationSettingsViewModel(IApplicationSettingsServiceDelegate settings, IApplicationSettingsEditor editor) : IApplicationSettingsViewModel
 {
-    private ApplicationSettingsDto? page;
+    private ApplicationSettingsDto? _page;
 
-    private bool listsPending;
+    private bool _listsPending;
 
     public ApplicationSettingsForm Model { get; private set; } = new();
 
@@ -105,14 +105,14 @@ public sealed class ApplicationSettingsViewModel(IApplicationSettingsServiceDele
 
     public async Task ShowListsAsync()
     {
-        if (!listsPending || page is null)
+        if (!_listsPending || _page is null)
         {
             return;
         }
 
-        listsPending = false;
-        var stored = page.Settings;
-        await editor.StartAsync(new ApplicationSettingsLists(stored.TicketTypes, stored.Categories, stored.Priorities, stored.DefaultRoles), page.Roles);
+        _listsPending = false;
+        var stored = _page.Settings;
+        await editor.StartAsync(new ApplicationSettingsLists(stored.TicketTypes, stored.Categories, stored.Priorities, stored.DefaultRoles), _page.Roles);
     }
 
     public async Task SubmitAsync()
@@ -126,9 +126,9 @@ public sealed class ApplicationSettingsViewModel(IApplicationSettingsServiceDele
 
     private void Show(ApplicationSettingsDto shown)
     {
-        page = shown;
+        _page = shown;
         Model = shown.Settings with { };
-        listsPending = true;
+        _listsPending = true;
     }
 
     private static ApplicationSettingsDto Done(ServiceResult<ApplicationSettingsDto> result) =>

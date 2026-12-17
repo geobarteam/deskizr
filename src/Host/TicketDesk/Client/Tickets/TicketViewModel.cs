@@ -93,16 +93,16 @@ public sealed class TicketViewModel(
     IAttachmentUploader uploader,
     IAttachmentServiceDelegate files) : ITicketViewModel
 {
-    private bool commentEditorStarted;
+    private bool _commentEditorStarted;
 
-    private bool ticketEditorStarted;
+    private bool _ticketEditorStarted;
 
     /// <summary>The temporary id of Edit Attachments' upload area, out of demo mode (<c>_ModifyAttachments.cshtml</c>'s hidden <c>tempId</c>).</summary>
-    private Guid? attachmentsTempId;
+    private Guid? _attachmentsTempId;
 
-    private bool uploaderStarted;
+    private bool _uploaderStarted;
 
-    private bool closing;
+    private bool _closing;
 
     public TicketDto? Ticket { get; private set; }
 
@@ -141,7 +141,7 @@ public sealed class TicketViewModel(
             };
         }
 
-        attachmentsTempId = form.Activity == "ModifyAttachments" && !form.DemoMode ? Guid.NewGuid() : null;
+        _attachmentsTempId = form.Activity == "ModifyAttachments" && !form.DemoMode ? Guid.NewGuid() : null;
         CommentError = null;
         ActivityForm = form;
     }
@@ -150,19 +150,19 @@ public sealed class TicketViewModel(
 
     public async Task StartCommentEditorAsync()
     {
-        if (ActivityForm is { } form && !commentEditorStarted && !closing)
+        if (ActivityForm is { } form && !_commentEditorStarted && !_closing)
         {
-            commentEditorStarted = true;
+            _commentEditorStarted = true;
             if (form.Edit is { } edit)
             {
-                ticketEditorStarted = true;
+                _ticketEditorStarted = true;
                 await ticketEditor.StartAsync(edit.IsHtml, edit.Tags is not null);
             }
 
             await commentEditor.StartAsync(form.IsHtml);
-            if (attachmentsTempId is { } tempId)
+            if (_attachmentsTempId is { } tempId)
             {
-                uploaderStarted = true;
+                _uploaderStarted = true;
                 await uploader.StartAsync(tempId, Ticket!.TicketId);
             }
         }
@@ -187,14 +187,14 @@ public sealed class TicketViewModel(
             return;
         }
 
-        var removed = uploaderStarted ? await uploader.ReadRemovedAsync() : string.Empty;
+        var removed = _uploaderStarted ? await uploader.ReadRemovedAsync() : string.Empty;
         var values = new TicketActivityValues(
             comment,
             ActivityInput.AssignedTo,
             ActivityInput.Priority,
             form.Activity == "SupplyMoreInfo" && ActivityInput.Checked,
             null,
-            attachmentsTempId,
+            _attachmentsTempId,
             removed.Length == 0 ? null : removed);
         if (!Value(await tickets.PerformActivityAsync(Ticket!.TicketId, form.Activity, values, cancellationToken)))
         {
@@ -243,30 +243,30 @@ public sealed class TicketViewModel(
     /// </summary>
     private async Task CloseActivityAsync()
     {
-        closing = true;
-        if (commentEditorStarted)
+        _closing = true;
+        if (_commentEditorStarted)
         {
-            commentEditorStarted = false;
+            _commentEditorStarted = false;
             await commentEditor.StopAsync();
         }
 
-        if (ticketEditorStarted)
+        if (_ticketEditorStarted)
         {
-            ticketEditorStarted = false;
+            _ticketEditorStarted = false;
             await ticketEditor.StopAsync();
         }
 
-        if (uploaderStarted)
+        if (_uploaderStarted)
         {
-            uploaderStarted = false;
+            _uploaderStarted = false;
             await uploader.StopAsync();
         }
 
-        attachmentsTempId = null;
+        _attachmentsTempId = null;
         ActivityForm = null;
         CommentError = null;
         EditErrors = [];
-        closing = false;
+        _closing = false;
     }
 
     public async Task LoadAsync(int? ticketId, CancellationToken cancellationToken)

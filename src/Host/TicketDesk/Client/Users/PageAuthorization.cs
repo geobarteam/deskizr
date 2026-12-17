@@ -21,7 +21,7 @@ public enum PageAccess
 /// </summary>
 public static class PageAuthorization
 {
-    private static readonly Dictionary<string, string> Policies = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly Dictionary<string, string> s_policies = new(StringComparer.OrdinalIgnoreCase)
     {
         ["account"] = TicketDeskPolicies.SignedIn,
         ["tickets"] = TicketDeskPolicies.TicketUsers,
@@ -39,7 +39,7 @@ public static class PageAuthorization
     {
         ArgumentNullException.ThrowIfNull(path);
         var first = path.Split('?', '#')[0].Split('/', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
-        if (first is null || !Policies.TryGetValue(first, out var policy))
+        if (first is null || !s_policies.TryGetValue(first, out var policy))
         {
             return PageAccess.Allowed;
         }

@@ -76,43 +76,43 @@ public sealed class AttachmentUploader(IJSRuntime js, IAttachmentServiceDelegate
     /// <summary>The guard's message for a read before the area started, pinned by <c>AttachmentUploaderTests</c>.</summary>
     private const string NotStarted = "The upload area is not started.";
 
-    private IJSObjectReference? module;
+    private IJSObjectReference? _module;
 
-    private DotNetObjectReference<AttachmentUploads>? uploads;
+    private DotNetObjectReference<AttachmentUploads>? _uploads;
 
     public async Task StartAsync(Guid tempId, int? ticketId)
     {
         var attached = ticketId is { } id ? (await files.GetAttachmentsInfoAsync(id, CancellationToken.None)).Value ?? [] : [];
-        module ??= await js.InvokeAsync<IJSObjectReference>("import", "./js/ticket-file-uploader.js");
-        uploads?.Dispose();
-        uploads = DotNetObjectReference.Create(new AttachmentUploads(files, tempId));
-        await module.InvokeVoidAsync("start", uploads, attached, DefaultThumbnail);
+        _module ??= await js.InvokeAsync<IJSObjectReference>("import", "./js/ticket-file-uploader.js");
+        _uploads?.Dispose();
+        _uploads = DotNetObjectReference.Create(new AttachmentUploads(files, tempId));
+        await _module.InvokeVoidAsync("start", _uploads, attached, DefaultThumbnail);
     }
 
     public async Task<string> ReadRemovedAsync()
     {
-        if (module is null)
+        if (_module is null)
         {
             throw new InvalidOperationException(NotStarted);
         }
 
-        return await module.InvokeAsync<string?>("removed") ?? string.Empty;
+        return await _module.InvokeAsync<string?>("removed") ?? string.Empty;
     }
 
     public async Task StopAsync()
     {
-        if (module is not null)
+        if (_module is not null)
         {
-            await module.InvokeVoidAsync("stop");
+            await _module.InvokeVoidAsync("stop");
         }
     }
 
     public async ValueTask DisposeAsync()
     {
-        if (module is not null)
+        if (_module is not null)
         {
-            await module.DisposeAsync();
-            module = null;
+            await _module.DisposeAsync();
+            _module = null;
         }
 
         Dispose();
@@ -120,7 +120,7 @@ public sealed class AttachmentUploader(IJSRuntime js, IAttachmentServiceDelegate
 
     public void Dispose()
     {
-        uploads?.Dispose();
-        uploads = null;
+        _uploads?.Dispose();
+        _uploads = null;
     }
 }

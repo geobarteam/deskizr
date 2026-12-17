@@ -47,17 +47,17 @@ public interface ISetupGateViewModel
 
 public sealed class SetupGateViewModel(IFirstRunSetupServiceDelegate setup) : ISetupGateViewModel
 {
-    private bool ready;
+    private bool _ready;
 
     public async Task<bool> NeedsSetupAsync(CancellationToken cancellationToken)
     {
-        if (ready)
+        if (_ready)
         {
             return false;
         }
 
         var state = await setup.GetStateAsync(cancellationToken);
-        ready = state.Value is { NeedsSetup: false };
+        _ready = state.Value is { NeedsSetup: false };
         return state.Value is { NeedsSetup: true };
     }
 }

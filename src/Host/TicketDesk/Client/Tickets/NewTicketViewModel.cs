@@ -37,11 +37,11 @@ public interface INewTicketViewModel
 
 public sealed class NewTicketViewModel(ITicketServiceDelegate tickets, ITicketEditor editor, NavigationManager navigation, IAttachmentUploader uploader) : INewTicketViewModel
 {
-    private bool editorsStarted;
+    private bool _editorsStarted;
 
-    private bool uploaderStarted;
+    private bool _uploaderStarted;
 
-    private ValidationMessageStore? messages;
+    private ValidationMessageStore? _messages;
 
     public NewTicketFormDto? Form { get; private set; }
 
@@ -63,21 +63,21 @@ public sealed class NewTicketViewModel(ITicketServiceDelegate tickets, ITicketEd
             TempId = form.DemoMode ? null : Guid.NewGuid(),
         };
         Errors = [];
-        messages = null;
-        editorsStarted = false;
-        uploaderStarted = false;
+        _messages = null;
+        _editorsStarted = false;
+        _uploaderStarted = false;
         Form = form;
     }
 
     public async Task StartEditorsAsync()
     {
-        if (Form is { } form && !editorsStarted)
+        if (Form is { } form && !_editorsStarted)
         {
-            editorsStarted = true;
+            _editorsStarted = true;
             await editor.StartAsync(form.IsHtml, form.AllowEditTags);
             if (Model.TempId is { } tempId)
             {
-                uploaderStarted = true;
+                _uploaderStarted = true;
                 await uploader.StartAsync(tempId, null);
             }
         }
@@ -85,12 +85,12 @@ public sealed class NewTicketViewModel(ITicketServiceDelegate tickets, ITicketEd
 
     public async Task StopEditorsAsync()
     {
-        if (editorsStarted)
+        if (_editorsStarted)
         {
             await editor.StopAsync();
         }
 
-        if (uploaderStarted)
+        if (_uploaderStarted)
         {
             await uploader.StopAsync();
         }
@@ -107,8 +107,8 @@ public sealed class NewTicketViewModel(ITicketServiceDelegate tickets, ITicketEd
         Model.TargetDate = values.TargetDate;
         Model.ResolutionDate = values.ResolutionDate;
 
-        messages ??= new ValidationMessageStore(context);
-        messages.Clear();
+        _messages ??= new ValidationMessageStore(context);
+        _messages.Clear();
         Errors = [];
         if (!context.Validate())
         {
@@ -125,7 +125,7 @@ public sealed class NewTicketViewModel(ITicketServiceDelegate tickets, ITicketEd
         foreach (var (field, message) in result.Errors.Where(error => error.Key.Length > 0))
         {
             // The API names a field by the form's property, as its model state does.
-            messages.Add(context.Field(field), message);
+            _messages.Add(context.Field(field), message);
         }
 
         Errors = [.. result.Errors.Where(error => error.Key.Length == 0).Select(error => error.Value)];

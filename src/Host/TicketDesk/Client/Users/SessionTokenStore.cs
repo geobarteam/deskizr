@@ -23,10 +23,10 @@ public interface ISessionTokenStore
 public sealed class SessionTokenStore(IJSRuntime js, TimeProvider time) : ISessionTokenStore
 {
     private const char Separator = ' ';
-    private string? token;
-    private DateTimeOffset expires;
+    private string? _token;
+    private DateTimeOffset _expires;
 
-    public string? Token => token is not null && expires > time.GetUtcNow() ? token : null;
+    public string? Token => _token is not null && _expires > time.GetUtcNow() ? _token : null;
 
     public async Task LoadAsync()
     {
@@ -34,23 +34,23 @@ public sealed class SessionTokenStore(IJSRuntime js, TimeProvider time) : ISessi
         var parts = stored?.Split(Separator);
         if (parts is [var value, var expiry] && DateTimeOffset.TryParse(expiry, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var parsed))
         {
-            token = value;
-            expires = parsed;
+            _token = value;
+            _expires = parsed;
         }
     }
 
     public async Task SaveAsync(SessionDto session)
     {
         ArgumentNullException.ThrowIfNull(session);
-        token = session.Token;
-        expires = session.Expires;
+        _token = session.Token;
+        _expires = session.Expires;
         var value = string.Join(Separator, session.Token, session.Expires.ToString("O", CultureInfo.InvariantCulture));
         await Module(module => module.InvokeVoidAsync("save", value, session.Persistent));
     }
 
     public async Task ClearAsync()
     {
-        token = null;
+        _token = null;
         await Module(module => module.InvokeVoidAsync("clear"));
     }
 

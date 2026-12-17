@@ -20,20 +20,20 @@ namespace Deskizr.Host.TicketDesk.Api.Controllers;
 [Route("api/file")]
 public sealed class FileController(IConfiguration configuration) : ControllerBase
 {
-    private static readonly FileExtensionContentTypeProvider ContentTypes = new();
+    private static readonly FileExtensionContentTypeProvider s_contentTypes = new();
 
     /// <summary>Dropzone reads a message from the answer, as the original's <c>{ message: "" }</c>.</summary>
-    private static readonly object DropzoneAnswer = new { Message = string.Empty };
+    private static readonly object s_dropzoneAnswer = new { Message = string.Empty };
 
     /// <summary>The file stored as pending under the form's temporary id; answered, and nothing stored, in demo mode.</summary>
     [HttpPost("upload")]
     public async Task<IActionResult> Upload([FromBody] AttachmentUpload upload, [FromServices] IUploadPendingAttachmentHandler handler, CancellationToken cancellationToken) =>
         (await handler.Handle(new UploadPendingAttachment(upload, configuration.GetValue<bool>("TicketDesk:DemoModeEnabled")), cancellationToken))
-            .ToActionResult(this, _ => Ok(DropzoneAnswer));
+            .ToActionResult(this, _ => Ok(s_dropzoneAnswer));
 
     [HttpPost("delete")]
     public async Task<IActionResult> Delete([FromBody] DeletePendingAttachment removal, [FromServices] IDeletePendingAttachmentHandler handler, CancellationToken cancellationToken) =>
-        (await handler.Handle(removal, cancellationToken)).ToActionResult(this, _ => Ok(DropzoneAnswer));
+        (await handler.Handle(removal, cancellationToken)).ToActionResult(this, _ => Ok(s_dropzoneAnswer));
 
     /// <summary>The ticket's files, each with its content type by its extension and its download address.</summary>
     [HttpGet("get-attachments-info")]
@@ -42,7 +42,7 @@ public sealed class FileController(IConfiguration configuration) : ControllerBas
             file.Name,
             file.Size,
             true,
-            ContentTypes.TryGetContentType(file.Name, out var type) ? type : "application/octet-stream",
+            s_contentTypes.TryGetContentType(file.Name, out var type) ? type : "application/octet-stream",
             $"/api/file/{id}/{Uri.EscapeDataString(file.Name)}"))));
 
     /// <summary>The file as bytes, never shown in the browser (<c>FileController.cs:107</c>).</summary>

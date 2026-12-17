@@ -52,10 +52,10 @@ public interface ITicketCenterViewModel
 public sealed class TicketCenterViewModel(ITicketsServiceDelegate tickets, NavigationManager navigation) : ITicketCenterViewModel
 {
     /// <summary>The filter bar last posted on this list.</summary>
-    private FilterTicketList? posted;
+    private FilterTicketList? _posted;
 
     /// <summary>The number of calls made for the list, the last one's answer the one shown.</summary>
-    private int calls;
+    private int _calls;
 
     public TicketListDto? List { get; private set; }
 
@@ -68,7 +68,7 @@ public sealed class TicketCenterViewModel(ITicketsServiceDelegate tickets, Navig
     public Task LoadAsync(string? listName, int page, CancellationToken cancellationToken)
     {
         ConfirmingReset = false;
-        posted = null;
+        _posted = null;
         return ShowAsync(tickets.GetTicketListAsync(listName, page, cancellationToken));
     }
 
@@ -81,14 +81,14 @@ public sealed class TicketCenterViewModel(ITicketsServiceDelegate tickets, Navig
     public async Task FilterAsync(string? ticketStatus, string? owner, string? assignedTo, string? pageSize, CancellationToken cancellationToken)
     {
         // The bar as its selects show it: what was posted last, while its answer may still be on its way, or else the list's filters.
-        var shown = posted ?? new FilterTicketList(Shown.ListName, Shown.Filter.PageSize, Shown.Filter.TicketStatus, Shown.Filter.Owner, Shown.Filter.AssignedTo);
+        var shown = _posted ?? new FilterTicketList(Shown.ListName, Shown.Filter.PageSize, Shown.Filter.TicketStatus, Shown.Filter.Owner, Shown.Filter.AssignedTo);
         var command = new FilterTicketList(
             shown.ListName,
             pageSize is null ? shown.PageSize : int.Parse(pageSize, CultureInfo.InvariantCulture),
             ticketStatus ?? shown.TicketStatus,
             owner ?? shown.Owner,
             assignedTo ?? shown.AssignedTo);
-        posted = command;
+        _posted = command;
         await ShowAsync(tickets.FilterTicketListAsync(command, cancellationToken));
     }
 
@@ -124,9 +124,9 @@ public sealed class TicketCenterViewModel(ITicketsServiceDelegate tickets, Navig
     /// <summary>The list a call answers, shown only when no later call was made meanwhile, so an answer that comes late never hides a newer one.</summary>
     private async Task ShowAsync(Task<Shared.Services.ServiceResult<TicketListDto>> call)
     {
-        var number = ++calls;
+        var number = ++_calls;
         var list = Value(await call);
-        if (number == calls)
+        if (number == _calls)
         {
             List = list;
         }

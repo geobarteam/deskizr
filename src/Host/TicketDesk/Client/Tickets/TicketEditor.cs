@@ -30,35 +30,35 @@ public interface ITicketEditor
 /// </summary>
 public sealed class TicketEditor(IJSRuntime js, ITicketsServiceDelegate tickets) : ITicketEditor, IAsyncDisposable, IDisposable
 {
-    private IJSObjectReference? module;
+    private IJSObjectReference? _module;
 
-    private DotNetObjectReference<TagSuggestions>? suggestions;
+    private DotNetObjectReference<TagSuggestions>? _suggestions;
 
     public async Task StartAsync(bool isHtml, bool allowTags)
     {
-        module ??= await js.InvokeAsync<IJSObjectReference>("import", "./js/ticket-editor.js");
-        suggestions ??= DotNetObjectReference.Create(new TagSuggestions(tickets));
-        await module.InvokeVoidAsync("start", isHtml, allowTags, CultureInfo.CurrentUICulture.Name, suggestions);
+        _module ??= await js.InvokeAsync<IJSObjectReference>("import", "./js/ticket-editor.js");
+        _suggestions ??= DotNetObjectReference.Create(new TagSuggestions(tickets));
+        await _module.InvokeVoidAsync("start", isHtml, allowTags, CultureInfo.CurrentUICulture.Name, _suggestions);
     }
 
     public async Task<TicketEditorValues> ReadAsync() =>
-        await (module ?? throw new InvalidOperationException("The editors are not started.")).InvokeAsync<TicketEditorValues>("read");
+        await (_module ?? throw new InvalidOperationException("The editors are not started.")).InvokeAsync<TicketEditorValues>("read");
 
     public async Task StopAsync()
     {
-        if (module is not null)
+        if (_module is not null)
         {
-            await module.InvokeVoidAsync("stop");
+            await _module.InvokeVoidAsync("stop");
         }
     }
 
     public async ValueTask DisposeAsync()
     {
-        if (module is not null)
+        if (_module is not null)
         {
             await StopAsync();
-            await module.DisposeAsync();
-            module = null;
+            await _module.DisposeAsync();
+            _module = null;
         }
 
         Dispose();
@@ -66,8 +66,8 @@ public sealed class TicketEditor(IJSRuntime js, ITicketsServiceDelegate tickets)
 
     public void Dispose()
     {
-        suggestions?.Dispose();
-        suggestions = null;
+        _suggestions?.Dispose();
+        _suggestions = null;
     }
 }
 
@@ -92,33 +92,33 @@ public interface ICommentEditor
 public sealed class CommentEditor(IJSRuntime js) : ICommentEditor, IAsyncDisposable, IDisposable
 {
     /// <summary>A container disposed synchronously holds no module to release: the browser's runtime keeps none past the page.</summary>
-    public void Dispose() => module = null;
+    public void Dispose() => _module = null;
 
-    private IJSObjectReference? module;
+    private IJSObjectReference? _module;
 
     public async Task StartAsync(bool isHtml)
     {
-        module ??= await js.InvokeAsync<IJSObjectReference>("import", "./js/ticket-editor.js");
-        await module.InvokeVoidAsync("startComment", isHtml, CultureInfo.CurrentUICulture.Name);
+        _module ??= await js.InvokeAsync<IJSObjectReference>("import", "./js/ticket-editor.js");
+        await _module.InvokeVoidAsync("startComment", isHtml, CultureInfo.CurrentUICulture.Name);
     }
 
     public async Task<string> ReadAsync() =>
-        await (module ?? throw new InvalidOperationException("The comment editor is not started.")).InvokeAsync<string?>("readComment") ?? string.Empty;
+        await (_module ?? throw new InvalidOperationException("The comment editor is not started.")).InvokeAsync<string?>("readComment") ?? string.Empty;
 
     public async Task StopAsync()
     {
-        if (module is not null)
+        if (_module is not null)
         {
-            await module.InvokeVoidAsync("stopComment");
+            await _module.InvokeVoidAsync("stopComment");
         }
     }
 
     public async ValueTask DisposeAsync()
     {
-        if (module is not null)
+        if (_module is not null)
         {
-            await module.DisposeAsync();
-            module = null;
+            await _module.DisposeAsync();
+            _module = null;
         }
     }
 }

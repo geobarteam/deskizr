@@ -108,34 +108,34 @@ public interface IUserRolesEditor
 
 public sealed class UserRolesEditor(IJSRuntime js) : IUserRolesEditor, IAsyncDisposable, IDisposable
 {
-    private IJSObjectReference? module;
+    private IJSObjectReference? _module;
 
     /// <summary>A container disposed synchronously holds no module to release: the browser's runtime keeps none past the page.</summary>
-    public void Dispose() => module = null;
+    public void Dispose() => _module = null;
 
     public async Task StartAsync(IReadOnlyList<RoleOptionDto> roles, IReadOnlyList<string> selected, string pendingRole)
     {
-        module ??= await js.InvokeAsync<IJSObjectReference>("import", "./js/admin-edit-user.js");
-        await module.InvokeVoidAsync("start", roles, selected, pendingRole, CultureInfo.CurrentUICulture.Name);
+        _module ??= await js.InvokeAsync<IJSObjectReference>("import", "./js/admin-edit-user.js");
+        await _module.InvokeVoidAsync("start", roles, selected, pendingRole, CultureInfo.CurrentUICulture.Name);
     }
 
     public async Task<string[]> ReadAsync() =>
-        await (module ?? throw new InvalidOperationException("The roles list is not started.")).InvokeAsync<string[]>("read");
+        await (_module ?? throw new InvalidOperationException("The roles list is not started.")).InvokeAsync<string[]>("read");
 
     public async Task StopAsync()
     {
-        if (module is not null)
+        if (_module is not null)
         {
-            await module.InvokeVoidAsync("stop");
+            await _module.InvokeVoidAsync("stop");
         }
     }
 
     public async ValueTask DisposeAsync()
     {
-        if (module is not null)
+        if (_module is not null)
         {
-            await module.DisposeAsync();
-            module = null;
+            await _module.DisposeAsync();
+            _module = null;
         }
     }
 }
@@ -182,11 +182,11 @@ public interface IEditUserViewModel
 
 public sealed class EditUserViewModel(IUserAdministrationServiceDelegate users, IUserRolesEditor editor, NavigationManager navigation) : IEditUserViewModel
 {
-    private string? id;
+    private string? _id;
 
-    private UserEditDto? page;
+    private UserEditDto? _page;
 
-    private bool rolesPending;
+    private bool _rolesPending;
 
     public UserAccountForm Model { get; private set; } = new();
 
@@ -200,7 +200,7 @@ public sealed class EditUserViewModel(IUserAdministrationServiceDelegate users, 
 
     public async Task LoadAsync(string id)
     {
-        this.id = id;
+        this._id = id;
         var edit = UserPages.Done(await users.GetUserAsync(id, CancellationToken.None));
         if (edit.Account is not { } account)
         {
@@ -208,23 +208,23 @@ public sealed class EditUserViewModel(IUserAdministrationServiceDelegate users, 
             return;
         }
 
-        page = edit;
+        _page = edit;
         Model = account with { };
         UnlockAt = account.IsLocked ? edit.LockoutEndUtc : null;
         Errors = [];
         DeleteDialogOpen = false;
-        rolesPending = true;
+        _rolesPending = true;
     }
 
     public async Task ShowRolesAsync()
     {
-        if (!rolesPending || page is null)
+        if (!_rolesPending || _page is null)
         {
             return;
         }
 
-        rolesPending = false;
-        await editor.StartAsync(page.Roles, Model.Roles, UserPages.PendingRole);
+        _rolesPending = false;
+        await editor.StartAsync(_page.Roles, Model.Roles, UserPages.PendingRole);
     }
 
     public void Refused() => Errors = [];
@@ -232,7 +232,7 @@ public sealed class EditUserViewModel(IUserAdministrationServiceDelegate users, 
     public async Task SubmitAsync()
     {
         var account = Model with { Roles = await editor.ReadAsync() };
-        Errors = await users.UpdateAsync(id!, account, CancellationToken.None);
+        Errors = await users.UpdateAsync(_id!, account, CancellationToken.None);
         if (Errors.Count == 0)
         {
             navigation.NavigateTo(UserPages.List);
@@ -247,14 +247,14 @@ public sealed class EditUserViewModel(IUserAdministrationServiceDelegate users, 
 
     public async Task DeleteAsync()
     {
-        var deleted = UserPages.Done(await users.DeleteAsync(id!, CancellationToken.None));
+        var deleted = UserPages.Done(await users.DeleteAsync(_id!, CancellationToken.None));
         if (deleted.BackToList)
         {
             navigation.NavigateTo(UserPages.List);
             return;
         }
 
-        await LoadAsync(id!);
+        await LoadAsync(_id!);
     }
 
     public Task StopAsync() => editor.StopAsync();

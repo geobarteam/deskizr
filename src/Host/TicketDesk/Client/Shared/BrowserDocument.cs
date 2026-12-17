@@ -21,7 +21,7 @@ public interface IBrowserDocument
 /// </summary>
 public sealed class BrowserDocument(IJSRuntime js) : IBrowserDocument
 {
-    private IJSObjectReference? module;
+    private IJSObjectReference? _module;
 
     public async Task<string> GetCookiesAsync() => await (await ModuleAsync()).InvokeAsync<string>("getCookies");
 
@@ -30,5 +30,5 @@ public sealed class BrowserDocument(IJSRuntime js) : IBrowserDocument
     public async Task<string> GetReferrerAsync() => await (await ModuleAsync()).InvokeAsync<string>("getReferrer");
 
     private async ValueTask<IJSObjectReference> ModuleAsync() =>
-        module ??= await js.InvokeAsync<IJSObjectReference>("import", "./js/document.js");
+        _module ??= await js.InvokeAsync<IJSObjectReference>("import", "./js/document.js");
 }

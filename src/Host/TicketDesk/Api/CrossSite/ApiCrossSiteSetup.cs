@@ -10,9 +10,9 @@ public static class ApiCrossSiteSetup
     /// <summary>The tag of a health check of something the API depends on (the database, the storage).</summary>
     public const string ReadyTag = "ready";
 
-    private static readonly string[] Methods = ["GET", "POST", "PUT", "PATCH", "DELETE"];
-    private static readonly string[] Headers = ["Content-Type", "Authorization", "Accept"];
-    private static readonly HashSet<string> StateChangingMethods = new(StringComparer.OrdinalIgnoreCase) { "POST", "PUT", "PATCH", "DELETE" };
+    private static readonly string[] s_methods = ["GET", "POST", "PUT", "PATCH", "DELETE"];
+    private static readonly string[] s_headers = ["Content-Type", "Authorization", "Accept"];
+    private static readonly HashSet<string> s_stateChangingMethods = new(StringComparer.OrdinalIgnoreCase) { "POST", "PUT", "PATCH", "DELETE" };
 
     public static WebApplicationBuilder AddApiCrossSite(this WebApplicationBuilder builder)
     {
@@ -21,8 +21,8 @@ public static class ApiCrossSiteSetup
         // credentials are allowed, which the browser accepts only for origins that are named one by one.
         builder.Services.AddCors(options => options.AddPolicy(CorsPolicy, policy => policy
             .WithOrigins(AllowedOrigins(builder.Configuration))
-            .WithMethods(Methods)
-            .WithHeaders(Headers)
+            .WithMethods(s_methods)
+            .WithHeaders(s_headers)
             .AllowCredentials()));
 
         // A check of something the API depends on is added by the project, with the tag ReadyTag.
@@ -42,7 +42,7 @@ public static class ApiCrossSiteSetup
         var allowedOrigins = new HashSet<string>(AllowedOrigins(app.Configuration), StringComparer.OrdinalIgnoreCase);
         app.Use(async (context, next) =>
         {
-            if (StateChangingMethods.Contains(context.Request.Method))
+            if (s_stateChangingMethods.Contains(context.Request.Method))
             {
                 var origin = context.Request.Headers.Origin.ToString();
                 if (origin.Length > 0 && !allowedOrigins.Contains(origin))

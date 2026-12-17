@@ -146,7 +146,7 @@ public interface IConfigureDeliveryProviderViewModel
 
 public sealed class ConfigureDeliveryProviderViewModel(INotificationSettingsServiceDelegate settings, NavigationManager navigation) : IConfigureDeliveryProviderViewModel
 {
-    private string kind = string.Empty;
+    private string _kind = string.Empty;
 
     public DeliveryProviderConfigurationDto? Page { get; private set; }
 
@@ -158,13 +158,13 @@ public sealed class ConfigureDeliveryProviderViewModel(INotificationSettingsServ
 
     public async Task LoadAsync(string? providerAssemblyQualifiedName)
     {
-        kind = providerAssemblyQualifiedName?.Split(',')[0].Trim() switch
+        _kind = providerAssemblyQualifiedName?.Split(',')[0].Trim() switch
         {
             "TicketDesk.PushNotifications.Delivery.SmtpDeliveryProvider" => "smtp",
             "TicketDesk.PushNotifications.Delivery.SendGridDeliveryProvider" => "sendgrid",
             _ => throw new InvalidOperationException("No such delivery provider."),
         };
-        var result = await settings.GetProviderAsync(kind, CancellationToken.None);
+        var result = await settings.GetProviderAsync(_kind, CancellationToken.None);
         Page = result.Error is { } error ? throw new InvalidOperationException(error) : result.Value!;
         IsEnabled = Page.IsEnabled;
         Values.Clear();
@@ -176,7 +176,7 @@ public sealed class ConfigureDeliveryProviderViewModel(INotificationSettingsServ
 
     public async Task SubmitAsync()
     {
-        var refused = await settings.UpdateProviderAsync(kind, new DeliveryProviderForm { IsEnabled = IsEnabled, Values = new(Values) }, CancellationToken.None);
+        var refused = await settings.UpdateProviderAsync(_kind, new DeliveryProviderForm { IsEnabled = IsEnabled, Values = new(Values) }, CancellationToken.None);
         if (refused.Count == 0)
         {
             navigation.NavigateTo("/admin/push-notification-settings");

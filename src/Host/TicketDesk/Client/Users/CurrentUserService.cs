@@ -28,19 +28,19 @@ public interface ICurrentUserService
 
 public sealed class CurrentUserService(IAuthServiceDelegate auth, ISessionTokenStore tokens) : ICurrentUserService
 {
-    private Task? loading;
+    private Task? _loading;
 
     public CurrentUserDto? User { get; private set; }
 
     public event Action? Changed;
 
-    public Task EnsureLoadedAsync(CancellationToken cancellationToken) => loading ??= LoadAsync(cancellationToken);
+    public Task EnsureLoadedAsync(CancellationToken cancellationToken) => _loading ??= LoadAsync(cancellationToken);
 
     public async Task SignedInAsync(SessionDto session, CancellationToken cancellationToken)
     {
         await tokens.SaveAsync(session);
-        loading = LoadAsync(cancellationToken);
-        await loading;
+        _loading = LoadAsync(cancellationToken);
+        await _loading;
     }
 
     public async Task SignOutAsync(CancellationToken cancellationToken)
@@ -53,8 +53,8 @@ public sealed class CurrentUserService(IAuthServiceDelegate auth, ISessionTokenS
 
     public async Task RefreshAsync(CancellationToken cancellationToken)
     {
-        loading = LoadAsync(cancellationToken);
-        await loading;
+        _loading = LoadAsync(cancellationToken);
+        await _loading;
     }
 
     private async Task LoadAsync(CancellationToken cancellationToken)

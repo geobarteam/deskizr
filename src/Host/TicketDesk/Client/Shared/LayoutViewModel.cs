@@ -68,7 +68,7 @@ public sealed class LayoutViewModel(
     NavigationManager navigation) : ILayoutViewModel
 {
     /// <summary>Whether registration is on, asked of the API once, at the first page (roadmap item P-006).</summary>
-    private Task<bool>? registerEnabled;
+    private Task<bool>? _registerEnabled;
 
     public const string AccountMenu = "account";
     public const string SettingsMenu = "settings";
@@ -80,7 +80,7 @@ public sealed class LayoutViewModel(
     public const string NewTicketEntry = "new-ticket";
     public const string AboutEntry = "about";
 
-    private string? open;
+    private string? _open;
 
     public bool HomeEnabled => settings.HomeEnabled;
 
@@ -92,19 +92,19 @@ public sealed class LayoutViewModel(
 
     public bool Expanded { get; private set; }
 
-    public bool IsOpen(string menu) => open == menu;
+    public bool IsOpen(string menu) => _open == menu;
 
-    public void Toggle(string menu) => open = IsOpen(menu) ? null : menu;
+    public void Toggle(string menu) => _open = IsOpen(menu) ? null : menu;
 
     public void ToggleExpanded() => Expanded = !Expanded;
 
     public void CloseAll()
     {
-        open = null;
+        _open = null;
         Expanded = false;
     }
 
-    public void CloseMenus() => open = null;
+    public void CloseMenus() => _open = null;
 
     /// <summary>
     /// The original's <c>IsActiveRoute(action, controller)</c>: an entry is active on the addresses its action answers,
@@ -130,8 +130,8 @@ public sealed class LayoutViewModel(
             TicketCenterEntry => segments switch
             {
                 ["TICKETS"] => true,
-                ["TICKETS", var list] => !TicketCenterOtherActions.Contains(list),
-                ["TICKETS", var list, var page] => !TicketCenterOtherActions.Contains(list)
+                ["TICKETS", var list] => !s_ticketCenterOtherActions.Contains(list),
+                ["TICKETS", var list, var page] => !s_ticketCenterOtherActions.Contains(list)
                     && int.TryParse(page, NumberStyles.Integer, CultureInfo.InvariantCulture, out _),
                 _ => false,
             },
@@ -152,7 +152,7 @@ public sealed class LayoutViewModel(
     public async Task<string?> AuthorizeAsync(string path, CancellationToken cancellationToken)
     {
         await currentUser.EnsureLoadedAsync(cancellationToken);
-        RegisterEnabled = await (registerEnabled ??= auth.IsRegisterEnabledAsync(cancellationToken));
+        RegisterEnabled = await (_registerEnabled ??= auth.IsRegisterEnabledAsync(cancellationToken));
         return PageAuthorization.Decide(path, User) switch
         {
             PageAccess.SignIn => PageAuthorization.SignInAddress(path),
@@ -169,5 +169,5 @@ public sealed class LayoutViewModel(
     }
 
     /// <summary>The first segments of the ticket center's other actions (<c>TicketCenterController.cs:34, 56, 63, 84</c>).</summary>
-    private static readonly string[] TicketCenterOtherActions = ["RESET-USER-LISTS", "PAGELIST", "FILTERLIST", "SORTLIST"];
+    private static readonly string[] s_ticketCenterOtherActions = ["RESET-USER-LISTS", "PAGELIST", "FILTERLIST", "SORTLIST"];
 }
