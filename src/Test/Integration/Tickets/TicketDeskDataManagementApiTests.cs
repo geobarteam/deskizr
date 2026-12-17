@@ -208,6 +208,87 @@ public sealed class TicketDeskDataManagementApiTests(ApiFixture<Deskizr.Host.Tic
         (await DisplayNamesAsync()).ShouldBe(["Admin User", "HelpDesk User", "Regular User"], ignoreOrder: true);
     }
 
+    /// <summary>
+    /// Out of demo mode "Create Demo Data" still sets up the staff and regular demo users (<c>DemoIdentityDataManager.SetupDemoIdentityData</c>
+    /// runs whatever the setting), and the restart's seed then adds none. Aimed at the mutation run's survivors (P-025 evidence).
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-025")]
+    public async Task Out_of_demo_mode_create_sets_up_the_staff_and_regular_users()
+    {
+        await using var normal = api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:DemoModeEnabled", "false").UseSetting("TicketDesk:SearchIndexPath", indexFolder + "-normal"));
+        using var client = await SignedInClientAsync(normal, Admin);
+        (await client.PostAsync(Remove, null)).Dispose();
+
+        using var created = await client.PostAsync(Create, null);
+
+        created.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await SeedDatabase.LinesAsync(api, UsersAndRoles)).ShouldBe(DemoUsersAndRoles);
+    }
+
+    /// <summary>
+    /// With ResetDemoDataOnStartup the original's restart sets up the demo data again (<c>DatabaseConfig.cs:60-63, 121-129</c>): after
+    /// "Remove Demo Data" the demo tickets are back. Aimed at the mutation run's survivors (P-025 evidence).
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-025")]
+    [Trait("Deviation", "DEV-21")]
+    public async Task With_ResetDemoDataOnStartup_remove_ends_with_the_demo_data_again()
+    {
+        await using var resetting = api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:DemoModeEnabled", "true")
+            .UseSetting("TicketDesk:ResetDemoDataOnStartup", "true").UseSetting("TicketDesk:SearchIndexPath", indexFolder + "-reset"));
+        using var client = await SignedInClientAsync(resetting, Admin);
+
+        using var removed = await client.PostAsync(Remove, null);
+
+        removed.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await SeedDatabase.LinesAsync(api, TicketsAndProjects)).ShouldBe(DemoTicketsAndProjects());
+    }
+
+    /// <summary>
+    /// A demo user who has no notification setting but whose address an e-mail destination already holds gets none
+    /// (<c>DemoPushNotificationDataManager.cs:35-40</c>); the others get theirs, on. Aimed at the mutation run's survivors (P-025 evidence).
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-025")]
+    public async Task Create_sets_up_no_notification_setting_for_a_demo_address_a_destination_holds()
+    {
+        using var client = await SignedInClientAsync(Host, Admin);
+        (await client.PostAsync(Remove, null)).Dispose();
+        await SeedDatabase.ExecuteAsync(api, """
+            INSERT INTO notifications.SubscriberPushNotificationSettings (SubscriberId, IsEnabled) VALUES (N'someone-else', 0);
+            INSERT INTO notifications.PushNotificationDestinations (SubscriberName, DestinationAddress, DestinationType, SubscriberId)
+                VALUES (N'Someone Else', N'staff@example.com', N'email', N'someone-else');
+            """);
+
+        (await client.PostAsync(Create, null)).Dispose();
+
+        (await SeedDatabase.LinesAsync(api, "SELECT SubscriberId + N' ' + CASE WHEN IsEnabled = 1 THEN N'on' ELSE N'off' END FROM notifications.SubscriberPushNotificationSettings ORDER BY 1")).ShouldBe(
+        [
+            "17f78f38-fa68-445f-90de-38896140db28 on",
+            "64165817-9cb5-472f-8bfb-6a35ca54be6a on",
+            "someone-else off",
+        ]);
+        (await client.PostAsync(Remove, null)).Dispose(); // No other test of the class finds the stranger's destination.
+    }
+
+    /// <summary>
+    /// After "Remove Demo Data" the notification work reads its settings again, as after the original's restart (DEV-21): the signal its
+    /// hosted services wait on is raised. Aimed at the mutation run's survivors (P-025 evidence).
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-025")]
+    [Trait("Deviation", "DEV-21")]
+    public async Task Remove_tells_the_notification_work_to_read_its_settings_again()
+    {
+        using var client = await SignedInClientAsync(Host, Admin);
+        var changed = Host.Services.GetRequiredService<Deskizr.Application.Tickets.Infrastructure.NotificationSettingsSignal>().Changed;
+
+        (await client.PostAsync(Remove, null)).Dispose();
+
+        changed.IsCancellationRequested.ShouldBeTrue();
+    }
+
     /// <summary>The demo data's projects and tickets in the order of <see cref="TicketsAndProjects"/> (<c>DemoDataManager.cs:43-71</c>).</summary>
     private static string[] DemoTicketsAndProjects()
     {
