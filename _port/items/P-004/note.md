@@ -30,9 +30,9 @@ The original as it runs: the reference run's Reset with demo data and its Start,
 
 API: `src/Host/TicketDesk/Api/Identity/ApiIdentitySetup.cs` (the session scheme over the cookie and the bearer value, the policies, the fallback policy), `src/Host/TicketDesk/Api/Controllers/AuthController.cs`, `src/Host/TicketDesk/Api/Controllers/HomeController.cs` (`[Authorize]` on the controller, its action public), `src/Host/TicketDesk/Api/Program.cs`
 
-Application: `src/Application/Users/Domain/UsersDomain.cs` (lockout rules, the session), `src/Application/Users/Handlers/SignIn/SignInHandler.cs`, `src/Application/Users/Handlers/SignOutSession/SignOutSessionHandler.cs`, `src/Application/Users/Handlers/AuthenticateSession/AuthenticateSessionHandler.cs`, `src/Application/Users/Infrastructure/UsersInfrastructure.cs`
+Application: `src/Application/Users/Domain/` (UsersDomain.cs until it was split one type per file, 2026-12-17) (lockout rules, the session), `src/Application/Users/Handlers/SignIn/SignInHandler.cs`, `src/Application/Users/Handlers/SignOutSession/SignOutSessionHandler.cs`, `src/Application/Users/Handlers/AuthenticateSession/AuthenticateSessionHandler.cs`, `src/Application/Users/Infrastructure/` (UsersInfrastructure.cs until it was split one type per file, 2026-12-17)
 
-Contracts: `src/Contracts/Users/AuthContracts.cs` (the sign-in form with its annotations, the DTOs, `IAuthApi`, the roles and the role lists as policies)
+Contracts: `src/Contracts/Users/` (AuthContracts.cs until it was split one type per file, 2026-12-17) (the sign-in form with its annotations, the DTOs, `IAuthApi`, the roles and the role lists as policies)
 
 Schema: `src/Migrations/Scripts/2026121002_UserSessions.sql` (DEV-6: `deskizr.UserSessions`, in a schema of the port's own)
 

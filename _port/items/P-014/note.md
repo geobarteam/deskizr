@@ -25,7 +25,7 @@ What the original shows that its code does not say at first sight, and that the 
 
 ## Target paths
 
-Application: `src/Application/Tickets/Domain/TicketsDomain.cs` (`TicketEvent.TicketEventNotifications`, `TicketEvent.CreateSubscriberEventNotifications`, `TicketEventNotification`, called from `TicketWorkflow.Record` and `NewTickets.Create`), `src/Application/Tickets/Infrastructure/TicketsInfrastructure.cs` (`TicketEventNotificationMapping`, the events' notifications in `TicketEventMapping`, `TicketSubscriberRepository.FindAsync` tracking the user's notifications)
+Application: `src/Application/Tickets/Domain/` (TicketsDomain.cs until it was split one type per file, 2026-12-17) (`TicketEvent.TicketEventNotifications`, `TicketEvent.CreateSubscriberEventNotifications`, `TicketEventNotification`, called from `TicketWorkflow.Record` and `NewTickets.Create`), `src/Application/Tickets/Infrastructure/` (TicketsInfrastructure.cs until it was split one type per file, 2026-12-17) (`TicketEventNotificationMapping`, the events' notifications in `TicketEventMapping`, `TicketSubscriberRepository.FindAsync` tracking the user's notifications)
 
 Tests: `src/Test/Integration/Parity/NotificationParityTests.cs`, `src/Test/Integration/Tickets/TicketDeskTicketApiTests.cs`, `src/Test/Unit/Tickets/TicketWorkflowTests.cs`, `src/Test/Unit/Tickets/NewTicketsTests.cs`; the mutation evidence `_port/items/P-014/mutation-P-014.md`
 

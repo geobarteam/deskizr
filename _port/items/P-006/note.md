@@ -26,9 +26,9 @@ The original as it runs: the reference run's Reset with demo data and its Start 
 
 API: `src/Host/TicketDesk/Api/Controllers/AuthController.cs` (`POST /api/auth/register`, public; `GET /api/auth/sign-in-options` also says whether registration is on, from `TicketDesk:RegisterEnabled`), `src/Host/TicketDesk/Api/ApiErrorMapping.cs` (`ToFormResult`: each line of an invalid error a message of the form)
 
-Application: `src/Application/Users/Handlers/RegisterUser/RegisterUserHandler.cs`, `src/Application/Users/Domain/UsersDomain.cs` (`NewUserRoles`, the repository's security settings and notification settings), `src/Application/Users/Infrastructure/UsersInfrastructure.cs`
+Application: `src/Application/Users/Handlers/RegisterUser/RegisterUserHandler.cs`, `src/Application/Users/Domain/` (UsersDomain.cs until it was split one type per file, 2026-12-17) (`NewUserRoles`, the repository's security settings and notification settings), `src/Application/Users/Infrastructure/` (UsersInfrastructure.cs until it was split one type per file, 2026-12-17)
 
-Contracts: `src/Contracts/Users/AuthContracts.cs` (the form `Register` with the original's annotations, the command `RegisterUser`, `SignInOptionsDto.RegisterEnabled`, `IAuthApi.RegisterAsync`)
+Contracts: `src/Contracts/Users/` (AuthContracts.cs until it was split one type per file, 2026-12-17) (the form `Register` with the original's annotations, the command `RegisterUser`, `SignInOptionsDto.RegisterEnabled`, `IAuthApi.RegisterAsync`)
 
 Client: `src/Host/TicketDesk/Client/Users/Pages/RegisterPage.razor`, `src/Host/TicketDesk/Client/Users/Pages/RegisterPage.razor.cs`, `src/Host/TicketDesk/Client/Users/RegisterViewModel.cs`, `src/Host/TicketDesk/Client/Users/AuthServiceDelegate.cs`, `src/Host/TicketDesk/Client/Users/SignInViewModel.cs`, `src/Host/TicketDesk/Client/Shared/LayoutViewModel.cs`, `src/Host/TicketDesk/Client/Shared/TicketDeskSettings.cs`, `src/Host/TicketDesk/Client/wwwroot/appsettings.json`, `src/Host/TicketDesk/Client/ClientRegistration.cs`
 

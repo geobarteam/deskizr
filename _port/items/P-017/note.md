@@ -18,10 +18,10 @@ Here and in Target paths a code span that looks like a path (it holds a / or end
 
 ## Target paths
 
-`src/Contracts/Tickets/TicketsContracts.cs`
-`src/Application/Tickets/Domain/SearchDomain.cs`
+`src/Contracts/Tickets/` (TicketsContracts.cs until it was split one type per file, 2026-12-17)
+`src/Application/Tickets/Domain/` (SearchDomain.cs until it was split one type per file, 2026-12-17)
 `src/Application/Tickets/Handlers/RemoveSearchIndex/RemoveSearchIndexHandler.cs`
-`src/Application/Tickets/Infrastructure/SearchInfrastructure.cs`
+`src/Application/Tickets/Infrastructure/` (SearchInfrastructure.cs until it was split one type per file, 2026-12-17)
 `src/Host/TicketDesk/Api/Controllers/SearchManagerController.cs`
 `src/Host/TicketDesk/Client/ClientRegistration.cs`
 `src/Host/TicketDesk/Client/Tickets/SearchManagerViewModel.cs`

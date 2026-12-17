@@ -18,10 +18,10 @@ Here and in Target paths a code span that looks like a path (it holds a / or end
 
 ## Target paths
 
-`src/Contracts/Tickets/ProjectSettingsContracts.cs`
-`src/Application/Tickets/Domain/ProjectSettingsDomain.cs`
-`src/Application/Tickets/Domain/TicketListsDomain.cs`
-`src/Application/Tickets/Infrastructure/TicketsInfrastructure.cs`
+`src/Contracts/Tickets/` (ProjectSettingsContracts.cs until it was split one type per file, 2026-12-17)
+`src/Application/Tickets/Domain/` (ProjectSettingsDomain.cs until it was split one type per file, 2026-12-17)
+`src/Application/Tickets/Domain/` (TicketListsDomain.cs until it was split one type per file, 2026-12-17)
+`src/Application/Tickets/Infrastructure/` (TicketsInfrastructure.cs until it was split one type per file, 2026-12-17)
 `src/Application/Tickets/Handlers/CreateProject/CreateProjectHandler.cs`
 `src/Application/Tickets/Handlers/UpdateProject/UpdateProjectHandler.cs`
 `src/Application/Tickets/Handlers/DeleteProject/DeleteProjectHandler.cs`
@@ -29,7 +29,7 @@ Here and in Target paths a code span that looks like a path (it holds a / or end
 `src/Application/Tickets/Queries/GetProjectEdit/GetProjectEditQuery.cs`
 `src/Host/TicketDesk/Api/Controllers/ProjectSettingsController.cs`
 `src/Host/TicketDesk/Client/ClientRegistration.cs`
-`src/Host/TicketDesk/Client/Tickets/ProjectSettingsViewModels.cs`
+`src/Host/TicketDesk/Client/Tickets/` (ProjectSettingsViewModels.cs until it was split one type per file, 2026-12-17)
 `src/Host/TicketDesk/Client/Tickets/Pages/ProjectsPage.razor`
 `src/Host/TicketDesk/Client/Tickets/Pages/ProjectsPage.razor.cs`
 `src/Host/TicketDesk/Client/Tickets/Pages/NewProjectPage.razor`
