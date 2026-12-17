@@ -2,18 +2,6 @@ using Deskizr.Contracts.Users;
 
 namespace Deskizr.Host.TicketDesk.Client.Users;
 
-/// <summary>What a page's role list says to its visitor.</summary>
-public enum PageAccess
-{
-    Allowed,
-
-    /// <summary>An anonymous visitor of a protected page: sign-in, with the page as the return URL.</summary>
-    SignIn,
-
-    /// <summary>A signed-in user without the role: access denied.</summary>
-    AccessDenied,
-}
-
 /// <summary>
 /// The role lists of the original's <c>TdAuthorize</c> attributes, by the first segment of the page's address (the controllers'
 /// route prefixes), and what they say to a visitor (<c>Infrastructure/Filters/TdAuthorizeAttribute.cs</c>): an anonymous visitor goes
