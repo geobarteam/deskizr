@@ -10,22 +10,22 @@ namespace Deskizr.Test.Unit.Tickets;
 /// <summary>P-024: the first-run setup's view models on fakes at their service delegate: the gate's memory of a ready database, and the page's failures.</summary>
 public sealed class FirstRunSetupViewModelTests
 {
-    private static readonly DatabaseStateDto Empty = new(true, false, false, "Express Edition", true, "localhost", null, false, "Deskizr", null, null);
+    private static readonly DatabaseStateDto s_empty = new(true, false, false, "Express Edition", true, "localhost", null, false, "Deskizr", null, null);
 
-    private readonly IFirstRunSetupServiceDelegate setup = Substitute.For<IFirstRunSetupServiceDelegate>();
+    private readonly IFirstRunSetupServiceDelegate _setup = Substitute.For<IFirstRunSetupServiceDelegate>();
 
     /// <summary>Once the API said ready, the gate does not ask again (the original removes its filter for good).</summary>
     [Fact]
     [Trait("Item", "P-024")]
     public async Task The_gate_remembers_a_ready_database()
     {
-        setup.GetStateAsync(Arg.Any<CancellationToken>()).Returns(ServiceResult.Ok(Empty with { DatabaseExists = true, IsDatabaseReady = true }), ServiceResult.Ok(Empty));
-        var gate = new SetupGateViewModel(setup);
+        _setup.GetStateAsync(Arg.Any<CancellationToken>()).Returns(ServiceResult.Ok(s_empty with { DatabaseExists = true, IsDatabaseReady = true }), ServiceResult.Ok(s_empty));
+        var gate = new SetupGateViewModel(_setup);
 
         (await gate.NeedsSetupAsync(CancellationToken.None)).ShouldBeFalse();
         (await gate.NeedsSetupAsync(CancellationToken.None)).ShouldBeFalse();
 
-        await setup.Received(1).GetStateAsync(Arg.Any<CancellationToken>());
+        await _setup.Received(1).GetStateAsync(Arg.Any<CancellationToken>());
     }
 
     /// <summary>A state the API cannot give lets the page show, and the gate asks again on the next page.</summary>
@@ -33,8 +33,8 @@ public sealed class FirstRunSetupViewModelTests
     [Trait("Item", "P-024")]
     public async Task The_gate_lets_the_page_show_when_the_state_cannot_be_read_and_asks_again()
     {
-        setup.GetStateAsync(Arg.Any<CancellationToken>()).Returns(ServiceResult.Failed<DatabaseStateDto>("down"), ServiceResult.Ok(Empty));
-        var gate = new SetupGateViewModel(setup);
+        _setup.GetStateAsync(Arg.Any<CancellationToken>()).Returns(ServiceResult.Failed<DatabaseStateDto>("down"), ServiceResult.Ok(s_empty));
+        var gate = new SetupGateViewModel(_setup);
 
         (await gate.NeedsSetupAsync(CancellationToken.None)).ShouldBeFalse();
         (await gate.NeedsSetupAsync(CancellationToken.None)).ShouldBeTrue();
@@ -44,13 +44,13 @@ public sealed class FirstRunSetupViewModelTests
     [Trait("Item", "P-024")]
     public async Task A_failed_create_database_fails_the_page()
     {
-        setup.GetStateAsync(Arg.Any<CancellationToken>()).Returns(ServiceResult.Ok(Empty));
-        setup.CreateDatabaseAsync(Arg.Any<CreateDatabase>(), Arg.Any<CancellationToken>()).Returns([new KeyValuePair<string, string>(string.Empty, "The database is ready: the first-run setup cannot create it again.")]);
-        var page = new FirstRunSetupViewModel(setup, Substitute.For<ICurrentUserService>());
+        _setup.GetStateAsync(Arg.Any<CancellationToken>()).Returns(ServiceResult.Ok(s_empty));
+        _setup.CreateDatabaseAsync(Arg.Any<CreateDatabase>(), Arg.Any<CancellationToken>()).Returns([new KeyValuePair<string, string>(string.Empty, "The database is ready: the first-run setup cannot create it again.")]);
+        var page = new FirstRunSetupViewModel(_setup, Substitute.For<ICurrentUserService>());
         await page.LoadAsync();
 
         await Should.ThrowAsync<InvalidOperationException>(page.CreateDatabaseAsync);
-        page.State.ShouldBe(Empty);
+        page.State.ShouldBe(s_empty);
     }
 
     /// <summary>A refusal that names another field beside the password is no password refusal: the page fails (DEV-41 covers the password only).</summary>
@@ -59,10 +59,10 @@ public sealed class FirstRunSetupViewModelTests
     [Trait("Deviation", "DEV-41")]
     public async Task A_refusal_beside_the_password_fails_the_page()
     {
-        setup.GetStateAsync(Arg.Any<CancellationToken>()).Returns(ServiceResult.Ok(Empty));
-        setup.CreateDatabaseAsync(Arg.Any<CreateDatabase>(), Arg.Any<CancellationToken>())
+        _setup.GetStateAsync(Arg.Any<CancellationToken>()).Returns(ServiceResult.Ok(s_empty));
+        _setup.CreateDatabaseAsync(Arg.Any<CreateDatabase>(), Arg.Any<CancellationToken>())
             .Returns([new KeyValuePair<string, string>("Password", "Passwords must be at least 5 characters."), new KeyValuePair<string, string>("Email", "The Email field is required.")]);
-        var page = new FirstRunSetupViewModel(setup, Substitute.For<ICurrentUserService>());
+        var page = new FirstRunSetupViewModel(_setup, Substitute.For<ICurrentUserService>());
         await page.LoadAsync();
 
         await Should.ThrowAsync<InvalidOperationException>(page.CreateDatabaseAsync);
@@ -73,8 +73,8 @@ public sealed class FirstRunSetupViewModelTests
     [Trait("Item", "P-024")]
     public async Task With_the_setup_on_the_page_loads()
     {
-        setup.GetStateAsync(Arg.Any<CancellationToken>()).Returns(ServiceResult.Ok(Empty));
-        var page = new FirstRunSetupViewModel(setup, Substitute.For<ICurrentUserService>());
+        _setup.GetStateAsync(Arg.Any<CancellationToken>()).Returns(ServiceResult.Ok(s_empty));
+        var page = new FirstRunSetupViewModel(_setup, Substitute.For<ICurrentUserService>());
 
         (await page.LoadAsync()).ShouldBeTrue();
     }
@@ -83,8 +83,8 @@ public sealed class FirstRunSetupViewModelTests
     [Trait("Item", "P-024")]
     public async Task A_state_the_api_cannot_give_fails_the_page()
     {
-        setup.GetStateAsync(Arg.Any<CancellationToken>()).Returns(ServiceResult.Failed<DatabaseStateDto>(ServiceCalls.Unreachable));
-        var page = new FirstRunSetupViewModel(setup, Substitute.For<ICurrentUserService>());
+        _setup.GetStateAsync(Arg.Any<CancellationToken>()).Returns(ServiceResult.Failed<DatabaseStateDto>(ServiceCalls.Unreachable));
+        var page = new FirstRunSetupViewModel(_setup, Substitute.For<ICurrentUserService>());
 
         await Should.ThrowAsync<InvalidOperationException>(page.LoadAsync);
     }
@@ -111,8 +111,8 @@ public sealed class FirstRunSetupViewModelTests
     [InlineData(true, null, "LocalDb - ")]
     public async Task The_server_type_names_the_edition_after_LocalDb_when_the_server_answered(bool isLocalDb, string? edition, string expected)
     {
-        setup.GetStateAsync(Arg.Any<CancellationToken>()).Returns(ServiceResult.Ok(Empty with { IsLocalDb = isLocalDb, DbEdition = edition }));
-        var page = new FirstRunSetupViewModel(setup, Substitute.For<ICurrentUserService>());
+        _setup.GetStateAsync(Arg.Any<CancellationToken>()).Returns(ServiceResult.Ok(s_empty with { IsLocalDb = isLocalDb, DbEdition = edition }));
+        var page = new FirstRunSetupViewModel(_setup, Substitute.For<ICurrentUserService>());
 
         await page.LoadAsync();
 

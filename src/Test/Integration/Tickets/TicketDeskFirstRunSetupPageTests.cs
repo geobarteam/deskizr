@@ -24,13 +24,13 @@ namespace Deskizr.Test.Integration.Tickets;
 /// </summary>
 public sealed class TicketDeskFirstRunSetupPageTests : BunitContext
 {
-    private static readonly DatabaseStateDto Empty = new(true, false, false, "Developer Edition (64-bit)", true, "localhost", null, false, "Deskizr", null, null);
+    private static readonly DatabaseStateDto s_empty = new(true, false, false, "Developer Edition (64-bit)", true, "localhost", null, false, "Deskizr", null, null);
 
-    private static readonly DatabaseStateDto Ready = Empty with { DatabaseExists = true, IsDatabaseReady = true };
+    private static readonly DatabaseStateDto s_ready = s_empty with { DatabaseExists = true, IsDatabaseReady = true };
 
-    private readonly IFirstRunSetupApi api = Substitute.For<IFirstRunSetupApi>();
+    private readonly IFirstRunSetupApi _api = Substitute.For<IFirstRunSetupApi>();
 
-    private readonly Contracts.Users.IAuthApi authApi;
+    private readonly Contracts.Users.IAuthApi _authApi;
 
     public TicketDeskFirstRunSetupPageTests()
     {
@@ -38,9 +38,9 @@ public sealed class TicketDeskFirstRunSetupPageTests : BunitContext
             .AddInMemoryCollection(new Dictionary<string, string?> { ["Api:BaseAddress"] = "https://localhost:7028/" })
             .Build();
         Services.AddClient(configuration);
-        authApi = Services.AddFakeAuthApi();
+        _authApi = Services.AddFakeAuthApi();
         Services.RemoveAll<IFirstRunSetupApi>();
-        Services.AddSingleton(api);
+        Services.AddSingleton(_api);
         JSInterop.Mode = JSRuntimeMode.Loose;
     }
 
@@ -48,7 +48,7 @@ public sealed class TicketDeskFirstRunSetupPageTests : BunitContext
     [Trait("Item", "P-024")]
     public void An_empty_database_shows_its_state_and_the_create_database_form()
     {
-        api.GetStateAsync(Arg.Any<CancellationToken>()).Returns(Empty);
+        _api.GetStateAsync(Arg.Any<CancellationToken>()).Returns(s_empty);
 
         var cut = Render<FirstRunSetupPage>();
 
@@ -66,7 +66,7 @@ public sealed class TicketDeskFirstRunSetupPageTests : BunitContext
     [Trait("Item", "P-024")]
     public async Task Create_database_posts_the_form_and_shows_setup_complete()
     {
-        api.GetStateAsync(Arg.Any<CancellationToken>()).Returns(Empty, Ready);
+        _api.GetStateAsync(Arg.Any<CancellationToken>()).Returns(s_empty, s_ready);
         var cut = Render<FirstRunSetupPage>();
         cut.WaitForAssertion(() => cut.Find("#Email"));
 
@@ -76,7 +76,7 @@ public sealed class TicketDeskFirstRunSetupPageTests : BunitContext
         await cut.Find("form").SubmitAsync();
 
         cut.WaitForAssertion(() => cut.Find(".panel-footer.text-success").TextContent.Trim().ShouldBe("Your database is configured and ready to use!"));
-        await api.Received(1).CreateDatabaseAsync(new CreateDatabase { Email = "owner@example.com", Password = "Setup-Pass1", DisplayName = "Site Owner" }, Arg.Any<CancellationToken>());
+        await _api.Received(1).CreateDatabaseAsync(new CreateDatabase { Email = "owner@example.com", Password = "Setup-Pass1", DisplayName = "Site Owner" }, Arg.Any<CancellationToken>());
         cut.FindAll(".panel > .panel-heading").Select(Text).ShouldBe(["Application Insights Info", "Database Configuration", "Setup Complete"]);
         cut.FindAll("#Email").ShouldBeEmpty();
         cut.Find(".panel-success a").GetAttribute("href").ShouldBe("/");
@@ -89,8 +89,8 @@ public sealed class TicketDeskFirstRunSetupPageTests : BunitContext
     [Trait("Deviation", "DEV-41")]
     public async Task A_refused_password_shows_the_rules_message_and_keeps_the_form()
     {
-        api.GetStateAsync(Arg.Any<CancellationToken>()).Returns(Empty);
-        api.CreateDatabaseAsync(Arg.Any<CreateDatabase>(), Arg.Any<CancellationToken>())
+        _api.GetStateAsync(Arg.Any<CancellationToken>()).Returns(s_empty);
+        _api.CreateDatabaseAsync(Arg.Any<CreateDatabase>(), Arg.Any<CancellationToken>())
             .Returns(_ => throw PasswordRefused());
         var cut = Render<FirstRunSetupPage>();
         cut.WaitForAssertion(() => cut.Find("#Email"));
@@ -109,7 +109,7 @@ public sealed class TicketDeskFirstRunSetupPageTests : BunitContext
     [Trait("Item", "P-024")]
     public void A_page_goes_to_the_setup_page_while_the_database_is_not_ready()
     {
-        api.GetStateAsync(Arg.Any<CancellationToken>()).Returns(Empty);
+        _api.GetStateAsync(Arg.Any<CancellationToken>()).Returns(s_empty);
         var navigation = Services.GetRequiredService<NavigationManager>();
         navigation.NavigateTo("/tickets");
 
@@ -123,7 +123,7 @@ public sealed class TicketDeskFirstRunSetupPageTests : BunitContext
     [Trait("Item", "P-024")]
     public void A_page_shows_once_the_database_is_ready()
     {
-        api.GetStateAsync(Arg.Any<CancellationToken>()).Returns(Ready);
+        _api.GetStateAsync(Arg.Any<CancellationToken>()).Returns(s_ready);
         var navigation = Services.GetRequiredService<NavigationManager>();
         navigation.NavigateTo("/tickets");
 
@@ -137,7 +137,7 @@ public sealed class TicketDeskFirstRunSetupPageTests : BunitContext
     [Trait("Item", "P-024")]
     public void The_form_starts_empty()
     {
-        api.GetStateAsync(Arg.Any<CancellationToken>()).Returns(Empty);
+        _api.GetStateAsync(Arg.Any<CancellationToken>()).Returns(s_empty);
 
         var cut = Render<FirstRunSetupPage>();
 
@@ -149,7 +149,7 @@ public sealed class TicketDeskFirstRunSetupPageTests : BunitContext
     [Trait("Item", "P-024")]
     public void With_the_setup_off_the_page_goes_home()
     {
-        api.GetStateAsync(Arg.Any<CancellationToken>()).Returns(Ready with { SetupEnabled = false });
+        _api.GetStateAsync(Arg.Any<CancellationToken>()).Returns(s_ready with { SetupEnabled = false });
         var navigation = Services.GetRequiredService<NavigationManager>();
         navigation.NavigateTo("/first-run-setup");
 
@@ -163,7 +163,7 @@ public sealed class TicketDeskFirstRunSetupPageTests : BunitContext
     [Trait("Item", "P-024")]
     public void With_the_setup_off_home_replaces_the_setup_page_in_the_history()
     {
-        api.GetStateAsync(Arg.Any<CancellationToken>()).Returns(Ready with { SetupEnabled = false });
+        _api.GetStateAsync(Arg.Any<CancellationToken>()).Returns(s_ready with { SetupEnabled = false });
         var navigation = Services.GetRequiredService<BunitNavigationManager>();
         navigation.NavigateTo("/first-run-setup");
 
@@ -178,24 +178,24 @@ public sealed class TicketDeskFirstRunSetupPageTests : BunitContext
     [Trait("Item", "P-024")]
     public void A_signed_in_visitor_is_signed_out_by_the_setup_page()
     {
-        api.GetStateAsync(Arg.Any<CancellationToken>()).Returns(Ready);
-        authApi.SignedIn(new Contracts.Users.CurrentUserDto("admin@example.com", "Admin User", ["TdAdministrators"]));
+        _api.GetStateAsync(Arg.Any<CancellationToken>()).Returns(s_ready);
+        _authApi.SignedIn(new Contracts.Users.CurrentUserDto("admin@example.com", "Admin User", ["TdAdministrators"]));
 
         var cut = Render<FirstRunSetupPage>();
 
-        cut.WaitForAssertion(() => authApi.Received(1).SignOutAsync(Arg.Any<CancellationToken>()));
+        cut.WaitForAssertion(() => _authApi.Received(1).SignOutAsync(Arg.Any<CancellationToken>()));
     }
 
     [Fact]
     [Trait("Item", "P-024")]
     public void An_anonymous_visitor_is_not_signed_out()
     {
-        api.GetStateAsync(Arg.Any<CancellationToken>()).Returns(Ready);
+        _api.GetStateAsync(Arg.Any<CancellationToken>()).Returns(s_ready);
 
         var cut = Render<FirstRunSetupPage>();
 
         cut.WaitForAssertion(() => cut.Find(".panel-success"));
-        authApi.DidNotReceiveWithAnyArgs().SignOutAsync(default);
+        _authApi.DidNotReceiveWithAnyArgs().SignOutAsync(default);
     }
 
     /// <summary>The API's 400 for a password the rules refuse, as the Refit client throws it.</summary>
@@ -219,7 +219,7 @@ public sealed class TicketDeskFirstRunSetupPageTests : BunitContext
 /// <summary>P-024 on the client's real registrations with its real Refit client, only the network faked: the state is read and create-database posted on their routes (DEV-7).</summary>
 public sealed class TicketDeskFirstRunSetupClientTests : BunitContext
 {
-    private readonly List<(HttpMethod Method, Uri? Uri, string? Body)> requested = [];
+    private readonly List<(HttpMethod Method, Uri? Uri, string? Body)> _requested = [];
 
     public TicketDeskFirstRunSetupClientTests()
     {
@@ -228,7 +228,7 @@ public sealed class TicketDeskFirstRunSetupClientTests : BunitContext
             .Build();
         Services.AddClient(configuration);
         JSInterop.Mode = JSRuntimeMode.Loose;
-        Services.ConfigureAll<HttpClientFactoryOptions>(options => options.HttpMessageHandlerBuilderActions.Add(builder => builder.PrimaryHandler = new RecordingHandler(requested)));
+        Services.ConfigureAll<HttpClientFactoryOptions>(options => options.HttpMessageHandlerBuilderActions.Add(builder => builder.PrimaryHandler = new RecordingHandler(_requested)));
     }
 
     [Fact]
@@ -242,7 +242,7 @@ public sealed class TicketDeskFirstRunSetupClientTests : BunitContext
 
         state.Value.ShouldBe(new DatabaseStateDto(true, false, false, "Express Edition", true, "localhost", null, false, "Deskizr", null, null));
         created.ShouldBeEmpty();
-        requested.ShouldBe([
+        _requested.ShouldBe([
             (HttpMethod.Get, new Uri("https://localhost:7028/api/first-run-setup"), null),
             (HttpMethod.Post, new Uri("https://localhost:7028/api/first-run-setup/create-database"), """{"email":"owner@example.com","password":"Setup-Pass1","displayName":"Site Owner"}""")]);
     }

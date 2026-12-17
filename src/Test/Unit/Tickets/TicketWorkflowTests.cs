@@ -15,8 +15,8 @@ public sealed class TicketWorkflowTests
     private const string Other = "other";
     private const string Owner = "owner";
 
-    private static readonly DateTimeOffset Then = new(2026, 12, 1, 8, 0, 0, TimeSpan.FromHours(1));
-    private static readonly DateTimeOffset Now = new(2026, 12, 12, 10, 30, 0, TimeSpan.FromHours(1));
+    private static readonly DateTimeOffset s_then = new(2026, 12, 1, 8, 0, 0, TimeSpan.FromHours(1));
+    private static readonly DateTimeOffset s_now = new(2026, 12, 12, 10, 30, 0, TimeSpan.FromHours(1));
 
     public static TheoryData<TicketActivity, TicketStatus, string, string?, string?, bool, TicketStatus, string?> Changes => new()
     {
@@ -61,9 +61,9 @@ public sealed class TicketWorkflowTests
         Perform(ticket, TicketActivity.AddComment, new TicketActivityChange("Looked at it.", null, null, false));
 
         var written = ticket.TicketEvents.Single();
-        (written.EventBy, written.EventDate, written.Comment, written.IsHtml, written.EventDescription).ShouldBe((Me, Now, "Looked at it.", false, "AddComment||"));
-        (ticket.LastUpdateBy, ticket.LastUpdateDate).ShouldBe((Me, Now));
-        (ticket.CurrentStatusSetBy, ticket.CurrentStatusDate).ShouldBe((Owner, Then));
+        (written.EventBy, written.EventDate, written.Comment, written.IsHtml, written.EventDescription).ShouldBe((Me, s_now, "Looked at it.", false, "AddComment||"));
+        (ticket.LastUpdateBy, ticket.LastUpdateDate).ShouldBe((Me, s_now));
+        (ticket.CurrentStatusSetBy, ticket.CurrentStatusDate).ShouldBe((Owner, s_then));
     }
 
     [Fact]
@@ -74,7 +74,7 @@ public sealed class TicketWorkflowTests
 
         Perform(ticket, TicketActivity.Resolve, new TicketActivityChange("Done.", null, null, false));
 
-        (ticket.CurrentStatusSetBy, ticket.CurrentStatusDate).ShouldBe((Me, Now));
+        (ticket.CurrentStatusSetBy, ticket.CurrentStatusDate).ShouldBe((Me, s_now));
     }
 
     /// <summary>A priority chosen is set and named in the event when it changes, and is neither when it is the same or none.</summary>
@@ -144,7 +144,7 @@ public sealed class TicketWorkflowTests
     {
         var ticket = NewTicket(TicketStatus.Active, Owner, Other);
 
-        var done = TicketWorkflow.Perform(ticket, activity, new TicketActivityChange("x", Me, "High", true), new TicketActivityUser(Me, false, helpDesk), Now, Describe);
+        var done = TicketWorkflow.Perform(ticket, activity, new TicketActivityChange("x", Me, "High", true), new TicketActivityUser(Me, false, helpDesk), s_now, Describe);
 
         done.ShouldBeFalse();
         (ticket.TicketStatus, ticket.AssignedTo, ticket.Priority, ticket.LastUpdateBy).ShouldBe((TicketStatus.Active, Other, "Low", Owner));
@@ -192,13 +192,13 @@ public sealed class TicketWorkflowTests
         Priority = "Low",
         TicketStatus = status,
         CurrentStatusSetBy = owner,
-        CurrentStatusDate = Then,
+        CurrentStatusDate = s_then,
         LastUpdateBy = owner,
-        LastUpdateDate = Then,
+        LastUpdateDate = s_then,
     };
 
     private static bool Perform(Ticket ticket, TicketActivity activity, TicketActivityChange change) =>
-        TicketWorkflow.Perform(ticket, activity, change, new TicketActivityUser(Me, IsAdministrator: false, IsHelpDeskUser: true), Now, Describe);
+        TicketWorkflow.Perform(ticket, activity, change, new TicketActivityUser(Me, IsAdministrator: false, IsHelpDeskUser: true), s_now, Describe);
 
     /// <summary>The description as the handler's resources would make it, kept as its three parts so a test reads what it was given.</summary>
     private static string Describe(TicketActivity activity, string? newPriority, string? assignedTo) => $"{activity}|{newPriority}|{assignedTo}";

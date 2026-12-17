@@ -25,7 +25,7 @@ public sealed class TicketDeskPushNotificationSettingsPageTests : BunitContext
 {
     private const string Smtp = "TicketDesk.PushNotifications.Delivery.SmtpDeliveryProvider, TicketDesk.PushNotifications, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null";
 
-    private readonly INotificationSettingsApi api = Substitute.For<INotificationSettingsApi>();
+    private readonly INotificationSettingsApi _api = Substitute.For<INotificationSettingsApi>();
 
     public TicketDeskPushNotificationSettingsPageTests()
     {
@@ -35,9 +35,9 @@ public sealed class TicketDeskPushNotificationSettingsPageTests : BunitContext
         Services.AddClient(configuration);
         Services.AddFakeAuthApi();
         Services.RemoveAll<INotificationSettingsApi>();
-        Services.AddSingleton(api);
+        Services.AddSingleton(_api);
         JSInterop.Mode = JSRuntimeMode.Loose;
-        api.GetAsync(Arg.Any<CancellationToken>()).Returns(Page(Stored()));
+        _api.GetAsync(Arg.Any<CancellationToken>()).Returns(Page(Stored()));
     }
 
     [Fact]
@@ -74,7 +74,7 @@ public sealed class TicketDeskPushNotificationSettingsPageTests : BunitContext
     [Trait("Item", "P-023")]
     public void Without_a_stored_site_root_the_current_one_is_offered_and_the_button_puts_it_back()
     {
-        api.GetAsync(Arg.Any<CancellationToken>()).Returns(Page(Stored() with { SiteRootUrl = string.Empty }));
+        _api.GetAsync(Arg.Any<CancellationToken>()).Returns(Page(Stored() with { SiteRootUrl = string.Empty }));
         var cut = Render<NotificationSettingsPage>();
         cut.WaitForAssertion(() => cut.Find("#siteRootUrl").GetAttribute("value").ShouldBe("http://localhost"));
 
@@ -89,7 +89,7 @@ public sealed class TicketDeskPushNotificationSettingsPageTests : BunitContext
     public async Task A_save_sends_the_form_and_shows_it_saved_with_the_missing_provider_warning()
     {
         var saved = Stored() with { DeliveryIntervalMinutes = 9 };
-        api.UpdateAsync(Arg.Any<NotificationSettingsForm>(), Arg.Any<CancellationToken>()).Returns(new NotificationSettingsDto(false, saved, [Provider("sendgrid", false), Provider("smtp", false)]));
+        _api.UpdateAsync(Arg.Any<NotificationSettingsForm>(), Arg.Any<CancellationToken>()).Returns(new NotificationSettingsDto(false, saved, [Provider("sendgrid", false), Provider("smtp", false)]));
         var cut = Render<NotificationSettingsPage>();
         cut.WaitForAssertion(() => cut.Find("#DeliveryIntervalMinutes").GetAttribute("value").ShouldBe("5"));
 
@@ -99,7 +99,7 @@ public sealed class TicketDeskPushNotificationSettingsPageTests : BunitContext
 
         cut.WaitForAssertion(() => cut.Find("main .alert-success").TextContent.ShouldContain("Settings saved!"));
         cut.Find("main .alert-danger").TextContent.ShouldBe("At least one provider must be enabled in order for messages to be sent.");
-        await api.Received(1).UpdateAsync(Arg.Is<NotificationSettingsForm>(form => form.DeliveryIntervalMinutes == 9 && form.BroadcastMode == 0 && form.IsEnabled), Arg.Any<CancellationToken>());
+        await _api.Received(1).UpdateAsync(Arg.Is<NotificationSettingsForm>(form => form.DeliveryIntervalMinutes == 9 && form.BroadcastMode == 0 && form.IsEnabled), Arg.Any<CancellationToken>());
         cut.Find("#DeliveryIntervalMinutes").GetAttribute("value").ShouldBe("9");
     }
 
@@ -114,7 +114,7 @@ public sealed class TicketDeskPushNotificationSettingsPageTests : BunitContext
         cut.Find("form").Submit();
 
         cut.FindAll("main .field-validation-error").Select(message => message.TextContent).ShouldBe(["The Number of Retry Attempts field is required."]);
-        await api.DidNotReceive().UpdateAsync(Arg.Any<NotificationSettingsForm>(), Arg.Any<CancellationToken>());
+        await _api.DidNotReceive().UpdateAsync(Arg.Any<NotificationSettingsForm>(), Arg.Any<CancellationToken>());
     }
 
     /// <summary>A custom address emptied is none, no wrong address: the form is sent (written after the code, with the fault it found, T-2).</summary>
@@ -122,14 +122,14 @@ public sealed class TicketDeskPushNotificationSettingsPageTests : BunitContext
     [Trait("Item", "P-023")]
     public async Task A_custom_address_emptied_is_sent_as_none()
     {
-        api.UpdateAsync(Arg.Any<NotificationSettingsForm>(), Arg.Any<CancellationToken>()).Returns(Page(Stored()));
+        _api.UpdateAsync(Arg.Any<NotificationSettingsForm>(), Arg.Any<CancellationToken>()).Returns(Page(Stored()));
         var cut = Render<NotificationSettingsPage>();
         cut.WaitForAssertion(() => cut.Find("#BroadcastSettings_SendToCustomEmailAddress").GetAttribute("value").ShouldBe("desk@example.com"));
 
         cut.Find("#BroadcastSettings_SendToCustomEmailAddress").Change(string.Empty);
         cut.Find("form").Submit();
 
-        await api.Received(1).UpdateAsync(Arg.Is<NotificationSettingsForm>(form => form.SendToCustomEmailAddress == null), Arg.Any<CancellationToken>());
+        await _api.Received(1).UpdateAsync(Arg.Is<NotificationSettingsForm>(form => form.SendToCustomEmailAddress == null), Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -140,7 +140,7 @@ public sealed class TicketDeskPushNotificationSettingsPageTests : BunitContext
     [InlineData("https://help.example.com/desk", true)]
     public async Task A_site_root_that_is_no_url_shows_its_message_and_sends_nothing(string siteRoot, bool sent)
     {
-        api.UpdateAsync(Arg.Any<NotificationSettingsForm>(), Arg.Any<CancellationToken>()).Returns(Page(Stored()));
+        _api.UpdateAsync(Arg.Any<NotificationSettingsForm>(), Arg.Any<CancellationToken>()).Returns(Page(Stored()));
         var cut = Render<NotificationSettingsPage>();
         cut.WaitForAssertion(() => cut.Find("#siteRootUrl").GetAttribute("value").ShouldBe("https://help.example.com"));
 
@@ -150,14 +150,14 @@ public sealed class TicketDeskPushNotificationSettingsPageTests : BunitContext
         cut.FindAll("main .field-validation-error").Select(message => message.TextContent).ShouldBe(sent
             ? []
             : ["The url is invalid. If you are trying to use localhost for testing, specify the loopback IP address instead (http://127.0.0.1:80)"]);
-        await api.Received(sent ? 1 : 0).UpdateAsync(Arg.Any<NotificationSettingsForm>(), Arg.Any<CancellationToken>());
+        await _api.Received(sent ? 1 : 0).UpdateAsync(Arg.Any<NotificationSettingsForm>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     [Trait("Item", "P-023")]
     public void In_demo_mode_the_page_shows_only_its_alert()
     {
-        api.GetAsync(Arg.Any<CancellationToken>()).Returns(new NotificationSettingsDto(true, Stored(), []));
+        _api.GetAsync(Arg.Any<CancellationToken>()).Returns(new NotificationSettingsDto(true, Stored(), []));
 
         var cut = Render<NotificationSettingsPage>();
 
@@ -169,7 +169,7 @@ public sealed class TicketDeskPushNotificationSettingsPageTests : BunitContext
     [Trait("Item", "P-023")]
     public void Settings_the_api_cannot_give_fail_the_page()
     {
-        api.GetAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("down"));
+        _api.GetAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("down"));
 
         Should.Throw<InvalidOperationException>(() => Render<NotificationSettingsPage>());
     }
@@ -178,7 +178,7 @@ public sealed class TicketDeskPushNotificationSettingsPageTests : BunitContext
     [Trait("Item", "P-023")]
     public async Task The_provider_page_shows_its_fields_and_a_save_goes_back_to_the_settings()
     {
-        api.GetProviderAsync("smtp", Arg.Any<CancellationToken>()).Returns(Configuration());
+        _api.GetProviderAsync("smtp", Arg.Any<CancellationToken>()).Returns(Configuration());
         var navigation = Services.GetRequiredService<NavigationManager>();
         navigation.NavigateTo($"/admin/push-notification-settings/configure-provider?providerAssemblyQualifiedName={Uri.EscapeDataString(Smtp)}");
         var cut = Render<ConfigureDeliveryProviderPage>();
@@ -196,7 +196,7 @@ public sealed class TicketDeskPushNotificationSettingsPageTests : BunitContext
         cut.Find("form").Submit();
 
         cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/admin/push-notification-settings"));
-        await api.Received(1).UpdateProviderAsync(
+        await _api.Received(1).UpdateProviderAsync(
             "smtp",
             Arg.Is<DeliveryProviderForm>(form => !form.IsEnabled && form.Values["SmtpServer"] == "relay.example.com" && form.Values["SmtpPort"] == "587" && form.Values["SmtpPassword"] == null),
             Arg.Any<CancellationToken>());
@@ -206,9 +206,9 @@ public sealed class TicketDeskPushNotificationSettingsPageTests : BunitContext
     [Trait("Item", "P-023")]
     public async Task A_refused_provider_save_shows_each_message_at_its_field()
     {
-        api.GetProviderAsync("smtp", Arg.Any<CancellationToken>()).Returns(Configuration());
+        _api.GetProviderAsync("smtp", Arg.Any<CancellationToken>()).Returns(Configuration());
         var problem = """{"title":"One or more validation errors occurred.","status":400,"errors":{"SmtpServer":["The SMTP Server Name field is required."]}}""";
-        api.UpdateProviderAsync("smtp", Arg.Any<DeliveryProviderForm>(), Arg.Any<CancellationToken>()).ThrowsAsync(await ApiException.Create(
+        _api.UpdateProviderAsync("smtp", Arg.Any<DeliveryProviderForm>(), Arg.Any<CancellationToken>()).ThrowsAsync(await ApiException.Create(
             new HttpRequestMessage(HttpMethod.Post, "https://localhost:7028/api/admin/push-notification-settings/providers/smtp"),
             HttpMethod.Post,
             new HttpResponseMessage(HttpStatusCode.BadRequest) { Content = new StringContent(problem, Encoding.UTF8, "application/problem+json") },
@@ -239,7 +239,7 @@ public sealed class TicketDeskPushNotificationSettingsPageTests : BunitContext
     [Trait("Item", "P-023")]
     public async Task The_sendgrid_page_shows_and_sends_its_checkboxes()
     {
-        api.GetProviderAsync("sendgrid", Arg.Any<CancellationToken>()).Returns(new DeliveryProviderConfigurationDto(SendGrid, "SendGrid Provider (Email)", false, [
+        _api.GetProviderAsync("sendgrid", Arg.Any<CancellationToken>()).Returns(new DeliveryProviderConfigurationDto(SendGrid, "SendGrid Provider (Email)", false, [
             new("EnableClickTracking", "Click Tracking", "checkbox", "true", "Enabled", null),
             new("SendToSink", "Send to Sink", "checkbox", "false", "Enabled", null)]));
         Services.GetRequiredService<NavigationManager>().NavigateTo($"/admin/push-notification-settings/configure-provider?providerAssemblyQualifiedName={Uri.EscapeDataString(SendGrid)}");
@@ -252,7 +252,7 @@ public sealed class TicketDeskPushNotificationSettingsPageTests : BunitContext
         cut.Find("#SendToSink").Change(true);
         cut.Find("form").Submit();
 
-        await api.Received(1).UpdateProviderAsync(
+        await _api.Received(1).UpdateProviderAsync(
             "sendgrid",
             Arg.Is<DeliveryProviderForm>(form => form.Values.Count == 2 && form.Values["EnableClickTracking"] == "false" && form.Values["SendToSink"] == "true"),
             Arg.Any<CancellationToken>());
@@ -263,8 +263,8 @@ public sealed class TicketDeskPushNotificationSettingsPageTests : BunitContext
     [Trait("Item", "P-023")]
     public async Task A_second_provider_opened_sends_only_its_own_fields()
     {
-        api.GetProviderAsync("smtp", Arg.Any<CancellationToken>()).Returns(Configuration());
-        api.GetProviderAsync("sendgrid", Arg.Any<CancellationToken>()).Returns(new DeliveryProviderConfigurationDto(SendGrid, "SendGrid Provider (Email)", false, [
+        _api.GetProviderAsync("smtp", Arg.Any<CancellationToken>()).Returns(Configuration());
+        _api.GetProviderAsync("sendgrid", Arg.Any<CancellationToken>()).Returns(new DeliveryProviderConfigurationDto(SendGrid, "SendGrid Provider (Email)", false, [
             new("ApiKey", "ApiKey", "password", null, null, null)]));
         var model = Services.GetRequiredService<IConfigureDeliveryProviderViewModel>();
 
@@ -272,7 +272,7 @@ public sealed class TicketDeskPushNotificationSettingsPageTests : BunitContext
         await model.LoadAsync(SendGrid);
         await model.SubmitAsync();
 
-        await api.Received(1).UpdateProviderAsync("sendgrid", Arg.Is<DeliveryProviderForm>(form => form.Values.Count == 1 && form.Values.ContainsKey("ApiKey")), Arg.Any<CancellationToken>());
+        await _api.Received(1).UpdateProviderAsync("sendgrid", Arg.Is<DeliveryProviderForm>(form => form.Values.Count == 1 && form.Values.ContainsKey("ApiKey")), Arg.Any<CancellationToken>());
     }
 
     /// <summary>An unknown provider type is named in the failure (written after the code, T-2).</summary>
@@ -324,7 +324,7 @@ public sealed class TicketDeskPushNotificationSettingsPageTests : BunitContext
 /// </summary>
 public sealed class TicketDeskPushNotificationSettingsClientTests : BunitContext
 {
-    private readonly List<(HttpMethod Method, Uri? Uri, string? Body)> requested = [];
+    private readonly List<(HttpMethod Method, Uri? Uri, string? Body)> _requested = [];
 
     public TicketDeskPushNotificationSettingsClientTests()
     {
@@ -333,7 +333,7 @@ public sealed class TicketDeskPushNotificationSettingsClientTests : BunitContext
             .Build();
         Services.AddClient(configuration);
         JSInterop.Mode = JSRuntimeMode.Loose;
-        Services.ConfigureAll<HttpClientFactoryOptions>(options => options.HttpMessageHandlerBuilderActions.Add(builder => builder.PrimaryHandler = new RecordingHandler(requested)));
+        Services.ConfigureAll<HttpClientFactoryOptions>(options => options.HttpMessageHandlerBuilderActions.Add(builder => builder.PrimaryHandler = new RecordingHandler(_requested)));
     }
 
     [Fact]
@@ -350,13 +350,13 @@ public sealed class TicketDeskPushNotificationSettingsClientTests : BunitContext
         (await settings.GetProviderAsync("smtp", CancellationToken.None)).Error.ShouldNotBeNull();
         (await settings.UpdateProviderAsync("smtp", new DeliveryProviderForm { IsEnabled = true, Values = new() { ["SmtpServer"] = "x" } }, CancellationToken.None)).ShouldBeEmpty();
 
-        requested.Select(request => $"{request.Method} {request.Uri}").ShouldBe([
+        _requested.Select(request => $"{request.Method} {request.Uri}").ShouldBe([
             "GET https://localhost:7028/api/admin/push-notification-settings",
             "POST https://localhost:7028/api/admin/push-notification-settings",
             "GET https://localhost:7028/api/admin/push-notification-settings/providers/smtp",
             "POST https://localhost:7028/api/admin/push-notification-settings/providers/smtp"]);
-        requested[1].Body!.ShouldContain("\"retryAttempts\":1");
-        requested[3].Body.ShouldBe("""{"isEnabled":true,"values":{"SmtpServer":"x"}}""");
+        _requested[1].Body!.ShouldContain("\"retryAttempts\":1");
+        _requested[3].Body.ShouldBe("""{"isEnabled":true,"values":{"SmtpServer":"x"}}""");
     }
 
     private sealed class RecordingHandler(List<(HttpMethod Method, Uri? Uri, string? Body)> requested) : HttpMessageHandler

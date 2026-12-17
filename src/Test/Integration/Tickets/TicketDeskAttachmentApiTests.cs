@@ -23,21 +23,21 @@ public sealed class TicketDeskAttachmentApiTests(ApiFixture<Deskizr.Host.TicketD
     private const string Pending = "p015-pending@example.com";
     private const string Regular = "user@example.com";
 
-    private readonly string fileStore = Path.Combine(Path.GetTempPath(), $"deskizr-p015-{Guid.NewGuid():N}");
+    private readonly string _fileStore = Path.Combine(Path.GetTempPath(), $"deskizr-p015-{Guid.NewGuid():N}");
 
-    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>? demoHost;
+    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>? _demoHost;
 
-    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>? host;
+    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>? _host;
 
-    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program> Host => host!;
+    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program> Host => _host!;
 
-    private string Pendings => Path.Combine(fileStore, "ticketdesk-attachments", "pending");
+    private string Pendings => Path.Combine(_fileStore, "ticketdesk-attachments", "pending");
 
     public async Task InitializeAsync()
     {
-        demoHost = DemoHost();
-        _ = demoHost.Server; // The start seeds the demo data: the tickets and the demo users.
-        host = api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:DemoModeEnabled", "false").UseSetting("TicketDesk:FileStorePath", fileStore));
+        _demoHost = DemoHost();
+        _ = _demoHost.Server; // The start seeds the demo data: the tickets and the demo users.
+        _host = api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:DemoModeEnabled", "false").UseSetting("TicketDesk:FileStorePath", _fileStore));
         api.Clock.Advance(TimeSpan.FromDays(1));
         await SeedDatabase.ExecuteAsync(api, $"""
             IF OBJECT_ID(N'dbo.p015_Tickets', N'U') IS NOT NULL DROP TABLE dbo.p015_Tickets;
@@ -69,7 +69,7 @@ public sealed class TicketDeskAttachmentApiTests(ApiFixture<Deskizr.Host.TicketD
             FROM dbo.Tickets t JOIN dbo.p015_Tickets s ON s.TicketId = t.TicketId;
             DROP TABLE dbo.p015_Tickets;
             """);
-        foreach (var factory in new[] { host, demoHost })
+        foreach (var factory in new[] { _host, _demoHost })
         {
             if (factory is not null)
             {
@@ -77,9 +77,9 @@ public sealed class TicketDeskAttachmentApiTests(ApiFixture<Deskizr.Host.TicketD
             }
         }
 
-        if (Directory.Exists(fileStore))
+        if (Directory.Exists(_fileStore))
         {
-            Directory.Delete(fileStore, recursive: true);
+            Directory.Delete(_fileStore, recursive: true);
         }
     }
 
@@ -110,7 +110,7 @@ public sealed class TicketDeskAttachmentApiTests(ApiFixture<Deskizr.Host.TicketD
     [Trait("Item", "P-015")]
     public async Task An_upload_in_demo_mode_stores_nothing()
     {
-        using var client = await SignedInClientAsync(demoHost!, Staff);
+        using var client = await SignedInClientAsync(_demoHost!, Staff);
 
         using var response = await client.PostAsJsonAsync("/api/file/upload", new AttachmentUpload(Guid.NewGuid(), "notes.txt", Encoding.UTF8.GetBytes("Some notes.")));
 
@@ -133,8 +133,8 @@ public sealed class TicketDeskAttachmentApiTests(ApiFixture<Deskizr.Host.TicketD
         var tempId = Guid.NewGuid();
         Directory.CreateDirectory(Pendings);
         Directory.CreateDirectory(AttachmentFolder(id));
-        await File.WriteAllTextAsync(Path.Combine(fileStore, "ticketdesk-attachments", $"secret.txt.{tempId}"), "Hidden-42");
-        await File.WriteAllTextAsync(Path.Combine(fileStore, "ticketdesk-attachments", "secret.txt"), "Hidden-42");
+        await File.WriteAllTextAsync(Path.Combine(_fileStore, "ticketdesk-attachments", $"secret.txt.{tempId}"), "Hidden-42");
+        await File.WriteAllTextAsync(Path.Combine(_fileStore, "ticketdesk-attachments", "secret.txt"), "Hidden-42");
 
         using var upload = await client.PostAsJsonAsync("/api/file/upload", new AttachmentUpload(tempId, fileName, [1]));
         using var delete = await client.PostAsJsonAsync("/api/file/delete", new DeletePendingAttachment(tempId, fileName));
@@ -144,8 +144,8 @@ public sealed class TicketDeskAttachmentApiTests(ApiFixture<Deskizr.Host.TicketD
         (await download.Content.ReadAsStringAsync()).ShouldNotContain("Hidden-42");
         (await delete.Content.ReadAsStringAsync()).ShouldContain("\"title\":\"No file ");
         (await upload.Content.ReadAsStringAsync()).ShouldContain("\"title\":\"No file ");
-        File.Exists(Path.Combine(fileStore, "ticketdesk-attachments", $"secret.txt.{tempId}")).ShouldBeTrue();
-        Directory.EnumerateFiles(fileStore, "*", SearchOption.AllDirectories).Count().ShouldBe(2);
+        File.Exists(Path.Combine(_fileStore, "ticketdesk-attachments", $"secret.txt.{tempId}")).ShouldBeTrue();
+        Directory.EnumerateFiles(_fileStore, "*", SearchOption.AllDirectories).Count().ShouldBe(2);
     }
 
     [Fact]
@@ -261,7 +261,7 @@ public sealed class TicketDeskAttachmentApiTests(ApiFixture<Deskizr.Host.TicketD
     [Trait("Item", "P-015")]
     public async Task Edit_Attachments_in_demo_mode_records_nothing()
     {
-        using var client = await SignedInClientAsync(demoHost!, Admin);
+        using var client = await SignedInClientAsync(_demoHost!, Admin);
         var id = await TicketIdAsync("Test Ticket C");
         var folder = AttachmentFolder(id);
         Directory.CreateDirectory(folder);
@@ -320,10 +320,10 @@ public sealed class TicketDeskAttachmentApiTests(ApiFixture<Deskizr.Host.TicketD
     }
 
     private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program> DemoHost() =>
-        api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:DemoModeEnabled", "true").UseSetting("TicketDesk:FileStorePath", fileStore));
+        api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:DemoModeEnabled", "true").UseSetting("TicketDesk:FileStorePath", _fileStore));
 
     private string AttachmentFolder(int id) =>
-        Path.Combine(fileStore, "ticketdesk-attachments", id.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        Path.Combine(_fileStore, "ticketdesk-attachments", id.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
     private List<string> PendingFiles() =>
         Directory.Exists(Pendings) ? [.. Directory.EnumerateFiles(Pendings).Select(file => Path.GetFileName(file)).Order(StringComparer.Ordinal)] : [];

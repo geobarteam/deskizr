@@ -9,9 +9,9 @@ namespace Deskizr.Test.Unit.Tickets;
 /// </summary>
 public sealed class NotificationQueueTests
 {
-    private static readonly DateTimeOffset Now = new(2026, 3, 2, 10, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset s_now = new(2026, 3, 2, 10, 0, 0, TimeSpan.Zero);
 
-    private static readonly AntiNoiseSettings Consolidated = new(true, 2, 10, true);
+    private static readonly AntiNoiseSettings s_consolidated = new(true, 2, 10, true);
 
     [Theory]
     [Trait("Item", "P-021")]
@@ -41,11 +41,11 @@ public sealed class NotificationQueueTests
         var note = new QueuedEventNotification(5, 7, "user-1", cancel, "Screen flickers");
         var subscriber = new NotificationSubscriber("user-1", subscriberEnabled, [11, 12]);
 
-        var items = NotificationQueueRules.NewEventItems(note, cancel, "{}", subscriber, Consolidated with { IsConsolidationEnabled = consolidation }, Now);
+        var items = NotificationQueueRules.NewEventItems(note, cancel, "{}", subscriber, s_consolidated with { IsConsolidationEnabled = consolidation }, s_now);
 
         items.Select(item => item.PushNotificationItem.DestinationId).ShouldBe([11, 12]);
         items.ShouldAllBe(item => item.PushNotificationItem.ContentSourceId == 5 && item.PushNotificationItem.ContentSourceType == "ticket"
-            && item.PushNotificationItem.SubscriberId == "user-1" && item.PushNotificationItem.CreatedDate == Now && item.PushNotificationItem.MessageContent == "{}");
+            && item.PushNotificationItem.SubscriberId == "user-1" && item.PushNotificationItem.CreatedDate == s_now && item.PushNotificationItem.MessageContent == "{}");
         Describe(items[0]).ShouldBe(expected);
     }
 
@@ -55,11 +55,11 @@ public sealed class NotificationQueueTests
     [InlineData(false, "Disabled 0")]
     public void A_new_ticket_item_per_destination_of_the_broadcast_sent_at_once(bool broadcastEnabled, string expected)
     {
-        var items = NotificationQueueRules.NewTicketItems(5, "{}", new NotificationSubscriber("new ticket broadcast", broadcastEnabled, [3, 4]), Now);
+        var items = NotificationQueueRules.NewTicketItems(5, "{}", new NotificationSubscriber("new ticket broadcast", broadcastEnabled, [3, 4]), s_now);
 
         items.Select(item => item.DestinationId).ShouldBe([3, 4]);
         items.ShouldAllBe(item => item.ContentSourceType == "new ticket" && item.SubscriberId == "new ticket broadcast" && item.ContentSourceId == 5 && item.RetryCount == 0);
-        $"{items[0].DeliveryStatus} {(items[0].ScheduledSendDate - Now)!.Value.TotalMinutes}".ShouldBe(expected);
+        $"{items[0].DeliveryStatus} {(items[0].ScheduledSendDate - s_now)!.Value.TotalMinutes}".ShouldBe(expected);
     }
 
     [Theory]
@@ -73,7 +73,7 @@ public sealed class NotificationQueueTests
     [InlineData("8", 8, true, true, true, 0, "Canceled none - 8")]
     public void A_later_event_joins_the_scheduled_item(string events, int eventId, bool cancel, bool subscriberEnabled, bool consolidation, int waitedMinutes, string expected)
     {
-        var created = Now.AddMinutes(-waitedMinutes);
+        var created = s_now.AddMinutes(-waitedMinutes);
         var item = new TicketPushNotificationItem
         {
             PushNotificationItem = new PushNotificationItem
@@ -81,14 +81,14 @@ public sealed class NotificationQueueTests
                 ContentSourceType = "ticket",
                 SubscriberId = "user-1",
                 CreatedDate = created,
-                ScheduledSendDate = Now.AddMinutes(1),
+                ScheduledSendDate = s_now.AddMinutes(1),
                 MessageContent = "old",
             },
             TicketEventsList = events,
             CanceledEventsList = string.Empty,
         };
 
-        item.AddEvent(eventId, cancel, "new", Consolidated with { IsConsolidationEnabled = consolidation }, subscriberEnabled, Now);
+        item.AddEvent(eventId, cancel, "new", s_consolidated with { IsConsolidationEnabled = consolidation }, subscriberEnabled, s_now);
 
         item.PushNotificationItem.MessageContent.ShouldBe("new");
         Describe(item).ShouldBe(expected);
@@ -100,11 +100,11 @@ public sealed class NotificationQueueTests
     {
         var item = new TicketPushNotificationItem
         {
-            PushNotificationItem = new PushNotificationItem { ContentSourceType = "ticket", SubscriberId = "user-1", CreatedDate = Now },
+            PushNotificationItem = new PushNotificationItem { ContentSourceType = "ticket", SubscriberId = "user-1", CreatedDate = s_now },
             TicketEventsList = "7",
         };
 
-        item.AddEvent(8, false, "new", Consolidated, true, Now);
+        item.AddEvent(8, false, "new", s_consolidated, true, s_now);
 
         item.PushNotificationItem.ScheduledSendDate.ShouldBeNull();
         item.TicketEvents.ShouldBe([7, 8]);
@@ -121,7 +121,7 @@ public sealed class NotificationQueueTests
     /// <summary>The status, the minutes from now to the send date (or none), the events and the cancelled events (a dash for none).</summary>
     private static string Describe(TicketPushNotificationItem item)
     {
-        var send = item.PushNotificationItem.ScheduledSendDate is { } date ? ((int)(date - Now).TotalMinutes).ToString(System.Globalization.CultureInfo.InvariantCulture) : "none";
+        var send = item.PushNotificationItem.ScheduledSendDate is { } date ? ((int)(date - s_now).TotalMinutes).ToString(System.Globalization.CultureInfo.InvariantCulture) : "none";
         var events = item.TicketEvents.Count == 0 ? "-" : string.Join(',', item.TicketEvents);
         var canceled = item.CanceledEvents.Count == 0 ? "-" : string.Join(',', item.CanceledEvents);
         return $"{item.PushNotificationItem.DeliveryStatus} {send} {events} {canceled}";

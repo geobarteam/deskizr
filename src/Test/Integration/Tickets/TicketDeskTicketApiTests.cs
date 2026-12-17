@@ -20,31 +20,31 @@ public sealed class TicketDeskTicketApiTests(ApiFixture<Deskizr.Host.TicketDesk.
     private const string Regular = "user@example.com";
     private const string Admin = "admin@example.com";
 
-    private readonly string fileStore = Path.Combine(Path.GetTempPath(), $"deskizr-p010-{Guid.NewGuid():N}");
+    private readonly string _fileStore = Path.Combine(Path.GetTempPath(), $"deskizr-p010-{Guid.NewGuid():N}");
 
-    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>? host;
+    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>? _host;
 
-    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program> Host => host!;
+    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program> Host => _host!;
 
     public async Task InitializeAsync()
     {
-        host = api.WithWebHostBuilder(builder => builder
+        _host = api.WithWebHostBuilder(builder => builder
             .UseSetting("TicketDesk:DemoModeEnabled", "true")
-            .UseSetting("TicketDesk:FileStorePath", fileStore));
-        _ = host.Server; // The start seeds the demo data: the tickets and the demo users.
+            .UseSetting("TicketDesk:FileStorePath", _fileStore));
+        _ = _host.Server; // The start seeds the demo data: the tickets and the demo users.
         await SeedDatabase.ExecuteAsync(api, "DELETE FROM dbo.TicketEventNotifications; DELETE FROM dbo.TicketSubscribers;");
     }
 
     public async Task DisposeAsync()
     {
-        if (host is not null)
+        if (_host is not null)
         {
-            await host.DisposeAsync();
+            await _host.DisposeAsync();
         }
 
-        if (Directory.Exists(fileStore))
+        if (Directory.Exists(_fileStore))
         {
-            Directory.Delete(fileStore, recursive: true);
+            Directory.Delete(_fileStore, recursive: true);
         }
     }
 
@@ -180,7 +180,7 @@ public sealed class TicketDeskTicketApiTests(ApiFixture<Deskizr.Host.TicketDesk.
     public async Task The_files_of_the_ticket_are_listed_by_name()
     {
         var id = await TicketIdAsync("Test Ticket D");
-        var folder = Path.Combine(fileStore, "ticketdesk-attachments", id.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        var folder = Path.Combine(_fileStore, "ticketdesk-attachments", id.ToString(System.Globalization.CultureInfo.InvariantCulture));
         Directory.CreateDirectory(folder);
         await File.WriteAllTextAsync(Path.Combine(folder, "notes.txt"), "Some notes.");
         await File.WriteAllTextAsync(Path.Combine(folder, "b-list.csv"), "a,b");

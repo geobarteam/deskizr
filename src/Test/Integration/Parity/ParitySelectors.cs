@@ -146,7 +146,7 @@ public sealed record ParitySelectors(
     /// <c>Views/User/Signin.cshtml</c>, <c>Views/User/Lockout.cshtml</c>, <c>Views/TicketCenter/</c> and <c>Views/Shared/_Layout.cshtml</c> with its partials;
     /// the OWIN application cookie (<c>App_Start/Startup.Auth.cs</c>).
     /// </summary>
-    private static readonly ParitySelectors Original = new(
+    private static readonly ParitySelectors s_original = new(
         AboutHeading: "main article header h2",
         AboutParagraphs: "main article > p",
         HomeWelcome: "main article fieldset legend",
@@ -287,7 +287,7 @@ public sealed record ParitySelectors(
     /// The port's markup, which keeps the original's but for a field's validation message (Blazor's <c>ValidationMessage</c>) and the
     /// tag picker's input (select2 4, P-011 Q-1); the session cookie is the API's (DEV-6).
     /// </summary>
-    private static readonly ParitySelectors Port = Original with
+    private static readonly ParitySelectors s_port = s_original with
     {
         FieldValidationErrors = "main .validation-message",
         SessionCookie = "TicketDesk.Session",
@@ -306,5 +306,5 @@ public sealed record ParitySelectors(
     };
 
     public static ParitySelectors For(ParityApplication application) =>
-        application == ParityApplication.Original ? Original : Port;
+        application == ParityApplication.Original ? s_original : s_port;
 }

@@ -27,9 +27,9 @@ public sealed class TicketDeskNewTicketPageTests : BunitContext
 {
     private const string Module = "./js/ticket-editor.js";
 
-    private readonly ITicketApi api = Substitute.For<ITicketApi>();
+    private readonly ITicketApi _api = Substitute.For<ITicketApi>();
 
-    private readonly BunitJSModuleInterop editor;
+    private readonly BunitJSModuleInterop _editor;
 
     public TicketDeskNewTicketPageTests()
     {
@@ -41,11 +41,11 @@ public sealed class TicketDeskNewTicketPageTests : BunitContext
         Services.AddClient(configuration);
         Services.AddFakeAuthApi();
         Services.RemoveAll<ITicketApi>();
-        Services.AddSingleton(api);
+        Services.AddSingleton(_api);
         JSInterop.Mode = JSRuntimeMode.Loose;
-        editor = JSInterop.SetupModule(Module);
-        editor.Mode = JSRuntimeMode.Loose;
-        api.GetNewTicketFormAsync(Arg.Any<CancellationToken>()).Returns(Form());
+        _editor = JSInterop.SetupModule(Module);
+        _editor.Mode = JSRuntimeMode.Loose;
+        _api.GetNewTicketFormAsync(Arg.Any<CancellationToken>()).Returns(Form());
     }
 
     [Fact]
@@ -73,14 +73,14 @@ public sealed class TicketDeskNewTicketPageTests : BunitContext
         cut.FindAll("#attachmentsDropZone").ShouldBeEmpty();
         Texts(cut, "main button[type=submit]").ShouldBe(["Create"]);
         cut.Find("main .panel-footer a").GetAttribute("href").ShouldBe("/ticket");
-        editor.VerifyInvoke("start").Arguments.Take(2).ShouldBe([true, true]);
+        _editor.VerifyInvoke("start").Arguments.Take(2).ShouldBe([true, true]);
     }
 
     [Fact]
     [Trait("Item", "P-011")]
     public void An_internal_user_with_one_project_and_the_markdown_editor_gets_only_what_is_allowed()
     {
-        api.GetNewTicketFormAsync(Arg.Any<CancellationToken>()).Returns(Form() with
+        _api.GetNewTicketFormAsync(Arg.Any<CancellationToken>()).Returns(Form() with
         {
             IsHtml = false,
             IsMultiProject = false,
@@ -101,14 +101,14 @@ public sealed class TicketDeskNewTicketPageTests : BunitContext
         cut.FindAll("#wmd-button-bar-ticketDetails").Count.ShouldBe(1);
         Texts(cut, "main form .nav-tabs a").ShouldBe(["Edit", "Preview"]);
         Texts(cut, "#attachmentsDropZone .dz-message").ShouldBe(["Drop attachments here, or click to select files."]);
-        editor.VerifyInvoke("start").Arguments.Take(2).ShouldBe([false, false]);
+        _editor.VerifyInvoke("start").Arguments.Take(2).ShouldBe([false, false]);
     }
 
     [Fact]
     [Trait("Item", "P-011")]
     public void Create_on_an_empty_form_shows_the_messages_and_sends_nothing()
     {
-        editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues(string.Empty, string.Empty, string.Empty, string.Empty, string.Empty));
+        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues(string.Empty, string.Empty, string.Empty, string.Empty, string.Empty));
         var cut = Render<NewTicketPage>();
         cut.WaitForAssertion(() => cut.FindAll("#Title").Count.ShouldBe(1));
 
@@ -118,16 +118,16 @@ public sealed class TicketDeskNewTicketPageTests : BunitContext
 
         cut.WaitForAssertion(() => Texts(cut, "main .validation-message").ShouldBe(
             ["The Project field is required.", "The field Title must be a string with a maximum length of 500.", "The Type field is required.", "The Category field is required.", "The field Estimated Duration must be a number.", "This field is required."]));
-        api.DidNotReceiveWithAnyArgs().CreateTicketAsync(default!, default);
+        _api.DidNotReceiveWithAnyArgs().CreateTicketAsync(default!, default);
     }
 
     [Fact]
     [Trait("Item", "P-011")]
     public void Create_sends_the_form_with_the_editors_values_and_opens_the_ticket()
     {
-        editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("<p>It smokes</p>", "printer,fire", "12/24/2026", string.Empty, "1/2/2027"));
+        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("<p>It smokes</p>", "printer,fire", "12/24/2026", string.Empty, "1/2/2027"));
         NewTicket? sent = null;
-        api.CreateTicketAsync(Arg.Do<NewTicket>(ticket => sent = ticket), Arg.Any<CancellationToken>()).Returns(new CreatedTicketDto(42));
+        _api.CreateTicketAsync(Arg.Do<NewTicket>(ticket => sent = ticket), Arg.Any<CancellationToken>()).Returns(new CreatedTicketDto(42));
         var navigation = Services.GetRequiredService<BunitNavigationManager>();
         var cut = Render<NewTicketPage>();
         cut.WaitForAssertion(() => cut.FindAll("#Title").Count.ShouldBe(1));
@@ -169,10 +169,10 @@ public sealed class TicketDeskNewTicketPageTests : BunitContext
     [Trait("Item", "P-011")]
     public void What_the_form_does_not_show_is_not_sent()
     {
-        api.GetNewTicketFormAsync(Arg.Any<CancellationToken>()).Returns(Form() with { IsMultiProject = false, ProjectId = 1, AllowEditTags = false, Owners = null, AssignedUsers = null, Priorities = null });
-        editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("Stuck", "ignored", string.Empty, string.Empty, string.Empty));
+        _api.GetNewTicketFormAsync(Arg.Any<CancellationToken>()).Returns(Form() with { IsMultiProject = false, ProjectId = 1, AllowEditTags = false, Owners = null, AssignedUsers = null, Priorities = null });
+        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("Stuck", "ignored", string.Empty, string.Empty, string.Empty));
         NewTicket? sent = null;
-        api.CreateTicketAsync(Arg.Do<NewTicket>(ticket => sent = ticket), Arg.Any<CancellationToken>()).Returns(new CreatedTicketDto(7));
+        _api.CreateTicketAsync(Arg.Do<NewTicket>(ticket => sent = ticket), Arg.Any<CancellationToken>()).Returns(new CreatedTicketDto(7));
         var cut = Render<NewTicketPage>();
         cut.WaitForAssertion(() => cut.FindAll("#Title").Count.ShouldBe(1));
 
@@ -189,8 +189,8 @@ public sealed class TicketDeskNewTicketPageTests : BunitContext
     [Trait("Item", "P-011")]
     public async Task The_apis_refusal_shows_each_message_at_its_field()
     {
-        editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("<p><br></p>", string.Empty, string.Empty, string.Empty, string.Empty));
-        api.CreateTicketAsync(Arg.Any<NewTicket>(), Arg.Any<CancellationToken>()).ThrowsAsync(await RefusedAsync());
+        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("<p><br></p>", string.Empty, string.Empty, string.Empty, string.Empty));
+        _api.CreateTicketAsync(Arg.Any<NewTicket>(), Arg.Any<CancellationToken>()).ThrowsAsync(await RefusedAsync());
         var navigation = Services.GetRequiredService<BunitNavigationManager>();
         var cut = Render<NewTicketPage>();
         cut.WaitForAssertion(() => cut.FindAll("#Title").Count.ShouldBe(1));
@@ -214,9 +214,9 @@ public sealed class TicketDeskNewTicketPageTests : BunitContext
     [Trait("Item", "P-011")]
     public async Task A_second_create_clears_the_apis_earlier_messages_and_the_editors_start_once()
     {
-        editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("<p><br></p>", string.Empty, string.Empty, string.Empty, string.Empty));
+        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("<p><br></p>", string.Empty, string.Empty, string.Empty, string.Empty));
         var refusals = new Queue<ApiException>([await RefusedAsync(), await RefusedAsync("""{"":["Something else."]}""")]);
-        api.CreateTicketAsync(Arg.Any<NewTicket>(), Arg.Any<CancellationToken>()).Returns(_ => Task.FromException<CreatedTicketDto>(refusals.Dequeue()));
+        _api.CreateTicketAsync(Arg.Any<NewTicket>(), Arg.Any<CancellationToken>()).Returns(_ => Task.FromException<CreatedTicketDto>(refusals.Dequeue()));
         var cut = Render<NewTicketPage>();
         cut.WaitForAssertion(() => cut.FindAll("#Title").Count.ShouldBe(1));
         cut.Find("#AssignedTo").GetAttribute("value").ShouldBe(string.Empty);
@@ -231,7 +231,7 @@ public sealed class TicketDeskNewTicketPageTests : BunitContext
 
         cut.WaitForAssertion(() => Texts(cut, "main .validation-message").ShouldBeEmpty());
         Texts(cut, "main .alert-danger li").ShouldBe(["Something else."]);
-        editor.VerifyInvoke("start", calledTimes: 1);
+        _editor.VerifyInvoke("start", calledTimes: 1);
     }
 
     /// <summary>When the page goes, the editors are taken off its elements (written after the code, for the mutation check).</summary>
@@ -240,18 +240,18 @@ public sealed class TicketDeskNewTicketPageTests : BunitContext
     public async Task Leaving_the_page_stops_the_editors()
     {
         var cut = Render<NewTicketPage>();
-        cut.WaitForAssertion(() => editor.VerifyInvoke("start"));
+        cut.WaitForAssertion(() => _editor.VerifyInvoke("start"));
 
         await DisposeComponentsAsync();
 
-        editor.VerifyInvoke("stop");
+        _editor.VerifyInvoke("stop");
     }
 
     [Fact]
     [Trait("Item", "P-011")]
     public void A_failure_of_the_api_shows_the_error_page()
     {
-        api.GetNewTicketFormAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("down"));
+        _api.GetNewTicketFormAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("down"));
 
         Should.Throw<InvalidOperationException>(() => Render<NewTicketPage>());
     }
@@ -288,7 +288,7 @@ public sealed class TicketDeskNewTicketPageTests : BunitContext
 /// <summary>P-011: the new ticket page's calls through the real Refit client, only the network faked: their routes and their JSON.</summary>
 public sealed class TicketDeskNewTicketClientTests : BunitContext
 {
-    private readonly NewTicketNetwork network = new();
+    private readonly NewTicketNetwork _network = new();
 
     public TicketDeskNewTicketClientTests()
     {
@@ -296,7 +296,7 @@ public sealed class TicketDeskNewTicketClientTests : BunitContext
             .AddInMemoryCollection(new Dictionary<string, string?> { ["Api:BaseAddress"] = "https://localhost:7028/" })
             .Build();
         Services.AddClient(configuration);
-        Services.ConfigureAll<HttpClientFactoryOptions>(options => options.HttpMessageHandlerBuilderActions.Add(builder => builder.PrimaryHandler = network));
+        Services.ConfigureAll<HttpClientFactoryOptions>(options => options.HttpMessageHandlerBuilderActions.Add(builder => builder.PrimaryHandler = _network));
         JSInterop.Mode = JSRuntimeMode.Loose;
     }
 
@@ -316,7 +316,7 @@ public sealed class TicketDeskNewTicketClientTests : BunitContext
         created.Errors.ShouldBeEmpty();
         refused.Value.ShouldBeNull();
         refused.Errors.ShouldBe([new KeyValuePair<string, string>("Title", "Too long."), new KeyValuePair<string, string>(string.Empty, "Refused.")]);
-        network.Requests.ShouldBe([
+        _network.Requests.ShouldBe([
             "GET https://localhost:7028/api/ticket/new",
             """POST https://localhost:7028/api/ticket/new {"projectId":null,"title":"Printer","ticketType":null,"category":null,"priority":null,"affectsCustomer":false,"dueDate":null,"targetDate":null,"resolutionDate":null,"estimatedDuration":null,"actualDuration":null,"tagList":null,"details":null,"isHtml":false,"owner":null,"assignedTo":null}""",
             """POST https://localhost:7028/api/ticket/new {"projectId":null,"title":"refused","ticketType":null,"category":null,"priority":null,"affectsCustomer":false,"dueDate":null,"targetDate":null,"resolutionDate":null,"estimatedDuration":null,"actualDuration":null,"tagList":null,"details":null,"isHtml":false,"owner":null,"assignedTo":null}""",
@@ -398,7 +398,7 @@ public sealed class TicketDeskNewTicketClientTests : BunitContext
 /// <summary>P-011: the editors' script driven through the real <c>TicketEditor</c>, the browser faked: what it starts, reads and asks.</summary>
 public sealed class TicketDeskTicketEditorTests : BunitContext
 {
-    private readonly ITicketsApi tickets = Substitute.For<ITicketsApi>();
+    private readonly ITicketsApi _tickets = Substitute.For<ITicketsApi>();
 
     public TicketDeskTicketEditorTests()
     {
@@ -407,7 +407,7 @@ public sealed class TicketDeskTicketEditorTests : BunitContext
             .Build();
         Services.AddClient(configuration);
         Services.RemoveAll<ITicketsApi>();
-        Services.AddSingleton(tickets);
+        Services.AddSingleton(_tickets);
         JSInterop.Mode = JSRuntimeMode.Strict;
     }
 
@@ -420,7 +420,7 @@ public sealed class TicketDeskTicketEditorTests : BunitContext
         module.SetupVoid("start", _ => true).SetVoidResult();
         module.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("d", "t", "1", "2", "3"));
         module.SetupVoid("stop").SetVoidResult();
-        tickets.GetTagListAsync("pri", Arg.Any<CancellationToken>()).Returns([new TagSuggestionDto("printer", "printer")]);
+        _tickets.GetTagListAsync("pri", Arg.Any<CancellationToken>()).Returns([new TagSuggestionDto("printer", "printer")]);
         var editor = Services.GetRequiredService<ITicketEditor>();
 
         await editor.StartAsync(isHtml: false, allowTags: true);
@@ -446,7 +446,7 @@ public sealed class TicketDeskTicketEditorTests : BunitContext
         var module = JSInterop.SetupModule("./js/ticket-editor.js");
         module.SetupVoid("start", _ => true).SetVoidResult();
         module.SetupVoid("stop").SetVoidResult();
-        tickets.GetTagListAsync("pri", Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("down"));
+        _tickets.GetTagListAsync("pri", Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("down"));
         var editor = Services.GetRequiredService<ITicketEditor>();
 
         (await Should.ThrowAsync<InvalidOperationException>(editor.ReadAsync)).Message.ShouldBe("The editors are not started.");

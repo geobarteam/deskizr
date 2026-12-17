@@ -14,7 +14,7 @@ public sealed class NewTicketsTests
 {
     private const string Me = "me";
     private const string Other = "other";
-    private static readonly DateTimeOffset Now = new(2026, 12, 12, 9, 30, 0, TimeSpan.FromHours(1));
+    private static readonly DateTimeOffset s_now = new(2026, 12, 12, 9, 30, 0, TimeSpan.FromHours(1));
 
     [Theory]
     [Trait("Item", "P-011")]
@@ -42,17 +42,17 @@ public sealed class NewTicketsTests
     [Trait("Item", "P-011")]
     public void A_ticket_created_for_another_user_is_theirs_and_assigned_with_both_subscribed()
     {
-        var ticket = NewTickets.Create(Values() with { Owner = Other, AssignedTo = "helper", TagList = "printer, fire" }, Me, Now, "on behalf of Other");
+        var ticket = NewTickets.Create(Values() with { Owner = Other, AssignedTo = "helper", TagList = "printer, fire" }, Me, s_now, "on behalf of Other");
 
         (ticket.CreatedBy, ticket.Owner, ticket.AssignedTo, ticket.CurrentStatusSetBy, ticket.LastUpdateBy).ShouldBe((Me, Other, "helper", Me, Me));
-        (ticket.CreatedDate, ticket.CurrentStatusDate, ticket.LastUpdateDate).ShouldBe((Now, Now, Now));
+        (ticket.CreatedDate, ticket.CurrentStatusDate, ticket.LastUpdateDate).ShouldBe((s_now, s_now, s_now));
         ticket.TicketStatus.ShouldBe(TicketStatus.Active);
         ticket.TagList.ShouldBe("printer, fire");
         ticket.TicketTags.Select(tag => tag.TagName).ShouldBe(["printer", "fire"]);
         ticket.TicketSubscribers.Select(subscriber => subscriber.SubscriberId).ShouldBe([Other, "helper"]);
         var created = ticket.TicketEvents.ShouldHaveSingleItem();
         (created.ForActivity, created.EventBy, created.EventDate, created.EventDescription, created.IsHtml, created.Comment)
-            .ShouldBe((TicketActivity.CreateOnBehalfOf, Me, Now, "on behalf of Other", false, (string?)null));
+            .ShouldBe((TicketActivity.CreateOnBehalfOf, Me, s_now, "on behalf of Other", false, (string?)null));
     }
 
     /// <summary>P-014: the create event notifies each subscriber, new and unread; the creator, when subscribed, has it read.</summary>
@@ -62,7 +62,7 @@ public sealed class NewTicketsTests
     [InlineData(Me, "helper", "me read|helper new")]
     public void The_create_event_notifies_each_subscriber(string owner, string assignedTo, string expected)
     {
-        var ticket = NewTickets.Create(Values() with { Owner = owner, AssignedTo = assignedTo }, Me, Now, "created");
+        var ticket = NewTickets.Create(Values() with { Owner = owner, AssignedTo = assignedTo }, Me, s_now, "created");
 
         string.Join('|', ticket.TicketEvents.Single().TicketEventNotifications
             .Select(n => $"{n.SubscriberId} {(n.IsNew, n.IsRead) switch { (true, false) => "new", (false, true) => "read", _ => "both" }}"))
@@ -79,13 +79,13 @@ public sealed class NewTicketsTests
     [Trait("Item", "P-011")]
     public void A_ticket_without_an_owner_is_the_creators_own_and_keeps_what_was_entered()
     {
-        var ticket = NewTickets.Create(Values(), Me, Now, "created");
+        var ticket = NewTickets.Create(Values(), Me, s_now, "created");
 
         (ticket.Owner, ticket.AssignedTo, ticket.Priority, ticket.TagList).ShouldBe((Me, (string?)null, (string?)null, (string?)null));
         (ticket.ProjectId, ticket.Title, ticket.TicketType, ticket.Category, ticket.Details, ticket.IsHtml, ticket.AffectsCustomer)
             .ShouldBe((2, "Mouse", "Request", "Hardware", "Stuck", true, true));
         (ticket.DueDate, ticket.TargetDate, ticket.ResolutionDate, ticket.EstimatedDuration, ticket.ActualDuration)
-            .ShouldBe((Now.AddDays(1), Now.AddDays(2), Now.AddDays(3), 2.5m, 1m));
+            .ShouldBe((s_now.AddDays(1), s_now.AddDays(2), s_now.AddDays(3), 2.5m, 1m));
         ticket.TicketTags.ShouldBeEmpty();
         ticket.TicketSubscribers.Select(subscriber => subscriber.SubscriberId).ShouldBe([Me]);
         ticket.TicketEvents.ShouldHaveSingleItem().ForActivity.ShouldBe(TicketActivity.Create);
@@ -98,7 +98,7 @@ public sealed class NewTicketsTests
     public void An_empty_choice_is_none_and_an_owner_assigned_to_themself_is_subscribed_once(
         string owner, string assignedTo, string priority, string? expectedAssigned, string? expectedPriority)
     {
-        var ticket = NewTickets.Create(Values() with { Owner = owner, AssignedTo = assignedTo, Priority = priority, TagList = string.Empty }, Me, Now, "created");
+        var ticket = NewTickets.Create(Values() with { Owner = owner, AssignedTo = assignedTo, Priority = priority, TagList = string.Empty }, Me, s_now, "created");
 
         (ticket.Owner, ticket.AssignedTo, ticket.Priority, ticket.TagList).ShouldBe((Me, expectedAssigned, expectedPriority, (string?)null));
         ticket.TicketSubscribers.Select(subscriber => subscriber.SubscriberId).ShouldBe([Me]);
@@ -163,9 +163,9 @@ public sealed class NewTicketsTests
         Category: "Hardware",
         Priority: null,
         AffectsCustomer: true,
-        DueDate: Now.AddDays(1),
-        TargetDate: Now.AddDays(2),
-        ResolutionDate: Now.AddDays(3),
+        DueDate: s_now.AddDays(1),
+        TargetDate: s_now.AddDays(2),
+        ResolutionDate: s_now.AddDays(3),
         EstimatedDuration: 2.5m,
         ActualDuration: 1m,
         TagList: null,

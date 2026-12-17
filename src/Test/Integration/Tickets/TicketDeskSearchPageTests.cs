@@ -22,7 +22,7 @@ namespace Deskizr.Test.Integration.Tickets;
 /// </summary>
 public sealed class TicketDeskSearchPageTests : BunitContext
 {
-    private readonly ISearchApi api = Substitute.For<ISearchApi>();
+    private readonly ISearchApi _api = Substitute.For<ISearchApi>();
 
     public TicketDeskSearchPageTests()
     {
@@ -34,9 +34,9 @@ public sealed class TicketDeskSearchPageTests : BunitContext
         Services.AddClient(configuration);
         Services.AddFakeAuthApi();
         Services.RemoveAll<ISearchApi>();
-        Services.AddSingleton(api);
+        Services.AddSingleton(_api);
         JSInterop.Mode = JSRuntimeMode.Loose;
-        api.SearchAsync("periscope", Arg.Any<CancellationToken>()).Returns(new SearchResultsDto("Showing results from all projects", [Found()]));
+        _api.SearchAsync("periscope", Arg.Any<CancellationToken>()).Returns(new SearchResultsDto("Showing results from all projects", [Found()]));
     }
 
     [Fact]
@@ -63,7 +63,7 @@ public sealed class TicketDeskSearchPageTests : BunitContext
     [Trait("Item", "P-016")]
     public void The_term_of_the_path_is_searched_and_an_unassigned_ticket_is_marked_so()
     {
-        api.SearchAsync("submarine", Arg.Any<CancellationToken>()).Returns(new SearchResultsDto(null, [Found() with { AssignedToName = null, Priority = null, Tags = [] }]));
+        _api.SearchAsync("submarine", Arg.Any<CancellationToken>()).Returns(new SearchResultsDto(null, [Found() with { AssignedToName = null, Priority = null, Tags = [] }]));
 
         var cut = Render<SearchPage>(parameters => parameters.Add(page => page.PathTerm, "submarine"));
 
@@ -97,7 +97,7 @@ public sealed class TicketDeskSearchPageTests : BunitContext
     [Trait("Item", "P-016")]
     public void The_term_of_the_path_comes_before_the_term_of_the_query()
     {
-        api.SearchAsync("submarine", Arg.Any<CancellationToken>()).Returns(new SearchResultsDto(null, [Found()]));
+        _api.SearchAsync("submarine", Arg.Any<CancellationToken>()).Returns(new SearchResultsDto(null, [Found()]));
         Services.GetRequiredService<NavigationManager>().NavigateTo("/search/submarine?term=periscope");
 
         var cut = Render<SearchPage>(parameters => parameters.Add(page => page.PathTerm, "submarine"));
@@ -116,7 +116,7 @@ public sealed class TicketDeskSearchPageTests : BunitContext
 
         Texts(cut, "main fieldset legend").ShouldBe(["Search"]);
         cut.FindAll("main fieldset .panel").ShouldBeEmpty();
-        await api.DidNotReceiveWithAnyArgs().SearchAsync(default, default);
+        await _api.DidNotReceiveWithAnyArgs().SearchAsync(default, default);
     }
 
     private static SearchResultDto Found() => new(
@@ -144,7 +144,7 @@ public sealed class TicketDeskSearchPageTests : BunitContext
 /// </summary>
 public sealed class TicketDeskSearchClientTests : BunitContext
 {
-    private readonly RecordingHandler network = new();
+    private readonly RecordingHandler _network = new();
 
     public TicketDeskSearchClientTests()
     {
@@ -153,7 +153,7 @@ public sealed class TicketDeskSearchClientTests : BunitContext
             .Build();
         Services.AddClient(configuration);
         JSInterop.Mode = JSRuntimeMode.Loose;
-        Services.ConfigureAll<HttpClientFactoryOptions>(options => options.HttpMessageHandlerBuilderActions.Add(builder => builder.PrimaryHandler = network));
+        Services.ConfigureAll<HttpClientFactoryOptions>(options => options.HttpMessageHandlerBuilderActions.Add(builder => builder.PrimaryHandler = _network));
     }
 
     [Fact]
@@ -166,7 +166,7 @@ public sealed class TicketDeskSearchClientTests : BunitContext
         result.Value.ShouldNotBeNull();
         result.Value.ProjectLine.ShouldBe("Showing results from all projects");
         result.Value.Tickets.Select(ticket => (ticket.TicketId, ticket.Title, ticket.DetailsText)).ShouldBe([(30, "Test Ticket K1", "Some details")]);
-        network.Requested.ShouldBe([new Uri("https://localhost:7028/api/search?term=p0%20b")]);
+        _network.Requested.ShouldBe([new Uri("https://localhost:7028/api/search?term=p0%20b")]);
     }
 
     /// <summary>The network: it answers the API's JSON for one ticket found and keeps what was asked.</summary>

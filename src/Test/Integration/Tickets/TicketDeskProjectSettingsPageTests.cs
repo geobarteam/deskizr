@@ -23,7 +23,7 @@ namespace Deskizr.Test.Integration.Tickets;
 /// </summary>
 public sealed class TicketDeskProjectSettingsPageTests : BunitContext
 {
-    private readonly IProjectSettingsApi api = Substitute.For<IProjectSettingsApi>();
+    private readonly IProjectSettingsApi _api = Substitute.For<IProjectSettingsApi>();
 
     public TicketDeskProjectSettingsPageTests()
     {
@@ -33,10 +33,10 @@ public sealed class TicketDeskProjectSettingsPageTests : BunitContext
         Services.AddClient(configuration);
         Services.AddFakeAuthApi();
         Services.RemoveAll<IProjectSettingsApi>();
-        Services.AddSingleton(api);
+        Services.AddSingleton(_api);
         JSInterop.Mode = JSRuntimeMode.Loose;
-        api.GetProjectsAsync(Arg.Any<CancellationToken>()).Returns([new(1, "Default", "Default project", 37), new(2, "NullSoft", null, 0)]);
-        api.GetProjectAsync(2, Arg.Any<CancellationToken>()).Returns(new ProjectEditDto(new(2, "NullSoft", "NullSoft Rocks"), true, [new(1, "Default")]));
+        _api.GetProjectsAsync(Arg.Any<CancellationToken>()).Returns([new(1, "Default", "Default project", 37), new(2, "NullSoft", null, 0)]);
+        _api.GetProjectAsync(2, Arg.Any<CancellationToken>()).Returns(new ProjectEditDto(new(2, "NullSoft", "NullSoft Rocks"), true, [new(1, "Default")]));
     }
 
     private NavigationManager Navigation => Services.GetRequiredService<NavigationManager>();
@@ -84,7 +84,7 @@ public sealed class TicketDeskProjectSettingsPageTests : BunitContext
     [Trait("Item", "P-018")]
     public void A_list_the_api_cannot_give_fails_the_page()
     {
-        api.GetProjectsAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("down"));
+        _api.GetProjectsAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("down"));
 
         Should.Throw<InvalidOperationException>(() => Render<ProjectsPage>());
     }
@@ -98,7 +98,7 @@ public sealed class TicketDeskProjectSettingsPageTests : BunitContext
         cut.Find("form").Submit();
 
         cut.FindAll("main .validation-summary-errors li").Select(item => item.TextContent).ShouldBe(["The Project Name field is required."]);
-        await api.DidNotReceiveWithAnyArgs().CreateAsync(default!, default);
+        await _api.DidNotReceiveWithAnyArgs().CreateAsync(default!, default);
         Navigation.Uri.ShouldEndWith("/");
     }
 
@@ -113,7 +113,7 @@ public sealed class TicketDeskProjectSettingsPageTests : BunitContext
         cut.Find("form").Submit();
 
         cut.WaitForAssertion(() => Navigation.Uri.ShouldEndWith("/admin/projects"));
-        await api.Received(1).CreateAsync(new ProjectForm { ProjectName = "Alpha", ProjectDescription = "The alpha project" }, Arg.Any<CancellationToken>());
+        await _api.Received(1).CreateAsync(new ProjectForm { ProjectName = "Alpha", ProjectDescription = "The alpha project" }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -121,7 +121,7 @@ public sealed class TicketDeskProjectSettingsPageTests : BunitContext
     public async Task A_new_project_the_api_refuses_shows_its_messages_and_stays()
     {
         var refusal = await ProblemAsync("""{"title":"One or more validation errors occurred.","errors":{"ProjectName":["Too long."]}}""");
-        api.CreateAsync(Arg.Any<ProjectForm>(), Arg.Any<CancellationToken>()).ThrowsAsync(refusal);
+        _api.CreateAsync(Arg.Any<ProjectForm>(), Arg.Any<CancellationToken>()).ThrowsAsync(refusal);
         var cut = Render<NewProjectPage>();
         cut.Find("#ProjectName").Change("Alpha");
 
@@ -148,7 +148,7 @@ public sealed class TicketDeskProjectSettingsPageTests : BunitContext
     [Trait("Item", "P-018")]
     public void With_one_project_the_edit_page_offers_no_delete()
     {
-        api.GetProjectAsync(1, Arg.Any<CancellationToken>()).Returns(new ProjectEditDto(new(1, "Default", null), false, []));
+        _api.GetProjectAsync(1, Arg.Any<CancellationToken>()).Returns(new ProjectEditDto(new(1, "Default", null), false, []));
 
         var cut = Render<EditProjectPage>(parameters => parameters.Add(page => page.ProjectId, 1));
 
@@ -160,7 +160,7 @@ public sealed class TicketDeskProjectSettingsPageTests : BunitContext
     [Trait("Item", "P-018")]
     public void The_edit_page_of_a_project_that_does_not_exist_goes_to_the_list()
     {
-        api.GetProjectAsync(9, Arg.Any<CancellationToken>()).Returns(new ProjectEditDto(null, false, []));
+        _api.GetProjectAsync(9, Arg.Any<CancellationToken>()).Returns(new ProjectEditDto(null, false, []));
 
         Render<EditProjectPage>(parameters => parameters.Add(page => page.ProjectId, 9));
 
@@ -171,7 +171,7 @@ public sealed class TicketDeskProjectSettingsPageTests : BunitContext
     [Trait("Item", "P-018")]
     public async Task A_change_saved_goes_to_the_list()
     {
-        api.UpdateAsync(2, Arg.Any<ProjectForm>(), Arg.Any<CancellationToken>()).Returns(new ProjectSavedDto(true));
+        _api.UpdateAsync(2, Arg.Any<ProjectForm>(), Arg.Any<CancellationToken>()).Returns(new ProjectSavedDto(true));
         var cut = Render<EditProjectPage>(parameters => parameters.Add(page => page.ProjectId, 2));
         cut.WaitForAssertion(() => cut.Find("#ProjectName").GetAttribute("value").ShouldBe("NullSoft"));
         cut.Find("#ProjectName").Change("NullSoft Two");
@@ -179,20 +179,20 @@ public sealed class TicketDeskProjectSettingsPageTests : BunitContext
         cut.Find("main form").Submit();
 
         cut.WaitForAssertion(() => Navigation.Uri.ShouldEndWith("/admin/projects"));
-        await api.Received(1).UpdateAsync(2, new ProjectForm { ProjectName = "NullSoft Two", ProjectDescription = "NullSoft Rocks" }, Arg.Any<CancellationToken>());
+        await _api.Received(1).UpdateAsync(2, new ProjectForm { ProjectName = "NullSoft Two", ProjectDescription = "NullSoft Rocks" }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
     [Trait("Item", "P-018")]
     public async Task A_save_without_change_stays_on_the_page()
     {
-        api.UpdateAsync(2, Arg.Any<ProjectForm>(), Arg.Any<CancellationToken>()).Returns(new ProjectSavedDto(false));
+        _api.UpdateAsync(2, Arg.Any<ProjectForm>(), Arg.Any<CancellationToken>()).Returns(new ProjectSavedDto(false));
         var cut = Render<EditProjectPage>(parameters => parameters.Add(page => page.ProjectId, 2));
         cut.WaitForAssertion(() => cut.Find("#ProjectName").GetAttribute("value").ShouldBe("NullSoft"));
 
         cut.Find("main form").Submit();
 
-        await api.Received(1).UpdateAsync(2, Arg.Any<ProjectForm>(), Arg.Any<CancellationToken>());
+        await _api.Received(1).UpdateAsync(2, Arg.Any<ProjectForm>(), Arg.Any<CancellationToken>());
         Navigation.Uri.ShouldEndWith("/");
         cut.Find("#ProjectName").GetAttribute("value").ShouldBe("NullSoft");
         cut.FindAll("main .validation-summary-errors li").ShouldBeEmpty();
@@ -202,7 +202,7 @@ public sealed class TicketDeskProjectSettingsPageTests : BunitContext
     [Trait("Item", "P-018")]
     public void A_change_the_api_refuses_shows_its_message_and_stays()
     {
-        api.UpdateAsync(2, Arg.Any<ProjectForm>(), Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("down"));
+        _api.UpdateAsync(2, Arg.Any<ProjectForm>(), Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("down"));
         var cut = Render<EditProjectPage>(parameters => parameters.Add(page => page.ProjectId, 2));
         cut.WaitForAssertion(() => cut.Find("#ProjectName").GetAttribute("value").ShouldBe("NullSoft"));
 
@@ -242,14 +242,14 @@ public sealed class TicketDeskProjectSettingsPageTests : BunitContext
         cut.Find("#delete-confirm form").Submit();
 
         cut.Find("#delete-confirm .field-validation-error").TextContent.ShouldBe("Please select a project.");
-        await api.DidNotReceiveWithAnyArgs().DeleteAsync(default, default!, default);
+        await _api.DidNotReceiveWithAnyArgs().DeleteAsync(default, default!, default);
     }
 
     [Fact]
     [Trait("Item", "P-018")]
     public async Task A_delete_goes_to_the_list()
     {
-        api.DeleteAsync(2, Arg.Any<ReassignProject>(), Arg.Any<CancellationToken>()).Returns(new ProjectDeletedDto(true));
+        _api.DeleteAsync(2, Arg.Any<ReassignProject>(), Arg.Any<CancellationToken>()).Returns(new ProjectDeletedDto(true));
         var cut = Render<EditProjectPage>(parameters => parameters.Add(page => page.ProjectId, 2));
         cut.WaitForAssertion(() => cut.FindAll("main a.btn-danger").Count.ShouldBe(1));
         cut.Find("main a.btn-danger").Click();
@@ -258,7 +258,7 @@ public sealed class TicketDeskProjectSettingsPageTests : BunitContext
         cut.Find("#delete-confirm form").Submit();
 
         cut.WaitForAssertion(() => Navigation.Uri.ShouldEndWith("/admin/projects"));
-        await api.Received(1).DeleteAsync(2, new ReassignProject { ReassignTo = 1 }, Arg.Any<CancellationToken>());
+        await _api.Received(1).DeleteAsync(2, new ReassignProject { ReassignTo = 1 }, Arg.Any<CancellationToken>());
     }
 
     /// <summary>After a delete the page goes to the list and reads the deleted project no more.</summary>
@@ -266,7 +266,7 @@ public sealed class TicketDeskProjectSettingsPageTests : BunitContext
     [Trait("Item", "P-018")]
     public async Task A_delete_reads_the_deleted_project_no_more()
     {
-        api.DeleteAsync(2, Arg.Any<ReassignProject>(), Arg.Any<CancellationToken>()).Returns(new ProjectDeletedDto(true));
+        _api.DeleteAsync(2, Arg.Any<ReassignProject>(), Arg.Any<CancellationToken>()).Returns(new ProjectDeletedDto(true));
         var cut = Render<EditProjectPage>(parameters => parameters.Add(page => page.ProjectId, 2));
         cut.WaitForAssertion(() => cut.FindAll("main a.btn-danger").Count.ShouldBe(1));
         cut.Find("main a.btn-danger").Click();
@@ -275,7 +275,7 @@ public sealed class TicketDeskProjectSettingsPageTests : BunitContext
         cut.Find("#delete-confirm form").Submit();
 
         cut.WaitForAssertion(() => Navigation.Uri.ShouldEndWith("/admin/projects"));
-        await api.Received(1).GetProjectAsync(2, Arg.Any<CancellationToken>());
+        await _api.Received(1).GetProjectAsync(2, Arg.Any<CancellationToken>());
     }
 
     /// <summary>A delete the original refuses shows the project's edit page again, read anew, its dialog closed.</summary>
@@ -283,7 +283,7 @@ public sealed class TicketDeskProjectSettingsPageTests : BunitContext
     [Trait("Item", "P-018")]
     public async Task A_delete_refused_shows_the_edit_page_again()
     {
-        api.DeleteAsync(2, Arg.Any<ReassignProject>(), Arg.Any<CancellationToken>()).Returns(new ProjectDeletedDto(false));
+        _api.DeleteAsync(2, Arg.Any<ReassignProject>(), Arg.Any<CancellationToken>()).Returns(new ProjectDeletedDto(false));
         var cut = Render<EditProjectPage>(parameters => parameters.Add(page => page.ProjectId, 2));
         cut.WaitForAssertion(() => cut.FindAll("main a.btn-danger").Count.ShouldBe(1));
         cut.Find("main a.btn-danger").Click();
@@ -292,7 +292,7 @@ public sealed class TicketDeskProjectSettingsPageTests : BunitContext
         cut.Find("#delete-confirm form").Submit();
 
         cut.WaitForAssertion(() => cut.Find("#delete-confirm").ClassList.ShouldNotContain("in"));
-        await api.Received(2).GetProjectAsync(2, Arg.Any<CancellationToken>());
+        await _api.Received(2).GetProjectAsync(2, Arg.Any<CancellationToken>());
         Navigation.Uri.ShouldEndWith("/");
     }
 
@@ -300,7 +300,7 @@ public sealed class TicketDeskProjectSettingsPageTests : BunitContext
     [Trait("Item", "P-018")]
     public void A_delete_the_api_cannot_do_fails_the_page()
     {
-        api.DeleteAsync(2, Arg.Any<ReassignProject>(), Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("down"));
+        _api.DeleteAsync(2, Arg.Any<ReassignProject>(), Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("down"));
         var cut = Render<EditProjectPage>(parameters => parameters.Add(page => page.ProjectId, 2));
         cut.WaitForAssertion(() => cut.FindAll("main a.btn-danger").Count.ShouldBe(1));
         cut.Find("main a.btn-danger").Click();
@@ -323,7 +323,7 @@ public sealed class TicketDeskProjectSettingsPageTests : BunitContext
 /// </summary>
 public sealed class TicketDeskProjectSettingsClientTests : BunitContext
 {
-    private readonly List<(HttpMethod Method, Uri? Uri, string? Body)> requested = [];
+    private readonly List<(HttpMethod Method, Uri? Uri, string? Body)> _requested = [];
 
     public TicketDeskProjectSettingsClientTests()
     {
@@ -332,7 +332,7 @@ public sealed class TicketDeskProjectSettingsClientTests : BunitContext
             .Build();
         Services.AddClient(configuration);
         JSInterop.Mode = JSRuntimeMode.Loose;
-        Services.ConfigureAll<HttpClientFactoryOptions>(options => options.HttpMessageHandlerBuilderActions.Add(builder => builder.PrimaryHandler = new RecordingHandler(requested)));
+        Services.ConfigureAll<HttpClientFactoryOptions>(options => options.HttpMessageHandlerBuilderActions.Add(builder => builder.PrimaryHandler = new RecordingHandler(_requested)));
     }
 
     [Fact]
@@ -349,7 +349,7 @@ public sealed class TicketDeskProjectSettingsClientTests : BunitContext
         (await projects.UpdateAsync(2, new ProjectForm { ProjectName = "Beta" }, CancellationToken.None)).Value.ShouldBe(new ProjectSavedDto(true));
         (await projects.DeleteAsync(2, new ReassignProject { ReassignTo = 1 }, CancellationToken.None)).Value.ShouldBe(new ProjectDeletedDto(true));
 
-        requested.ShouldBe([
+        _requested.ShouldBe([
             (HttpMethod.Get, new Uri("https://localhost:7028/api/admin/projects"), null),
             (HttpMethod.Post, new Uri("https://localhost:7028/api/admin/projects"), """{"projectName":"Alpha","projectDescription":null}"""),
             (HttpMethod.Get, new Uri("https://localhost:7028/api/admin/projects/2"), null),

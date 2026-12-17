@@ -24,14 +24,14 @@ public sealed class TicketDeskTicketActivityApiTests(ApiFixture<Deskizr.Host.Tic
     private const string Regular = "user@example.com";
     private const string Pending = "p012-pending@example.com";
 
-    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>? host;
+    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>? _host;
 
-    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program> Host => host!;
+    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program> Host => _host!;
 
     public async Task InitializeAsync()
     {
-        host = api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:DemoModeEnabled", "true"));
-        _ = host.Server; // The start seeds the demo data: the tickets and the demo users.
+        _host = api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:DemoModeEnabled", "true"));
+        _ = _host.Server; // The start seeds the demo data: the tickets and the demo users.
         api.Clock.Advance(TimeSpan.FromDays(1)); // The activities come after the seeded events.
         await SeedDatabase.ExecuteAsync(api, $"""
             IF OBJECT_ID(N'dbo.p012_Tickets', N'U') IS NOT NULL DROP TABLE dbo.p012_Tickets;
@@ -70,9 +70,9 @@ public sealed class TicketDeskTicketActivityApiTests(ApiFixture<Deskizr.Host.Tic
             FROM dbo.Tickets t JOIN dbo.p012_Tickets s ON s.TicketId = t.TicketId;
             DROP TABLE dbo.p012_Tickets;
             """);
-        if (host is not null)
+        if (_host is not null)
         {
-            await host.DisposeAsync();
+            await _host.DisposeAsync();
         }
     }
 

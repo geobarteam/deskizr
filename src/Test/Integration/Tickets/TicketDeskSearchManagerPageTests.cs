@@ -20,7 +20,7 @@ namespace Deskizr.Test.Integration.Tickets;
 /// </summary>
 public sealed class TicketDeskSearchManagerPageTests : BunitContext
 {
-    private readonly ISearchManagerApi api = Substitute.For<ISearchManagerApi>();
+    private readonly ISearchManagerApi _api = Substitute.For<ISearchManagerApi>();
 
     public TicketDeskSearchManagerPageTests()
     {
@@ -30,7 +30,7 @@ public sealed class TicketDeskSearchManagerPageTests : BunitContext
         Services.AddClient(configuration);
         Services.AddFakeAuthApi();
         Services.RemoveAll<ISearchManagerApi>();
-        Services.AddSingleton(api);
+        Services.AddSingleton(_api);
         JSInterop.Mode = JSRuntimeMode.Loose;
     }
 
@@ -54,8 +54,8 @@ public sealed class TicketDeskSearchManagerPageTests : BunitContext
         cut.FindAll(".contentContainer > div > button")[0].Click();
 
         cut.WaitForAssertion(() => cut.FindAll(".contentContainer p span").Select(span => span.TextContent).ShouldBe(["Removed"]));
-        await api.Received(1).RemoveIndexAsync(Arg.Any<CancellationToken>());
-        await api.DidNotReceiveWithAnyArgs().PopulateIndexAsync(default);
+        await _api.Received(1).RemoveIndexAsync(Arg.Any<CancellationToken>());
+        await _api.DidNotReceiveWithAnyArgs().PopulateIndexAsync(default);
     }
 
     /// <summary>Populate after remove: only "Populated" stands, as the original renders the page again for each action.</summary>
@@ -70,7 +70,7 @@ public sealed class TicketDeskSearchManagerPageTests : BunitContext
         cut.FindAll(".contentContainer > div > button")[1].Click();
 
         cut.WaitForAssertion(() => cut.FindAll(".contentContainer p span").Select(span => span.TextContent).ShouldBe(["Populated"]));
-        await api.Received(1).PopulateIndexAsync(Arg.Any<CancellationToken>());
+        await _api.Received(1).PopulateIndexAsync(Arg.Any<CancellationToken>());
     }
 }
 
@@ -80,7 +80,7 @@ public sealed class TicketDeskSearchManagerPageTests : BunitContext
 /// </summary>
 public sealed class TicketDeskSearchManagerClientTests : BunitContext
 {
-    private readonly List<(HttpMethod Method, Uri? Uri)> requested = [];
+    private readonly List<(HttpMethod Method, Uri? Uri)> _requested = [];
 
     public TicketDeskSearchManagerClientTests()
     {
@@ -89,7 +89,7 @@ public sealed class TicketDeskSearchManagerClientTests : BunitContext
             .Build();
         Services.AddClient(configuration);
         JSInterop.Mode = JSRuntimeMode.Loose;
-        Services.ConfigureAll<HttpClientFactoryOptions>(options => options.HttpMessageHandlerBuilderActions.Add(builder => builder.PrimaryHandler = new RecordingHandler(requested)));
+        Services.ConfigureAll<HttpClientFactoryOptions>(options => options.HttpMessageHandlerBuilderActions.Add(builder => builder.PrimaryHandler = new RecordingHandler(_requested)));
     }
 
     [Fact]
@@ -101,7 +101,7 @@ public sealed class TicketDeskSearchManagerClientTests : BunitContext
         (await search.RemoveIndexAsync(CancellationToken.None)).Error.ShouldBeNull();
         (await search.PopulateIndexAsync(CancellationToken.None)).Error.ShouldBeNull();
 
-        requested.ShouldBe([
+        _requested.ShouldBe([
             (HttpMethod.Post, new Uri("https://localhost:7028/api/admin/search-manager/remove-index")),
             (HttpMethod.Post, new Uri("https://localhost:7028/api/admin/search-manager/populate-index"))]);
     }

@@ -24,7 +24,7 @@ namespace Deskizr.Test.Integration.Tickets;
 /// </summary>
 public sealed class TicketDeskTicketPageTests : BunitContext
 {
-    private readonly ITicketApi api = Substitute.For<ITicketApi>();
+    private readonly ITicketApi _api = Substitute.For<ITicketApi>();
 
     public TicketDeskTicketPageTests()
     {
@@ -36,9 +36,9 @@ public sealed class TicketDeskTicketPageTests : BunitContext
         Services.AddClient(configuration);
         Services.AddFakeAuthApi();
         Services.RemoveAll<ITicketApi>();
-        Services.AddSingleton(api);
+        Services.AddSingleton(_api);
         JSInterop.Mode = JSRuntimeMode.Loose;
-        api.GetTicketAsync(4, Arg.Any<CancellationToken>()).Returns(Ticket());
+        _api.GetTicketAsync(4, Arg.Any<CancellationToken>()).Returns(Ticket());
     }
 
     [Fact]
@@ -70,14 +70,14 @@ public sealed class TicketDeskTicketPageTests : BunitContext
         Texts(cut, "#eventPanel .panel-heading > .text-muted").ShouldBe(["Thursday, December 24, 2026 9:30 AM", "Sunday, December 20, 2026 7:05 PM"]);
         cut.FindAll("#eventPanel .panel-body").Select(body => body.InnerHtml).ShouldBe(["<p>A <b>comment</b></p>"]);
         cut.Find("main > p > a").GetAttribute("href").ShouldBe("/tickets");
-        api.Received(1).GetTicketAsync(4, Arg.Any<CancellationToken>());
+        _api.Received(1).GetTicketAsync(4, Arg.Any<CancellationToken>());
     }
 
     [Fact]
     [Trait("Item", "P-010")]
     public void A_ticket_without_a_due_date_an_assigned_user_or_a_priority_shows_none()
     {
-        api.GetTicketAsync(4, Arg.Any<CancellationToken>()).Returns(Ticket() with
+        _api.GetTicketAsync(4, Arg.Any<CancellationToken>()).Returns(Ticket() with
         {
             AssignedToName = "Admin User",
             Priority = null,
@@ -106,7 +106,7 @@ public sealed class TicketDeskTicketPageTests : BunitContext
     [Trait("Item", "P-010")]
     public void An_owner_who_is_no_user_is_named_by_nothing()
     {
-        api.GetTicketAsync(4, Arg.Any<CancellationToken>()).Returns(Ticket() with { OwnerName = null });
+        _api.GetTicketAsync(4, Arg.Any<CancellationToken>()).Returns(Ticket() with { OwnerName = null });
 
         var cut = Render<TicketPage>(parameters => parameters.Add(page => page.TicketId, 4));
 
@@ -117,24 +117,24 @@ public sealed class TicketDeskTicketPageTests : BunitContext
     [Trait("Item", "P-010")]
     public void The_watch_button_changes_the_subscription_and_shows_the_ticket_again()
     {
-        api.ChangeSubscriptionAsync(4, Arg.Any<CancellationToken>()).Returns(new TicketSubscriptionDto(false));
+        _api.ChangeSubscriptionAsync(4, Arg.Any<CancellationToken>()).Returns(new TicketSubscriptionDto(false));
         var cut = Render<TicketPage>(parameters => parameters.Add(page => page.TicketId, 4));
         cut.WaitForAssertion(() => Texts(cut, "#watch").ShouldBe(["Unwatch"]));
-        api.GetTicketAsync(4, Arg.Any<CancellationToken>()).Returns(Ticket() with { Subscribers = ["Admin User"], IsSubscribed = false });
+        _api.GetTicketAsync(4, Arg.Any<CancellationToken>()).Returns(Ticket() with { Subscribers = ["Admin User"], IsSubscribed = false });
 
         cut.Find("#watch").Click();
 
         cut.WaitForAssertion(() => Texts(cut, "#watch").ShouldBe(["Watch"]));
         Texts(cut, "#ticketDetailPanel aside .row:last-child > div > div").ShouldBe(["Admin User"]);
-        api.Received(1).ChangeSubscriptionAsync(4, Arg.Any<CancellationToken>());
-        api.Received(2).GetTicketAsync(4, Arg.Any<CancellationToken>());
+        _api.Received(1).ChangeSubscriptionAsync(4, Arg.Any<CancellationToken>());
+        _api.Received(2).GetTicketAsync(4, Arg.Any<CancellationToken>());
     }
 
     [Fact]
     [Trait("Item", "P-010")]
     public async Task A_ticket_that_does_not_exist_goes_to_the_ticket_center()
     {
-        api.GetTicketAsync(9, Arg.Any<CancellationToken>()).ThrowsAsync(await NotFoundAsync());
+        _api.GetTicketAsync(9, Arg.Any<CancellationToken>()).ThrowsAsync(await NotFoundAsync());
         var navigation = Services.GetRequiredService<BunitNavigationManager>();
 
         Render<TicketPage>(parameters => parameters.Add(page => page.TicketId, 9));
@@ -151,14 +151,14 @@ public sealed class TicketDeskTicketPageTests : BunitContext
         Render<TicketPage>();
 
         navigation.Uri.ShouldBe("http://localhost/tickets");
-        api.DidNotReceiveWithAnyArgs().GetTicketAsync(default, default);
+        _api.DidNotReceiveWithAnyArgs().GetTicketAsync(default, default);
     }
 
     [Fact]
     [Trait("Item", "P-010")]
     public void A_failure_of_the_api_shows_the_error_page()
     {
-        api.GetTicketAsync(4, Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("down"));
+        _api.GetTicketAsync(4, Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("down"));
 
         Should.Throw<InvalidOperationException>(() => Render<TicketPage>(parameters => parameters.Add(page => page.TicketId, 4)));
     }
@@ -211,7 +211,7 @@ public sealed class TicketDeskTicketPageTests : BunitContext
 /// <summary>P-010: the ticket page's calls through the real Refit client, only the network faked: their routes and their JSON.</summary>
 public sealed class TicketDeskTicketClientTests : BunitContext
 {
-    private readonly TicketNetwork network = new();
+    private readonly TicketNetwork _network = new();
 
     public TicketDeskTicketClientTests()
     {
@@ -219,7 +219,7 @@ public sealed class TicketDeskTicketClientTests : BunitContext
             .AddInMemoryCollection(new Dictionary<string, string?> { ["Api:BaseAddress"] = "https://localhost:7028/" })
             .Build();
         Services.AddClient(configuration);
-        Services.ConfigureAll<HttpClientFactoryOptions>(options => options.HttpMessageHandlerBuilderActions.Add(builder => builder.PrimaryHandler = network));
+        Services.ConfigureAll<HttpClientFactoryOptions>(options => options.HttpMessageHandlerBuilderActions.Add(builder => builder.PrimaryHandler = _network));
         JSInterop.Mode = JSRuntimeMode.Loose;
     }
 
@@ -240,7 +240,7 @@ public sealed class TicketDeskTicketClientTests : BunitContext
         missing.Error.ShouldBeNull();
         missing.Value.ShouldBeNull();
         subscription.Value!.IsSubscribed.ShouldBeTrue();
-        network.Requests.ShouldBe([
+        _network.Requests.ShouldBe([
             "GET https://localhost:7028/api/ticket/5",
             "GET https://localhost:7028/api/ticket/404",
             "POST https://localhost:7028/api/ticket/5/change-subscription",

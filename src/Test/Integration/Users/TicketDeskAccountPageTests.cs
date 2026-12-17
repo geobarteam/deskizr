@@ -22,8 +22,8 @@ namespace Deskizr.Test.Integration.Users;
 /// </summary>
 public sealed class TicketDeskAccountPageTests : BunitContext
 {
-    private readonly IAccountApi api = Substitute.For<IAccountApi>();
-    private readonly IAuthApi auth;
+    private readonly IAccountApi _api = Substitute.For<IAccountApi>();
+    private readonly IAuthApi _auth;
 
     public TicketDeskAccountPageTests()
     {
@@ -31,10 +31,10 @@ public sealed class TicketDeskAccountPageTests : BunitContext
             .AddInMemoryCollection(new Dictionary<string, string?> { ["Api:BaseAddress"] = "https://localhost:7028/" })
             .Build();
         Services.AddClient(configuration);
-        auth = Services.AddFakeAuthApi();
+        _auth = Services.AddFakeAuthApi();
         Services.RemoveAll<IAccountApi>();
-        Services.AddSingleton(api);
-        api.GetProfileAsync(Arg.Any<CancellationToken>()).Returns(new ProfileDto("pat", "pat@elsewhere.test", "Pat Doe"));
+        Services.AddSingleton(_api);
+        _api.GetProfileAsync(Arg.Any<CancellationToken>()).Returns(new ProfileDto("pat", "pat@elsewhere.test", "Pat Doe"));
         JSInterop.Mode = JSRuntimeMode.Loose;
     }
 
@@ -92,7 +92,7 @@ public sealed class TicketDeskAccountPageTests : BunitContext
         One(cut, "form").Submit();
 
         cut.WaitForAssertion(() => Summary(cut).ShouldBe(["The Current password field is required.", "The New password field is required."]));
-        api.DidNotReceive().ChangePasswordAsync(Arg.Any<ChangePassword>(), Arg.Any<CancellationToken>());
+        _api.DidNotReceive().ChangePasswordAsync(Arg.Any<ChangePassword>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -114,7 +114,7 @@ public sealed class TicketDeskAccountPageTests : BunitContext
     [Trait("Item", "P-005")]
     public void A_refused_password_change_shows_the_apis_message_and_empties_the_form()
     {
-        api.ChangePasswordAsync(Arg.Any<ChangePassword>(), Arg.Any<CancellationToken>())
+        _api.ChangePasswordAsync(Arg.Any<ChangePassword>(), Arg.Any<CancellationToken>())
             .Returns<SessionDto>(_ => throw Problem("""{"title":"Unable to change profile details for demo user.","status":400}"""));
         var cut = Render<ChangePasswordPage>();
 
@@ -122,23 +122,23 @@ public sealed class TicketDeskAccountPageTests : BunitContext
 
         cut.WaitForAssertion(() => Summary(cut).ShouldBe(["Unable to change profile details for demo user."]));
         cut.FindAll("input[type=password]").Select(input => input.GetAttribute("value") ?? string.Empty).ShouldBe(["", "", ""]);
-        api.Received(1).ChangePasswordAsync(new ChangePassword { OldPassword = "123456", NewPassword = "abcdefg", ConfirmPassword = "abcdefg" }, Arg.Any<CancellationToken>());
+        _api.Received(1).ChangePasswordAsync(new ChangePassword { OldPassword = "123456", NewPassword = "abcdefg", ConfirmPassword = "abcdefg" }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
     [Trait("Item", "P-005")]
     public void A_password_change_keeps_the_session_and_goes_to_the_manage_page_with_its_message()
     {
-        api.ChangePasswordAsync(Arg.Any<ChangePassword>(), Arg.Any<CancellationToken>())
+        _api.ChangePasswordAsync(Arg.Any<ChangePassword>(), Arg.Any<CancellationToken>())
             .Returns(new SessionDto("token", DateTimeOffset.UtcNow.AddDays(14), Persistent: false));
-        auth.SignedIn(new CurrentUserDto("pat", "Pat Doe", [TicketDeskRoles.InternalUsers]));
+        _auth.SignedIn(new CurrentUserDto("pat", "Pat Doe", [TicketDeskRoles.InternalUsers]));
         var navigation = Services.GetRequiredService<NavigationManager>();
         var cut = Render<ChangePasswordPage>();
 
         FillPasswords(cut, "old-one", "abcdefg", "abcdefg");
 
         cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/account/manage?Message=ChangePasswordSuccess"));
-        auth.Received().GetCurrentUserAsync(Arg.Any<CancellationToken>());
+        _auth.Received().GetCurrentUserAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -167,7 +167,7 @@ public sealed class TicketDeskAccountPageTests : BunitContext
 
         cut.WaitForAssertion(() => Summary(cut).ShouldBe(["The Email field is required.", "The Display Name field is required."]));
         cut.FindAll(".validation-message").Select(message => message.TextContent).ShouldBe(["The Email field is required."]);
-        api.DidNotReceive().EditProfileAsync(Arg.Any<EditProfile>(), Arg.Any<CancellationToken>());
+        _api.DidNotReceive().EditProfileAsync(Arg.Any<EditProfile>(), Arg.Any<CancellationToken>());
     }
 
     /// <summary>
@@ -179,7 +179,7 @@ public sealed class TicketDeskAccountPageTests : BunitContext
     [Trait("Deviation", "DEV-29")]
     public void A_profile_post_sends_the_signed_in_users_user_name_and_shows_the_apis_refusal_with_the_values_kept()
     {
-        api.EditProfileAsync(Arg.Any<EditProfile>(), Arg.Any<CancellationToken>())
+        _api.EditProfileAsync(Arg.Any<EditProfile>(), Arg.Any<CancellationToken>())
             .Returns(_ => throw Problem("""{"title":"One or more validation errors occurred.","status":400,"errors":{"Email":["Unable to change profile details for demo user."]}}"""));
         var cut = Render<EditProfilePage>();
         cut.WaitForAssertion(() => One(cut, "#Email").GetAttribute("value").ShouldBe("pat@elsewhere.test"));
@@ -189,7 +189,7 @@ public sealed class TicketDeskAccountPageTests : BunitContext
         cut.WaitForAssertion(() => Summary(cut).ShouldBe(["Unable to change profile details for demo user."]));
         One(cut, "#Email").GetAttribute("value").ShouldBe("new@elsewhere.test");
         One(cut, "#DisplayName").GetAttribute("value").ShouldBe("New Name");
-        api.Received(1).EditProfileAsync(new EditProfile { UserName = "pat", Email = "new@elsewhere.test", DisplayName = "New Name" }, Arg.Any<CancellationToken>());
+        _api.Received(1).EditProfileAsync(new EditProfile { UserName = "pat", Email = "new@elsewhere.test", DisplayName = "New Name" }, Arg.Any<CancellationToken>());
     }
 
     /// <summary>After the API's refusal, a post the form refuses shows only the form's messages, in the order of the fields.</summary>
@@ -197,7 +197,7 @@ public sealed class TicketDeskAccountPageTests : BunitContext
     [Trait("Item", "P-005")]
     public void A_second_save_the_form_refuses_shows_only_the_forms_messages_in_the_order_of_the_fields()
     {
-        api.EditProfileAsync(Arg.Any<EditProfile>(), Arg.Any<CancellationToken>())
+        _api.EditProfileAsync(Arg.Any<EditProfile>(), Arg.Any<CancellationToken>())
             .Returns(_ => throw Problem("""{"title":"One or more validation errors occurred.","status":400,"errors":{"UserName":["The Username field is required."]}}"""));
         var cut = Render<EditProfilePage>();
         cut.WaitForAssertion(() => One(cut, "#Email").GetAttribute("value").ShouldBe("pat@elsewhere.test"));
@@ -231,7 +231,7 @@ public sealed class TicketDeskAccountPageTests : BunitContext
     [Trait("Item", "P-005")]
     public void A_saved_profile_goes_to_the_manage_page_with_its_message_and_the_layout_learns_the_new_name()
     {
-        auth.SignedIn(new CurrentUserDto("pat", "New Name", [TicketDeskRoles.InternalUsers]));
+        _auth.SignedIn(new CurrentUserDto("pat", "New Name", [TicketDeskRoles.InternalUsers]));
         var navigation = Services.GetRequiredService<NavigationManager>();
         var cut = Render<EditProfilePage>();
         cut.WaitForAssertion(() => One(cut, "#Email").GetAttribute("value").ShouldBe("pat@elsewhere.test"));
@@ -239,14 +239,14 @@ public sealed class TicketDeskAccountPageTests : BunitContext
         FillProfile(cut, "pat@elsewhere.test", "New Name");
 
         cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/account/manage?Message=ProfileSaveSuccess"));
-        auth.Received().GetCurrentUserAsync(Arg.Any<CancellationToken>());
+        _auth.Received().GetCurrentUserAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
     [Trait("Item", "P-005")]
     public void An_api_that_cannot_be_reached_is_named_in_the_summary()
     {
-        api.ChangePasswordAsync(Arg.Any<ChangePassword>(), Arg.Any<CancellationToken>())
+        _api.ChangePasswordAsync(Arg.Any<ChangePassword>(), Arg.Any<CancellationToken>())
             .Returns<SessionDto>(_ => throw new HttpRequestException("down"));
         var cut = Render<ChangePasswordPage>();
 
@@ -267,7 +267,7 @@ public sealed class TicketDeskAccountPageTests : BunitContext
     [InlineData(599, "The API answered with an error.")]
     public void A_refusal_without_problem_details_names_the_apis_answer(int status, string expected)
     {
-        api.ChangePasswordAsync(Arg.Any<ChangePassword>(), Arg.Any<CancellationToken>())
+        _api.ChangePasswordAsync(Arg.Any<ChangePassword>(), Arg.Any<CancellationToken>())
             .Returns<SessionDto>(_ => throw Answer((HttpStatusCode)status, "oops", "text/plain"));
         var cut = Render<ChangePasswordPage>();
 
@@ -297,7 +297,7 @@ public sealed class TicketDeskAccountPageTests : BunitContext
     public void A_saved_profile_goes_to_the_manage_page_only_once_the_new_name_is_known()
     {
         var answer = new TaskCompletionSource<IApiResponse<CurrentUserDto>>();
-        auth.GetCurrentUserAsync(Arg.Any<CancellationToken>()).Returns(answer.Task);
+        _auth.GetCurrentUserAsync(Arg.Any<CancellationToken>()).Returns(answer.Task);
         var navigation = Services.GetRequiredService<NavigationManager>();
         var cut = Render<EditProfilePage>();
         cut.WaitForAssertion(() => One(cut, "#Email").GetAttribute("value").ShouldBe("pat@elsewhere.test"));
@@ -350,7 +350,7 @@ public sealed class TicketDeskAccountPageTests : BunitContext
 /// </summary>
 public sealed class TicketDeskAccountClientTests : BunitContext
 {
-    private readonly AccountNetwork network = new();
+    private readonly AccountNetwork _network = new();
 
     public TicketDeskAccountClientTests()
     {
@@ -358,7 +358,7 @@ public sealed class TicketDeskAccountClientTests : BunitContext
             .AddInMemoryCollection(new Dictionary<string, string?> { ["Api:BaseAddress"] = "https://localhost:7028/" })
             .Build();
         Services.AddClient(configuration);
-        Services.ConfigureAll<HttpClientFactoryOptions>(options => options.HttpMessageHandlerBuilderActions.Add(builder => builder.PrimaryHandler = network));
+        Services.ConfigureAll<HttpClientFactoryOptions>(options => options.HttpMessageHandlerBuilderActions.Add(builder => builder.PrimaryHandler = _network));
         JSInterop.Mode = JSRuntimeMode.Loose;
     }
 
@@ -374,7 +374,7 @@ public sealed class TicketDeskAccountClientTests : BunitContext
         (await account.EditProfileAsync(new EditProfile { Email = "pat@elsewhere.test", DisplayName = "Pat" }, CancellationToken.None))
             .Errors.ShouldBe(["The Username field is required."]);
 
-        network.Requests.ShouldBe([
+        _network.Requests.ShouldBe([
             ("GET https://localhost:7028/api/account/profile", null),
             ("POST https://localhost:7028/api/account/change-password", """{"oldPassword":"old","newPassword":"abcdefg","confirmPassword":"abcdefg"}"""),
             ("POST https://localhost:7028/api/account/edit-profile", """{"userName":null,"email":"pat@elsewhere.test","displayName":"Pat"}"""),

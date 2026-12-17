@@ -21,7 +21,7 @@ public sealed class TicketCenterParityTests(ParityFixture fixture) : IAsyncLifet
 
     private const string UnassignedRow = "#1 Test Unassigned Ticket Default|Active|Regular User||Problem|Hardware|Low||";
 
-    private static readonly string[] DefaultOpenHeaders =
+    private static readonly string[] s_defaultOpenHeaders =
         ["ID", "Title", "Status[1]", "Owner", "Assigned", "Type", "Category", "Priority", "Target[2]", "Due[3]", "Created", "Updated[4]"];
 
     private ParitySelectors S => fixture.Selectors;
@@ -55,7 +55,7 @@ public sealed class TicketCenterParityTests(ParityFixture fixture) : IAsyncLifet
 
         await page.GotoAsync("tickets/opentickets");
 
-        await Assertions.Expect(page.Locator(S.TicketListHeaders)).ToHaveTextAsync(DefaultOpenHeaders);
+        await Assertions.Expect(page.Locator(S.TicketListHeaders)).ToHaveTextAsync(s_defaultOpenHeaders);
         await Assertions.Expect(page.Locator(S.TicketListTotal)).ToHaveTextAsync("of 36");
         await Assertions.Expect(page.Locator(S.TicketListPager)).ToHaveTextAsync(["1", "2", "»"]);
         (await TicketIdsAsync(page)).ShouldBe([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20, 21]);
@@ -105,7 +105,7 @@ public sealed class TicketCenterParityTests(ParityFixture fixture) : IAsyncLifet
     {
         var page = await SignedInPageAsync(Staff);
         await page.GotoAsync("tickets/opentickets");
-        await Assertions.Expect(page.Locator(S.TicketListHeaders)).ToHaveTextAsync(DefaultOpenHeaders);
+        await Assertions.Expect(page.Locator(S.TicketListHeaders)).ToHaveTextAsync(s_defaultOpenHeaders);
 
         await HeaderLink(page, "Title").ClickAsync();
 
@@ -130,7 +130,7 @@ public sealed class TicketCenterParityTests(ParityFixture fixture) : IAsyncLifet
     {
         var page = await SignedInPageAsync(Staff);
         await page.GotoAsync("tickets/opentickets");
-        await Assertions.Expect(page.Locator(S.TicketListHeaders)).ToHaveTextAsync(DefaultOpenHeaders);
+        await Assertions.Expect(page.Locator(S.TicketListHeaders)).ToHaveTextAsync(s_defaultOpenHeaders);
 
         await HeaderLink(page, "Title").ClickAsync(new() { Modifiers = [KeyboardModifier.Shift] });
 
@@ -215,7 +215,7 @@ public sealed class TicketCenterParityTests(ParityFixture fixture) : IAsyncLifet
         await Assertions.Expect(page).ToHaveURLAsync(new Uri(fixture.BaseUrl, "tickets").ToString());
         await Assertions.Expect(page.Locator(S.TicketListActiveMenuLink)).ToHaveTextAsync("Unassigned");
         await page.GotoAsync("tickets/opentickets");
-        await Assertions.Expect(page.Locator(S.TicketListHeaders)).ToHaveTextAsync(DefaultOpenHeaders);
+        await Assertions.Expect(page.Locator(S.TicketListHeaders)).ToHaveTextAsync(s_defaultOpenHeaders);
     }
 
     [Theory]

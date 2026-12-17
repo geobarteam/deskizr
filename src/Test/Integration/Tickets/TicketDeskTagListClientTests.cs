@@ -17,7 +17,7 @@ namespace Deskizr.Test.Integration.Tickets;
 /// </summary>
 public sealed class TicketDeskTagListClientTests : BunitContext
 {
-    private readonly RecordingHandler network = new();
+    private readonly RecordingHandler _network = new();
 
     public TicketDeskTagListClientTests()
     {
@@ -27,7 +27,7 @@ public sealed class TicketDeskTagListClientTests : BunitContext
         Services.AddClient(configuration);
         // The browser's storage holds no session token; the network stands in for every client's primary handler.
         JSInterop.Mode = JSRuntimeMode.Loose;
-        Services.ConfigureAll<HttpClientFactoryOptions>(options => options.HttpMessageHandlerBuilderActions.Add(builder => builder.PrimaryHandler = network));
+        Services.ConfigureAll<HttpClientFactoryOptions>(options => options.HttpMessageHandlerBuilderActions.Add(builder => builder.PrimaryHandler = _network));
     }
 
     [Theory]
@@ -41,7 +41,7 @@ public sealed class TicketDeskTagListClientTests : BunitContext
 
         result.Error.ShouldBeNull();
         result.Value.ShouldBe([new TagSuggestionDto("p007-b", "p007-b"), new TagSuggestionDto("p007-c", "p007-c")]);
-        network.Requested.ShouldBe([new Uri(expected)]);
+        _network.Requested.ShouldBe([new Uri(expected)]);
     }
 
     /// <summary>The network: it answers the API's JSON for two tags and keeps what was asked.</summary>

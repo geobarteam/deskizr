@@ -21,7 +21,7 @@ namespace Deskizr.Test.Integration.Users;
 /// </summary>
 public sealed class TicketDeskRegisterPageTests : BunitContext
 {
-    private readonly IAuthApi api;
+    private readonly IAuthApi _api;
 
     public TicketDeskRegisterPageTests()
     {
@@ -29,7 +29,7 @@ public sealed class TicketDeskRegisterPageTests : BunitContext
             .AddInMemoryCollection(new Dictionary<string, string?> { ["Api:BaseAddress"] = "https://localhost:7028/", ["ticketdesk:HomeEnabled"] = "true" })
             .Build();
         Services.AddClient(configuration);
-        api = Services.AddFakeAuthApi();
+        _api = Services.AddFakeAuthApi();
         JSInterop.Mode = JSRuntimeMode.Loose;
     }
 
@@ -76,7 +76,7 @@ public sealed class TicketDeskRegisterPageTests : BunitContext
         cut.WaitForAssertion(() => Summary(cut).ShouldBe([
             "The Email field is not a valid e-mail address.", "The Password must be at least 6 characters long.",
             "The password and confirmation password do not match.", "The Display Name field is required."]));
-        api.DidNotReceive().RegisterAsync(Arg.Any<Register>(), Arg.Any<CancellationToken>());
+        _api.DidNotReceive().RegisterAsync(Arg.Any<Register>(), Arg.Any<CancellationToken>());
     }
 
     /// <summary>The API's refusal in the summary; the password fields emptied, the other fields kept (<c>UserController.cs:107-111</c>).</summary>
@@ -85,7 +85,7 @@ public sealed class TicketDeskRegisterPageTests : BunitContext
     public void A_refusal_shows_the_apis_messages_empties_the_passwords_and_keeps_the_rest()
     {
         RegistrationOn();
-        api.RegisterAsync(Arg.Any<Register>(), Arg.Any<CancellationToken>())
+        _api.RegisterAsync(Arg.Any<Register>(), Arg.Any<CancellationToken>())
             .Returns<SessionDto>(_ => throw Problem("""{"title":"One or more validation errors occurred.","status":400,"errors":{"":["Name pat is already taken.","Email 'pat@elsewhere.test' is already taken."]}}"""));
         var cut = Render<RegisterPage>();
         cut.WaitForAssertion(() => One(cut, "form"));
@@ -97,7 +97,7 @@ public sealed class TicketDeskRegisterPageTests : BunitContext
         One(cut, "#Email").GetAttribute("value").ShouldBe("pat@elsewhere.test");
         One(cut, "#DisplayName").GetAttribute("value").ShouldBe("Pat Doe");
         cut.FindAll("input[type=password]").Select(input => input.GetAttribute("value") ?? string.Empty).ShouldBe(["", ""]);
-        api.Received(1).RegisterAsync(
+        _api.Received(1).RegisterAsync(
             new Register { UserName = "pat", Email = "pat@elsewhere.test", Password = "abcdef", ConfirmPassword = "abcdef", DisplayName = "Pat Doe" },
             Arg.Any<CancellationToken>());
     }
@@ -108,17 +108,17 @@ public sealed class TicketDeskRegisterPageTests : BunitContext
     public void A_registration_signs_the_new_user_in_and_goes_home()
     {
         RegistrationOn();
-        api.RegisterAsync(Arg.Any<Register>(), Arg.Any<CancellationToken>()).Returns(new SessionDto("token", DateTimeOffset.UtcNow.AddDays(14), Persistent: false));
+        _api.RegisterAsync(Arg.Any<Register>(), Arg.Any<CancellationToken>()).Returns(new SessionDto("token", DateTimeOffset.UtcNow.AddDays(14), Persistent: false));
         var navigation = Services.GetRequiredService<NavigationManager>();
         navigation.NavigateTo("/user/register");
         var cut = Render<RegisterPage>();
         cut.WaitForAssertion(() => One(cut, "form"));
-        api.SignedIn(new CurrentUserDto("pat", "Pat Doe", [TicketDeskRoles.PendingUsers]));
+        _api.SignedIn(new CurrentUserDto("pat", "Pat Doe", [TicketDeskRoles.PendingUsers]));
 
         Fill(cut, "pat", "pat@elsewhere.test", "abcdef", "abcdef", "Pat Doe");
 
         cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/"));
-        api.Received().GetCurrentUserAsync(Arg.Any<CancellationToken>());
+        _api.Received().GetCurrentUserAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -126,7 +126,7 @@ public sealed class TicketDeskRegisterPageTests : BunitContext
     public void An_api_that_cannot_be_reached_is_named_in_the_summary()
     {
         RegistrationOn();
-        api.RegisterAsync(Arg.Any<Register>(), Arg.Any<CancellationToken>()).Returns<SessionDto>(_ => throw new HttpRequestException("down"));
+        _api.RegisterAsync(Arg.Any<Register>(), Arg.Any<CancellationToken>()).Returns<SessionDto>(_ => throw new HttpRequestException("down"));
         var cut = Render<RegisterPage>();
         cut.WaitForAssertion(() => One(cut, "form"));
 
@@ -141,7 +141,7 @@ public sealed class TicketDeskRegisterPageTests : BunitContext
     [InlineData(false, 0)]
     public void The_sign_in_page_links_to_the_register_page_while_registration_is_on(bool on, int links)
     {
-        api.GetSignInOptionsAsync(Arg.Any<CancellationToken>()).Returns(new SignInOptionsDto(DemoMode: false, RegisterEnabled: on));
+        _api.GetSignInOptionsAsync(Arg.Any<CancellationToken>()).Returns(new SignInOptionsDto(DemoMode: false, RegisterEnabled: on));
 
         var cut = Render<SignInPage>();
 
@@ -155,7 +155,7 @@ public sealed class TicketDeskRegisterPageTests : BunitContext
     [InlineData(false, new[] { "Sign In" })]
     public void The_account_menu_of_an_anonymous_visitor_links_to_the_register_page_while_registration_is_on(bool on, string[] expected)
     {
-        api.GetSignInOptionsAsync(Arg.Any<CancellationToken>()).Returns(new SignInOptionsDto(DemoMode: false, RegisterEnabled: on));
+        _api.GetSignInOptionsAsync(Arg.Any<CancellationToken>()).Returns(new SignInOptionsDto(DemoMode: false, RegisterEnabled: on));
 
         var cut = Render<MainLayout>(parameters => parameters.Add(layout => layout.Body, (RenderFragment)(_ => { })));
 
@@ -164,7 +164,7 @@ public sealed class TicketDeskRegisterPageTests : BunitContext
     }
 
     private void RegistrationOn() =>
-        api.GetSignInOptionsAsync(Arg.Any<CancellationToken>()).Returns(new SignInOptionsDto(DemoMode: false, RegisterEnabled: true));
+        _api.GetSignInOptionsAsync(Arg.Any<CancellationToken>()).Returns(new SignInOptionsDto(DemoMode: false, RegisterEnabled: true));
 
     /// <summary>The one element of <paramref name="selector"/>; an assertion failure when there is none or more than one.</summary>
     private static AngleSharp.Dom.IElement One<T>(IRenderedComponent<T> cut, string selector)

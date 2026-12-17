@@ -23,21 +23,21 @@ namespace Deskizr.Test.Integration.Tickets;
 public sealed class TicketDeskFirstRunSetupEmptyApiTests(ApiFixture<Deskizr.Host.TicketDesk.Api.Program, TicketDeskFirstRunSetupEmptyApiTests> api)
     : IClassFixture<ApiFixture<Deskizr.Host.TicketDesk.Api.Program, TicketDeskFirstRunSetupEmptyApiTests>>, IAsyncLifetime
 {
-    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>? host;
+    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>? _host;
 
-    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program> Host => host!;
+    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program> Host => _host!;
 
     public async Task InitializeAsync()
     {
         await api.DropDatabaseAsync();
-        host = api.WithWebHostBuilder(_ => { });
+        _host = api.WithWebHostBuilder(_ => { });
     }
 
     public async Task DisposeAsync()
     {
-        if (host is not null)
+        if (_host is not null)
         {
-            await host.DisposeAsync();
+            await _host.DisposeAsync();
         }
     }
 
@@ -308,22 +308,22 @@ public sealed class TicketDeskFirstRunSetupEmptyApiTests(ApiFixture<Deskizr.Host
 public sealed class TicketDeskFirstRunSetupApiTests(ApiFixture<Deskizr.Host.TicketDesk.Api.Program, TicketDeskFirstRunSetupApiTests> api)
     : IClassFixture<ApiFixture<Deskizr.Host.TicketDesk.Api.Program, TicketDeskFirstRunSetupApiTests>>, IAsyncLifetime
 {
-    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>? host;
+    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>? _host;
 
-    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program> Host => host!;
+    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program> Host => _host!;
 
     public Task InitializeAsync()
     {
-        host = api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:DemoModeEnabled", "true"));
-        _ = host.Server;
+        _host = api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:DemoModeEnabled", "true"));
+        _ = _host.Server;
         return Task.CompletedTask;
     }
 
     public async Task DisposeAsync()
     {
-        if (host is not null)
+        if (_host is not null)
         {
-            await host.DisposeAsync();
+            await _host.DisposeAsync();
         }
     }
 

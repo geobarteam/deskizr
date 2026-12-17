@@ -18,12 +18,12 @@ public sealed class TicketDeskTagListApiTests(ApiFixture<Deskizr.Host.TicketDesk
 {
     private const string Route = "/api/auto-complete/tag-list";
 
-    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>? host;
+    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>? _host;
 
     public async Task InitializeAsync()
     {
-        host = api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:DemoModeEnabled", "true"));
-        _ = host.Server; // The start seeds the demo data: the tickets and the demo users.
+        _host = api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:DemoModeEnabled", "true"));
+        _ = _host.Server; // The start seeds the demo data: the tickets and the demo users.
         await SeedDatabase.ExecuteAsync(api, """
             DELETE FROM dbo.TicketTags WHERE TagName LIKE N'p0%' OR TagName = N'zz p007';
             INSERT INTO dbo.TicketTags (TagName, TicketId) VALUES
@@ -35,9 +35,9 @@ public sealed class TicketDeskTagListApiTests(ApiFixture<Deskizr.Host.TicketDesk
 
     public async Task DisposeAsync()
     {
-        if (host is not null)
+        if (_host is not null)
         {
-            await host.DisposeAsync();
+            await _host.DisposeAsync();
         }
     }
 
@@ -109,7 +109,7 @@ public sealed class TicketDeskTagListApiTests(ApiFixture<Deskizr.Host.TicketDesk
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
 
-    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program> Host => host ?? throw new InvalidOperationException("Not initialized.");
+    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program> Host => _host ?? throw new InvalidOperationException("Not initialized.");
 
     private async Task<HttpClient> SignedInClientAsync(string userName)
     {

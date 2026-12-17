@@ -27,7 +27,7 @@ public sealed class ApiFixture<TEntryPoint, TTestClass> : WebApplicationFactory<
     /// each running the same test classes, and with one name per class each process dropped and re-created the database under the others'
     /// running tests, so tests failed at random and mutants that no test can kill were reported killed (P-020's mutation evidence).
     /// </summary>
-    private static readonly string DatabaseName =
+    private static readonly string s_databaseName =
         $"Deskizr_Test_{Clean(typeof(TTestClass).Name)}{(Environment.GetEnvironmentVariable(LaneVariable) is { Length: > 0 } lane ? $"_{Clean(lane)}" : string.Empty)}_p{Environment.ProcessId}";
 
     public FakeClock Clock { get; } = new();
@@ -35,7 +35,7 @@ public sealed class ApiFixture<TEntryPoint, TTestClass> : WebApplicationFactory<
     public FakeMailSender Mail { get; } = new();
 
     /// <summary>The connection string of this test class's database, for a test that reads or seeds rows directly.</summary>
-    public string ConnectionString => new SqlConnectionStringBuilder(MasterConnectionString) { InitialCatalog = DatabaseName }.ConnectionString;
+    public string ConnectionString => new SqlConnectionStringBuilder(MasterConnectionString) { InitialCatalog = s_databaseName }.ConnectionString;
 
     private static string SqlServer => Environment.GetEnvironmentVariable(ServerVariable) is { Length: > 0 } server ? server : ".";
 
@@ -51,11 +51,11 @@ public sealed class ApiFixture<TEntryPoint, TTestClass> : WebApplicationFactory<
     public async Task InitializeAsync()
     {
         await DropAsync();
-        await ExecuteOnMasterAsync($"CREATE DATABASE [{DatabaseName}];");
+        await ExecuteOnMasterAsync($"CREATE DATABASE [{s_databaseName}];");
         var result = MigrationRunner.Run(ConnectionString);
         if (!result.Successful)
         {
-            throw new InvalidOperationException($"The migration scripts failed on {DatabaseName} at {result.ErrorScript?.Name}.", result.Error);
+            throw new InvalidOperationException($"The migration scripts failed on {s_databaseName} at {result.ErrorScript?.Name}.", result.Error);
         }
     }
 
@@ -102,12 +102,12 @@ public sealed class ApiFixture<TEntryPoint, TTestClass> : WebApplicationFactory<
     {
         try
         {
-            await ExecuteOnMasterAsync($"IF DB_ID(N'{DatabaseName}') IS NOT NULL DROP DATABASE [{DatabaseName}];");
+            await ExecuteOnMasterAsync($"IF DB_ID(N'{s_databaseName}') IS NOT NULL DROP DATABASE [{s_databaseName}];");
         }
         catch (SqlException)
         {
             await ExecuteOnMasterAsync(
-                $"IF DB_ID(N'{DatabaseName}') IS NOT NULL BEGIN ALTER DATABASE [{DatabaseName}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{DatabaseName}]; END;");
+                $"IF DB_ID(N'{s_databaseName}') IS NOT NULL BEGIN ALTER DATABASE [{s_databaseName}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{s_databaseName}]; END;");
         }
     }
 
@@ -134,13 +134,13 @@ public sealed class FakeClock : IClock
 /// <summary>The mail sender of the tests: it sends nothing and keeps what was sent.</summary>
 public sealed class FakeMailSender : IMailSender
 {
-    private readonly List<Mail> sent = [];
+    private readonly List<Mail> _sent = [];
 
-    public IReadOnlyList<Mail> Sent => sent;
+    public IReadOnlyList<Mail> Sent => _sent;
 
     public Task SendAsync(Mail mail, CancellationToken cancellationToken)
     {
-        sent.Add(mail);
+        _sent.Add(mail);
         return Task.CompletedTask;
     }
 }
