@@ -23,28 +23,47 @@ Here and in Target paths a code span that looks like a path (it holds a / or end
 
 ## Target paths
 
-`src/Contracts/Tickets/TicketsContracts.cs`
-`src/Contracts/Users/UsersContracts.cs`
-`src/Application/Tickets/Domain/TicketsDomain.cs`
+`src/Contracts/Tickets/RemoveAllData.cs`
+`src/Contracts/Tickets/IDataManagementApi.cs`
+`src/Contracts/Users/SeedUsers.cs`
+`src/Contracts/Users/RemoveUsers.cs`
+`src/Contracts/Users/SetUpDemoNotificationSettings.cs`
+`src/Contracts/Users/ResetCaches.cs`
+`src/Application/Tickets/Domain/ITicketDataRepository.cs`
+`src/Application/Tickets/Handlers/RemoveAllData/IRemoveAllDataHandler.cs`
 `src/Application/Tickets/Handlers/RemoveAllData/RemoveAllDataHandler.cs`
-`src/Application/Tickets/Infrastructure/TicketsInfrastructure.cs`
-`src/Application/Users/Domain/UsersDomain.cs`
+`src/Application/Tickets/Infrastructure/TicketDataRepository.cs`
+`src/Application/Users/Domain/IUserRepository.cs`
+`src/Application/Users/Domain/IMemoryCacheGateway.cs`
+`src/Application/Users/Handlers/RemoveUsers/IRemoveUsersHandler.cs`
 `src/Application/Users/Handlers/RemoveUsers/RemoveUsersHandler.cs`
+`src/Application/Users/Handlers/ResetCaches/IResetCachesHandler.cs`
 `src/Application/Users/Handlers/ResetCaches/ResetCachesHandler.cs`
 `src/Application/Users/Handlers/SeedUsers/SeedUsersHandler.cs`
+`src/Application/Users/Handlers/SetUpDemoNotificationSettings/ISetUpDemoNotificationSettingsHandler.cs`
 `src/Application/Users/Handlers/SetUpDemoNotificationSettings/SetUpDemoNotificationSettingsHandler.cs`
-`src/Application/Users/Infrastructure/UsersInfrastructure.cs`
+`src/Application/Users/Infrastructure/UserRepository.cs`
+`src/Application/Users/Infrastructure/MemoryCacheGateway.cs`
 `src/Host/TicketDesk/Api/Controllers/DataManagementController.cs`
+`src/Host/TicketDesk/Api/Hosting/TicketDeskOptions.cs`
 `src/Host/TicketDesk/Client/ClientRegistration.cs`
+`src/Host/TicketDesk/Client/Tickets/IDataManagementServiceDelegate.cs`
+`src/Host/TicketDesk/Client/Tickets/DataManagementServiceDelegate.cs`
+`src/Host/TicketDesk/Client/Tickets/IDataManagementViewModel.cs`
 `src/Host/TicketDesk/Client/Tickets/DataManagementViewModel.cs`
 `src/Host/TicketDesk/Client/Tickets/Pages/DataManagementPage.razor`
 `src/Host/TicketDesk/Client/Tickets/Pages/DataManagementPage.razor.cs`
 `src/Test/Integration/Parity/DemoDataParityTests.cs`
-`src/Test/Integration/Parity/ParityFixture.cs`
+`src/Test/Integration/Parity/DemoDataParityFixture.cs`
+`src/Test/Integration/Parity/DemoDataParityGroup.cs`
 `src/Test/Integration/Parity/ParitySelectors.cs`
 `src/Test/Integration/Tickets/TicketDeskDataManagementApiTests.cs`
 `src/Test/Integration/Tickets/TicketDeskDataManagementPageTests.cs`
+`src/Test/Integration/Tickets/TicketDeskDataManagementClientTests.cs`
 `src/Test/Unit/Tickets/DataManagementViewModelTests.cs`
+`src/Test/Unit/Users/RemoveUsersHandlerTests.cs`
+
+The paths above are the files after the merge of the kit conventions clean-up (2026-12-17), one type per file. The grouped files P-025 first edited are gone: TicketsContracts.cs, UsersContracts.cs, TicketsDomain.cs, TicketsInfrastructure.cs, UsersDomain.cs and UsersInfrastructure.cs, and the group classes of ParityFixture.cs. The controller reads its settings through TicketDeskOptions, which gained ResetDemoDataOnStartup, and the page tests file was split in two. The mutation evidence, mutation-P-025.md, was written before the clean-up and names the files as they were then; it is left as committed.
 
 How the port differs inside, with nothing a user sees: the original removes every role and makes the four stock roles again, then puts the administrator back in TdAdministrators; the port keeps the stock roles and that membership and removes the rest, which leaves the same names and memberships (a role's id is seen nowhere). Each use case of an action runs in a scope of its own, one unit of work each, as the API's start runs its seeds. The in-place restart (DEV-21) runs the start's two seeds, empties the memory cache, rebuilds the search index and signals the push notification settings as changed, inside the request, before the answer (Q-2).
 
