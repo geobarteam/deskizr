@@ -9,7 +9,7 @@ namespace Deskizr.Test.Unit.Users;
 /// </summary>
 public sealed class BroadcastDestinationsTests
 {
-    private static readonly (string?, string?)[] Staff = [("staff@example.com", "HelpDesk User"), ("admin@example.com", "Admin User")];
+    private static readonly (string?, string?)[] s_staff = [("staff@example.com", "HelpDesk User"), ("admin@example.com", "Admin User")];
 
     [Theory]
     [Trait("Item", "P-021")]
@@ -20,7 +20,7 @@ public sealed class BroadcastDestinationsTests
     {
         var settings = Broadcast(("old@example.com", "Old User", "email"));
 
-        settings.SetBroadcastDestinations(true, toCustomAddress, address, "Desk", Staff);
+        settings.SetBroadcastDestinations(true, toCustomAddress, address, "Desk", s_staff);
 
         Destinations(settings).ShouldBe(expected);
     }
@@ -31,7 +31,7 @@ public sealed class BroadcastDestinationsTests
     {
         var settings = Broadcast(("staff@example.com", "HelpDesk User", "email"), ("admin@example.com", "Someone Else", "email"), ("admin@example.com", "Admin User", "sms"));
 
-        settings.SetBroadcastDestinations(false, false, null, null, Staff);
+        settings.SetBroadcastDestinations(false, false, null, null, s_staff);
 
         Destinations(settings).ShouldBe("HelpDesk User staff@example.com; Admin User admin@example.com sms; Admin User admin@example.com");
         settings.IsEnabled.ShouldBeFalse();

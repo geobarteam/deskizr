@@ -22,9 +22,9 @@ public sealed class TicketViewParityTests(ParityFixture fixture) : IAsyncLifetim
     private const string Admin = "admin@example.com";
 
     /// <summary>A date and time as the original's US English shows it: <c>ToShortDateString</c> and <c>ToShortTimeString</c>.</summary>
-    private static readonly Regex DateAndTime = new(@"^\s*\d{1,2}/\d{1,2}/\d{4} \d{1,2}:\d{2} [AP]M\s*$");
+    private static readonly Regex s_dateAndTime = new(@"^\s*\d{1,2}/\d{1,2}/\d{4} \d{1,2}:\d{2} [AP]M\s*$");
 
-    private static readonly Regex Empty = new(@"^\s*$");
+    private static readonly Regex s_empty = new(@"^\s*$");
 
     private ParitySelectors S => fixture.Selectors;
 
@@ -63,7 +63,7 @@ public sealed class TicketViewParityTests(ParityFixture fixture) : IAsyncLifetim
         await Assertions.Expect(page.Locator(S.TicketSidebarLabels)).ToHaveTextAsync(
             ["Status", "Due Date", "Target Date", "Resolution Date", "Updated By", "Updated Date", "Status By", "Status Date", "Created By", "Created Date", "Estimated Duration", "Actual Duration", "Subscribers"]);
         await Assertions.Expect(page.Locator(S.TicketSidebarValues)).ToHaveTextAsync(
-            [Exactly("Active"), Empty, Empty, Empty, Exactly("HelpDesk User"), DateAndTime, Exactly("HelpDesk User"), DateAndTime, Exactly("Regular User"), DateAndTime, Empty, Empty, Empty]);
+            [Exactly("Active"), s_empty, s_empty, s_empty, Exactly("HelpDesk User"), s_dateAndTime, Exactly("HelpDesk User"), s_dateAndTime, Exactly("Regular User"), s_dateAndTime, s_empty, s_empty, s_empty]);
         await Assertions.Expect(page.Locator(S.TicketWatchButton)).ToHaveTextAsync("Watch");
         await Assertions.Expect(page.Locator(S.TicketWatchButton)).ToHaveAttributeAsync(S.TicketWatchTitleAttribute, "Watch Ticket");
         await Assertions.Expect(page.Locator(S.TicketActivityButtons)).ToHaveTextAsync(["Comment", "Take Over", "Re-assign", "Edit Attachments"]);
@@ -122,7 +122,7 @@ public sealed class TicketViewParityTests(ParityFixture fixture) : IAsyncLifetim
         await page.Locator(S.TicketWatchButton).ClickAsync();
 
         await Assertions.Expect(page.Locator(S.TicketWatchButton)).ToHaveTextAsync("Watch");
-        await Assertions.Expect(page.Locator(S.TicketSidebarValues).Last).ToHaveTextAsync(Empty);
+        await Assertions.Expect(page.Locator(S.TicketSidebarValues).Last).ToHaveTextAsync(s_empty);
         (await SubscribersAsync(id)).ShouldBeEmpty();
     }
 

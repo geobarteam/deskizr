@@ -4,13 +4,11 @@ using Bunit;
 using Deskizr.Contracts.Tickets;
 using Deskizr.Contracts.Users;
 using Deskizr.Host.TicketDesk.Client;
-using Deskizr.Host.TicketDesk.Client.Users;
 using Deskizr.Host.TicketDesk.Client.Users.Pages;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Http;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Refit;
@@ -27,12 +25,12 @@ public sealed class TicketDeskUserAdministrationPageTests : BunitContext
 {
     private const string StaffId = "72bdddfb-805a-4883-94b9-aa494f5f52dc";
 
-    private static readonly RoleOptionDto[] Roles =
+    private static readonly RoleOptionDto[] s_roles =
         [new("TdPendingUsers", "Pending Approval"), new("TdHelpDeskUsers", "Help Desk Staff"), new("TdAdministrators", "Administrator")];
 
-    private readonly IUserAdministrationApi api = Substitute.For<IUserAdministrationApi>();
+    private readonly IUserAdministrationApi _api = Substitute.For<IUserAdministrationApi>();
 
-    private readonly BunitJSModuleInterop script;
+    private readonly BunitJSModuleInterop _script;
 
     public TicketDeskUserAdministrationPageTests()
     {
@@ -42,15 +40,15 @@ public sealed class TicketDeskUserAdministrationPageTests : BunitContext
         Services.AddClient(configuration);
         Services.AddFakeAuthApi();
         Services.RemoveAll<IUserAdministrationApi>();
-        Services.AddSingleton(api);
+        Services.AddSingleton(_api);
         JSInterop.Mode = JSRuntimeMode.Loose;
-        script = JSInterop.SetupModule("./js/admin-edit-user.js");
-        api.GetUsersAsync(1, Arg.Any<CancellationToken>()).Returns(new UserListDto(
+        _script = JSInterop.SetupModule("./js/admin-edit-user.js");
+        _api.GetUsersAsync(1, Arg.Any<CancellationToken>()).Returns(new UserListDto(
             [new("a1", "admin@example.com", "Admin User", ["Administrator"], false), new(StaffId, "staff@example.com", "HelpDesk User", ["Help Desk Staff", "Administrator"], true)],
             1,
             2));
-        api.GetUsersAsync(2, Arg.Any<CancellationToken>()).Returns(new UserListDto([new("z1", "zed", "Zed Zimmer", [], false)], 2, 2));
-        api.GetUserAsync(StaffId, Arg.Any<CancellationToken>()).Returns(new UserEditDto(Staff(), null, Roles));
+        _api.GetUsersAsync(2, Arg.Any<CancellationToken>()).Returns(new UserListDto([new("z1", "zed", "Zed Zimmer", [], false)], 2, 2));
+        _api.GetUserAsync(StaffId, Arg.Any<CancellationToken>()).Returns(new UserEditDto(Staff(), null, s_roles));
     }
 
     private NavigationManager Navigation => Services.GetRequiredService<NavigationManager>();
@@ -109,7 +107,7 @@ public sealed class TicketDeskUserAdministrationPageTests : BunitContext
     [Trait("Item", "P-020")]
     public void A_list_the_api_cannot_give_fails_the_page()
     {
-        api.GetUsersAsync(1, Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("down"));
+        _api.GetUsersAsync(1, Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("down"));
 
         Should.Throw<InvalidOperationException>(() => Render<UsersPage>());
     }
@@ -128,7 +126,7 @@ public sealed class TicketDeskUserAdministrationPageTests : BunitContext
         cut.Find("form").Submit();
 
         cut.WaitForAssertion(() => Navigation.Uri.ShouldEndWith("/admin/users"));
-        await api.Received(1).CreateAsync(
+        await _api.Received(1).CreateAsync(
             new Register { UserName = "morgan.diaz", Email = "morgan.diaz@example.org", Password = "Secret-12", ConfirmPassword = "Secret-12", DisplayName = "Morgan Diaz" },
             Arg.Any<CancellationToken>());
     }
@@ -137,7 +135,7 @@ public sealed class TicketDeskUserAdministrationPageTests : BunitContext
     [Trait("Item", "P-020")]
     public async Task A_refused_new_user_shows_the_messages_and_keeps_the_form()
     {
-        api.CreateAsync(Arg.Any<Register>(), Arg.Any<CancellationToken>())
+        _api.CreateAsync(Arg.Any<Register>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(await ProblemAsync("""{"title":"One or more validation errors occurred.","status":400,"errors":{"":["Name staff is already taken.","Email 'staff@example.org' is already taken."]}}"""));
         var cut = Render<NewUserPage>();
         cut.Find("#UserName").Input("staff");
@@ -164,7 +162,7 @@ public sealed class TicketDeskUserAdministrationPageTests : BunitContext
         cut.Find("form").Submit();
 
         cut.FindAll("main .validation-summary-errors li").Select(item => item.TextContent).ShouldContain("The Username field is required.");
-        await api.DidNotReceiveWithAnyArgs().CreateAsync(default!, default);
+        await _api.DidNotReceiveWithAnyArgs().CreateAsync(default!, default);
     }
 
     [Fact]
@@ -180,8 +178,8 @@ public sealed class TicketDeskUserAdministrationPageTests : BunitContext
         cut.Find("#IsDisabled").HasAttribute("checked").ShouldBeTrue();
         cut.FindAll("main .text-muted.small").ShouldBeEmpty();
         cut.Find("main .panel-footer a:not(.btn)").GetAttribute("href").ShouldBe("/admin/users");
-        var start = script.VerifyInvoke("start");
-        start.Arguments[0].ShouldBe(Roles);
+        var start = _script.VerifyInvoke("start");
+        start.Arguments[0].ShouldBe(s_roles);
         start.Arguments[1].ShouldBe(Staff().Roles);
         start.Arguments[2].ShouldBe("TdPendingUsers");
     }
@@ -191,7 +189,7 @@ public sealed class TicketDeskUserAdministrationPageTests : BunitContext
     public void A_locked_account_shows_when_its_lock_ends()
     {
         var end = new DateTime(2026, 12, 24, 15, 30, 0, DateTimeKind.Utc);
-        api.GetUserAsync(StaffId, Arg.Any<CancellationToken>()).Returns(new UserEditDto(Staff() with { IsLocked = true, IsDisabled = false }, end, Roles));
+        _api.GetUserAsync(StaffId, Arg.Any<CancellationToken>()).Returns(new UserEditDto(Staff() with { IsLocked = true, IsDisabled = false }, end, s_roles));
 
         var cut = Render<EditUserPage>(parameters => parameters.Add(page => page.Id, StaffId));
 
@@ -203,7 +201,7 @@ public sealed class TicketDeskUserAdministrationPageTests : BunitContext
     [Trait("Item", "P-020")]
     public void The_edit_page_of_a_user_who_does_not_exist_goes_to_the_list()
     {
-        api.GetUserAsync("gone", Arg.Any<CancellationToken>()).Returns(new UserEditDto(null, null, Roles));
+        _api.GetUserAsync("gone", Arg.Any<CancellationToken>()).Returns(new UserEditDto(null, null, s_roles));
 
         Render<EditUserPage>(parameters => parameters.Add(page => page.Id, "gone"));
 
@@ -214,16 +212,16 @@ public sealed class TicketDeskUserAdministrationPageTests : BunitContext
     [Trait("Item", "P-020")]
     public async Task A_save_sends_the_account_with_the_roles_list_and_goes_to_the_list()
     {
-        script.Setup<string[]>("read").SetResult(["TdAdministrators"]);
+        _script.Setup<string[]>("read").SetResult(["TdAdministrators"]);
         var cut = Render<EditUserPage>(parameters => parameters.Add(page => page.Id, StaffId));
-        cut.WaitForAssertion(() => script.VerifyInvoke("start"));
+        cut.WaitForAssertion(() => _script.VerifyInvoke("start"));
 
         cut.Find("#User_DisplayName").Change("Help Desk Lead");
         cut.Find("#IsLocked").Change(true);
         cut.Find("form").Submit();
 
         cut.WaitForAssertion(() => Navigation.Uri.ShouldEndWith("/admin/users"));
-        await api.Received(1).UpdateAsync(
+        await _api.Received(1).UpdateAsync(
             StaffId,
             Arg.Is<UserAccountForm>(form => form.Id == StaffId && form.UserName == "staff@example.com" && form.Email == "staff@example.org"
                 && form.DisplayName == "Help Desk Lead" && form.IsLocked && form.IsDisabled && form.Roles.SequenceEqual(new[] { "TdAdministrators" })),
@@ -234,11 +232,11 @@ public sealed class TicketDeskUserAdministrationPageTests : BunitContext
     [Trait("Item", "P-020")]
     public async Task A_refused_save_shows_the_messages_and_keeps_what_was_typed()
     {
-        script.Setup<string[]>("read").SetResult(["TdHelpDeskUsers"]);
-        api.UpdateAsync(StaffId, Arg.Any<UserAccountForm>(), Arg.Any<CancellationToken>())
+        _script.Setup<string[]>("read").SetResult(["TdHelpDeskUsers"]);
+        _api.UpdateAsync(StaffId, Arg.Any<UserAccountForm>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(await ProblemAsync("""{"title":"One or more validation errors occurred.","status":400,"errors":{"":["Unable to change profile details for demo user."]}}"""));
         var cut = Render<EditUserPage>(parameters => parameters.Add(page => page.Id, StaffId));
-        cut.WaitForAssertion(() => script.VerifyInvoke("start"));
+        cut.WaitForAssertion(() => _script.VerifyInvoke("start"));
         cut.Find("#User_DisplayName").Change("Changed Name");
 
         cut.Find("form").Submit();
@@ -253,20 +251,20 @@ public sealed class TicketDeskUserAdministrationPageTests : BunitContext
     public async Task An_empty_display_name_is_refused_with_the_fields_message()
     {
         var cut = Render<EditUserPage>(parameters => parameters.Add(page => page.Id, StaffId));
-        cut.WaitForAssertion(() => script.VerifyInvoke("start"));
+        cut.WaitForAssertion(() => _script.VerifyInvoke("start"));
         cut.Find("#User_DisplayName").Change(string.Empty);
 
         cut.Find("form").Submit();
 
         cut.FindAll("main .validation-summary-errors li").Select(item => item.TextContent).ShouldBe(["The Display Name field is required."]);
-        await api.DidNotReceiveWithAnyArgs().UpdateAsync(default!, default!, default);
+        await _api.DidNotReceiveWithAnyArgs().UpdateAsync(default!, default!, default);
     }
 
     [Fact]
     [Trait("Item", "P-020")]
     public void The_delete_asks_first_then_deletes_and_goes_to_the_list()
     {
-        api.DeleteAsync(StaffId, Arg.Any<CancellationToken>()).Returns(new UserDeletedDto(true));
+        _api.DeleteAsync(StaffId, Arg.Any<CancellationToken>()).Returns(new UserDeletedDto(true));
         var cut = Render<EditUserPage>(parameters => parameters.Add(page => page.Id, StaffId));
         cut.WaitForAssertion(() => cut.FindAll("main a.btn-danger").Count.ShouldBe(1));
 
@@ -289,14 +287,14 @@ public sealed class TicketDeskUserAdministrationPageTests : BunitContext
         cut.Find("#delete-confirm .modal-footer .btn-default").Click();
 
         cut.Find("#delete-confirm").ClassList.ShouldNotContain("in");
-        await api.DidNotReceiveWithAnyArgs().DeleteAsync(default!, default);
+        await _api.DidNotReceiveWithAnyArgs().DeleteAsync(default!, default);
     }
 
     [Fact]
     [Trait("Item", "P-020")]
     public async Task A_refused_delete_shows_the_users_page_again()
     {
-        api.DeleteAsync(StaffId, Arg.Any<CancellationToken>()).Returns(new UserDeletedDto(false));
+        _api.DeleteAsync(StaffId, Arg.Any<CancellationToken>()).Returns(new UserDeletedDto(false));
         var cut = Render<EditUserPage>(parameters => parameters.Add(page => page.Id, StaffId));
         cut.WaitForAssertion(() => cut.FindAll("main a.btn-danger").Count.ShouldBe(1));
         cut.Find("#User_DisplayName").Change("Typed");
@@ -306,7 +304,7 @@ public sealed class TicketDeskUserAdministrationPageTests : BunitContext
 
         cut.WaitForAssertion(() => cut.Find("#User_DisplayName").GetAttribute("value").ShouldBe("HelpDesk User"));
         cut.Find("#delete-confirm").ClassList.ShouldNotContain("in");
-        await api.Received(2).GetUserAsync(StaffId, Arg.Any<CancellationToken>());
+        await _api.Received(2).GetUserAsync(StaffId, Arg.Any<CancellationToken>());
         Navigation.Uri.ShouldEndWith("/");
     }
 
@@ -315,12 +313,12 @@ public sealed class TicketDeskUserAdministrationPageTests : BunitContext
     public async Task The_roles_script_is_loaded_once_and_stopped_when_the_page_goes()
     {
         var cut = Render<EditUserPage>(parameters => parameters.Add(page => page.Id, StaffId));
-        cut.WaitForAssertion(() => script.VerifyInvoke("start"));
+        cut.WaitForAssertion(() => _script.VerifyInvoke("start"));
 
         await DisposeComponentsAsync();
 
         JSInterop.VerifyInvoke("import", 1);
-        script.VerifyInvoke("stop");
+        _script.VerifyInvoke("stop");
     }
 
     [Fact]
@@ -342,16 +340,16 @@ public sealed class TicketDeskUserAdministrationPageTests : BunitContext
     [Trait("Item", "P-020")]
     public void The_roles_list_starts_once_for_each_reading_of_the_user()
     {
-        api.DeleteAsync(StaffId, Arg.Any<CancellationToken>()).Returns(new UserDeletedDto(false));
+        _api.DeleteAsync(StaffId, Arg.Any<CancellationToken>()).Returns(new UserDeletedDto(false));
         var cut = Render<EditUserPage>(parameters => parameters.Add(page => page.Id, StaffId));
-        cut.WaitForAssertion(() => script.VerifyInvoke("start"));
+        cut.WaitForAssertion(() => _script.VerifyInvoke("start"));
 
         cut.Find("main .input-group-btn button").Click();
-        script.Invocations["start"].Count.ShouldBe(1);
+        _script.Invocations["start"].Count.ShouldBe(1);
         cut.Find("main a.btn-danger").Click();
         cut.Find("#delete-confirm .modal-footer .btn-primary").Click();
 
-        cut.WaitForAssertion(() => script.Invocations["start"].Count.ShouldBe(2));
+        cut.WaitForAssertion(() => _script.Invocations["start"].Count.ShouldBe(2));
         JSInterop.VerifyInvoke("import", 1);
     }
 
@@ -359,8 +357,8 @@ public sealed class TicketDeskUserAdministrationPageTests : BunitContext
     [Trait("Item", "P-020")]
     public void An_account_shown_unlocked_has_no_unlock_hint()
     {
-        api.GetUserAsync(StaffId, Arg.Any<CancellationToken>())
-            .Returns(new UserEditDto(Staff() with { IsLocked = false }, new DateTime(2026, 12, 24, 15, 30, 0, DateTimeKind.Utc), Roles));
+        _api.GetUserAsync(StaffId, Arg.Any<CancellationToken>())
+            .Returns(new UserEditDto(Staff() with { IsLocked = false }, new DateTime(2026, 12, 24, 15, 30, 0, DateTimeKind.Utc), s_roles));
 
         var cut = Render<EditUserPage>(parameters => parameters.Add(page => page.Id, StaffId));
 
@@ -372,7 +370,7 @@ public sealed class TicketDeskUserAdministrationPageTests : BunitContext
     [Trait("Item", "P-020")]
     public async Task A_delete_goes_to_the_list_without_reading_the_user_again()
     {
-        api.DeleteAsync(StaffId, Arg.Any<CancellationToken>()).Returns(new UserDeletedDto(true));
+        _api.DeleteAsync(StaffId, Arg.Any<CancellationToken>()).Returns(new UserDeletedDto(true));
         var cut = Render<EditUserPage>(parameters => parameters.Add(page => page.Id, StaffId));
         cut.WaitForAssertion(() => cut.FindAll("main a.btn-danger").Count.ShouldBe(1));
         cut.Find("main a.btn-danger").Click();
@@ -380,7 +378,7 @@ public sealed class TicketDeskUserAdministrationPageTests : BunitContext
         cut.Find("#delete-confirm .modal-footer .btn-primary").Click();
 
         cut.WaitForAssertion(() => Navigation.Uri.ShouldEndWith("/admin/users"));
-        await api.Received(1).GetUserAsync(StaffId, Arg.Any<CancellationToken>());
+        await _api.Received(1).GetUserAsync(StaffId, Arg.Any<CancellationToken>());
     }
 
     private static UserAccountForm Staff() => new()
@@ -399,67 +397,5 @@ public sealed class TicketDeskUserAdministrationPageTests : BunitContext
         using var request = new HttpRequestMessage(HttpMethod.Post, "https://localhost:7028/api/admin/users");
         using var response = new HttpResponseMessage(HttpStatusCode.BadRequest) { Content = new StringContent(json, Encoding.UTF8, "application/problem+json") };
         return await ApiException.Create(request, HttpMethod.Post, response, RefitSettings.ForJsonContext(ApiJsonContext.Default));
-    }
-}
-
-/// <summary>
-/// P-020 on the client's real registrations with its real Refit client, only the network faked: each call goes to its route on the
-/// configured address, and its answer is read back.
-/// </summary>
-public sealed class TicketDeskUserAdministrationClientTests : BunitContext
-{
-    private readonly List<(HttpMethod Method, Uri? Uri, string? Body)> requested = [];
-
-    public TicketDeskUserAdministrationClientTests()
-    {
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["Api:BaseAddress"] = "https://localhost:7028/" })
-            .Build();
-        Services.AddClient(configuration);
-        JSInterop.Mode = JSRuntimeMode.Loose;
-        Services.ConfigureAll<HttpClientFactoryOptions>(options => options.HttpMessageHandlerBuilderActions.Add(builder => builder.PrimaryHandler = new RecordingHandler(requested)));
-    }
-
-    [Fact]
-    [Trait("Item", "P-020")]
-    public async Task Each_call_goes_to_its_route_and_its_answer_is_read()
-    {
-        var users = Services.GetRequiredService<IUserAdministrationServiceDelegate>();
-
-        (await users.GetUsersAsync(2, CancellationToken.None)).Value!.Users.Single().DisplayName.ShouldBe("Zed Zimmer");
-        (await users.GetUserAsync("u1", CancellationToken.None)).Value!.Account!.Roles.ShouldBe(["TdPendingUsers"]);
-        (await users.UpdateAsync("u1", new UserAccountForm { Id = "u1", DisplayName = "Zed", Roles = ["TdHelpDeskUsers"] }, CancellationToken.None)).ShouldBeEmpty();
-        (await users.DeleteAsync("u1", CancellationToken.None)).Value!.BackToList.ShouldBeTrue();
-        (await users.CreateAsync(new Register { UserName = "zed" }, CancellationToken.None)).ShouldBeEmpty();
-
-        requested.Select(request => (request.Method, request.Uri)).ShouldBe([
-            (HttpMethod.Get, new Uri("https://localhost:7028/api/admin/users?page=2")),
-            (HttpMethod.Get, new Uri("https://localhost:7028/api/admin/users/u1")),
-            (HttpMethod.Post, new Uri("https://localhost:7028/api/admin/users/u1")),
-            (HttpMethod.Post, new Uri("https://localhost:7028/api/admin/users/u1/delete")),
-            (HttpMethod.Post, new Uri("https://localhost:7028/api/admin/new-user")),
-        ]);
-        requested[2].Body.ShouldBe("""{"id":"u1","userName":null,"email":null,"displayName":"Zed","isLocked":false,"isDisabled":false,"roles":["TdHelpDeskUsers"]}""");
-        requested[4].Body.ShouldBe("""{"userName":"zed","email":null,"password":null,"confirmPassword":null,"displayName":null}""");
-    }
-
-    private sealed class RecordingHandler(List<(HttpMethod Method, Uri? Uri, string? Body)> requested) : HttpMessageHandler
-    {
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            var body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
-            requested.Add((request.Method, request.RequestUri, body));
-            var answer = request.RequestUri!.AbsolutePath switch
-            {
-                "/api/admin/users" => """{"users":[{"id":"z1","userName":"zed","displayName":"Zed Zimmer","roles":[],"isLocked":false}],"page":2,"pageCount":2}""",
-                "/api/admin/users/u1" when request.Method == HttpMethod.Get =>
-                    """{"account":{"id":"u1","userName":"zed","email":"zed@example.org","displayName":"Zed","isLocked":false,"isDisabled":false,"roles":["TdPendingUsers"]},"lockoutEndUtc":null,"roles":[]}""",
-                "/api/admin/users/u1/delete" => """{"backToList":true}""",
-                _ => null,
-            };
-            return answer is null
-                ? new HttpResponseMessage(HttpStatusCode.NoContent)
-                : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(answer, Encoding.UTF8, "application/json") };
-        }
     }
 }

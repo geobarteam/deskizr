@@ -22,8 +22,8 @@ public sealed class TicketDeskNotificationDeliveryRoundApiTests(ApiFixture<Deski
     private const int SendGridPort = 2529;
     private const string Mail = """{"Subject":"Ticket #7 : Printer jams","TicketId":7,"ForNewTicket":false,"IsMultiProject":true,"Html":"<p>html body</p>","Text":"text body"}""";
 
-    private readonly SmtpSink sink = new(SinkPort);
-    private readonly ErrorLog logs = new();
+    private readonly SmtpSink _sink = new(SinkPort);
+    private readonly ErrorLog _logs = new();
 
     public async Task InitializeAsync()
     {
@@ -36,9 +36,9 @@ public sealed class TicketDeskNotificationDeliveryRoundApiTests(ApiFixture<Deski
             """);
     }
 
-    public async Task DisposeAsync() => await sink.DisposeAsync();
+    public async Task DisposeAsync() => await _sink.DisposeAsync();
 
-    ValueTask IAsyncDisposable.DisposeAsync() => sink.DisposeAsync();
+    ValueTask IAsyncDisposable.DisposeAsync() => _sink.DisposeAsync();
 
     /// <summary>
     /// SMTP: the item due is sent to its destination with the subscriber's name, from the configured sender, with its text and HTML bodies,
@@ -56,7 +56,7 @@ public sealed class TicketDeskNotificationDeliveryRoundApiTests(ApiFixture<Deski
         }
 
         (await ItemsAsync()).ShouldBe(["555-0100 NotAvailable retries 0 send none", "admin@example.com Sent retries 0 send none", "staff@example.com Scheduled retries 0 send set"]);
-        var mail = sink.Messages.ShouldHaveSingleItem();
+        var mail = _sink.Messages.ShouldHaveSingleItem();
         $"{mail.To.Single()} from {mail.From.Single()}: {mail.Subject}".ShouldBe("\"Admin User\" <admin@example.com> from \"TicketDesk\" <helpdesk@example.com>: Ticket #7 : Printer jams");
         mail.TextBody.ShouldBe("text body");
         mail.HtmlBody.ShouldBe("<p>html body</p>");
@@ -70,7 +70,7 @@ public sealed class TicketDeskNotificationDeliveryRoundApiTests(ApiFixture<Deski
     [Trait("Item", "P-022")]
     public async Task A_refused_smtp_send_ends_the_round_with_the_items_left_as_they_were()
     {
-        sink.Refused["admin@example.com"] = true;
+        _sink.Refused["admin@example.com"] = true;
         await QueueAsync(Smtp(), ("admin@example.com", "11:00"), ("staff@example.com", "11:30"));
 
         await using (await StartAsync())
@@ -79,8 +79,8 @@ public sealed class TicketDeskNotificationDeliveryRoundApiTests(ApiFixture<Deski
         }
 
         (await ItemsAsync()).ShouldBe(["admin@example.com Scheduled retries 0 send set", "staff@example.com Scheduled retries 0 send set"]);
-        sink.Messages.ShouldBeEmpty();
-        logs.Errors.ShouldContain("A round of the notification delivery failed."); // DEV-15
+        _sink.Messages.ShouldBeEmpty();
+        _logs.Errors.ShouldContain("A round of the notification delivery failed."); // DEV-15
     }
 
     /// <summary>
@@ -149,7 +149,7 @@ public sealed class TicketDeskNotificationDeliveryRoundApiTests(ApiFixture<Deski
         }
 
         (await ItemsAsync()).ShouldBe(["admin@example.com Scheduled retries 0 send set"]);
-        sink.Messages.ShouldBeEmpty();
+        _sink.Messages.ShouldBeEmpty();
     }
 
     /// <summary>A queued mail without bodies (queued before its bodies were stored) is sent with empty ones.</summary>
@@ -165,7 +165,7 @@ public sealed class TicketDeskNotificationDeliveryRoundApiTests(ApiFixture<Deski
             await UntilAsync(async () => (await ItemsAsync()).Contains("admin@example.com Sent retries 0 send none"));
         }
 
-        var mail = sink.Messages.ShouldHaveSingleItem();
+        var mail = _sink.Messages.ShouldHaveSingleItem();
         (mail.TextBody ?? string.Empty).ShouldBeEmpty();
         (mail.HtmlBody ?? string.Empty).ShouldBeEmpty();
     }
@@ -217,7 +217,7 @@ public sealed class TicketDeskNotificationDeliveryRoundApiTests(ApiFixture<Deski
             await UntilAsync(async () => (await ItemsAsync()).Contains("admin@example.com Sent retries 0 send none"));
         }
 
-        sink.Messages.ShouldHaveSingleItem();
+        _sink.Messages.ShouldHaveSingleItem();
     }
 
     /// <summary>SendGrid with a queued mail without bodies: an empty HTML content.</summary>
@@ -256,7 +256,7 @@ public sealed class TicketDeskNotificationDeliveryRoundApiTests(ApiFixture<Deski
         }
 
         (await ItemsAsync()).ShouldBe(["admin@example.com Scheduled retries 0 send set"]);
-        logs.Errors.ShouldContain("The notification delivery could not start."); // DEV-15
+        _logs.Errors.ShouldContain("The notification delivery could not start."); // DEV-15
     }
 
     /// <summary>The reads the delivery and the rendering need: a destination by its id, not found for an unknown one; the site root of the client settings.</summary>
@@ -314,7 +314,7 @@ public sealed class TicketDeskNotificationDeliveryRoundApiTests(ApiFixture<Deski
     {
         var host = api.WithWebHostBuilder(builder =>
         {
-            builder.ConfigureServices(services => services.AddSingleton<ILoggerProvider>(logs));
+            builder.ConfigureServices(services => services.AddSingleton<ILoggerProvider>(_logs));
             foreach (var (key, value) in settings)
             {
                 builder.UseSetting(key, value);
@@ -358,9 +358,9 @@ public sealed class TicketDeskNotificationDeliveryRoundApiTests(ApiFixture<Deski
     /// <summary>The API's log lines of level error, kept for the failures DEV-15 logs.</summary>
     private sealed class ErrorLog : ILoggerProvider, ILogger
     {
-        private readonly System.Collections.Concurrent.ConcurrentQueue<string> errors = new();
+        private readonly System.Collections.Concurrent.ConcurrentQueue<string> _errors = new();
 
-        public IReadOnlyCollection<string> Errors => errors;
+        public IReadOnlyCollection<string> Errors => _errors;
 
         public ILogger CreateLogger(string categoryName) => this;
 
@@ -374,7 +374,7 @@ public sealed class TicketDeskNotificationDeliveryRoundApiTests(ApiFixture<Deski
             ArgumentNullException.ThrowIfNull(formatter);
             if (IsEnabled(logLevel))
             {
-                errors.Enqueue(formatter(state, exception));
+                _errors.Enqueue(formatter(state, exception));
             }
         }
 

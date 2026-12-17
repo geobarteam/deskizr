@@ -1,0 +1,11 @@
+// Goes to: src/Application/Shared/Infrastructure/SystemClock.cs (drop the .txt), written by scripts/scaffold.mjs. Replace: <Application.Namespace>.
+
+using <Application.Namespace>.Shared.Domain;
+
+namespace <Application.Namespace>.Shared.Infrastructure;
+
+/// <summary>The one place that reads the system clock (BR-4). Everything else takes IClock.</summary>
+public sealed class SystemClock : IClock
+{
+    public DateTimeOffset Now => DateTimeOffset.UtcNow;
+}

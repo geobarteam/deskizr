@@ -23,16 +23,16 @@ public sealed class TicketDeskSearchApiTests(ApiFixture<Deskizr.Host.TicketDesk.
     private const string Admin = "admin@example.com";
 
     /// <summary>The search index's folder this test class gives its host (roadmap Q-5's setting).</summary>
-    private readonly string indexFolder = Path.Combine(Path.GetTempPath(), "Deskizr_Test_SearchIndex", "p016-" + Guid.NewGuid().ToString("N"));
+    private readonly string _indexFolder = Path.Combine(Path.GetTempPath(), "Deskizr_Test_SearchIndex", "p016-" + Guid.NewGuid().ToString("N"));
 
-    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>? host;
+    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>? _host;
 
-    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program> Host => host!;
+    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program> Host => _host!;
 
     public async Task InitializeAsync()
     {
-        host = api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:DemoModeEnabled", "true").UseSetting("TicketDesk:SearchIndexPath", indexFolder));
-        _ = host.Server; // The start seeds the demo data: the tickets and the demo users.
+        _host = api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:DemoModeEnabled", "true").UseSetting("TicketDesk:SearchIndexPath", _indexFolder));
+        _ = _host.Server; // The start seeds the demo data: the tickets and the demo users.
         api.Clock.Advance(TimeSpan.FromDays(1)); // The activities come after the seeded events.
         await SeedDatabase.ExecuteAsync(api, """
             IF OBJECT_ID(N'dbo.p016_Tickets', N'U') IS NOT NULL DROP TABLE dbo.p016_Tickets;
@@ -58,9 +58,9 @@ public sealed class TicketDeskSearchApiTests(ApiFixture<Deskizr.Host.TicketDesk.
             FROM dbo.Tickets t JOIN dbo.p016_Tickets s ON s.TicketId = t.TicketId;
             DROP TABLE dbo.p016_Tickets;
             """);
-        if (host is not null)
+        if (_host is not null)
         {
-            await host.DisposeAsync();
+            await _host.DisposeAsync();
         }
     }
 
@@ -194,7 +194,7 @@ public sealed class TicketDeskSearchApiTests(ApiFixture<Deskizr.Host.TicketDesk.
 
         await SearchAsync(client, "K1"); // The index is opened by its first use.
 
-        Directory.GetFiles(indexFolder).Select(Path.GetFileName).ShouldContain("segments.gen");
+        Directory.GetFiles(_indexFolder).Select(Path.GetFileName).ShouldContain("segments.gen");
     }
 
     /// <summary>

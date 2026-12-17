@@ -5,16 +5,6 @@ using LanguageExt;
 
 namespace Deskizr.Application.Users.Handlers.RegisterUser;
 
-/// <summary>A visitor registers (roadmap item P-006).</summary>
-public interface IRegisterUserHandler
-{
-    /// <summary>
-    /// The session of the new user, for the browser session; invalid for a user name or an e-mail address another user has (one message
-    /// per line, the user name's first); forbidden while registration is off (DEV-9).
-    /// </summary>
-    Task<Either<Error, SessionDto>> Handle(Contracts.Users.RegisterUser command, CancellationToken cancellationToken);
-}
-
 /// <summary>
 /// The original's <c>UserController.Register</c> POST (<c>TicketDesk.Web.Client/Controllers/UserController.cs:68-112</c>) once its form
 /// passed: ASP.NET Identity 2's <c>CreateAsync(user, password)</c> under TicketDesk's user validator (<c>TicketDeskUserManager.cs:52-56</c>:

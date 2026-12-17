@@ -10,13 +10,6 @@ using DomainStrings = Deskizr.Contracts.Localization.Domain.Strings;
 
 namespace Deskizr.Application.Tickets.Queries.SearchTickets;
 
-/// <summary>The signed-in user's search (roadmap item P-016).</summary>
-public interface ISearchTicketsQuery
-{
-    /// <summary>The tickets found for the term in the user's selected project, best match first; none without a term.</summary>
-    Task<Either<Error, SearchResultsDto>> Execute(Contracts.Tickets.SearchTickets query, CancellationToken cancellationToken);
-}
-
 /// <summary>
 /// The original's <c>SearchController.Index</c> (<c>TicketDesk.Web.Client/Controllers/SearchController.cs:35-55</c>) with
 /// <c>SearchManagerExtensions.SearchAsync</c>: the user's selected project, the index searched for the term in it, the tickets found read

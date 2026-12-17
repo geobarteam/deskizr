@@ -15,14 +15,14 @@ public sealed class LanguageViewModelTests
 {
     private const string Base = "https://localhost:7070/";
 
-    private readonly Navigation navigation = new();
-    private readonly IBrowserDocument browser = Substitute.For<IBrowserDocument>();
-    private readonly List<string> steps = [];
+    private readonly Navigation _navigation = new();
+    private readonly IBrowserDocument _browser = Substitute.For<IBrowserDocument>();
+    private readonly List<string> _steps = [];
 
     public LanguageViewModelTests()
     {
-        browser.SetCookieAsync(Arg.Do<string>(cookie => steps.Add($"cookie {cookie}"))).Returns(Task.CompletedTask);
-        navigation.Navigated += (uri, options) => steps.Add($"go {uri} forceLoad={options.ForceLoad} replace={options.ReplaceHistoryEntry}");
+        _browser.SetCookieAsync(Arg.Do<string>(cookie => _steps.Add($"cookie {cookie}"))).Returns(Task.CompletedTask);
+        _navigation.Navigated += (uri, options) => _steps.Add($"go {uri} forceLoad={options.ForceLoad} replace={options.ReplaceHistoryEntry}");
     }
 
     [Theory]
@@ -64,17 +64,17 @@ public sealed class LanguageViewModelTests
     [Trait("Item", "P-002")]
     public async Task Chosen_from_a_page_of_the_client_the_cookie_is_written_then_that_page_is_loaded_again()
     {
-        var referrer = new NavigationReferrer(navigation);
-        navigation.NavigateTo("/about?from=menu");
-        navigation.NavigateTo("/language?name=de-DE");
+        var referrer = new NavigationReferrer(_navigation);
+        _navigation.NavigateTo("/about?from=menu");
+        _navigation.NavigateTo("/language?name=de-DE");
 
         await ViewModel(referrer).ChooseAsync("de-DE");
 
-        steps.Skip(2).ShouldBe([
+        _steps.Skip(2).ShouldBe([
             $"cookie {ClientCulture.Cookie("de-DE", TimeProvider.System)}",
             "go https://localhost:7070/about?from=menu forceLoad=True replace=True",
         ]);
-        await browser.DidNotReceive().GetReferrerAsync();
+        await _browser.DidNotReceive().GetReferrerAsync();
     }
 
     /// <summary>Opened as the first page of a visit, the language goes back to the document's Referer.</summary>
@@ -82,12 +82,12 @@ public sealed class LanguageViewModelTests
     [Trait("Item", "P-002")]
     public async Task Opened_first_the_language_goes_back_to_the_referer_of_the_document()
     {
-        var referrer = new NavigationReferrer(navigation);
-        browser.GetReferrerAsync().Returns("https://localhost:7070/index");
+        var referrer = new NavigationReferrer(_navigation);
+        _browser.GetReferrerAsync().Returns("https://localhost:7070/index");
 
         await ViewModel(referrer).ChooseAsync("pt-BR");
 
-        steps.ShouldBe([
+        _steps.ShouldBe([
             $"cookie {ClientCulture.Cookie("pt-BR", TimeProvider.System)}",
             "go https://localhost:7070/index forceLoad=True replace=True",
         ]);
@@ -97,12 +97,12 @@ public sealed class LanguageViewModelTests
     [Trait("Item", "P-002")]
     public async Task Opened_first_without_a_referer_the_language_goes_home()
     {
-        var referrer = new NavigationReferrer(navigation);
-        browser.GetReferrerAsync().Returns(string.Empty);
+        var referrer = new NavigationReferrer(_navigation);
+        _browser.GetReferrerAsync().Returns(string.Empty);
 
         await ViewModel(referrer).ChooseAsync(null);
 
-        steps.ShouldBe([
+        _steps.ShouldBe([
             $"cookie {ClientCulture.Cookie(null, TimeProvider.System)}",
             $"go {Base} forceLoad=True replace=True",
         ]);
@@ -112,17 +112,17 @@ public sealed class LanguageViewModelTests
     [Trait("Item", "P-002")]
     public void The_referrer_is_the_page_before_the_current_one()
     {
-        var referrer = new NavigationReferrer(navigation);
+        var referrer = new NavigationReferrer(_navigation);
         referrer.Previous.ShouldBeNull();
 
-        navigation.NavigateTo("/about");
+        _navigation.NavigateTo("/about");
         referrer.Previous.ShouldBe("https://localhost:7070/language?name=en-US");
 
-        navigation.NavigateTo("/index");
+        _navigation.NavigateTo("/index");
         referrer.Previous.ShouldBe("https://localhost:7070/about");
     }
 
-    private LanguageViewModel ViewModel(NavigationReferrer referrer) => new(browser, referrer, navigation, TimeProvider.System);
+    private LanguageViewModel ViewModel(NavigationReferrer referrer) => new(_browser, referrer, _navigation, TimeProvider.System);
 
     /// <summary>The client's navigation, opened on the language address; it keeps each navigation and reports it.</summary>
     private sealed class Navigation : NavigationManager

@@ -9,13 +9,6 @@ using DomainStrings = Deskizr.Contracts.Localization.Domain.Strings;
 
 namespace Deskizr.Application.Tickets.Handlers.PerformTicketActivity;
 
-/// <summary>An activity's post on a ticket's page (roadmap item P-012).</summary>
-public interface IPerformTicketActivityHandler
-{
-    /// <summary>The activity performed; not found for a ticket or an activity that does not exist, forbidden where the ticket and the role do not allow it.</summary>
-    Task<Either<Error, Unit>> Handle(Contracts.Tickets.PerformTicketActivity command, CancellationToken cancellationToken);
-}
-
 /// <summary>
 /// The original's <c>TicketActivityController</c> posts (<c>TicketActivityController.cs:74-302</c>) through <c>TicketActionManager</c>: the
 /// ticket changed by the activity and saved once, its event described in the request's culture as <c>TicketTextUtility.GetTicketEventDescription</c>
@@ -108,7 +101,7 @@ public sealed class PerformTicketActivityHandler(
     }
 
     /// <summary>MVC 5's message for a posted value its binding cannot read (<c>Common_ValueNotValidForProperty</c>, the original ships no language pack of MVC).</summary>
-    private static readonly CompositeFormat ValueNotValid = CompositeFormat.Parse("The value '{0}' is invalid.");
+    private static readonly CompositeFormat s_valueNotValid = CompositeFormat.Parse("The value '{0}' is invalid.");
 
     /// <summary>
     /// Edit (roadmap item P-013, the original's <c>TicketActivityController.EditTicketInfo</c> and <c>PerformTicketAction</c>): the durations
@@ -130,7 +123,7 @@ public sealed class PerformTicketActivityHandler(
             // One error for both durations: each field on its own line, with its message on the same line of the message.
             return Error.Invalid(
                 string.Join('\n', refused.Select(duration => duration.Field)),
-                string.Join('\n', refused.Select(duration => string.Format(CultureInfo.CurrentCulture, ValueNotValid, duration.Text))));
+                string.Join('\n', refused.Select(duration => string.Format(CultureInfo.CurrentCulture, s_valueNotValid, duration.Text))));
         }
 
         var edit = new TicketEdit(

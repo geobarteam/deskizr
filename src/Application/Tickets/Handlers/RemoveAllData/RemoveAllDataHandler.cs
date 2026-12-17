@@ -4,12 +4,6 @@ using LanguageExt;
 
 namespace Deskizr.Application.Tickets.Handlers.RemoveAllData;
 
-/// <summary>"Remove Demo Data" for the domain and the push notifications (roadmap item P-025).</summary>
-public interface IRemoveAllDataHandler
-{
-    Task<Either<Error, Unit>> Handle(Contracts.Tickets.RemoveAllData command, CancellationToken cancellationToken);
-}
-
 /// <summary>
 /// The original's <c>DemoDataManager.RemoveAllData</c> (<c>DemoDataManager.cs:24-36</c>) and
 /// <c>DemoPushNotificationDataManager.RemoveAllPushNotificationData</c> (<c>DemoPushNotificationDataManager.cs:20-32</c>): every ticket and

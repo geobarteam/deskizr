@@ -7,37 +7,6 @@ using Shouldly;
 namespace Deskizr.Test.Integration.Parity;
 
 /// <summary>
-/// Both applications out of demo mode with e-mail notifications on and the SMTP delivery provider enabled, pointed at the local SMTP sink
-/// (reference run Q-5) on port 2526, the same SQL on both before the start (roadmap item P-022). The delivery interval is one minute and
-/// consolidation is off, so that an item is due at once and sent at the next round of the scheduler; the demo users get the
-/// destinations of <see cref="NotificationQueueParityFixture"/>.
-/// </summary>
-public sealed class NotificationDeliveryParityFixture : ParityFixture
-{
-    /// <summary>The sink's port.</summary>
-    public const int SinkPort = 2526;
-
-    /// <summary>The settings with the SMTP provider on the sink, the same SQL on both, and in the API test of the delivery.</summary>
-    public static readonly string DeliverySettingsSql = NotificationQueueParityFixture.NotificationSettingsSql.Replace(
-        """{"DeliveryProviderSettings":[],"IsEnabled":true,"IsBackgroundQueueEnabled":true,"DeliveryIntervalMinutes":600,"RetryAttempts":5,"RetryIntervalMinutes":2,"AntiNoiseSettings":{"IsConsolidationEnabled":true""",
-        """{"DeliveryProviderSettings":[{"ProviderAssemblyQualifiedName":"TicketDesk.PushNotifications.Delivery.SmtpDeliveryProvider, TicketDesk.PushNotifications","IsEnabled":true,"ProviderConfigurationData":{"SmtpServer":"localhost","SmtpPort":2526,"EnableSsl":false,"SmtpUserName":null,"SmtpPassword":null,"SmtpFromAddress":"helpdesk@example.com","SmtpFromDisplayName":"TicketDesk"}}],"IsEnabled":true,"IsBackgroundQueueEnabled":true,"DeliveryIntervalMinutes":1,"RetryAttempts":5,"RetryIntervalMinutes":2,"AntiNoiseSettings":{"IsConsolidationEnabled":false""",
-        StringComparison.Ordinal);
-
-    public SmtpSink Sink { get; } = new(SinkPort);
-
-    protected override bool DemoMode => false;
-
-    protected override string BeforeStartSql => DeliverySettingsSql;
-}
-
-/// <summary>The delivery's parity tests share one fixture and run alone, as the other groups that start their own application.</summary>
-[CollectionDefinition(Name, DisableParallelization = true)]
-public sealed class NotificationDeliveryParityGroup : ICollectionFixture<NotificationDeliveryParityFixture>
-{
-    public const string Name = "Parity with mail delivery";
-}
-
-/// <summary>
 /// Roadmap item P-022: the ticket e-mail rendered and delivered. Original: <c>InProcessPushNotificationScheduler.cs</c> (at start and then
 /// every delivery interval, every ready item sent one after the other), <c>PushNotificationDeliveryManager.cs:99-140</c> (the next item due,
 /// its destination's provider), <c>Delivery/Base/PushNotificationDeliveryProviderBase.cs</c> (sent: no send date left),

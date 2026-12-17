@@ -6,12 +6,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Deskizr.Application.Tickets.Queries.GetProjectEdit;
 
-/// <summary>A project's edit page (roadmap item P-018).</summary>
-public interface IGetProjectEditQuery
-{
-    Task<Either<Error, ProjectEditDto>> Execute(Contracts.Tickets.GetProjectEdit query, CancellationToken cancellationToken);
-}
-
 /// <summary>
 /// The original's <c>ProjectSettingsController.Edit</c> and <c>AddViewDataForEdit</c>: the project, or none when it does not exist; the
 /// delete while more than one project exists; the other projects, by id, to move the tickets to.

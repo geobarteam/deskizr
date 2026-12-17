@@ -30,9 +30,9 @@ In this repository the porting process leads, as `.claude/rules/porting.md` says
 
 ### Code analysis
 
-- **Analysis**: `dotnet build -v q -nologo` (the analyzers at their recommended level, code style in the build and warnings as errors, from `Directory.Build.props`), then `dotnet format Deskizr.slnx --verify-no-changes`
-- **Fix analysis**: `dotnet format Deskizr.slnx`, by hand for the rest
-- **Formatter**: `dotnet format Deskizr.slnx`
+- **Analysis**: `dotnet build --no-incremental -v q -nologo` (the analyzers at their recommended level, code style in the build and warnings as errors, from `Directory.Build.props`), then `dotnet format Deskizr.slnx --verify-no-changes`
+- **Fix analysis**: `dotnet format Deskizr.slnx --exclude-diagnostics IDE0130`, by hand for the rest (private field names, IDE1006, and namespaces, IDE0130: `dotnet format` renames and moves nothing)
+- **Formatter**: `dotnet format Deskizr.slnx --exclude-diagnostics IDE0130`
 - **Warnings in the build**: every item leaves no new warning in the files it touched (compiler and analyzers); a rule is never switched off in `.editorconfig`, `Directory.Build.props` or with a suppression to get a build through.
 
 ### Pack values

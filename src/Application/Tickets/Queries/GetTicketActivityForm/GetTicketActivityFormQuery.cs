@@ -8,13 +8,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Deskizr.Application.Tickets.Queries.GetTicketActivityForm;
 
-/// <summary>The form of an activity on a ticket's page (roadmap item P-012).</summary>
-public interface IGetTicketActivityFormQuery
-{
-    /// <summary>The form; not found for a ticket or an activity that does not exist.</summary>
-    Task<Either<Error, TicketActivityFormDto>> Execute(Contracts.Tickets.GetTicketActivityForm query, CancellationToken cancellationToken);
-}
-
 /// <summary>
 /// The original's <c>TicketActivityController.LoadActivity</c> (<c>TicketActivityController.cs:42-56</c>) with what
 /// <c>Views/TicketActivity/_ActivityForm.cshtml</c> and <c>_ChangeAssignment.cshtml</c> ask of <c>TicketExtensions</c>

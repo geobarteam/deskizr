@@ -17,7 +17,7 @@ namespace Deskizr.Test.Integration.Home;
 /// </summary>
 public sealed class TicketDeskLayoutTests : BunitContext
 {
-    private readonly IAuthApi authApi;
+    private readonly IAuthApi _authApi;
 
     public TicketDeskLayoutTests()
     {
@@ -25,7 +25,7 @@ public sealed class TicketDeskLayoutTests : BunitContext
             .AddInMemoryCollection(new Dictionary<string, string?> { ["Api:BaseAddress"] = "https://localhost:7028/", ["ticketdesk:HomeEnabled"] = "true" })
             .Build();
         Services.AddClient(configuration);
-        authApi = Services.AddFakeAuthApi();
+        _authApi = Services.AddFakeAuthApi();
 
         // The browser is faked (BR-13): the layout's script module answers every call, and a test that needs one sets it up.
         JSInterop.Mode = JSRuntimeMode.Loose;
@@ -57,7 +57,7 @@ public sealed class TicketDeskLayoutTests : BunitContext
     public void The_current_pages_entries_are_marked_active(string address, string[] active)
     {
         // The ticket pages are shown to a ticket user only (roadmap item P-004): the visitor is one.
-        authApi.SignedIn(new CurrentUserDto("user@example.com", "Regular User", [TicketDeskRoles.InternalUsers]));
+        _authApi.SignedIn(new CurrentUserDto("user@example.com", "Regular User", [TicketDeskRoles.InternalUsers]));
         Services.GetRequiredService<NavigationManager>().NavigateTo(address);
 
         var cut = Render<MainLayout>(parameters => parameters.Add(layout => layout.Body, (RenderFragment)(_ => { })));

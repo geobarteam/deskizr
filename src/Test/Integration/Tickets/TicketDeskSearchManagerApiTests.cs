@@ -18,24 +18,24 @@ public sealed class TicketDeskSearchManagerApiTests(ApiFixture<Deskizr.Host.Tick
 {
     private const string Admin = "admin@example.com";
 
-    private readonly string indexFolder = Path.Combine(Path.GetTempPath(), "Deskizr_Test_SearchIndex", "p017-" + Guid.NewGuid().ToString("N"));
+    private readonly string _indexFolder = Path.Combine(Path.GetTempPath(), "Deskizr_Test_SearchIndex", "p017-" + Guid.NewGuid().ToString("N"));
 
-    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>? host;
+    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>? _host;
 
-    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program> Host => host!;
+    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program> Host => _host!;
 
     public Task InitializeAsync()
     {
-        host = api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:DemoModeEnabled", "true").UseSetting("TicketDesk:SearchIndexPath", indexFolder));
-        _ = host.Server; // The start seeds the demo data and rebuilds the index from it.
+        _host = api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:DemoModeEnabled", "true").UseSetting("TicketDesk:SearchIndexPath", _indexFolder));
+        _ = _host.Server; // The start seeds the demo data and rebuilds the index from it.
         return Task.CompletedTask;
     }
 
     public async Task DisposeAsync()
     {
-        if (host is not null)
+        if (_host is not null)
         {
-            await host.DisposeAsync();
+            await _host.DisposeAsync();
         }
     }
 

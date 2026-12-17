@@ -4,12 +4,6 @@ using LanguageExt;
 
 namespace Deskizr.Application.Users.Handlers.RemoveUsers;
 
-/// <summary>"Remove Demo Data" for the users (roadmap item P-025).</summary>
-public interface IRemoveUsersHandler
-{
-    Task<Either<Error, Unit>> Handle(Contracts.Users.RemoveUsers command, CancellationToken cancellationToken);
-}
-
 /// <summary>
 /// The original's <c>DemoIdentityDataManager.RemoveIdentity</c> (<c>DemoIdentityDataManager.cs:25-50</c>): every user but the signed-in
 /// administrator removed, the roles back to the four stock roles, and that administrator in TdAdministrators alone. The original removes

@@ -3,9 +3,11 @@ using Deskizr.Application.Users.Handlers.RegisterUser;
 using Deskizr.Application.Users.Handlers.SignIn;
 using Deskizr.Application.Users.Handlers.SignOutSession;
 using Deskizr.Contracts.Users;
+using Deskizr.Host.TicketDesk.Api.Hosting;
 using Deskizr.Host.TicketDesk.Api.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 
 namespace Deskizr.Host.TicketDesk.Api.Controllers;
 
@@ -36,10 +38,10 @@ public sealed class AuthController(ISignInHandler signIn, ISignOutSessionHandler
     [HttpPost("register")]
     [AllowAnonymous]
     public async Task<IActionResult> Register(
-        [FromBody] Register form, [FromServices] IRegisterUserHandler handler, [FromServices] IConfiguration configuration, CancellationToken cancellationToken)
+        [FromBody] Register form, [FromServices] IRegisterUserHandler handler, [FromServices] IOptions<TicketDeskOptions> options, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(form);
-        var command = new RegisterUser(form.UserName!, form.Email!, form.Password!, form.DisplayName!, RegisterEnabled(configuration));
+        var command = new RegisterUser(form.UserName!, form.Email!, form.Password!, form.DisplayName!, options.Value.RegisterEnabled);
         return (await handler.Handle(command, cancellationToken)).ToFormResult(this, session =>
         {
             Response.AppendSessionCookie(session.Token, session.Persistent, session.Expires);
@@ -53,10 +55,8 @@ public sealed class AuthController(ISignInHandler signIn, ISignOutSessionHandler
     /// </summary>
     [HttpGet("sign-in-options")]
     [AllowAnonymous]
-    public IActionResult SignInOptions([FromServices] IConfiguration configuration) =>
-        Ok(new SignInOptionsDto(configuration.GetValue<bool>("TicketDesk:DemoModeEnabled"), RegisterEnabled(configuration)));
-
-    private static bool RegisterEnabled(IConfiguration configuration) => configuration.GetValue<bool>("TicketDesk:RegisterEnabled");
+    public IActionResult SignInOptions([FromServices] IOptions<TicketDeskOptions> options) =>
+        Ok(new SignInOptionsDto(options.Value.DemoModeEnabled, options.Value.RegisterEnabled));
 
     [HttpPost("sign-out")]
     public async Task<IActionResult> SignOut(CancellationToken cancellationToken)

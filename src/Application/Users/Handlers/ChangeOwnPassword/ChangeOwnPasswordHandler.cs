@@ -6,13 +6,6 @@ using ControllerStrings = Deskizr.Contracts.Localization.Controllers.Strings;
 
 namespace Deskizr.Application.Users.Handlers.ChangeOwnPassword;
 
-/// <summary>The signed-in user changes their password (roadmap item P-005).</summary>
-public interface IChangeOwnPasswordHandler
-{
-    /// <summary>The session of the request, kept for the browser session; invalid in demo mode and for a wrong current password.</summary>
-    Task<Either<Error, SessionDto>> Handle(Contracts.Users.ChangeOwnPassword command, CancellationToken cancellationToken);
-}
-
 /// <summary>
 /// The original's <c>AccountController.ChangePassword</c> POST (<c>TicketDesk.Web.Client/Controllers/AccountController.cs:53-81</c>): in
 /// demo mode refused for every user; otherwise ASP.NET Identity 2's <c>ChangePasswordAsync</c> (the current password checked, then the

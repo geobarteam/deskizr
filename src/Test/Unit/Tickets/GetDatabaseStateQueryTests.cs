@@ -12,13 +12,13 @@ namespace Deskizr.Test.Unit.Tickets;
 /// </summary>
 public sealed class GetDatabaseStateQueryTests
 {
-    private readonly IDatabaseSetupGateway database = Substitute.For<IDatabaseSetupGateway>();
+    private readonly IDatabaseSetupGateway _database = Substitute.For<IDatabaseSetupGateway>();
 
     [Fact]
     [Trait("Item", "P-024")]
     public async Task An_existing_database_without_tables_is_not_ready()
     {
-        database.ReadStateAsync(Arg.Any<CancellationToken>()).Returns(new DatabaseState("Express Edition", true, "localhost", null, false, "Deskizr", true, 0));
+        _database.ReadStateAsync(Arg.Any<CancellationToken>()).Returns(new DatabaseState("Express Edition", true, "localhost", null, false, "Deskizr", true, 0));
 
         var state = await Execute();
 
@@ -29,7 +29,7 @@ public sealed class GetDatabaseStateQueryTests
     [Trait("Item", "P-024")]
     public async Task An_azure_sql_edition_names_the_database_as_the_azure_sql_service()
     {
-        database.ReadStateAsync(Arg.Any<CancellationToken>()).Returns(new DatabaseState("SQL Azure", false, "deskizr.database.windows.net", null, false, "Deskizr", true, 40));
+        _database.ReadStateAsync(Arg.Any<CancellationToken>()).Returns(new DatabaseState("SQL Azure", false, "deskizr.database.windows.net", null, false, "Deskizr", true, 40));
 
         var state = await Execute();
 
@@ -38,7 +38,7 @@ public sealed class GetDatabaseStateQueryTests
 
     private async Task<DatabaseStateDto> Execute()
     {
-        var result = await new GetDatabaseStateQuery(database, new SetupSetting(true, false, false)).Execute(new GetDatabaseState(), CancellationToken.None);
+        var result = await new GetDatabaseStateQuery(_database, new SetupSetting(true, false, false)).Execute(new GetDatabaseState(), CancellationToken.None);
         return result.Match(Right: state => state, Left: error => throw new InvalidOperationException(error.ToString()));
     }
 }

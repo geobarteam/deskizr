@@ -21,9 +21,9 @@ namespace <Solution>.Test.Integration.Samples;
 
 public sealed class <SubSystem>SamplesPageTests : BunitContext
 {
-    private static readonly DateTimeOffset Now = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset s_now = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
 
-    private readonly ISamplesApi api = Substitute.For<ISamplesApi>();
+    private readonly ISamplesApi _api = Substitute.For<ISamplesApi>();
 
     public <SubSystem>SamplesPageTests()
     {
@@ -32,14 +32,14 @@ public sealed class <SubSystem>SamplesPageTests : BunitContext
             .Build();
         Services.AddClient(configuration);
         Services.RemoveAll<ISamplesApi>();
-        Services.AddSingleton(api);
+        Services.AddSingleton(_api);
     }
 
     [Fact]
     [Trait("Rule", "BR-13")]
     public void The_page_lists_the_samples_the_API_answers_in_their_order()
     {
-        api.GetAsync(Arg.Any<CancellationToken>()).Returns([new SampleDto(Guid.NewGuid(), "Alpha", Now), new SampleDto(Guid.NewGuid(), "Beta", Now.AddMinutes(1))]);
+        _api.GetAsync(Arg.Any<CancellationToken>()).Returns([new SampleDto(Guid.NewGuid(), "Alpha", s_now), new SampleDto(Guid.NewGuid(), "Beta", s_now.AddMinutes(1))]);
 
         var cut = Render<SamplesPage>();
 
@@ -57,8 +57,8 @@ public sealed class <SubSystem>SamplesPageTests : BunitContext
     [Trait("Rule", "BR-13")]
     public void Adding_a_sample_sends_its_name_to_the_API_and_shows_it_in_the_list()
     {
-        api.GetAsync(Arg.Any<CancellationToken>()).Returns(Array.Empty<SampleDto>());
-        api.AddAsync(Arg.Is<AddSampleCommand>(command => command.Name == "Gamma"), Arg.Any<CancellationToken>()).Returns(new SampleDto(Guid.NewGuid(), "Gamma", Now));
+        _api.GetAsync(Arg.Any<CancellationToken>()).Returns(Array.Empty<SampleDto>());
+        _api.AddAsync(Arg.Is<AddSampleCommand>(command => command.Name == "Gamma"), Arg.Any<CancellationToken>()).Returns(new SampleDto(Guid.NewGuid(), "Gamma", s_now));
         var cut = Render<SamplesPage>();
 
         cut.Find("input").Change("Gamma");
@@ -72,8 +72,8 @@ public sealed class <SubSystem>SamplesPageTests : BunitContext
     [Trait("Rule", "BR-13")]
     public async Task A_sample_the_API_refuses_shows_the_API_s_message_and_adds_nothing()
     {
-        api.GetAsync(Arg.Any<CancellationToken>()).Returns(Array.Empty<SampleDto>());
-        api.AddAsync(Arg.Any<AddSampleCommand>(), Arg.Any<CancellationToken>()).ThrowsAsync(await Refused("A sample's name has between 3 and 100 characters."));
+        _api.GetAsync(Arg.Any<CancellationToken>()).Returns(Array.Empty<SampleDto>());
+        _api.AddAsync(Arg.Any<AddSampleCommand>(), Arg.Any<CancellationToken>()).ThrowsAsync(await Refused("A sample's name has between 3 and 100 characters."));
         var cut = Render<SamplesPage>();
 
         cut.Find("input").Change("ab");

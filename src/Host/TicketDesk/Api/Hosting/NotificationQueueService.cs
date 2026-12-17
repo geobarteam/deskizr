@@ -4,6 +4,7 @@ using Deskizr.Application.Tickets.Handlers.QueueTicketNotifications;
 using Deskizr.Application.Tickets.Infrastructure;
 using Deskizr.Application.Users.Handlers.EnsureBroadcastDestinations;
 using Deskizr.Contracts.Tickets;
+using Microsoft.Extensions.Options;
 
 namespace Deskizr.Host.TicketDesk.Api.Hosting;
 
@@ -16,12 +17,12 @@ namespace Deskizr.Host.TicketDesk.Api.Hosting;
 /// settings are saved (roadmap item P-023), the next save's events find them read again, as after the original's restart.
 /// </summary>
 public sealed partial class NotificationQueueService(
-    IServiceScopeFactory scopes, SavedEventsChannel queue, NotificationSettingsSignal settingsChanged, IConfiguration configuration, ILogger<NotificationQueueService> logger)
+    IServiceScopeFactory scopes, SavedEventsChannel queue, NotificationSettingsSignal settingsChanged, IOptions<TicketDeskOptions> options, ILogger<NotificationQueueService> logger)
     : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        var demoMode = configuration.GetValue<bool>("TicketDesk:DemoModeEnabled");
+        var demoMode = options.Value.DemoModeEnabled;
         var changed = settingsChanged.Changed;
         var enabled = !demoMode && await StartQueueAsync(stoppingToken);
         while (await queue.Reader.WaitToReadAsync(stoppingToken))

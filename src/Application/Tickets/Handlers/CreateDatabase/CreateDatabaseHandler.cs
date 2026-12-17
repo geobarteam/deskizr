@@ -5,13 +5,6 @@ using LanguageExt;
 
 namespace Deskizr.Application.Tickets.Handlers.CreateDatabase;
 
-/// <summary>The first-run setup's create-database (roadmap item P-024): the database and its schema.</summary>
-public interface ICreateDatabaseHandler
-{
-    /// <summary>The demo settings for the seed that follows; not found with the setup off; a conflict once the database is ready (DEV-20).</summary>
-    Task<Either<Error, CreatedDatabaseDto>> Handle(Contracts.Tickets.CreateDatabase command, CancellationToken cancellationToken);
-}
-
 /// <summary>
 /// The first part of the original's <c>FirstRunSetupController.CreateDatabase</c> (<c>FirstRunSetupController.cs:168-182</c>): the database
 /// brought to the current schema, by the migration scripts here (EF Core creates nothing). Guarded as the original's <c>WhenSetupEnabled</c>

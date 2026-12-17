@@ -15,8 +15,8 @@ namespace Deskizr.Test.Integration.Tickets;
 /// </summary>
 public sealed class TicketEmailRendererTests
 {
-    private static readonly CultureInfo English = CultureInfo.GetCultureInfo("en-US");
-    private static readonly DateTimeOffset Updated = new(2026, 3, 2, 14, 5, 0, TimeSpan.FromHours(1));
+    private static readonly CultureInfo s_english = CultureInfo.GetCultureInfo("en-US");
+    private static readonly DateTimeOffset s_updated = new(2026, 3, 2, 14, 5, 0, TimeSpan.FromHours(1));
 
     [Fact]
     [Trait("Item", "P-022")]
@@ -68,7 +68,7 @@ public sealed class TicketEmailRendererTests
         var ticket = Ticket(details: "<p>Since this morning</p>", assignedTo: "Admin User", priority: null) with
         {
             Tags = [],
-            Events = [new EmailTicketEvent("HelpDesk User", "created the ticket", Updated, null)],
+            Events = [new EmailTicketEvent("HelpDesk User", "created the ticket", s_updated, null)],
         };
 
         var rendered = await RenderAsync(ticket, siteRoot: string.Empty, multiProject: false);
@@ -89,7 +89,7 @@ public sealed class TicketEmailRendererTests
     {
         var ticket = Ticket(details: new string('y', 100), assignedTo: "Admin User", priority: null) with
         {
-            Events = [new EmailTicketEvent("HelpDesk User", "created the ticket", Updated, null)],
+            Events = [new EmailTicketEvent("HelpDesk User", "created the ticket", s_updated, null)],
         };
 
         var rendered = await RenderAsync(ticket, siteRoot: string.Empty, multiProject: false);
@@ -101,13 +101,13 @@ public sealed class TicketEmailRendererTests
     private const string Rule = "----------------------------------------------------------------";
 
     private static EmailTicket Ticket(string details, string? assignedTo, string? priority) => new(
-        7, "Printer jams", "Active", "Default", ["printer", "jam"], priority, "Hardware", "Problem", assignedTo, "Regular User", "HelpDesk User", Updated,
-        details, [new EmailTicketEvent("HelpDesk User", "commented", Updated, "<p>On my way</p>")]);
+        7, "Printer jams", "Active", "Default", ["printer", "jam"], priority, "Hardware", "Problem", assignedTo, "Regular User", "HelpDesk User", s_updated,
+        details, [new EmailTicketEvent("HelpDesk User", "commented", s_updated, "<p>On my way</p>")]);
 
     private static async Task<RenderedTicketEmail> RenderAsync(EmailTicket ticket, string siteRoot, bool multiProject)
     {
         await using var services = new ServiceCollection().BuildServiceProvider();
         return await new TicketEmailRenderer(services, NullLoggerFactory.Instance)
-            .RenderAsync(new TicketEmail(ticket, siteRoot, multiProject, ForNewTicket: false, English, English), CancellationToken.None);
+            .RenderAsync(new TicketEmail(ticket, siteRoot, multiProject, ForNewTicket: false, s_english, s_english), CancellationToken.None);
     }
 }

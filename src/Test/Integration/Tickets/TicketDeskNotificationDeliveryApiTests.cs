@@ -29,28 +29,28 @@ public sealed class TicketDeskNotificationDeliveryApiTests(ApiFixture<Deskizr.Ho
     private const string AdminUserId = "64165817-9cb5-472f-8bfb-6a35ca54be6a";
     private const string Title = "P022 Printer jams";
 
-    private readonly SmtpSink sink = new(SinkPort);
-    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>? host;
+    private readonly SmtpSink _sink = new(SinkPort);
+    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>? _host;
 
     public async Task InitializeAsync()
     {
         await SeedDatabase.StartAsync(api, ("TicketDesk:DemoModeEnabled", "true")); // The demo data: the tickets and the demo users.
         await SeedDatabase.ExecuteAsync(api, NotificationDeliveryParityFixture.DeliverySettingsSql.Replace("\"SmtpPort\":2526", $"\"SmtpPort\":{SinkPort}", StringComparison.Ordinal));
-        host = api.WithWebHostBuilder(_ => { });
-        _ = host.Server;
+        _host = api.WithWebHostBuilder(_ => { });
+        _ = _host.Server;
     }
 
     public async Task DisposeAsync()
     {
-        if (host is not null)
+        if (_host is not null)
         {
-            await host.DisposeAsync();
+            await _host.DisposeAsync();
         }
 
-        await sink.DisposeAsync();
+        await _sink.DisposeAsync();
     }
 
-    ValueTask IAsyncDisposable.DisposeAsync() => sink.DisposeAsync();
+    ValueTask IAsyncDisposable.DisposeAsync() => _sink.DisposeAsync();
 
     [Fact]
     [Trait("Item", "P-022")]
@@ -143,7 +143,7 @@ public sealed class TicketDeskNotificationDeliveryApiTests(ApiFixture<Deskizr.Ho
             await Task.Delay(200);
         }
 
-        host!.Services.GetRequiredService<NotificationSettingsSignal>().Raise();
+        _host!.Services.GetRequiredService<NotificationSettingsSignal>().Raise();
     }
 
     /// <summary>The ticket's queue once no item of it is still scheduled (each mail sent is marked a moment after the sink has it), or after 30 seconds.</summary>
@@ -164,13 +164,13 @@ public sealed class TicketDeskNotificationDeliveryApiTests(ApiFixture<Deskizr.Ho
     private async Task<List<MimeMessage>> MailsAsync(int count)
     {
         var deadline = DateTime.UtcNow.AddSeconds(150);
-        while (sink.Messages.Count < count && DateTime.UtcNow < deadline)
+        while (_sink.Messages.Count < count && DateTime.UtcNow < deadline)
         {
             await Task.Delay(500);
         }
 
         await Task.Delay(2000); // none more than expected
-        return [.. sink.Messages];
+        return [.. _sink.Messages];
     }
 
     private async Task<List<string>> QueueAsync(int ticketId)
@@ -194,10 +194,10 @@ public sealed class TicketDeskNotificationDeliveryApiTests(ApiFixture<Deskizr.Ho
 
     private async Task<HttpClient> SignedInClientAsync(string userName)
     {
-        using var anonymous = host!.CreateClient();
+        using var anonymous = _host!.CreateClient();
         using var signIn = await anonymous.PostAsJsonAsync("/api/auth/sign-in", new SignIn { UserNameOrEmail = userName, Password = "123456" });
         signIn.EnsureSuccessStatusCode();
-        var client = host.CreateClient();
+        var client = _host.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", (await signIn.Content.ReadFromJsonAsync<SessionDto>())!.Token);
         client.DefaultRequestHeaders.AcceptLanguage.ParseAdd("en-US");
         return client;

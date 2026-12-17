@@ -28,7 +28,7 @@ public sealed class DemoDataParityTests(DemoDataParityFixture fixture)
         "SELECT s.SubscriberId + N' ' + ISNULL(d.DestinationAddress, N'-') + N' ' + ISNULL(d.DestinationType, N'-') " +
         "FROM notifications.SubscriberPushNotificationSettings s LEFT JOIN notifications.PushNotificationDestinations d ON d.SubscriberId = s.SubscriberId ORDER BY 1";
 
-    private static readonly string[] DemoUsersAndRoles =
+    private static readonly string[] s_demoUsersAndRoles =
         ["admin@example.com TdAdministrators", "staff@example.com TdHelpDeskUsers", "user@example.com TdInternalUsers"];
 
     private ParitySelectors S => fixture.Selectors;
@@ -71,7 +71,7 @@ public sealed class DemoDataParityTests(DemoDataParityFixture fixture)
         (await LinesAsync("SELECT Name FROM dbo.IdentityRoles ORDER BY Name")).ShouldBe(["TdAdministrators", "TdHelpDeskUsers", "TdInternalUsers", "TdPendingUsers"]);
         (await LinesAsync(UsersAndRoles)).Where(line => line.StartsWith("admin@", StringComparison.Ordinal)).ShouldBe(["admin@example.com TdAdministrators"]);
         (await LinesAsync(NotificationSettings)).ShouldBeEmpty();
-        (await UsersAfterTheRestartAsync(page)).ShouldBe(DemoUsersAndRoles);
+        (await UsersAfterTheRestartAsync(page)).ShouldBe(s_demoUsersAndRoles);
         await Assertions.Expect(page.Locator(S.AdminMenuToggle)).ToBeVisibleAsync();
 
         await page.GotoAsync("admin/data-management/demo");
@@ -80,7 +80,7 @@ public sealed class DemoDataParityTests(DemoDataParityFixture fixture)
         await Assertions.Expect(page.Locator(S.DemoDataOutcomes)).ToHaveTextAsync(["Created"]);
         (await LinesAsync(TicketsAndProjects)).ShouldBe(DemoTicketsAndProjects());
         (await LinesAsync("SELECT COUNT(*) FROM dbo.Tickets t JOIN dbo.Projects p ON p.ProjectId = t.ProjectId WHERE p.ProjectName = N'Default'")).ShouldBe(["37"]);
-        (await LinesAsync(UsersAndRoles)).ShouldBe(DemoUsersAndRoles);
+        (await LinesAsync(UsersAndRoles)).ShouldBe(s_demoUsersAndRoles);
         (await LinesAsync(NotificationSettings)).ShouldBe(
         [
             "17f78f38-fa68-445f-90de-38896140db28 user@example.com email",
@@ -111,7 +111,7 @@ public sealed class DemoDataParityTests(DemoDataParityFixture fixture)
         var until = DateTime.UtcNow.AddSeconds(30);
         await page.GotoAsync("tickets");
         var users = await LinesAsync(UsersAndRoles);
-        while (users.Count < DemoUsersAndRoles.Length && DateTime.UtcNow < until)
+        while (users.Count < s_demoUsersAndRoles.Length && DateTime.UtcNow < until)
         {
             await Task.Delay(1000);
             await page.GotoAsync("tickets");

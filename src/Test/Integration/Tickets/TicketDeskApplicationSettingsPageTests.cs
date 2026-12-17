@@ -1,5 +1,3 @@
-using System.Net;
-using System.Text;
 using Bunit;
 using Deskizr.Contracts.Tickets;
 using Deskizr.Host.TicketDesk.Client;
@@ -8,7 +6,6 @@ using Deskizr.Host.TicketDesk.Client.Tickets.Pages;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Http;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Shouldly;
@@ -22,11 +19,11 @@ namespace Deskizr.Test.Integration.Tickets;
 /// </summary>
 public sealed class TicketDeskApplicationSettingsPageTests : BunitContext
 {
-    private static readonly RoleOptionDto[] Roles = [new("TdPendingUsers", "Pending Approval"), new("TdAdministrators", "Administrator")];
+    private static readonly RoleOptionDto[] s_roles = [new("TdPendingUsers", "Pending Approval"), new("TdAdministrators", "Administrator")];
 
-    private readonly IApplicationSettingsApi api = Substitute.For<IApplicationSettingsApi>();
+    private readonly IApplicationSettingsApi _api = Substitute.For<IApplicationSettingsApi>();
 
-    private readonly BunitJSModuleInterop script;
+    private readonly BunitJSModuleInterop _script;
 
     public TicketDeskApplicationSettingsPageTests()
     {
@@ -36,10 +33,10 @@ public sealed class TicketDeskApplicationSettingsPageTests : BunitContext
         Services.AddClient(configuration);
         Services.AddFakeAuthApi();
         Services.RemoveAll<IApplicationSettingsApi>();
-        Services.AddSingleton(api);
+        Services.AddSingleton(_api);
         JSInterop.Mode = JSRuntimeMode.Loose;
-        script = JSInterop.SetupModule("./js/application-settings.js");
-        api.GetAsync(Arg.Any<CancellationToken>()).Returns(new ApplicationSettingsDto(Stored(), Roles));
+        _script = JSInterop.SetupModule("./js/application-settings.js");
+        _api.GetAsync(Arg.Any<CancellationToken>()).Returns(new ApplicationSettingsDto(Stored(), s_roles));
     }
 
     [Fact]
@@ -56,9 +53,9 @@ public sealed class TicketDeskApplicationSettingsPageTests : BunitContext
         cut.Find("#IsPagedown").HasAttribute("checked").ShouldBeTrue();
         cut.FindAll("main h2.panel-title").Select(title => title.TextContent).ShouldBe(["Global permissions", "General settings", "List settings", "Security settings"]);
         cut.FindAll("#SecuritySettings_DefaultLogonDomain").ShouldBeEmpty();
-        var start = script.VerifyInvoke("start");
+        var start = _script.VerifyInvoke("start");
         start.Arguments[0].ShouldBe(new ApplicationSettingsLists(["Problem"], ["Software", "Network"], ["High"], ["TdPendingUsers"]), new ListsComparer());
-        start.Arguments[1].ShouldBe(Roles);
+        start.Arguments[1].ShouldBe(s_roles);
     }
 
     [Fact]
@@ -66,8 +63,8 @@ public sealed class TicketDeskApplicationSettingsPageTests : BunitContext
     public async Task A_save_sends_the_form_with_the_lists_and_shows_what_was_saved()
     {
         var saved = Stored() with { AllowInternalUsersToEditPriority = true, DefaultTextEditorType = "summernote", Categories = ["Billing"] };
-        api.UpdateAsync(Arg.Any<ApplicationSettingsForm>(), Arg.Any<CancellationToken>()).Returns(new ApplicationSettingsDto(saved, Roles));
-        script.Setup<ApplicationSettingsLists>("read").SetResult(new(["Incident"], ["Billing"], [], ["TdPendingUsers", "TdAdministrators"]));
+        _api.UpdateAsync(Arg.Any<ApplicationSettingsForm>(), Arg.Any<CancellationToken>()).Returns(new ApplicationSettingsDto(saved, s_roles));
+        _script.Setup<ApplicationSettingsLists>("read").SetResult(new(["Incident"], ["Billing"], [], ["TdPendingUsers", "TdAdministrators"]));
         var cut = Render<ApplicationSettingsPage>();
         cut.WaitForAssertion(() => cut.Find("#IsPagedown").HasAttribute("checked").ShouldBeTrue());
 
@@ -75,8 +72,8 @@ public sealed class TicketDeskApplicationSettingsPageTests : BunitContext
         cut.Find("#IsSummernote").Change("summernote");
         cut.Find("form").Submit();
 
-        cut.WaitForAssertion(() => script.VerifyInvoke("start", 2));
-        await api.Received(1).UpdateAsync(
+        cut.WaitForAssertion(() => _script.VerifyInvoke("start", 2));
+        await _api.Received(1).UpdateAsync(
             Arg.Is<ApplicationSettingsForm>(form => form.AllowInternalUsersToEditPriority && form.AllowInternalUsersToEditTags && !form.AllowInternalUsersToSetOwner
                 && form.AllowInternalUsersToSetAssigned && form.DefaultTextEditorType == "summernote" && form.TicketTypes.SequenceEqual(new[] { "Incident" })
                 && form.Categories.SequenceEqual(new[] { "Billing" }) && form.Priorities.Length == 0
@@ -84,24 +81,24 @@ public sealed class TicketDeskApplicationSettingsPageTests : BunitContext
             Arg.Any<CancellationToken>());
         cut.Find("#IsSummernote").HasAttribute("checked").ShouldBeTrue();
         cut.Find("#Permissions_AllowInternalUsersToEditPriority").HasAttribute("checked").ShouldBeTrue();
-        script.Invocations["start"][1].Arguments[0].ShouldBe(new ApplicationSettingsLists(["Problem"], ["Billing"], ["High"], ["TdPendingUsers"]), new ListsComparer());
+        _script.Invocations["start"][1].Arguments[0].ShouldBe(new ApplicationSettingsLists(["Problem"], ["Billing"], ["High"], ["TdPendingUsers"]), new ListsComparer());
     }
 
     [Fact]
     [Trait("Item", "P-019")]
     public async Task The_lists_script_is_loaded_once_and_stopped_when_the_page_goes()
     {
-        api.UpdateAsync(Arg.Any<ApplicationSettingsForm>(), Arg.Any<CancellationToken>()).Returns(new ApplicationSettingsDto(Stored(), Roles));
-        script.Setup<ApplicationSettingsLists>("read").SetResult(new(["Problem"], ["Software"], ["High"], ["TdPendingUsers"]));
+        _api.UpdateAsync(Arg.Any<ApplicationSettingsForm>(), Arg.Any<CancellationToken>()).Returns(new ApplicationSettingsDto(Stored(), s_roles));
+        _script.Setup<ApplicationSettingsLists>("read").SetResult(new(["Problem"], ["Software"], ["High"], ["TdPendingUsers"]));
         var cut = Render<ApplicationSettingsPage>();
-        cut.WaitForAssertion(() => script.VerifyInvoke("start"));
+        cut.WaitForAssertion(() => _script.VerifyInvoke("start"));
         cut.Find("form").Submit();
-        cut.WaitForAssertion(() => script.VerifyInvoke("start", 2));
+        cut.WaitForAssertion(() => _script.VerifyInvoke("start", 2));
 
         await DisposeComponentsAsync();
 
         JSInterop.VerifyInvoke("import", 1);
-        script.VerifyInvoke("stop");
+        _script.VerifyInvoke("stop");
     }
 
     [Fact]
@@ -109,7 +106,7 @@ public sealed class TicketDeskApplicationSettingsPageTests : BunitContext
     public async Task The_lists_are_read_no_more_once_released()
     {
         var editor = Services.GetRequiredService<IApplicationSettingsEditor>();
-        await editor.StartAsync(new([], [], [], []), Roles);
+        await editor.StartAsync(new([], [], [], []), s_roles);
 
         await ((IAsyncDisposable)editor).DisposeAsync();
 
@@ -120,7 +117,7 @@ public sealed class TicketDeskApplicationSettingsPageTests : BunitContext
     [Trait("Item", "P-019")]
     public void Settings_the_api_cannot_give_fail_the_page()
     {
-        api.GetAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("down"));
+        _api.GetAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("down"));
 
         Should.Throw<InvalidOperationException>(() => Render<ApplicationSettingsPage>());
     }
@@ -145,58 +142,5 @@ public sealed class TicketDeskApplicationSettingsPageTests : BunitContext
         private static string Text(object? value) => value is ApplicationSettingsLists lists
             ? string.Join("|", string.Join(",", lists.TicketTypes), string.Join(",", lists.Categories), string.Join(",", lists.Priorities), string.Join(",", lists.DefaultRoles))
             : string.Empty;
-    }
-}
-
-/// <summary>
-/// P-019 on the client's real registrations with its real Refit client, only the network faked: each call goes to its route on the
-/// configured address, and its answer is read back.
-/// </summary>
-public sealed class TicketDeskApplicationSettingsClientTests : BunitContext
-{
-    private readonly List<(HttpMethod Method, Uri? Uri, string? Body)> requested = [];
-
-    public TicketDeskApplicationSettingsClientTests()
-    {
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["Api:BaseAddress"] = "https://localhost:7028/" })
-            .Build();
-        Services.AddClient(configuration);
-        JSInterop.Mode = JSRuntimeMode.Loose;
-        Services.ConfigureAll<HttpClientFactoryOptions>(options => options.HttpMessageHandlerBuilderActions.Add(builder => builder.PrimaryHandler = new RecordingHandler(requested)));
-    }
-
-    [Fact]
-    [Trait("Item", "P-019")]
-    public async Task Each_call_goes_to_its_route_and_its_answer_is_read()
-    {
-        var settings = Services.GetRequiredService<IApplicationSettingsServiceDelegate>();
-
-        var page = await settings.GetAsync(CancellationToken.None);
-        page.Error.ShouldBeNull();
-        page.Value!.Settings.Categories.ShouldBe(["Software"]);
-        page.Value.Roles.ShouldBe([new RoleOptionDto("TdPendingUsers", "Pending Approval")]);
-        (await settings.UpdateAsync(new ApplicationSettingsForm { DefaultTextEditorType = "pagedown", Categories = ["Billing"] }, CancellationToken.None))
-            .Value!.Settings.DefaultTextEditorType.ShouldBe("summernote");
-
-        requested.ShouldBe([
-            (HttpMethod.Get, new Uri("https://localhost:7028/api/admin/application-settings"), null),
-            (HttpMethod.Post, new Uri("https://localhost:7028/api/admin/application-settings"),
-                """{"allowInternalUsersToEditPriority":false,"allowInternalUsersToEditTags":false,"allowInternalUsersToSetOwner":false,"allowInternalUsersToSetAssigned":false,"defaultTextEditorType":"pagedown","ticketTypes":[],"categories":["Billing"],"priorities":[],"defaultRoles":[]}"""),
-        ]);
-    }
-
-    private sealed class RecordingHandler(List<(HttpMethod Method, Uri? Uri, string? Body)> requested) : HttpMessageHandler
-    {
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            var body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
-            requested.Add((request.Method, request.RequestUri, body));
-            const string Answer = """
-                {"settings":{"allowInternalUsersToEditTags":true,"defaultTextEditorType":"summernote","ticketTypes":[],"categories":["Software"],"priorities":[],"defaultRoles":[]},
-                 "roles":[{"name":"TdPendingUsers","displayName":"Pending Approval"}]}
-                """;
-            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Answer, Encoding.UTF8, "application/json") };
-        }
     }
 }

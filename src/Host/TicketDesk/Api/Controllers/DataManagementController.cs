@@ -9,9 +9,11 @@ using Deskizr.Application.Users.Handlers.SeedUsers;
 using Deskizr.Application.Users.Handlers.SetUpDemoNotificationSettings;
 using Deskizr.Contracts.Tickets;
 using Deskizr.Contracts.Users;
+using Deskizr.Host.TicketDesk.Api.Hosting;
 using LanguageExt;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 
 namespace Deskizr.Host.TicketDesk.Api.Controllers;
 
@@ -25,13 +27,13 @@ namespace Deskizr.Host.TicketDesk.Api.Controllers;
 [ApiController]
 [Authorize(Policy = TicketDeskPolicies.Administrators)]
 [Route("api/admin/data-management")]
-public sealed class DataManagementController(IConfiguration configuration) : ControllerBase
+public sealed class DataManagementController(IOptions<TicketDeskOptions> options) : ControllerBase
 {
     private string CurrentUserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
 
-    private bool DemoMode => configuration.GetValue<bool>("TicketDesk:DemoModeEnabled");
+    private bool DemoMode => options.Value.DemoModeEnabled;
 
-    private bool ResetDemoData => configuration.GetValue<bool>("TicketDesk:ResetDemoDataOnStartup");
+    private bool ResetDemoData => options.Value.ResetDemoDataOnStartup;
 
     /// <summary>The original's <c>RemoveDemoData</c> (<c>DataManagementController.cs:50-62</c>): the domain data and the push notifications, then the users.</summary>
     [HttpPost("remove-demo-data")]

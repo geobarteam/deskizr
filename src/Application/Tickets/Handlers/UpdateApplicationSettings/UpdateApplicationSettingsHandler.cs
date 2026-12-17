@@ -6,13 +6,6 @@ using LanguageExt;
 
 namespace Deskizr.Application.Tickets.Handlers.UpdateApplicationSettings;
 
-/// <summary>The application settings saved (roadmap item P-019).</summary>
-public interface IUpdateApplicationSettingsHandler
-{
-    /// <summary>The page again, as the original shows it after its post.</summary>
-    Task<Either<Error, ApplicationSettingsDto>> Handle(Contracts.Tickets.UpdateApplicationSettings command, CancellationToken cancellationToken);
-}
-
 /// <summary>
 /// The original's <c>ApplicationSettingsController.Index</c> post: the stored settings (the defaults when none are stored) changed and
 /// saved, then the page read again.

@@ -8,19 +8,12 @@
 // `// <sign-in>` and `// </sign-in>` (the dotnet-scaffold pack's script writes either form from this one text).
 
 // <sign-in>
-using System.Security.Claims;
-using System.Security.Cryptography;
-using System.Text;
-using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 // </sign-in>
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
-// <sign-in>
-using Microsoft.Extensions.Options;
-// </sign-in>
 
 namespace <Api.Namespace>.CrossSite;
 
@@ -35,9 +28,9 @@ public static class ApiCrossSiteSetup
     /// <summary>The tag of a health check of something the API depends on (the database, the storage).</summary>
     public const string ReadyTag = "ready";
 
-    private static readonly string[] Methods = ["GET", "POST", "PUT", "PATCH", "DELETE"];
-    private static readonly string[] Headers = ["Content-Type", "Authorization", "Accept"];
-    private static readonly HashSet<string> StateChangingMethods = new(StringComparer.OrdinalIgnoreCase) { "POST", "PUT", "PATCH", "DELETE" };
+    private static readonly string[] s_methods = ["GET", "POST", "PUT", "PATCH", "DELETE"];
+    private static readonly string[] s_headers = ["Content-Type", "Authorization", "Accept"];
+    private static readonly HashSet<string> s_stateChangingMethods = new(StringComparer.OrdinalIgnoreCase) { "POST", "PUT", "PATCH", "DELETE" };
 
     public static WebApplicationBuilder AddApiCrossSite(this WebApplicationBuilder builder)
     {
@@ -46,8 +39,8 @@ public static class ApiCrossSiteSetup
         // credentials are allowed, which the browser accepts only for origins that are named one by one.
         builder.Services.AddCors(options => options.AddPolicy(CorsPolicy, policy => policy
             .WithOrigins(AllowedOrigins(builder.Configuration))
-            .WithMethods(Methods)
-            .WithHeaders(Headers)
+            .WithMethods(s_methods)
+            .WithHeaders(s_headers)
             .AllowCredentials()));
 
         // <sign-in>
@@ -123,7 +116,7 @@ public static class ApiCrossSiteSetup
         var allowedOrigins = new HashSet<string>(AllowedOrigins(app.Configuration), StringComparer.OrdinalIgnoreCase);
         app.Use(async (context, next) =>
         {
-            if (StateChangingMethods.Contains(context.Request.Method))
+            if (s_stateChangingMethods.Contains(context.Request.Method))
             {
                 var origin = context.Request.Headers.Origin.ToString();
                 if (origin.Length > 0 && !allowedOrigins.Contains(origin))
@@ -173,54 +166,3 @@ public static class ApiCrossSiteSetup
             checks = report.Entries.Select(entry => new { name = entry.Key, status = entry.Value.Status.ToString() }),
         });
 }
-
-// <sign-in>
-/// <summary>
-/// The session token: issued on sign-in beside the cookie, for a browser that blocks third-party cookies. Random,
-/// stored on the server only as its hash, with an expiry, revocable, and revoked on sign-out.
-/// </summary>
-public static class SessionTokens
-{
-    /// <summary>A new token: 32 random bytes. It is given to the client once and never stored as it is.</summary>
-    public static string Create() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
-
-    /// <summary>What the server stores and looks up: the SHA-256 hash of the token.</summary>
-    public static string Hash(string sessionToken) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sessionToken)));
-}
-
-/// <summary>
-/// The project's session store. The implementation looks the session up by SessionTokens.Hash(sessionToken) and
-/// returns the user's claims, or null when no session has that hash, it has expired or it was revoked.
-/// </summary>
-public interface ISessionTokenValidator
-{
-    Task<IReadOnlyCollection<Claim>?> ValidateAsync(string sessionToken, CancellationToken cancellationToken);
-}
-
-/// <summary>Authenticates a request by the session token in its Authorization header.</summary>
-public sealed class SessionTokenAuthenticationHandler(
-    IOptionsMonitor<AuthenticationSchemeOptions> options,
-    ILoggerFactory logger,
-    UrlEncoder encoder,
-    ISessionTokenValidator sessions)
-    : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
-{
-    protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
-    {
-        var header = Request.Headers.Authorization.ToString();
-        if (!header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
-        {
-            return AuthenticateResult.NoResult();
-        }
-
-        var claims = await sessions.ValidateAsync(header["Bearer ".Length..].Trim(), Context.RequestAborted);
-        if (claims is null)
-        {
-            return AuthenticateResult.Fail("The session token is unknown, expired or revoked.");
-        }
-
-        var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, Scheme.Name));
-        return AuthenticateResult.Success(new AuthenticationTicket(principal, Scheme.Name));
-    }
-}
-// </sign-in>

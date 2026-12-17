@@ -20,7 +20,7 @@ API: `src/Host/TicketDesk/Api/Controllers/AutoCompleteController.cs` (`GET /api/
 
 Application: `src/Application/Tickets/Queries/GetTagList/GetTagListQuery.cs`
 
-Contracts: `src/Contracts/Tickets/TicketsContracts.cs` (`GetTagList`, `TagSuggestionDto`, the Refit interface `ITicketsApi`)
+Contracts: `src/Contracts/Tickets/` (TicketsContracts.cs until it was split one type per file, 2026-12-17) (`GetTagList`, `TagSuggestionDto`, the Refit interface `ITicketsApi`)
 
 Client: `src/Host/TicketDesk/Client/Tickets/TicketsServiceDelegate.cs`, `src/Host/TicketDesk/Client/ClientRegistration.cs` (the Refit client, the delegate, `TagSuggestionDto[]` in the JSON context)
 

@@ -188,7 +188,7 @@ public sealed class Session
     public static readonly TimeSpan MaximumLifetime = TimeSpan.FromDays(90);
 
     /// <summary>A use within a minute of the last is not written, so a burst of requests is one row update, not many.</summary>
-    private static readonly TimeSpan TouchInterval = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan s_touchInterval = TimeSpan.FromMinutes(1);
 
     private Session(Guid id, Guid userId, string tokenHash, DateTimeOffset createdAt, DateTimeOffset lastUsedAt, DateTimeOffset expiresAt, DateTimeOffset? revokedAt)
     {
@@ -233,7 +233,7 @@ public sealed class Session
     /// <summary>Records a use. True when the row changed and must be saved.</summary>
     public bool Touch(DateTimeOffset now)
     {
-        if (now - LastUsedAt < TouchInterval)
+        if (now - LastUsedAt < s_touchInterval)
         {
             return false;
         }

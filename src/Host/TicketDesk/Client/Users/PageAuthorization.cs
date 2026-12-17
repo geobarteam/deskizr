@@ -2,18 +2,6 @@ using Deskizr.Contracts.Users;
 
 namespace Deskizr.Host.TicketDesk.Client.Users;
 
-/// <summary>What a page's role list says to its visitor.</summary>
-public enum PageAccess
-{
-    Allowed,
-
-    /// <summary>An anonymous visitor of a protected page: sign-in, with the page as the return URL.</summary>
-    SignIn,
-
-    /// <summary>A signed-in user without the role: access denied.</summary>
-    AccessDenied,
-}
-
 /// <summary>
 /// The role lists of the original's <c>TdAuthorize</c> attributes, by the first segment of the page's address (the controllers'
 /// route prefixes), and what they say to a visitor (<c>Infrastructure/Filters/TdAuthorizeAttribute.cs</c>): an anonymous visitor goes
@@ -21,7 +9,7 @@ public enum PageAccess
 /// </summary>
 public static class PageAuthorization
 {
-    private static readonly Dictionary<string, string> Policies = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly Dictionary<string, string> s_policies = new(StringComparer.OrdinalIgnoreCase)
     {
         ["account"] = TicketDeskPolicies.SignedIn,
         ["tickets"] = TicketDeskPolicies.TicketUsers,
@@ -39,7 +27,7 @@ public static class PageAuthorization
     {
         ArgumentNullException.ThrowIfNull(path);
         var first = path.Split('?', '#')[0].Split('/', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
-        if (first is null || !Policies.TryGetValue(first, out var policy))
+        if (first is null || !s_policies.TryGetValue(first, out var policy))
         {
             return PageAccess.Allowed;
         }

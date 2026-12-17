@@ -1,4 +1,3 @@
-using System.Text.Json.Serialization;
 using Deskizr.Contracts.Home;
 using Deskizr.Contracts.Tickets;
 using Deskizr.Contracts.Users;
@@ -7,60 +6,9 @@ using Deskizr.Host.TicketDesk.Client.Shared;
 using Deskizr.Host.TicketDesk.Client.Shared.Services;
 using Deskizr.Host.TicketDesk.Client.Tickets;
 using Deskizr.Host.TicketDesk.Client.Users;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using Refit;
 
 namespace Deskizr.Host.TicketDesk.Client;
-
-/// <summary>The JSON of every type that crosses the API, source-generated: each command, each DTO and the problem details of a failure. A type not listed here cannot be sent or read.</summary>
-[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, PropertyNameCaseInsensitive = true)]
-[JsonSerializable(typeof(ProblemDetails))]
-[JsonSerializable(typeof(HostingDto))]
-[JsonSerializable(typeof(SignIn))]
-[JsonSerializable(typeof(SessionDto))]
-[JsonSerializable(typeof(SignInOptionsDto))]
-[JsonSerializable(typeof(CurrentUserDto))]
-[JsonSerializable(typeof(ChangePassword))]
-[JsonSerializable(typeof(EditProfile))]
-[JsonSerializable(typeof(ProfileDto))]
-[JsonSerializable(typeof(Register))]
-[JsonSerializable(typeof(TagSuggestionDto[]))]
-[JsonSerializable(typeof(TicketListDto))]
-[JsonSerializable(typeof(FilterTicketList))]
-[JsonSerializable(typeof(SortTicketList))]
-[JsonSerializable(typeof(ProjectMenuDto))]
-[JsonSerializable(typeof(ChangeProject))]
-[JsonSerializable(typeof(TicketDto))]
-[JsonSerializable(typeof(TicketSubscriptionDto))]
-[JsonSerializable(typeof(NewTicketFormDto))]
-[JsonSerializable(typeof(NewTicket))]
-[JsonSerializable(typeof(CreatedTicketDto))]
-[JsonSerializable(typeof(TicketActivityFormDto))]
-[JsonSerializable(typeof(TicketActivityValues))]
-[JsonSerializable(typeof(AttachmentUpload))]
-[JsonSerializable(typeof(DeletePendingAttachment))]
-[JsonSerializable(typeof(AttachmentInfoDto[]))]
-[JsonSerializable(typeof(SearchResultsDto))]
-[JsonSerializable(typeof(ProjectListItemDto[]))]
-[JsonSerializable(typeof(ProjectForm))]
-[JsonSerializable(typeof(ProjectEditDto))]
-[JsonSerializable(typeof(ProjectSavedDto))]
-[JsonSerializable(typeof(ReassignProject))]
-[JsonSerializable(typeof(ProjectDeletedDto))]
-[JsonSerializable(typeof(ApplicationSettingsForm))]
-[JsonSerializable(typeof(ApplicationSettingsDto))]
-[JsonSerializable(typeof(UserListDto))]
-[JsonSerializable(typeof(UserEditDto))]
-[JsonSerializable(typeof(UserAccountForm))]
-[JsonSerializable(typeof(UserDeletedDto))]
-[JsonSerializable(typeof(NotificationSettingsForm))]
-[JsonSerializable(typeof(NotificationSettingsDto))]
-[JsonSerializable(typeof(DeliveryProviderConfigurationDto))]
-[JsonSerializable(typeof(DeliveryProviderForm))]
-[JsonSerializable(typeof(DatabaseStateDto))]
-[JsonSerializable(typeof(CreateDatabase))]
-public sealed partial class ApiJsonContext : JsonSerializerContext;
 
 public static class ClientRegistration
 {

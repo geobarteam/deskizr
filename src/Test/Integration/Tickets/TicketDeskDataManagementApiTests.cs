@@ -38,27 +38,27 @@ public sealed class TicketDeskDataManagementApiTests(ApiFixture<Deskizr.Host.Tic
 
     private const string TicketCount = "SELECT CAST(COUNT(*) AS nvarchar(10)) FROM dbo.Tickets";
 
-    private static readonly string[] DemoUsersAndRoles =
+    private static readonly string[] s_demoUsersAndRoles =
         ["admin@example.com TdAdministrators", "staff@example.com TdHelpDeskUsers", "user@example.com TdInternalUsers"];
 
-    private readonly string indexFolder = Path.Combine(Path.GetTempPath(), "Deskizr_Test_SearchIndex", "p025-" + Guid.NewGuid().ToString("N"));
+    private readonly string _indexFolder = Path.Combine(Path.GetTempPath(), "Deskizr_Test_SearchIndex", "p025-" + Guid.NewGuid().ToString("N"));
 
-    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>? host;
+    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>? _host;
 
-    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program> Host => host!;
+    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program> Host => _host!;
 
     public Task InitializeAsync()
     {
-        host = api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:DemoModeEnabled", "true").UseSetting("TicketDesk:SearchIndexPath", indexFolder));
-        _ = host.Server; // The start seeds the demo data and rebuilds the index from it.
+        _host = api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:DemoModeEnabled", "true").UseSetting("TicketDesk:SearchIndexPath", _indexFolder));
+        _ = _host.Server; // The start seeds the demo data and rebuilds the index from it.
         return Task.CompletedTask;
     }
 
     public async Task DisposeAsync()
     {
-        if (host is not null)
+        if (_host is not null)
         {
-            await host.DisposeAsync();
+            await _host.DisposeAsync();
         }
     }
 
@@ -80,7 +80,7 @@ public sealed class TicketDeskDataManagementApiTests(ApiFixture<Deskizr.Host.Tic
         removed.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         (await SeedDatabase.LinesAsync(api, TicketsAndProjects)).ShouldBe(["project Default"]);
         (await SeedDatabase.LinesAsync(api, "SELECT Name FROM dbo.IdentityRoles ORDER BY Name")).ShouldBe(["TdAdministrators", "TdHelpDeskUsers", "TdInternalUsers", "TdPendingUsers"]);
-        (await SeedDatabase.LinesAsync(api, UsersAndRoles)).ShouldBe(DemoUsersAndRoles);
+        (await SeedDatabase.LinesAsync(api, UsersAndRoles)).ShouldBe(s_demoUsersAndRoles);
         (await SeedDatabase.LinesAsync(api, NotificationSettings)).ShouldBeEmpty();
         (await SeedDatabase.LinesAsync(api, "SELECT ApplicationName + N' ' + ISNULL(SecuritySettingsJson, N'-') FROM dbo.ApplicationSettings")).Count.ShouldBe(1);
         (await SeedDatabase.LinesAsync(api, "SELECT ApplicationName FROM notifications.ApplicationPushNotificationSettings")).ShouldBe(["TicketDesk"]);
@@ -98,7 +98,7 @@ public sealed class TicketDeskDataManagementApiTests(ApiFixture<Deskizr.Host.Tic
     [Trait("Item", "P-025")]
     public async Task Out_of_demo_mode_remove_leaves_the_administrator_alone()
     {
-        await using var normal = api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:DemoModeEnabled", "false").UseSetting("TicketDesk:SearchIndexPath", indexFolder + "-normal"));
+        await using var normal = api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:DemoModeEnabled", "false").UseSetting("TicketDesk:SearchIndexPath", _indexFolder + "-normal"));
         using var client = await SignedInClientAsync(normal, Admin);
 
         using var removed = await client.PostAsync(Remove, null);
@@ -122,7 +122,7 @@ public sealed class TicketDeskDataManagementApiTests(ApiFixture<Deskizr.Host.Tic
         created.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         (await SeedDatabase.LinesAsync(api, TicketsAndProjects)).ShouldBe(DemoTicketsAndProjects());
         (await SeedDatabase.LinesAsync(api, "SELECT CAST(COUNT(*) AS nvarchar(10)) FROM dbo.Tickets t JOIN dbo.Projects p ON p.ProjectId = t.ProjectId WHERE p.ProjectName = N'Default'")).ShouldBe(["37"]);
-        (await SeedDatabase.LinesAsync(api, UsersAndRoles)).ShouldBe(DemoUsersAndRoles);
+        (await SeedDatabase.LinesAsync(api, UsersAndRoles)).ShouldBe(s_demoUsersAndRoles);
         (await SeedDatabase.LinesAsync(api, NotificationSettings)).ShouldBe(
         [
             "17f78f38-fa68-445f-90de-38896140db28 user@example.com email",
@@ -244,14 +244,14 @@ public sealed class TicketDeskDataManagementApiTests(ApiFixture<Deskizr.Host.Tic
     [Trait("Item", "P-025")]
     public async Task Out_of_demo_mode_create_sets_up_the_staff_and_regular_users()
     {
-        await using var normal = api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:DemoModeEnabled", "false").UseSetting("TicketDesk:SearchIndexPath", indexFolder + "-normal"));
+        await using var normal = api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:DemoModeEnabled", "false").UseSetting("TicketDesk:SearchIndexPath", _indexFolder + "-normal"));
         using var client = await SignedInClientAsync(normal, Admin);
         (await client.PostAsync(Remove, null)).Dispose();
 
         using var created = await client.PostAsync(Create, null);
 
         created.StatusCode.ShouldBe(HttpStatusCode.NoContent);
-        (await SeedDatabase.LinesAsync(api, UsersAndRoles)).ShouldBe(DemoUsersAndRoles);
+        (await SeedDatabase.LinesAsync(api, UsersAndRoles)).ShouldBe(s_demoUsersAndRoles);
     }
 
     /// <summary>
@@ -264,7 +264,7 @@ public sealed class TicketDeskDataManagementApiTests(ApiFixture<Deskizr.Host.Tic
     public async Task With_ResetDemoDataOnStartup_remove_ends_with_the_demo_data_again()
     {
         await using var resetting = api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:DemoModeEnabled", "true")
-            .UseSetting("TicketDesk:ResetDemoDataOnStartup", "true").UseSetting("TicketDesk:SearchIndexPath", indexFolder + "-reset"));
+            .UseSetting("TicketDesk:ResetDemoDataOnStartup", "true").UseSetting("TicketDesk:SearchIndexPath", _indexFolder + "-reset"));
         using var client = await SignedInClientAsync(resetting, Admin);
 
         using var removed = await client.PostAsync(Remove, null);

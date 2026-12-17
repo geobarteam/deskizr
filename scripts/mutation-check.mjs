@@ -320,11 +320,11 @@ export function parseArgs(argv) {
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--slice' || arg === '--base' || arg === '--feature' || arg === '--runner') options[arg.slice(2)] = argv[++i];
+    else if (arg === '--verify') options.verify = true;
     else if (arg === '--evidence') {
       options.evidence = argv[++i];
       if (!options.evidence || options.evidence.startsWith('--')) throw new Error('--evidence takes the folder the evidence goes to, relative to the project root');
     }
-    else if (arg === '--verify') options.verify = true;
     else if (arg === '--parallel') {
       options.parallel = Number(argv[++i]);
       if (!Number.isInteger(options.parallel) || options.parallel < 1) throw new Error('--parallel takes a whole number of runs, 1 or more');
@@ -571,8 +571,8 @@ async function main() {
   if (!location) {
     fail(EXIT.usage, `mutation-check: name the feature whose spec the slice builds: --feature <FeatureName> (${settings.specsDir}/<FeatureName>/spec.md or ${settings.specsDir}/<FeatureName>.md must exist)`);
   }
-  // Verify mode (the owner, 2026-12-12, porting BR-34): the committed evidence is read for its classifications but never
-  // written; the result goes to artifacts/mutation/<slice>/ only.
+  // Verify mode (Deskizr, the owner's ruling of 2026-12-12, porting BR-40): the committed evidence is read for its
+  // classifications but never written; the result goes to artifacts/mutation/<slice>/ only.
   const committedFile = join(root, location.evidenceDir, `mutation-${options.slice}.md`);
   const evidenceFile = options.verify ? join(root, verifyEvidencePath(options.slice)) : committedFile;
   mkdirSync(dirname(evidenceFile), { recursive: true });

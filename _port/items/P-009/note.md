@@ -18,9 +18,9 @@ The original as it runs: the reference run's Reset with demo data and its Start,
 
 API: `src/Host/TicketDesk/Api/Controllers/NavigationController.cs` (`GET /api/navigation/project-menu`, `POST /api/navigation/change-project`, every signed-in user)
 
-Application: `src/Application/Tickets/Queries/GetProjectMenu/GetProjectMenuQuery.cs`, `src/Application/Tickets/Handlers/ChangeSelectedProject/ChangeSelectedProjectHandler.cs`, `src/Application/Tickets/Domain/TicketListsDomain.cs` (`IProjectRepository`), `src/Application/Tickets/Infrastructure/TicketsInfrastructure.cs` (`ProjectRepository`)
+Application: `src/Application/Tickets/Queries/GetProjectMenu/GetProjectMenuQuery.cs`, `src/Application/Tickets/Handlers/ChangeSelectedProject/ChangeSelectedProjectHandler.cs`, `src/Application/Tickets/Domain/` (TicketListsDomain.cs until it was split one type per file, 2026-12-17) (`IProjectRepository`), `src/Application/Tickets/Infrastructure/` (TicketsInfrastructure.cs until it was split one type per file, 2026-12-17) (`ProjectRepository`)
 
-Contracts: `src/Contracts/Tickets/TicketsContracts.cs` (`GetProjectMenu`, `ProjectMenuDto`, `ChangeProject`, `ChangeSelectedProject`, the Refit interface `INavigationApi`)
+Contracts: `src/Contracts/Tickets/` (TicketsContracts.cs until it was split one type per file, 2026-12-17) (`GetProjectMenu`, `ProjectMenuDto`, `ChangeProject`, `ChangeSelectedProject`, the Refit interface `INavigationApi`)
 
 Client: `src/Host/TicketDesk/Client/Layout/MainLayout.razor` (the menu in the signed-in bar), `src/Host/TicketDesk/Client/Tickets/ProjectMenuViewModel.cs`, `src/Host/TicketDesk/Client/Tickets/NavigationServiceDelegate.cs`, `src/Host/TicketDesk/Client/ClientRegistration.cs`
 

@@ -9,12 +9,6 @@ using EmailStrings = Deskizr.Contracts.Localization.Views.Emails.Strings;
 
 namespace Deskizr.Application.Tickets.Handlers.QueueTicketNotifications;
 
-/// <summary>The notification queue filled with the events one save added (roadmap item P-021).</summary>
-public interface IQueueTicketNotificationsHandler
-{
-    Task<Either<Error, Unit>> Handle(Contracts.Tickets.QueueTicketNotifications command, CancellationToken cancellationToken);
-}
-
 /// <summary>
 /// The original's background work after a save (<c>App_Start/Startup.PushNotifications.cs:178-257</c>): first the new ticket broadcast, one
 /// item per notification of each create event and destination of the broadcast (<c>CreateNewTicketBroadcastNotification</c>); then, per

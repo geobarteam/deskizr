@@ -6,9 +6,9 @@ using Deskizr.Application.Users.Handlers.EnsureBroadcastDestinations;
 using Deskizr.Contracts.Tickets;
 using Deskizr.Host.TicketDesk.Api.Hosting;
 using LanguageExt;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using NSubstitute;
 using Shouldly;
 
@@ -20,13 +20,13 @@ namespace Deskizr.Test.Integration.Tickets;
 /// </summary>
 public sealed class TicketDeskNotificationQueueServiceTests
 {
-    private static readonly PushNotificationSettingsDto On = new(true, true, false, null, null);
+    private static readonly PushNotificationSettingsDto s_on = new(true, true, false, null, null);
 
     [Fact]
     [Trait("Item", "P-021")]
     public async Task A_failed_save_is_logged_and_the_next_one_is_still_queued()
     {
-        var (handlers, queued) = Handlers(On);
+        var (handlers, queued) = Handlers(s_on);
         handlers.Queue.Handle(Arg.Is<QueueTicketNotifications>(command => command.EventIds[0] == 1), Arg.Any<CancellationToken>())
             .Returns(Error.Invalid("The database is gone."));
         var logger = new RecordingLogger();
@@ -51,7 +51,7 @@ public sealed class TicketDeskNotificationQueueServiceTests
     [InlineData(true, false, true, false, "The notification queue could not start. The new ticket broadcast's destinations could not be set: No staff.")]
     public async Task Off_in_demo_mode_or_after_a_failed_start_nothing_is_queued(bool enabled, bool demoMode, bool broadcastFails, bool settingsFail, string logged)
     {
-        var (handlers, _) = Handlers(On with { IsEnabled = enabled });
+        var (handlers, _) = Handlers(s_on with { IsEnabled = enabled });
         if (settingsFail)
         {
             handlers.Settings.Handle(Arg.Any<EnsurePushNotificationSettings>(), Arg.Any<CancellationToken>())
@@ -81,7 +81,7 @@ public sealed class TicketDeskNotificationQueueServiceTests
     [Trait("Item", "P-023")]
     public async Task Settings_saved_on_are_read_again_before_the_next_save()
     {
-        var (handlers, queued) = Handlers(On with { IsEnabled = false });
+        var (handlers, queued) = Handlers(s_on with { IsEnabled = false });
         var channel = new SavedEventsChannel();
         using var signal = new NotificationSettingsSignal();
         using var service = Service(handlers, channel, new RecordingLogger(), demoMode: false, signal);
@@ -92,7 +92,7 @@ public sealed class TicketDeskNotificationQueueServiceTests
             await Task.Delay(20);
         }
 
-        handlers.Settings.Handle(Arg.Any<EnsurePushNotificationSettings>(), Arg.Any<CancellationToken>()).Returns(On);
+        handlers.Settings.Handle(Arg.Any<EnsurePushNotificationSettings>(), Arg.Any<CancellationToken>()).Returns(s_on);
         signal.Raise();
         channel.Add(new QueueTicketNotifications([3], [], "en-US"));
 
@@ -119,12 +119,12 @@ public sealed class TicketDeskNotificationQueueServiceTests
     private static NotificationQueueService Service(FakeHandlers handlers, SavedEventsChannel channel, RecordingLogger logger, bool demoMode, NotificationSettingsSignal? signal = null)
     {
         var services = new ServiceCollection().AddSingleton(handlers.Settings).AddSingleton(handlers.Broadcast).AddSingleton(handlers.Queue).BuildServiceProvider();
-        var configuration = new ConfigurationBuilder().AddInMemoryCollection([new("TicketDesk:DemoModeEnabled", demoMode ? "true" : "false")]).Build();
-        return new NotificationQueueService(services.GetRequiredService<IServiceScopeFactory>(), channel, signal ?? Unchanged, configuration, logger);
+        var configuration = Options.Create(new TicketDeskOptions { DemoModeEnabled = demoMode });
+        return new NotificationQueueService(services.GetRequiredService<IServiceScopeFactory>(), channel, signal ?? s_unchanged, configuration, logger);
     }
 
     /// <summary>A signal no test raises.</summary>
-    private static readonly NotificationSettingsSignal Unchanged = new();
+    private static readonly NotificationSettingsSignal s_unchanged = new();
 
     private sealed record FakeHandlers(IEnsurePushNotificationSettingsHandler Settings, IEnsureBroadcastDestinationsHandler Broadcast, IQueueTicketNotificationsHandler Queue);
 

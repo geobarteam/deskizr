@@ -6,12 +6,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Deskizr.Application.Users.Queries.GetUserList;
 
-/// <summary>One page of the user list (roadmap item P-020).</summary>
-public interface IGetUserListQuery
-{
-    Task<Either<Error, UserListDto>> Execute(Contracts.Users.GetUserList query, CancellationToken cancellationToken);
-}
-
 /// <summary>
 /// The original's <c>GetUsersForListAsync</c> (<c>TicketDesk.Web.Client/Controllers/UserAdministrationController.cs:224-238</c>) and its
 /// <c>_UserList.cshtml</c>: the users by display name, 25 a page; each with the display names of their roles, in the order of the role

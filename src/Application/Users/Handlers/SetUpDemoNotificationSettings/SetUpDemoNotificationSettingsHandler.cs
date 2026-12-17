@@ -4,12 +4,6 @@ using LanguageExt;
 
 namespace Deskizr.Application.Users.Handlers.SetUpDemoNotificationSettings;
 
-/// <summary>"Create Demo Data" for the notification settings (roadmap item P-025).</summary>
-public interface ISetUpDemoNotificationSettingsHandler
-{
-    Task<Either<Error, Unit>> Handle(Contracts.Users.SetUpDemoNotificationSettings command, CancellationToken cancellationToken);
-}
-
 /// <summary>
 /// The original's <c>DemoPushNotificationDataManager.SetupDemoPushNotificationData</c> (<c>DemoPushNotificationDataManager.cs:33-101</c>):
 /// for the demo administrator, the staff and the regular user, in that order, a setting that is on with an e-mail destination of their

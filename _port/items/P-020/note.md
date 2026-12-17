@@ -22,10 +22,10 @@ Here and in Target paths a code span that looks like a path (it holds a / or end
 
 ## Target paths
 
-`src/Contracts/Users/UserAdministrationContracts.cs`
+`src/Contracts/Users/` (UserAdministrationContracts.cs until it was split one type per file, 2026-12-17)
 `src/Application/Users/Domain/UserAccountRules.cs`
-`src/Application/Users/Domain/UsersDomain.cs`
-`src/Application/Users/Infrastructure/UsersInfrastructure.cs`
+`src/Application/Users/Domain/` (UsersDomain.cs until it was split one type per file, 2026-12-17)
+`src/Application/Users/Infrastructure/` (UsersInfrastructure.cs until it was split one type per file, 2026-12-17)
 `src/Application/Users/Handlers/UpdateUserAccount/UpdateUserAccountHandler.cs`
 `src/Application/Users/Handlers/DeleteUser/DeleteUserHandler.cs`
 `src/Application/Users/Handlers/CreateUser/CreateUserHandler.cs`
@@ -34,7 +34,7 @@ Here and in Target paths a code span that looks like a path (it holds a / or end
 `src/Host/TicketDesk/Api/Controllers/UserAdministrationController.cs`
 `src/Host/TicketDesk/Client/ClientRegistration.cs`
 `src/Host/TicketDesk/Client/Users/UserAdministrationServiceDelegate.cs`
-`src/Host/TicketDesk/Client/Users/UserAdministrationViewModels.cs`
+`src/Host/TicketDesk/Client/Users/` (UserAdministrationViewModels.cs until it was split one type per file, 2026-12-17)
 `src/Host/TicketDesk/Client/Users/Pages/UsersPage.razor`
 `src/Host/TicketDesk/Client/Users/Pages/UsersPage.razor.cs`
 `src/Host/TicketDesk/Client/Users/Pages/NewUserPage.razor`

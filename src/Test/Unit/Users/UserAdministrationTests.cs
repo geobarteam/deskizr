@@ -9,7 +9,7 @@ namespace Deskizr.Test.Unit.Users;
 /// </summary>
 public sealed class UserAdministrationTests
 {
-    private static readonly DateTime Now = new(2026, 12, 14, 12, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTime s_now = new(2026, 12, 14, 12, 0, 0, DateTimeKind.Utc);
 
     [Theory]
     [Trait("Item", "P-020")]
@@ -37,8 +37,8 @@ public sealed class UserAdministrationTests
     [InlineData("9999-12-31T23:59:59.997", true)]
     public void The_list_shows_a_lock_while_it_holds_short_of_the_largest_date(string? end, bool locked)
     {
-        UserAccountRules.IsLockedOnList(Parse(end), Now).ShouldBe(locked);
-        UserAccountRules.IsLockedOnList(DateTime.MaxValue, Now).ShouldBeFalse();
+        UserAccountRules.IsLockedOnList(Parse(end), s_now).ShouldBe(locked);
+        UserAccountRules.IsLockedOnList(DateTime.MaxValue, s_now).ShouldBeFalse();
     }
 
     [Theory]
@@ -55,7 +55,7 @@ public sealed class UserAdministrationTests
     {
         var zone = TimeZoneInfo.CreateCustomTimeZone("test", TimeSpan.FromHours(offsetHours), "test", "test");
 
-        UserAccountRules.OnEditPage(Parse(end), Now, zone).ShouldBe((locked, disabled));
+        UserAccountRules.OnEditPage(Parse(end), s_now, zone).ShouldBe((locked, disabled));
     }
 
     [Theory]
@@ -67,7 +67,7 @@ public sealed class UserAdministrationTests
     {
         var zone = TimeZoneInfo.CreateCustomTimeZone("test", TimeSpan.FromHours(offsetHours), "test", "test");
 
-        UserAccountRules.OnEditPage(DateTime.MaxValue, Now, zone).ShouldBe((false, true));
+        UserAccountRules.OnEditPage(DateTime.MaxValue, s_now, zone).ShouldBe((false, true));
     }
 
     [Theory]
@@ -85,7 +85,7 @@ public sealed class UserAdministrationTests
     {
         var user = new TicketDeskUser { Id = "u", UserName = "u", DisplayName = "U", LockoutEnabled = lockoutEnabled, LockoutEndDateUtc = Parse(end) };
 
-        user.LockoutChanges(locked, disabled, Now).ShouldBe(!unchanged);
+        user.LockoutChanges(locked, disabled, s_now).ShouldBe(!unchanged);
     }
 
     [Fact]
@@ -94,8 +94,8 @@ public sealed class UserAdministrationTests
     {
         var user = new TicketDeskUser { Id = "u", UserName = "u", DisplayName = "U", LockoutEnabled = true, LockoutEndDateUtc = DateTime.MaxValue };
 
-        user.LockoutChanges(locked: true, disabled: true, Now).ShouldBeFalse();
-        user.LockoutChanges(locked: false, disabled: true, Now).ShouldBeTrue();
+        user.LockoutChanges(locked: true, disabled: true, s_now).ShouldBeFalse();
+        user.LockoutChanges(locked: false, disabled: true, s_now).ShouldBeTrue();
     }
 
     [Theory]
@@ -106,7 +106,7 @@ public sealed class UserAdministrationTests
     [InlineData(false, true, "9999-12-31T23:59:59.9999999")]
     public void The_new_end_of_a_lock_follows_the_form(bool locked, bool disabled, string? end)
     {
-        UserAccountRules.LockoutEnd(locked, disabled, Now).ShouldBe(end is null ? null : end.StartsWith("9999", StringComparison.Ordinal) ? DateTime.MaxValue : Parse(end));
+        UserAccountRules.LockoutEnd(locked, disabled, s_now).ShouldBe(end is null ? null : end.StartsWith("9999", StringComparison.Ordinal) ? DateTime.MaxValue : Parse(end));
     }
 
     [Theory]

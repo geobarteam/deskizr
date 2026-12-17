@@ -1,13 +1,10 @@
-using System.Net;
 using Bunit;
 using Deskizr.Contracts.Tickets;
 using Deskizr.Host.TicketDesk.Client;
-using Deskizr.Host.TicketDesk.Client.Tickets;
 using Deskizr.Host.TicketDesk.Client.Tickets.Pages;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Http;
 using NSubstitute;
 using Shouldly;
 
@@ -20,7 +17,7 @@ namespace Deskizr.Test.Integration.Tickets;
 /// </summary>
 public sealed class TicketDeskSearchManagerPageTests : BunitContext
 {
-    private readonly ISearchManagerApi api = Substitute.For<ISearchManagerApi>();
+    private readonly ISearchManagerApi _api = Substitute.For<ISearchManagerApi>();
 
     public TicketDeskSearchManagerPageTests()
     {
@@ -30,7 +27,7 @@ public sealed class TicketDeskSearchManagerPageTests : BunitContext
         Services.AddClient(configuration);
         Services.AddFakeAuthApi();
         Services.RemoveAll<ISearchManagerApi>();
-        Services.AddSingleton(api);
+        Services.AddSingleton(_api);
         JSInterop.Mode = JSRuntimeMode.Loose;
     }
 
@@ -54,8 +51,8 @@ public sealed class TicketDeskSearchManagerPageTests : BunitContext
         cut.FindAll(".contentContainer > div > button")[0].Click();
 
         cut.WaitForAssertion(() => cut.FindAll(".contentContainer p span").Select(span => span.TextContent).ShouldBe(["Removed"]));
-        await api.Received(1).RemoveIndexAsync(Arg.Any<CancellationToken>());
-        await api.DidNotReceiveWithAnyArgs().PopulateIndexAsync(default);
+        await _api.Received(1).RemoveIndexAsync(Arg.Any<CancellationToken>());
+        await _api.DidNotReceiveWithAnyArgs().PopulateIndexAsync(default);
     }
 
     /// <summary>Populate after remove: only "Populated" stands, as the original renders the page again for each action.</summary>
@@ -70,48 +67,6 @@ public sealed class TicketDeskSearchManagerPageTests : BunitContext
         cut.FindAll(".contentContainer > div > button")[1].Click();
 
         cut.WaitForAssertion(() => cut.FindAll(".contentContainer p span").Select(span => span.TextContent).ShouldBe(["Populated"]));
-        await api.Received(1).PopulateIndexAsync(Arg.Any<CancellationToken>());
-    }
-}
-
-/// <summary>
-/// P-017 on the client's real registrations with its real Refit client, only the network faked: each action is posted to its route on the
-/// configured address.
-/// </summary>
-public sealed class TicketDeskSearchManagerClientTests : BunitContext
-{
-    private readonly List<(HttpMethod Method, Uri? Uri)> requested = [];
-
-    public TicketDeskSearchManagerClientTests()
-    {
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["Api:BaseAddress"] = "https://localhost:7028/" })
-            .Build();
-        Services.AddClient(configuration);
-        JSInterop.Mode = JSRuntimeMode.Loose;
-        Services.ConfigureAll<HttpClientFactoryOptions>(options => options.HttpMessageHandlerBuilderActions.Add(builder => builder.PrimaryHandler = new RecordingHandler(requested)));
-    }
-
-    [Fact]
-    [Trait("Item", "P-017")]
-    public async Task Each_action_is_posted_to_its_route()
-    {
-        var search = Services.GetRequiredService<ISearchManagerServiceDelegate>();
-
-        (await search.RemoveIndexAsync(CancellationToken.None)).Error.ShouldBeNull();
-        (await search.PopulateIndexAsync(CancellationToken.None)).Error.ShouldBeNull();
-
-        requested.ShouldBe([
-            (HttpMethod.Post, new Uri("https://localhost:7028/api/admin/search-manager/remove-index")),
-            (HttpMethod.Post, new Uri("https://localhost:7028/api/admin/search-manager/populate-index"))]);
-    }
-
-    private sealed class RecordingHandler(List<(HttpMethod Method, Uri? Uri)> requested) : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            requested.Add((request.Method, request.RequestUri));
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NoContent));
-        }
+        await _api.Received(1).PopulateIndexAsync(Arg.Any<CancellationToken>());
     }
 }

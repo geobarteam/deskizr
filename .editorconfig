@@ -53,13 +53,48 @@ csharp_space_after_keywords_in_control_flow_statements = true
 csharp_preserve_single_line_statements = false
 csharp_preserve_single_line_blocks = true
 
-# Naming: interfaces start with I; private fields are camelCase without a prefix.
+# Checks of the coding guideline (.claude/rules/coding-csharp.md § The build settings)
+dotnet_diagnostic.IDE0005.severity = warning
+dotnet_style_namespace_match_folder = true
+dotnet_diagnostic.IDE0130.severity = warning
+dotnet_diagnostic.CA1031.severity = warning
+dotnet_diagnostic.CA2201.severity = warning
+# CA2007 (ConfigureAwait): application code awaits on its own context; no library of this solution is meant for other applications (C-6).
+dotnet_diagnostic.CA2007.severity = none
+dotnet_diagnostic.IDE1006.severity = warning
+
+# Naming (C-2): interfaces start with I; constants are PascalCase; private static fields are s_camelCase; private fields are _camelCase.
 dotnet_naming_rule.interfaces_start_with_i.severity = warning
 dotnet_naming_rule.interfaces_start_with_i.symbols = interfaces
 dotnet_naming_rule.interfaces_start_with_i.style = starts_with_i
 dotnet_naming_symbols.interfaces.applicable_kinds = interface
 dotnet_naming_style.starts_with_i.required_prefix = I
 dotnet_naming_style.starts_with_i.capitalization = pascal_case
+
+dotnet_naming_rule.constants_are_pascal_case.severity = warning
+dotnet_naming_rule.constants_are_pascal_case.symbols = constant_fields
+dotnet_naming_rule.constants_are_pascal_case.style = pascal_case
+dotnet_naming_symbols.constant_fields.applicable_kinds = field
+dotnet_naming_symbols.constant_fields.applicable_accessibilities = *
+dotnet_naming_symbols.constant_fields.required_modifiers = const
+dotnet_naming_style.pascal_case.capitalization = pascal_case
+
+dotnet_naming_rule.private_static_fields_are_s_camel_case.severity = warning
+dotnet_naming_rule.private_static_fields_are_s_camel_case.symbols = private_static_fields
+dotnet_naming_rule.private_static_fields_are_s_camel_case.style = s_camel_case
+dotnet_naming_symbols.private_static_fields.applicable_kinds = field
+dotnet_naming_symbols.private_static_fields.applicable_accessibilities = private
+dotnet_naming_symbols.private_static_fields.required_modifiers = static
+dotnet_naming_style.s_camel_case.required_prefix = s_
+dotnet_naming_style.s_camel_case.capitalization = camel_case
+
+dotnet_naming_rule.private_fields_are_underscore_camel_case.severity = warning
+dotnet_naming_rule.private_fields_are_underscore_camel_case.symbols = private_fields
+dotnet_naming_rule.private_fields_are_underscore_camel_case.style = underscore_camel_case
+dotnet_naming_symbols.private_fields.applicable_kinds = field
+dotnet_naming_symbols.private_fields.applicable_accessibilities = private
+dotnet_naming_style.underscore_camel_case.required_prefix = _
+dotnet_naming_style.underscore_camel_case.capitalization = camel_case
 
 [src/Host/**/CrossSite/ApiCrossSiteSetup.cs]
 # The cross-site setup is the blazor-wasm-azure pack's template, taken as it is; its one warning line is not a LoggerMessage delegate (CA1848).
@@ -68,3 +103,5 @@ dotnet_diagnostic.CA1848.severity = none
 [src/Test/**.cs]
 # CA1707 (underscores in a name): a test's name reads as a sentence and carries the id of the criterion or rule it proves (AC-3, BR-12).
 dotnet_diagnostic.CA1707.severity = none
+# CA1031 (a general catch): the coding guideline's C-5 holds outside the tests only.
+dotnet_diagnostic.CA1031.severity = none

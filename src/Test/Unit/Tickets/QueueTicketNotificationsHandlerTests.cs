@@ -39,7 +39,7 @@ public sealed class QueueTicketNotificationsHandlerTests
         queue.Add(Arg.Do<TicketPushNotificationItem>(added.Add));
         queue.SiteRootUrlAsync(Arg.Any<CancellationToken>()).Returns(string.Empty);
         var tickets = Substitute.For<IGetTicketQuery>();
-        tickets.Execute(Arg.Any<GetTicket>(), Arg.Any<CancellationToken>()).Returns(Either<Error, TicketDto>.Right(Ticket));
+        tickets.Execute(Arg.Any<GetTicket>(), Arg.Any<CancellationToken>()).Returns(Either<Error, TicketDto>.Right(s_ticket));
         var emails = Substitute.For<ITicketEmailRenderer>();
         emails.RenderAsync(Arg.Any<TicketEmail>(), Arg.Any<CancellationToken>()).Returns(new RenderedTicketEmail("html", "text"));
         var handler = new QueueTicketNotificationsHandler(
@@ -69,7 +69,7 @@ public sealed class QueueTicketNotificationsHandlerTests
         subscribers.Execute(Arg.Any<GetNotificationSubscriber>(), Arg.Any<CancellationToken>())
             .Returns(Either<Error, NotificationSubscriberDto>.Right(new NotificationSubscriberDto("new ticket broadcast", true, [3])));
         var tickets = Substitute.For<IGetTicketQuery>();
-        tickets.Execute(Arg.Any<GetTicket>(), Arg.Any<CancellationToken>()).Returns(Either<Error, TicketDto>.Right(Ticket));
+        tickets.Execute(Arg.Any<GetTicket>(), Arg.Any<CancellationToken>()).Returns(Either<Error, TicketDto>.Right(s_ticket));
         var rendered = new List<TicketEmail>();
         var emails = Substitute.For<ITicketEmailRenderer>();
         emails.RenderAsync(Arg.Do<TicketEmail>(rendered.Add), Arg.Any<CancellationToken>()).Returns(new RenderedTicketEmail("html", "text"));
@@ -85,7 +85,7 @@ public sealed class QueueTicketNotificationsHandlerTests
         System.Globalization.CultureInfo.CurrentUICulture.ShouldBe(before);
     }
 
-    private static readonly TicketDto Ticket = new(
+    private static readonly TicketDto s_ticket = new(
         7, "Printer jams", "Active", "Active", "Default", [], null, "Hardware", "Problem", null, null, null, DateTimeOffset.MinValue, null,
         DateTimeOffset.MinValue, null, DateTimeOffset.MinValue, null, null, null, null, null, string.Empty, [], false, [], [], []);
 }

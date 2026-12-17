@@ -25,18 +25,18 @@ Here and in Target paths a code span that looks like a path (it holds a / or end
 
 ## Target paths
 
-`src/Application/Tickets/Domain/NotificationDeliveryDomain.cs`
-`src/Application/Tickets/Domain/NotificationQueueDomain.cs`
-`src/Application/Tickets/Domain/TicketsDomain.cs`
+`src/Application/Tickets/Domain/` (NotificationDeliveryDomain.cs until it was split one type per file, 2026-12-17)
+`src/Application/Tickets/Domain/` (NotificationQueueDomain.cs until it was split one type per file, 2026-12-17)
+`src/Application/Tickets/Domain/` (TicketsDomain.cs until it was split one type per file, 2026-12-17)
 `src/Application/Tickets/Handlers/DeliverNotifications/DeliverNotificationsHandler.cs`
 `src/Application/Tickets/Handlers/QueueTicketNotifications/QueueTicketNotificationsHandler.cs`
-`src/Application/Tickets/Infrastructure/NotificationDeliveryInfrastructure.cs`
-`src/Application/Tickets/Infrastructure/NotificationQueueInfrastructure.cs`
+`src/Application/Tickets/Infrastructure/` (NotificationDeliveryInfrastructure.cs until it was split one type per file, 2026-12-17)
+`src/Application/Tickets/Infrastructure/` (NotificationQueueInfrastructure.cs until it was split one type per file, 2026-12-17)
 `src/Application/Tickets/Queries/GetDeliverySchedule/GetDeliveryScheduleQuery.cs`
 `src/Application/Users/Queries/GetNotificationDestination/GetNotificationDestinationQuery.cs`
 `src/Application/Deskizr.Application.csproj`
-`src/Contracts/Tickets/NotificationQueueContracts.cs`
-`src/Contracts/Users/NotificationSubscriberContracts.cs`
+`src/Contracts/Tickets/` (NotificationQueueContracts.cs until it was split one type per file, 2026-12-17)
+`src/Contracts/Users/` (NotificationSubscriberContracts.cs until it was split one type per file, 2026-12-17)
 `src/Host/TicketDesk/Api/Hosting/NotificationDeliveryService.cs`
 `src/Host/TicketDesk/Api/Hosting/TicketEmailHtml.razor`
 `src/Host/TicketDesk/Api/Hosting/TicketEmailRenderer.cs`

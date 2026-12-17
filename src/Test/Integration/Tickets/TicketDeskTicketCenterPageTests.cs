@@ -1,15 +1,11 @@
-using System.Net;
-using System.Text;
 using Bunit;
 using Deskizr.Contracts.Tickets;
 using Deskizr.Host.TicketDesk.Client;
-using Deskizr.Host.TicketDesk.Client.Tickets;
 using Deskizr.Host.TicketDesk.Client.Tickets.Pages;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Http;
 using NSubstitute;
 using Shouldly;
 
@@ -21,7 +17,7 @@ namespace Deskizr.Test.Integration.Tickets;
 /// </summary>
 public sealed class TicketDeskTicketCenterPageTests : BunitContext
 {
-    private readonly ITicketsApi api = Substitute.For<ITicketsApi>();
+    private readonly ITicketsApi _api = Substitute.For<ITicketsApi>();
 
     public TicketDeskTicketCenterPageTests()
     {
@@ -34,9 +30,9 @@ public sealed class TicketDeskTicketCenterPageTests : BunitContext
         Services.AddClient(configuration);
         Services.AddFakeAuthApi();
         Services.RemoveAll<ITicketsApi>();
-        Services.AddSingleton(api);
+        Services.AddSingleton(_api);
         JSInterop.Mode = JSRuntimeMode.Loose;
-        api.GetTicketListAsync(Arg.Any<string?>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(List(page: 1));
+        _api.GetTicketListAsync(Arg.Any<string?>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(List(page: 1));
     }
 
     [Fact]
@@ -75,7 +71,7 @@ public sealed class TicketDeskTicketCenterPageTests : BunitContext
         Texts(cut, "#ticketList .pagination li").ShouldBe(["1", "2", "»"]);
         cut.FindAll("#ticketList .pagination li.active").Select(item => item.TextContent).ShouldBe(["1"]);
         cut.Find("#reset-confirm").GetAttribute("style").ShouldBe("display: none;");
-        api.Received(1).GetTicketListAsync("opentickets", 1, Arg.Any<CancellationToken>());
+        _api.Received(1).GetTicketListAsync("opentickets", 1, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -85,15 +81,15 @@ public sealed class TicketDeskTicketCenterPageTests : BunitContext
         Render<TicketCenterPage>();
         Render<TicketCenterPage>(parameters => parameters.Add(page => page.ListName, "opentickets").Add(page => page.Page, 2));
 
-        api.Received(1).GetTicketListAsync(null, 1, Arg.Any<CancellationToken>());
-        api.Received(1).GetTicketListAsync("opentickets", 2, Arg.Any<CancellationToken>());
+        _api.Received(1).GetTicketListAsync(null, 1, Arg.Any<CancellationToken>());
+        _api.Received(1).GetTicketListAsync("opentickets", 2, Arg.Any<CancellationToken>());
     }
 
     [Fact]
     [Trait("Item", "P-008")]
     public void A_list_of_one_project_shows_no_project_and_one_page_the_pager_with_that_page()
     {
-        api.GetTicketListAsync(Arg.Any<string?>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+        _api.GetTicketListAsync(Arg.Any<string?>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(List(page: 1) with { DisplayProjects = false, PageCount = 1 });
 
         var cut = Render<TicketCenterPage>(parameters => parameters.Add(page => page.ListName, "opentickets"));
@@ -107,7 +103,7 @@ public sealed class TicketDeskTicketCenterPageTests : BunitContext
     [Trait("Item", "P-008")]
     public void A_page_of_the_pager_shows_that_page_in_place()
     {
-        api.GetTicketListAsync("opentickets", 2, Arg.Any<CancellationToken>()).Returns(List(page: 2));
+        _api.GetTicketListAsync("opentickets", 2, Arg.Any<CancellationToken>()).Returns(List(page: 2));
         var navigation = Services.GetRequiredService<NavigationManager>();
         var cut = Render<TicketCenterPage>(parameters => parameters.Add(page => page.ListName, "opentickets"));
         cut.WaitForAssertion(() => Texts(cut, "#ticketList .pagination li").ShouldBe(["1", "2", "»"]));
@@ -124,7 +120,7 @@ public sealed class TicketDeskTicketCenterPageTests : BunitContext
     [InlineData(true)]
     public void A_click_on_a_header_sorts_by_its_column_and_a_shift_click_adds_it(bool shift)
     {
-        api.SortTicketListAsync(Arg.Any<SortTicketList>(), Arg.Any<CancellationToken>())
+        _api.SortTicketListAsync(Arg.Any<SortTicketList>(), Arg.Any<CancellationToken>())
             .Returns(List(page: 1) with { SortColumns = [new("Title", false)] });
         var cut = Render<TicketCenterPage>(parameters => parameters.Add(page => page.ListName, "opentickets"));
         cut.WaitForAssertion(() => Texts(cut, "#ticketList thead th").Count.ShouldBe(12));
@@ -132,7 +128,7 @@ public sealed class TicketDeskTicketCenterPageTests : BunitContext
         cut.FindAll("#ticketList thead th a").Single(link => link.TextContent == "Title").Click(new() { ShiftKey = shift });
 
         cut.WaitForAssertion(() => Texts(cut, "#ticketList thead th")[1].ShouldBe("Title[1]"));
-        api.Received(1).SortTicketListAsync(new SortTicketList("opentickets", 1, "Title", shift), Arg.Any<CancellationToken>());
+        _api.Received(1).SortTicketListAsync(new SortTicketList("opentickets", 1, "Title", shift), Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -143,7 +139,7 @@ public sealed class TicketDeskTicketCenterPageTests : BunitContext
     [InlineData("#TicketStatus", "Closed", "Closed", "anyone", "unassigned", 20)]
     public void A_changed_filter_posts_the_filter_bar_and_shows_the_answer(string select, string value, string status, string owner, string assigned, int pageSize)
     {
-        api.FilterTicketListAsync(Arg.Any<FilterTicketList>(), Arg.Any<CancellationToken>())
+        _api.FilterTicketListAsync(Arg.Any<FilterTicketList>(), Arg.Any<CancellationToken>())
             .Returns(List(page: 1) with { TotalItemCount = 19 });
         var cut = Render<TicketCenterPage>(parameters => parameters.Add(page => page.ListName, "opentickets"));
         cut.WaitForAssertion(() => Texts(cut, "#ticketList #PageSize + label").ShouldBe(["of 36"]));
@@ -151,7 +147,7 @@ public sealed class TicketDeskTicketCenterPageTests : BunitContext
         cut.Find(select).Change(value);
 
         cut.WaitForAssertion(() => Texts(cut, "#ticketList #PageSize + label").ShouldBe(["of 19"]));
-        api.Received(1).FilterTicketListAsync(new FilterTicketList("opentickets", pageSize, status, owner, assigned), Arg.Any<CancellationToken>());
+        _api.Received(1).FilterTicketListAsync(new FilterTicketList("opentickets", pageSize, status, owner, assigned), Arg.Any<CancellationToken>());
     }
 
     /// <summary>The filter bar posts what its selects show, as the original's form does, also while the answer to an earlier change is on its way.</summary>
@@ -160,7 +156,7 @@ public sealed class TicketDeskTicketCenterPageTests : BunitContext
     public void A_second_change_before_the_first_answer_posts_both_changes()
     {
         var first = new TaskCompletionSource<TicketListDto>();
-        api.FilterTicketListAsync(Arg.Any<FilterTicketList>(), Arg.Any<CancellationToken>()).Returns(first.Task, Task.FromResult(List(page: 1)));
+        _api.FilterTicketListAsync(Arg.Any<FilterTicketList>(), Arg.Any<CancellationToken>()).Returns(first.Task, Task.FromResult(List(page: 1)));
         var cut = Render<TicketCenterPage>(parameters => parameters.Add(page => page.ListName, "opentickets"));
         cut.WaitForAssertion(() => Texts(cut, "#ticketList #PageSize + label").ShouldBe(["of 36"]));
 
@@ -168,8 +164,8 @@ public sealed class TicketDeskTicketCenterPageTests : BunitContext
         cut.Find("#AssignedTo").Change("anyone");
         first.SetResult(List(page: 1));
 
-        api.Received(1).FilterTicketListAsync(new FilterTicketList("opentickets", 20, "Open", "regular-id", "unassigned"), Arg.Any<CancellationToken>());
-        api.Received(1).FilterTicketListAsync(new FilterTicketList("opentickets", 20, "Open", "regular-id", "anyone"), Arg.Any<CancellationToken>());
+        _api.Received(1).FilterTicketListAsync(new FilterTicketList("opentickets", 20, "Open", "regular-id", "unassigned"), Arg.Any<CancellationToken>());
+        _api.Received(1).FilterTicketListAsync(new FilterTicketList("opentickets", 20, "Open", "regular-id", "anyone"), Arg.Any<CancellationToken>());
     }
 
     /// <summary>An answer that comes after the answer to a later change is not shown: the list shows the last change.</summary>
@@ -178,7 +174,7 @@ public sealed class TicketDeskTicketCenterPageTests : BunitContext
     public void The_answer_to_an_earlier_change_that_comes_last_is_not_shown()
     {
         var first = new TaskCompletionSource<TicketListDto>();
-        api.FilterTicketListAsync(Arg.Any<FilterTicketList>(), Arg.Any<CancellationToken>())
+        _api.FilterTicketListAsync(Arg.Any<FilterTicketList>(), Arg.Any<CancellationToken>())
             .Returns(first.Task, Task.FromResult(List(page: 1) with { TotalItemCount = 36 }));
         var cut = Render<TicketCenterPage>(parameters => parameters.Add(page => page.ListName, "opentickets"));
         cut.WaitForAssertion(() => Texts(cut, "#ticketList #PageSize + label").ShouldBe(["of 36"]));
@@ -207,13 +203,13 @@ public sealed class TicketDeskTicketCenterPageTests : BunitContext
         cut.Find("#reset-confirm .modal-footer .btn-default").Click();
 
         cut.Find("#reset-confirm").GetAttribute("style").ShouldBe("display: none;");
-        api.DidNotReceive().ResetTicketListsAsync(Arg.Any<CancellationToken>());
+        _api.DidNotReceive().ResetTicketListsAsync(Arg.Any<CancellationToken>());
 
         cut.Find(".menulist a[data-target='#reset-confirm']").Click();
         cut.Find("#reset-confirm .modal-footer .btn-primary").Click();
 
         cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/tickets"));
-        api.Received(1).ResetTicketListsAsync(Arg.Any<CancellationToken>());
+        _api.Received(1).ResetTicketListsAsync(Arg.Any<CancellationToken>());
     }
 
     /// <summary>The values the filter bar's selects post and their classes (<c>FilterBarViewModel.cs:61-185</c>).</summary>
@@ -251,7 +247,7 @@ public sealed class TicketDeskTicketCenterPageTests : BunitContext
 
         cut.FindAll("#ticketList thead th a").Single(link => link.TextContent == header).Click();
 
-        api.Received(1).SortTicketListAsync(new SortTicketList("opentickets", 1, column, false), Arg.Any<CancellationToken>());
+        _api.Received(1).SortTicketListAsync(new SortTicketList("opentickets", 1, column, false), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -273,7 +269,7 @@ public sealed class TicketDeskTicketCenterPageTests : BunitContext
     public void A_row_neither_due_nor_overdue_is_only_clickable()
     {
         var list = List(page: 1);
-        api.GetTicketListAsync(Arg.Any<string?>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+        _api.GetTicketListAsync(Arg.Any<string?>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(list with { Tickets = [list.Tickets[1] with { IsOverDue = false }] });
 
         var cut = Render<TicketCenterPage>(parameters => parameters.Add(page => page.ListName, "opentickets"));
@@ -298,7 +294,7 @@ public sealed class TicketDeskTicketCenterPageTests : BunitContext
     [Trait("Item", "P-008")]
     public void A_list_the_api_refuses_shows_the_error_page()
     {
-        api.GetTicketListAsync(Arg.Any<string?>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+        _api.GetTicketListAsync(Arg.Any<string?>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns<TicketListDto>(_ => throw new HttpRequestException("down"));
 
         Should.Throw<InvalidOperationException>(() => Render<TicketCenterPage>(parameters => parameters.Add(page => page.ListName, "nolist")));
@@ -336,69 +332,4 @@ public sealed class TicketDeskTicketCenterPageTests : BunitContext
         [.. cut.FindAll("#ticketList tbody tr").Select(row => string.Join('|', row.Children.Take(9).Select(cell => Collapse(cell.TextContent))))];
 
     private static string Collapse(string text) => string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-}
-
-/// <summary>
-/// P-008: the tickets API's client on the client's real registrations with its real Refit client, only the network faked: the ticket
-/// center's routes and the JSON both ways.
-/// </summary>
-public sealed class TicketDeskTicketCenterClientTests : BunitContext
-{
-    private readonly ListNetwork network = new();
-
-    public TicketDeskTicketCenterClientTests()
-    {
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["Api:BaseAddress"] = "https://localhost:7028/" })
-            .Build();
-        Services.AddClient(configuration);
-        Services.ConfigureAll<HttpClientFactoryOptions>(options => options.HttpMessageHandlerBuilderActions.Add(builder => builder.PrimaryHandler = network));
-        JSInterop.Mode = JSRuntimeMode.Loose;
-    }
-
-    [Fact]
-    [Trait("Item", "P-008")]
-    public async Task The_ticket_center_calls_take_their_routes_and_read_the_answers()
-    {
-        var tickets = Services.GetRequiredService<ITicketsServiceDelegate>();
-
-        var first = await tickets.GetTicketListAsync(null, 1, CancellationToken.None);
-        first.Error.ShouldBeNull();
-        first.Value!.Tickets.Single().OwnerName.ShouldBe("Regular User");
-        (await tickets.GetTicketListAsync("opentickets", 2, CancellationToken.None)).Value!.ListName.ShouldBe("opentickets");
-        (await tickets.FilterTicketListAsync(new FilterTicketList("opentickets", 10, "Open", "anyone", "unassigned"), CancellationToken.None)).Error.ShouldBeNull();
-        (await tickets.SortTicketListAsync(new SortTicketList("opentickets", 2, "Title", true), CancellationToken.None)).Error.ShouldBeNull();
-        (await tickets.ResetTicketListsAsync(CancellationToken.None)).Value.ShouldBeTrue();
-
-        network.Requests.ShouldBe([
-            ("GET https://localhost:7028/api/tickets/list?page=1", null),
-            ("GET https://localhost:7028/api/tickets/list?listName=opentickets&page=2", null),
-            ("POST https://localhost:7028/api/tickets/filter", """{"listName":"opentickets","pageSize":10,"ticketStatus":"Open","owner":"anyone","assignedTo":"unassigned"}"""),
-            ("POST https://localhost:7028/api/tickets/sort", """{"listName":"opentickets","page":2,"columnName":"Title","isMultiSort":true}"""),
-            ("POST https://localhost:7028/api/tickets/reset-user-lists", null),
-        ]);
-    }
-
-    /// <summary>The network: it answers every route of the ticket center as the API does, and keeps what was asked.</summary>
-    private sealed class ListNetwork : HttpMessageHandler
-    {
-        private const string Answer = """
-            {"listName":"opentickets","lists":[{"listName":"opentickets","displayName":"Open Tickets"}],"sortColumns":[{"columnName":"Title","descending":false}],
-             "filter":{"pageSize":20,"ticketStatus":"Open","owner":"anyone","assignedTo":"anyone","ticketStatusDisabled":true,"ownerDisabled":false,"assignedToDisabled":false},
-             "tickets":[{"ticketId":1,"title":"One","projectName":"Default","ticketStatus":"Active","ownerName":"Regular User","assignedToName":null,"ticketType":"Problem",
-               "category":"Hardware","priority":"Low","targetDate":null,"dueDate":null,"createdDate":"2026-12-12T00:00:00+01:00","lastUpdateDate":"2026-12-12T00:00:00+01:00","isDue":false,"isOverDue":false}],
-             "page":1,"pageCount":1,"totalItemCount":1,"displayProjects":true,"owners":[],"assignedUsers":[]}
-            """;
-
-        public List<(string Line, string? Body)> Requests { get; } = [];
-
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            var body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
-            Requests.Add(($"{request.Method} {request.RequestUri}", body));
-            return request.RequestUri!.AbsolutePath == "/api/tickets/reset-user-lists"
-                ? new HttpResponseMessage(HttpStatusCode.NoContent) { RequestMessage = request }
-                : new HttpResponseMessage(HttpStatusCode.OK) { RequestMessage = request, Content = new StringContent(Answer, Encoding.UTF8, "application/json") };
-        }
-    }
 }

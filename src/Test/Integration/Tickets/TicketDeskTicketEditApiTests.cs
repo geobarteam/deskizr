@@ -29,14 +29,14 @@ public sealed class TicketDeskTicketEditApiTests(ApiFixture<Deskizr.Host.TicketD
     private const string AllPermissions = """{"AllowInternalUsersToEditPriority":true,"AllowInternalUsersToEditTags":true,"AllowInternalUsersToSetAssigned":true,"AllowInternalUsersToSetOwner":true}""";
     private const string NoPermissions = """{"AllowInternalUsersToEditPriority":false,"AllowInternalUsersToEditTags":false,"AllowInternalUsersToSetAssigned":false,"AllowInternalUsersToSetOwner":false}""";
 
-    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>? host;
+    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>? _host;
 
-    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program> Host => host!;
+    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program> Host => _host!;
 
     public async Task InitializeAsync()
     {
-        host = api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:DemoModeEnabled", "true"));
-        _ = host.Server; // The start seeds the demo data: the tickets and the demo users.
+        _host = api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:DemoModeEnabled", "true"));
+        _ = _host.Server; // The start seeds the demo data: the tickets and the demo users.
         api.Clock.Advance(TimeSpan.FromDays(1)); // The edits come after the seeded events.
         await SeedDatabase.ExecuteAsync(api, $"""
             IF OBJECT_ID(N'dbo.p013_Tickets', N'U') IS NOT NULL DROP TABLE dbo.p013_Tickets;
@@ -81,9 +81,9 @@ public sealed class TicketDeskTicketEditApiTests(ApiFixture<Deskizr.Host.TicketD
             DROP TABLE dbo.p013_Tags;
             UPDATE dbo.ApplicationSettings SET PermissionsSettingsJson = N'{DefaultPermissions}';
             """);
-        if (host is not null)
+        if (_host is not null)
         {
-            await host.DisposeAsync();
+            await _host.DisposeAsync();
         }
     }
 

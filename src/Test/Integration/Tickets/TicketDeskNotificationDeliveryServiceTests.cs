@@ -4,9 +4,9 @@ using Deskizr.Application.Tickets.Infrastructure;
 using Deskizr.Application.Tickets.Queries.GetDeliverySchedule;
 using Deskizr.Contracts.Tickets;
 using Deskizr.Host.TicketDesk.Api.Hosting;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Shouldly;
@@ -33,7 +33,7 @@ public sealed class TicketDeskNotificationDeliveryServiceTests
             return new DeliveryRoundDto(true, 1, 0);
         });
         var services = new ServiceCollection().AddSingleton(schedule).AddSingleton(deliver).BuildServiceProvider();
-        var configuration = new ConfigurationBuilder().AddInMemoryCollection([new("TicketDesk:DemoModeEnabled", "false")]).Build();
+        var configuration = Options.Create(new TicketDeskOptions { DemoModeEnabled = false });
         using var signal = new NotificationSettingsSignal();
         using var service = new NotificationDeliveryService(
             services.GetRequiredService<IServiceScopeFactory>(), signal, configuration, TimeProvider.System, NullLogger<NotificationDeliveryService>.Instance);
@@ -117,7 +117,7 @@ public sealed class TicketDeskNotificationDeliveryServiceTests
     private static NotificationDeliveryService Service(IGetDeliveryScheduleQuery schedule, IDeliverNotificationsHandler deliver, NotificationSettingsSignal signal, TimeProvider time)
     {
         var services = new ServiceCollection().AddSingleton(schedule).AddSingleton(deliver).BuildServiceProvider();
-        var configuration = new ConfigurationBuilder().AddInMemoryCollection([new("TicketDesk:DemoModeEnabled", "false")]).Build();
+        var configuration = Options.Create(new TicketDeskOptions { DemoModeEnabled = false });
         return new NotificationDeliveryService(services.GetRequiredService<IServiceScopeFactory>(), signal, configuration, time, NullLogger<NotificationDeliveryService>.Instance);
     }
 

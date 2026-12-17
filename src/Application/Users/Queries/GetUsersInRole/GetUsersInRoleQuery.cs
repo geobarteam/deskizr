@@ -6,12 +6,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Deskizr.Application.Users.Queries.GetUsersInRole;
 
-/// <summary>The users of one role, as a filter offers them (roadmap item P-008).</summary>
-public interface IGetUsersInRoleQuery
-{
-    Task<Either<Error, UserOptionDto[]>> Execute(Contracts.Users.GetUsersInRole query, CancellationToken cancellationToken);
-}
-
 /// <summary>
 /// The original's <c>FilterBarViewModel.GetUsersInRole</c> (<c>TicketDesk.Web.Client/Models/FilterBarViewModel.cs:194-206</c>): the
 /// members of the role itself, by their display names.

@@ -5,13 +5,6 @@ using ControllerStrings = Deskizr.Contracts.Localization.Controllers.Strings;
 
 namespace Deskizr.Application.Users.Handlers.UpdateUserAccount;
 
-/// <summary>An administrator saves a user's account (roadmap item P-020).</summary>
-public interface IUpdateUserAccountHandler
-{
-    /// <summary>Done; not found for a user who does not exist; invalid with each message of the refusal, one per line.</summary>
-    Task<Either<Error, Unit>> Handle(Contracts.Users.UpdateUserAccount command, CancellationToken cancellationToken);
-}
-
 /// <summary>
 /// The original's <c>UserAdministrationController.Edit</c> POST (<c>TicketDesk.Web.Client/Controllers/UserAdministrationController.cs:104-172</c>),
 /// once its form passed: in demo mode an account whose new e-mail address ends in <c>@example.com</c> is refused; otherwise the lock

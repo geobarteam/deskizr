@@ -5,12 +5,6 @@ using LanguageExt;
 
 namespace Deskizr.Application.Users.Handlers.SeedUsers;
 
-/// <summary>Seeds the roles and, in demo mode, the demo users at a start of the API (roadmap item P-003).</summary>
-public interface ISeedUsersHandler
-{
-    Task<Either<Error, Unit>> Handle(Contracts.Users.SeedUsers command, CancellationToken cancellationToken);
-}
-
 /// <summary>
 /// As the original's identity seed, which runs at every start (<c>TicketDesk.Web.Identity/Migrations/Configuration.cs:40-65</c>): the
 /// four roles are created when missing (<c>TicketDeskRoleManager.cs:69-114</c>); in demo mode the staff and regular demo users are set

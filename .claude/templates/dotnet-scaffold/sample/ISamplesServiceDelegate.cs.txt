@@ -1,0 +1,13 @@
+// Goes to: src/Host/<SubSystem>/Client/Samples/ISamplesServiceDelegate.cs (drop the .txt), written by scripts/scaffold.mjs unless --no-sample. Replace: <Client.Namespace>, <Solution>.
+
+using <Client.Namespace>.Shared.Services;
+using <Solution>.Contracts.Samples;
+
+namespace <Client.Namespace>.Samples;
+
+public interface ISamplesServiceDelegate
+{
+    Task<ServiceResult<IReadOnlyList<SampleDto>>> GetAsync(CancellationToken cancellationToken);
+
+    Task<ServiceResult<SampleDto>> AddAsync(AddSampleCommand command, CancellationToken cancellationToken);
+}

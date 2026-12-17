@@ -19,7 +19,7 @@ namespace Deskizr.Test.Unit.Tickets;
 /// </summary>
 public sealed class NotificationDeliveryTests
 {
-    private static readonly DateTimeOffset Due = new(2026, 3, 2, 10, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset s_due = new(2026, 3, 2, 10, 0, 0, TimeSpan.Zero);
 
     /// <summary>
     /// An attempt's outcome: sent clears the send date; a failure retries with the date moved by the interval XOR the count, counting a
@@ -43,7 +43,7 @@ public sealed class NotificationDeliveryTests
 
         item.DeliveryStatus.ShouldBe(expectedStatus);
         item.RetryCount.ShouldBe(expectedRetries);
-        item.ScheduledSendDate.ShouldBe(expectedMinutesLater is { } minutes ? Due.AddMinutes(minutes) : null);
+        item.ScheduledSendDate.ShouldBe(expectedMinutesLater is { } minutes ? s_due.AddMinutes(minutes) : null);
     }
 
     [Fact]
@@ -118,7 +118,7 @@ public sealed class NotificationDeliveryTests
         await gateway.Received(1).SendAsync(
             Arg.Is<DeliveryProviderSetting>(provider => provider.Kind == DeliveryProviderKind.Smtp), Arg.Is<QueuedMail>(mail => mail.Subject == "Ticket #7 : Printer jams"),
             Arg.Is<DeliveryDestination>(found => found.DestinationAddress == "admin@example.com"), Arg.Any<CancellationToken>());
-        await queue.Received(3).NextDueAsync(Due, Arg.Any<CancellationToken>());
+        await queue.Received(3).NextDueAsync(s_due, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -197,7 +197,7 @@ public sealed class NotificationDeliveryTests
         var gateway = Substitute.For<INotificationDeliveryGateway>();
         var unitOfWork = Substitute.For<IUnitOfWork>();
         var clock = Substitute.For<IClock>();
-        clock.Now.Returns(Due);
+        clock.Now.Returns(s_due);
         return (new DeliverNotificationsHandler(queue, destinations, gateway, unitOfWork, clock), queue, gateway, unitOfWork);
     }
 
@@ -209,8 +209,8 @@ public sealed class NotificationDeliveryTests
         DestinationId = destination,
         DeliveryStatus = status,
         RetryCount = retries,
-        CreatedDate = Due,
-        ScheduledSendDate = Due,
+        CreatedDate = s_due,
+        ScheduledSendDate = s_due,
         MessageContent = new QueuedMail("Ticket #7 : Printer jams", 7, false, true, "<p>html</p>", "text").ToJson(),
     };
 

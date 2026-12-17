@@ -24,11 +24,11 @@ Here and in Target paths a code span that looks like a path (it holds a / or end
 
 ## Target paths
 
-`src/Contracts/Tickets/SetupContracts.cs`
-`src/Contracts/Users/UserAdministrationContracts.cs`
+`src/Contracts/Tickets/` (SetupContracts.cs until it was split one type per file, 2026-12-17)
+`src/Contracts/Users/` (UserAdministrationContracts.cs until it was split one type per file, 2026-12-17)
 `src/Application/Deskizr.Application.csproj`
-`src/Application/Tickets/Domain/SetupDomain.cs`
-`src/Application/Tickets/Infrastructure/SetupInfrastructure.cs`
+`src/Application/Tickets/Domain/` (SetupDomain.cs until it was split one type per file, 2026-12-17)
+`src/Application/Tickets/Infrastructure/` (SetupInfrastructure.cs until it was split one type per file, 2026-12-17)
 `src/Application/Tickets/Queries/GetDatabaseState/GetDatabaseStateQuery.cs`
 `src/Application/Tickets/Handlers/CreateDatabase/CreateDatabaseHandler.cs`
 `src/Application/Users/Handlers/SetUpAdministrator/SetUpAdministratorHandler.cs`

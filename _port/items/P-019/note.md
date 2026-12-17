@@ -21,16 +21,16 @@ Here and in Target paths a code span that looks like a path (it holds a / or end
 
 ## Target paths
 
-`src/Contracts/Tickets/ApplicationSettingsContracts.cs`
-`src/Contracts/Users/UsersContracts.cs`
-`src/Application/Tickets/Domain/TicketsDomain.cs`
-`src/Application/Tickets/Infrastructure/TicketsInfrastructure.cs`
+`src/Contracts/Tickets/` (ApplicationSettingsContracts.cs until it was split one type per file, 2026-12-17)
+`src/Contracts/Users/` (UsersContracts.cs until it was split one type per file, 2026-12-17)
+`src/Application/Tickets/Domain/` (TicketsDomain.cs until it was split one type per file, 2026-12-17)
+`src/Application/Tickets/Infrastructure/` (TicketsInfrastructure.cs until it was split one type per file, 2026-12-17)
 `src/Application/Tickets/Handlers/UpdateApplicationSettings/UpdateApplicationSettingsHandler.cs`
 `src/Application/Tickets/Queries/GetApplicationSettings/GetApplicationSettingsQuery.cs`
 `src/Application/Users/Queries/GetRoles/GetRolesQuery.cs`
 `src/Host/TicketDesk/Api/Controllers/ApplicationSettingsController.cs`
 `src/Host/TicketDesk/Client/ClientRegistration.cs`
-`src/Host/TicketDesk/Client/Tickets/ApplicationSettingsViewModels.cs`
+`src/Host/TicketDesk/Client/Tickets/` (ApplicationSettingsViewModels.cs until it was split one type per file, 2026-12-17)
 `src/Host/TicketDesk/Client/Tickets/Pages/ApplicationSettingsPage.razor`
 `src/Host/TicketDesk/Client/Tickets/Pages/ApplicationSettingsPage.razor.cs`
 `src/Host/TicketDesk/Client/wwwroot/js/application-settings.js`

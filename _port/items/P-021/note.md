@@ -22,17 +22,17 @@ Here and in Target paths a code span that looks like a path (it holds a / or end
 
 ## Target paths
 
-`src/Contracts/Tickets/NotificationQueueContracts.cs`
-`src/Contracts/Users/NotificationSubscriberContracts.cs`
+`src/Contracts/Tickets/` (NotificationQueueContracts.cs until it was split one type per file, 2026-12-17)
+`src/Contracts/Users/` (NotificationSubscriberContracts.cs until it was split one type per file, 2026-12-17)
 `src/Application/ApplicationRegistration.cs`
-`src/Application/Tickets/Domain/NotificationQueueDomain.cs`
+`src/Application/Tickets/Domain/` (NotificationQueueDomain.cs until it was split one type per file, 2026-12-17)
 `src/Application/Tickets/Handlers/QueueTicketNotifications/QueueTicketNotificationsHandler.cs`
 `src/Application/Tickets/Handlers/EnsurePushNotificationSettings/EnsurePushNotificationSettingsHandler.cs`
 `src/Application/Tickets/Handlers/CreateTicket/CreateTicketHandler.cs`
 `src/Application/Tickets/Handlers/PerformTicketActivity/PerformTicketActivityHandler.cs`
-`src/Application/Tickets/Infrastructure/NotificationQueueInfrastructure.cs`
-`src/Application/Users/Domain/UsersDomain.cs`
-`src/Application/Users/Infrastructure/UsersInfrastructure.cs`
+`src/Application/Tickets/Infrastructure/` (NotificationQueueInfrastructure.cs until it was split one type per file, 2026-12-17)
+`src/Application/Users/Domain/` (UsersDomain.cs until it was split one type per file, 2026-12-17)
+`src/Application/Users/Infrastructure/` (UsersInfrastructure.cs until it was split one type per file, 2026-12-17)
 `src/Application/Users/Handlers/EnsureBroadcastDestinations/EnsureBroadcastDestinationsHandler.cs`
 `src/Application/Users/Queries/GetNotificationSubscriber/GetNotificationSubscriberQuery.cs`
 `src/Host/TicketDesk/Api/Hosting/NotificationQueueService.cs`

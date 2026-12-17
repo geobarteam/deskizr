@@ -15,7 +15,7 @@ public static class CultureHelper
 
     // Stryker disable all : a data table copied from the original; an entry of a language TicketDesk does not implement maps to en-US listed or not, so no test can tell a mutated entry apart
     /// <summary>The culture names the original accepts as valid (<c>CultureHelper.cs:26</c>), compared without case.</summary>
-    private static readonly HashSet<string> ValidCultures = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> s_validCultures = new(StringComparer.OrdinalIgnoreCase)
     {
         "af", "af-ZA", "sq", "sq-AL", "gsw-FR", "am-ET", "ar", "ar-DZ", "ar-BH", "ar-EG", "ar-IQ", "ar-JO", "ar-KW", "ar-LB", "ar-LY",
         "ar-MA", "ar-OM", "ar-QA", "ar-SA", "ar-SY", "ar-TN", "ar-AE", "ar-YE", "hy", "hy-AM", "as-IN", "az", "az-Cyrl-AZ", "az-Latn-AZ",
@@ -54,7 +54,7 @@ public static class CultureHelper
     /// </summary>
     public static string GetImplementedCulture(string? name)
     {
-        if (string.IsNullOrEmpty(name) || !ValidCultures.Contains(name))
+        if (string.IsNullOrEmpty(name) || !s_validCultures.Contains(name))
         {
             return DefaultCulture;
         }
