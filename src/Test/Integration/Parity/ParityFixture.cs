@@ -350,6 +350,22 @@ public sealed class UploadParityGroup : ICollectionFixture<UploadParityFixture>
     public const string Name = "Parity with uploads";
 }
 
+/// <summary>
+/// Both applications on their demo data, of their own (roadmap item P-025): its tests remove all data and create the demo data again, so
+/// they get a start of their own and leave no other group a changed database.
+/// </summary>
+public sealed class DemoDataParityFixture : ParityFixture;
+
+/// <summary>
+/// The parity tests of the demo data management share one <see cref="DemoDataParityFixture"/>; the group runs alone, as the registration
+/// group does, since it starts the same application on the same addresses.
+/// </summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class DemoDataParityGroup : ICollectionFixture<DemoDataParityFixture>
+{
+    public const string Name = "Parity of the demo data management";
+}
+
 /// <summary>Both applications on the empty database (roadmap item P-024): their first-run setup.</summary>
 public sealed class EmptyDatabaseParityFixture : ParityFixture
 {

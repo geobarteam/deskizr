@@ -136,6 +136,7 @@ public sealed record ParitySelectors(
     string SearchManagerHeader,
     string SearchManagerActions,
     string SearchManagerOutcomes,
+    string DemoDataOutcomes,
     string SettingsChoices,
     string SettingsChoiceTexts,
     string SettingsInput,
@@ -278,6 +279,8 @@ public sealed record ParitySelectors(
         SearchManagerHeader: ".body-content .contentContainer h2",
         SearchManagerActions: ".body-content .contentContainer > div > a",
         SearchManagerOutcomes: ".body-content .contentContainer p span",
+        // Views/DataManagement/Demo.cshtml: the browser closes its <p> before the <div>, so "Created" stands outside any paragraph.
+        DemoDataOutcomes: ".body-content .contentContainer span",
         SettingsChoices: "#s2id_{0} li.select2-search-choice",
         SettingsChoiceTexts: "#s2id_{0} li.select2-search-choice > div",
         SettingsInput: "#s2id_{0} input.select2-input",

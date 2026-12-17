@@ -524,6 +524,28 @@ public interface ISearchManagerApi
     Task PopulateIndexAsync(CancellationToken cancellationToken);
 }
 
+/// <summary>
+/// "Remove Demo Data" for the domain and the push notifications (roadmap item P-025; the original's <c>DemoDataManager.RemoveAllData</c>
+/// and <c>DemoPushNotificationDataManager.RemoveAllPushNotificationData</c>): every ticket and its parts, every project but Default, the
+/// user settings, the notification settings and queue, and both settings rows back at their defaults.
+/// </summary>
+public sealed record RemoveAllData;
+
+/// <summary>
+/// The demo data management's API for administrators (roadmap item P-025; the original's <c>DataManagementController</c>), its actions
+/// POSTs (DEV-7): the route equals the controller's.
+/// </summary>
+public interface IDataManagementApi
+{
+    /// <summary>All data removed but the signed-in administrator and the Default project, then the start's seeds again (DEV-21); 204.</summary>
+    [Post("/api/admin/data-management/remove-demo-data")]
+    Task RemoveDemoDataAsync(CancellationToken cancellationToken);
+
+    /// <summary>The demo data set up again, then the start's seeds again (DEV-21); 204.</summary>
+    [Post("/api/admin/data-management/create-demo-data")]
+    Task CreateDemoDataAsync(CancellationToken cancellationToken);
+}
+
 /// <summary>The project selection's API for every signed-in user (roadmap item P-009, DEV-10): the route equals the controller's.</summary>
 public interface INavigationApi
 {

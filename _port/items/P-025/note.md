@@ -53,7 +53,9 @@ To be completed with the code (step 3 of the job).
 |---|---|---|
 | `DemoDataParityTests.The_demo_data_page_shows_its_header_and_its_two_actions` | `TicketDeskDataManagementPageTests.The_page_shows_its_header_and_its_two_actions_and_no_outcome` | The page, its header and its two actions |
 | `DemoDataParityTests.Remove_leaves_the_signed_in_administrator_and_create_sets_up_the_demo_data_again` | `TicketDeskDataManagementApiTests.Remove_leaves_the_administrator_the_Default_project_and_the_stock_roles_and_the_demo_seed_runs_again` | Remove, and the restart's demo seed, DEV-21; a POST, DEV-7 |
+| `DemoDataParityTests.Remove_leaves_the_signed_in_administrator_and_create_sets_up_the_demo_data_again` | `TicketDeskDataManagementApiTests.Out_of_demo_mode_remove_leaves_the_administrator_alone` | Remove out of demo mode: the restart seeds no demo user, DEV-21 |
 | `DemoDataParityTests.Remove_leaves_the_signed_in_administrator_and_create_sets_up_the_demo_data_again` | `TicketDeskDataManagementApiTests.Create_sets_up_the_demo_tickets_users_and_notification_settings` | Create; a POST, DEV-7 |
+| `DemoDataParityTests.Remove_leaves_the_signed_in_administrator_and_create_sets_up_the_demo_data_again` | `TicketDeskDataManagementApiTests.An_action_from_another_origin_is_refused` | The origin check, DEV-7 |
 | `DemoDataParityTests.Remove_leaves_the_signed_in_administrator_and_create_sets_up_the_demo_data_again` | `TicketDeskDataManagementApiTests.A_user_who_is_no_administrator_is_refused` | Administrators only |
 | `DemoDataParityTests.Remove_leaves_the_signed_in_administrator_and_create_sets_up_the_demo_data_again` | `TicketDeskDataManagementApiTests.After_each_action_the_search_finds_only_the_tickets_left` | The index rebuilt in place, DEV-21 |
 | `DemoDataParityTests.Remove_leaves_the_signed_in_administrator_and_create_sets_up_the_demo_data_again` | `TicketDeskDataManagementApiTests.Remove_forgets_the_display_names_of_the_users_removed` | The memory cache cleared in place, DEV-21 |
@@ -73,9 +75,14 @@ To be completed with the code (step 3 of the job).
 
 DEV-7, DEV-21
 
+The page tests `TicketDeskDataManagementPageTests.Remove_asks_the_api_and_shows_removed` and `TicketDeskDataManagementPageTests.Create_asks_the_api_and_shows_only_created` pin the outcome lines on the page; they were red before the page existed, on the missing buttons (an index out of range).
+
 ## Proof
 
-To be completed by the gates.
+- **Reference gate**: Verification green: reference gate (against the original; tests: DemoDataParityTests).
+- **Seen red on the port**: `DemoDataParityTests.The_demo_data_page_shows_its_header_and_its_two_actions` red because the page is missing: Expect(locator).ToHaveTextAsync(expected) failed Locator: Locator(".body-content .contentContainer h2") Expected: "Manage Demo Data" Timeout: 30000ms Error: element(s) not found; `DemoDataParityTests.Remove_leaves_the_signed_in_administrator_and_create_sets_up_the_demo_data_again` red because the page is missing: Locator.ClickAsync: Timeout 30000ms exceeded, waiting for Locator(".body-content .contentContainer > div > button").GetByText("Remove Demo Data"); `TicketDeskDataManagementPageTests.The_page_shows_its_header_and_its_two_actions_and_no_outcome` assertion failed: No elements were found that matches the selector '.contentContainer h2'; `TicketDeskDataManagementApiTests.Remove_leaves_the_administrator_the_Default_project_and_the_stock_roles_and_the_demo_seed_runs_again` assertion failed: removed.StatusCode should be HttpStatusCode.NoContent but was HttpStatusCode.NotFound; `TicketDeskDataManagementApiTests.Out_of_demo_mode_remove_leaves_the_administrator_alone` assertion failed: removed.StatusCode should be HttpStatusCode.NoContent but was HttpStatusCode.NotFound; `TicketDeskDataManagementApiTests.Create_sets_up_the_demo_tickets_users_and_notification_settings` assertion failed: created.StatusCode should be HttpStatusCode.NoContent but was HttpStatusCode.NotFound; `TicketDeskDataManagementApiTests.A_user_who_is_no_administrator_is_refused` assertion failed: response.StatusCode should be HttpStatusCode.Forbidden but was HttpStatusCode.NotFound; `TicketDeskDataManagementApiTests.After_each_action_the_search_finds_only_the_tickets_left` assertion failed: await SearchAsync(client, "K1") should be empty but had 1 item and was ["Test Ticket K1"]; `TicketDeskDataManagementApiTests.Remove_forgets_the_display_names_of_the_users_removed` assertion failed: await DisplayNamesAsync() should be ["Admin User", "HelpDesk User", "Regular User"] but was ["Regular User", "Admin User", "Morgan Diaz", "HelpDesk User"]; `TicketDeskDataManagementClientTests.Each_action_is_posted_to_its_route` assertion failed: (await manager.RemoveDemoDataAsync(CancellationToken.None)).Error should be null but was "missing"; `DataManagementViewModelTests.A_failed_action_fails_the_page_and_shows_no_outcome` assertion failed: Task should throw System.InvalidOperationException but did not; not seen red: DEV-7 keeps behaviour the port already has (`TicketDeskDataManagementApiTests.An_action_from_another_origin_is_refused`)
+- **Item gate**: pending
+- **Mutation**: pending
 
 ## Review
 
