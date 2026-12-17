@@ -113,7 +113,10 @@ Feature gate, once, 2026-12-17 10:07-10:30, on commit `4b45309`: "Verification g
 
 ## Review
 
-- **Verdict**: <PARITY, DIFFERENCES (n) or NOT WALKED>, <YYYY-MM-DD>, <report path>
+- **Verdict**: PARITY, 2026-12-17, artifacts/P-025-parity-report.md
+- **Walk-through**: 4 flows EQUIVALENT, 2026-12-17
+
+The reviewer was started in the foreground with the item id only; it ran the reference gate (2 passed) and the item gate (20 passed), and walked W-1 to W-4 by hand on both applications in en-US (dates shown as 12/17/2026). It found no walk finding; it noted one console error on the port's pages, untraced, with nothing visible. The working tree was unchanged by the review.
 
 ## Questions
 
@@ -127,8 +130,8 @@ A bare `Q-3` is this note's own question or the roadmap's; a question of another
 ## Cost
 
 - **Start**: 2026-12-17 08:56
-- **End**: pending
-- **Elapsed**: pending
+- **End**: 2026-12-17 10:41
+- **Elapsed**: 1h 45m
 - **Agent cost**: pending
 - **Owner time**: pending
 
