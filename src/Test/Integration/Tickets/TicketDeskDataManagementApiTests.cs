@@ -150,21 +150,49 @@ public sealed class TicketDeskDataManagementApiTests(ApiFixture<Deskizr.Host.Tic
         (await SeedDatabase.LinesAsync(api, TicketCount)).ShouldBe(["37"]);
     }
 
-    /// <summary>An action posted from another origin is refused before it runs (DEV-7).</summary>
-    [Fact]
+    /// <summary>
+    /// An action posted from another origin is refused before it runs (DEV-7). The administrator first does the other action, so the
+    /// refused one would change the ticket count had it run.
+    /// </summary>
+    [Theory]
     [Trait("Item", "P-025")]
     [Trait("Deviation", "DEV-7")]
-    public async Task An_action_from_another_origin_is_refused()
+    [InlineData(Remove, Create, "37")]
+    [InlineData(Create, Remove, "0")]
+    public async Task An_action_from_another_origin_is_refused(string address, string before, string ticketsLeft)
     {
         using var client = await SignedInClientAsync(Host, Admin);
-        (await client.PostAsync(Create, null)).Dispose();
-        using var request = new HttpRequestMessage(HttpMethod.Post, Remove);
+        (await client.PostAsync(before, null)).Dispose();
+        using var request = new HttpRequestMessage(HttpMethod.Post, address);
         request.Headers.Add("Origin", "https://attacker.example");
 
         using var refused = await client.SendAsync(request);
 
         refused.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
-        (await SeedDatabase.LinesAsync(api, TicketCount)).ShouldBe(["37"]);
+        (await SeedDatabase.LinesAsync(api, TicketCount)).ShouldBe([ticketsLeft]);
+    }
+
+    /// <summary>
+    /// An anonymous caller is refused both actions with 401, never a redirect, before they run: the API's fallback policy (P-004). The
+    /// administrator first does the other action, so the refused one would change the ticket count had it run.
+    /// </summary>
+    [Theory]
+    [Trait("Item", "P-025")]
+    [InlineData(Remove, Create, "37")]
+    [InlineData(Create, Remove, "0")]
+    public async Task An_anonymous_caller_is_refused(string address, string before, string ticketsLeft)
+    {
+        using (var admin = await SignedInClientAsync(Host, Admin))
+        {
+            (await admin.PostAsync(before, null)).Dispose();
+        }
+
+        using var anonymous = Host.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+
+        using var refused = await anonymous.PostAsync(address, null);
+
+        refused.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await SeedDatabase.LinesAsync(api, TicketCount)).ShouldBe([ticketsLeft]);
     }
 
     /// <summary>The index is rebuilt in place after each action (DEV-21): nothing found after remove, the demo ticket again after create.</summary>
