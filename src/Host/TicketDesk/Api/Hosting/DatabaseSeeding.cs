@@ -1,5 +1,6 @@
 using Deskizr.Application.Shared.Domain;
 using Deskizr.Application.Tickets.Handlers.SeedTicketData;
+using Deskizr.Application.Tickets.Queries.GetDatabaseState;
 using Deskizr.Application.Users.Handlers.SeedUsers;
 
 namespace Deskizr.Host.TicketDesk.Api.Hosting;
@@ -17,6 +18,18 @@ public static class DatabaseSeeding
         ArgumentNullException.ThrowIfNull(app);
         var demoMode = app.Configuration.GetValue<bool>("TicketDesk:DemoModeEnabled");
         var resetDemoData = app.Configuration.GetValue<bool>("TicketDesk:ResetDemoDataOnStartup");
+        // The first-run setup (roadmap item P-024): while it is on and the database not ready, the start seeds nothing, as the original's
+        // start then only adds its DbSetupFilter (App_Start/DatabaseConfig.cs:36-40); create-database seeds after the schema.
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var state = (await scope.ServiceProvider.GetRequiredService<IGetDatabaseStateQuery>()
+                .Execute(new Contracts.Tickets.GetDatabaseState(), app.Lifetime.ApplicationStopping)).OrThrow("The database's state could not be read");
+            if (state.NeedsSetup)
+            {
+                return;
+            }
+        }
+
         // One scope, and so one unit of work, per use case: each saves what it changed itself.
         await using (var scope = app.Services.CreateAsyncScope())
         {

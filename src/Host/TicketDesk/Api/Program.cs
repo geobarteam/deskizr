@@ -23,6 +23,13 @@ public sealed class Program
         builder.Services.AddApplication(dataStore => dataStore.UseSqlServer(connectionString));
         builder.Services.AddSingleton<IHostingPlatform, AppServicePlatform>();
 
+        // The first-run setup (roadmap item P-024): TicketDesk:SetupEnabled, on in appsettings.json as the original's Web.config has it, and the
+        // demo settings the seed after create-database reads.
+        builder.Services.AddSingleton(new SetupSetting(
+            builder.Configuration.GetValue<bool>("TicketDesk:SetupEnabled"),
+            builder.Configuration.GetValue<bool>("TicketDesk:DemoModeEnabled"),
+            builder.Configuration.GetValue<bool>("TicketDesk:ResetDemoDataOnStartup")));
+
         // The attached files' folder (roadmap Q-5): TicketDesk:FileStorePath, else App_Data/filestore under the API's content root, as the
         // original keeps them under its App_Data (TicketDesk.IO/FileStorage/TicketDeskFileStorage.cs:39).
         builder.Services.AddSingleton(new FileStoreSetting(

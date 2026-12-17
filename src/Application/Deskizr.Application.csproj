@@ -2,6 +2,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Contracts\Deskizr.Contracts.csproj" />
+    <!-- The first-run setup's create-database (roadmap item P-024, note Q-1) runs the migration scripts: EF Core creates nothing. -->
+    <ProjectReference Include="..\Migrations\Deskizr.Migrations.csproj" />
   </ItemGroup>
 
   <ItemGroup>

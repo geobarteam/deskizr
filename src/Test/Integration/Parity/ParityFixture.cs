@@ -42,6 +42,13 @@ public class ParityFixture : IAsyncLifetime
     /// </summary>
     protected virtual string? BeforeStartSql => null;
 
+    /// <summary>
+    /// True when the application starts on the empty database (roadmap item P-024, roadmap Q-4): the original by its Reset without
+    /// <c>--demo</c>, which drops its database and leaves the copy's Web.config as committed (setup enabled); the port by its reset
+    /// <c>--empty</c>, which drops its database, and a start out of demo mode. Both then show their first-run setup.
+    /// </summary>
+    protected virtual bool EmptyDatabase => false;
+
     /// <summary>The environment variable that names the application of the run.</summary>
     public const string TargetVariable = "PARITY_TARGET";
 
@@ -114,7 +121,13 @@ public class ParityFixture : IAsyncLifetime
             // The original's Reset stops what its Start began before; the port's start refuses to start when something already
             // answers on its addresses, so a run never tests an application it did not start. A start that fails halfway is
             // stopped below.
-            if (Application == ParityApplication.Original)
+            if (EmptyDatabase)
+            {
+                await RunNodeAsync(Application == ParityApplication.Original ? "_port/reference/reset.mjs" : "_tools/port.mjs", Application == ParityApplication.Original ? [] : ["reset", "--empty"]);
+                startRequested = true;
+                await RunNodeAsync(Application == ParityApplication.Original ? "_port/reference/start.mjs" : "_tools/port.mjs", Application == ParityApplication.Original ? [] : ["start"]);
+            }
+            else if (Application == ParityApplication.Original)
             {
                 await RunNodeAsync("_port/reference/reset.mjs", "--demo");
                 string[] startArguments = [.. RegisterEnabled ? ["--register"] : Array.Empty<string>(), .. DemoMode ? Array.Empty<string>() : ["--no-demo"]];
@@ -335,4 +348,20 @@ public sealed class UploadParityFixture : ParityFixture
 public sealed class UploadParityGroup : ICollectionFixture<UploadParityFixture>
 {
     public const string Name = "Parity with uploads";
+}
+
+/// <summary>Both applications on the empty database (roadmap item P-024): their first-run setup.</summary>
+public sealed class EmptyDatabaseParityFixture : ParityFixture
+{
+    protected override bool EmptyDatabase => true;
+}
+
+/// <summary>
+/// The parity tests of the first-run setup share one <see cref="EmptyDatabaseParityFixture"/>; the group runs alone, as the registration
+/// group does, since it starts the same application on the same addresses.
+/// </summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class EmptyDatabaseParityGroup : ICollectionFixture<EmptyDatabaseParityFixture>
+{
+    public const string Name = "Parity on the empty database";
 }

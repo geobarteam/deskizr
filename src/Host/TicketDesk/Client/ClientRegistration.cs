@@ -58,6 +58,8 @@ namespace Deskizr.Host.TicketDesk.Client;
 [JsonSerializable(typeof(NotificationSettingsDto))]
 [JsonSerializable(typeof(DeliveryProviderConfigurationDto))]
 [JsonSerializable(typeof(DeliveryProviderForm))]
+[JsonSerializable(typeof(DatabaseStateDto))]
+[JsonSerializable(typeof(CreateDatabase))]
 public sealed partial class ApiJsonContext : JsonSerializerContext;
 
 public static class ClientRegistration
@@ -126,6 +128,9 @@ public static class ClientRegistration
         services.AddRefitGeneratedClient<INotificationSettingsApi>(ApiJsonContext.Default).ConfigureHttpClient(client => client.BaseAddress = api)
             .AddHttpMessageHandler<CookieHandler>().AddHttpMessageHandler<CultureHandler>();
 
+        services.AddRefitGeneratedClient<IFirstRunSetupApi>(ApiJsonContext.Default).ConfigureHttpClient(client => client.BaseAddress = api)
+            .AddHttpMessageHandler<CookieHandler>().AddHttpMessageHandler<CultureHandler>();
+
         // The session token is one for the client's life: the cookie handler of every client reads it.
         services.AddSingleton<ISessionTokenStore, SessionTokenStore>();
         services.AddScoped<ICurrentUserService, CurrentUserService>();
@@ -170,6 +175,9 @@ public static class ClientRegistration
         services.AddScoped<IUserRolesEditor, UserRolesEditor>();
         services.AddScoped<IEditUserViewModel, EditUserViewModel>();
         services.AddScoped<INotificationSettingsServiceDelegate, NotificationSettingsServiceDelegate>();
+        services.AddScoped<IFirstRunSetupServiceDelegate, FirstRunSetupServiceDelegate>();
+        services.AddScoped<ISetupGateViewModel, SetupGateViewModel>();
+        services.AddScoped<IFirstRunSetupViewModel, FirstRunSetupViewModel>();
         services.AddScoped<INotificationSettingsViewModel, NotificationSettingsViewModel>();
         services.AddScoped<IConfigureDeliveryProviderViewModel, ConfigureDeliveryProviderViewModel>();
         return services;

@@ -63,6 +63,13 @@ public sealed record DeleteUser(string Id, string CurrentUserId);
 public sealed record CreateUser(string UserName, string Email, string Password, string DisplayName);
 
 /// <summary>
+/// The first-run setup's administrator (roadmap item P-024, <c>FirstRunSetupController.cs:187-237</c>): a new user named by the e-mail
+/// address, in TdAdministrators, with their e-mail notification settings; or, when the user name exists (a demo user), that user's password
+/// reset, their display name set and the administrator role added.
+/// </summary>
+public sealed record SetUpAdministrator(string Email, string Password, string DisplayName);
+
+/// <summary>
 /// The user administration's API for administrators (roadmap item P-020; the original's <c>UserAdministrationController</c>), its posts
 /// JSON requests (DEV-7); the routes equal the controller's. The new user form is the register form (the original's
 /// <c>UserRegisterViewModel</c> serves both).
