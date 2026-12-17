@@ -122,25 +122,3 @@ public sealed class ApiFixture<TEntryPoint, TTestClass> : WebApplicationFactory<
         await command.ExecuteNonQueryAsync();
     }
 }
-
-/// <summary>The clock of the tests: it stands still until a test moves it.</summary>
-public sealed class FakeClock : IClock
-{
-    public DateTimeOffset Now { get; set; } = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
-
-    public void Advance(TimeSpan by) => Now += by;
-}
-
-/// <summary>The mail sender of the tests: it sends nothing and keeps what was sent.</summary>
-public sealed class FakeMailSender : IMailSender
-{
-    private readonly List<Mail> _sent = [];
-
-    public IReadOnlyList<Mail> Sent => _sent;
-
-    public Task SendAsync(Mail mail, CancellationToken cancellationToken)
-    {
-        _sent.Add(mail);
-        return Task.CompletedTask;
-    }
-}

@@ -4,16 +4,6 @@ using Microsoft.Playwright;
 
 namespace Deskizr.Test.Integration.Parity;
 
-/// <summary>The application a parity test runs against.</summary>
-public enum ParityApplication
-{
-    /// <summary>The port: the API and the client of this solution, started by <c>_tools/port.mjs</c> (the item gate).</summary>
-    Port,
-
-    /// <summary>The original, TicketDesk 2.5, started from its disposable copy by the reference run's scripts (the reference gate).</summary>
-    Original,
-}
-
 /// <summary>
 /// The parity harness (roadmap item P-000, roadmap Q-3): one application in its first state and a headless browser on it, shared
 /// by every parity test of the run. The environment variable <c>PARITY_TARGET</c> names the application: <c>original</c> for the
@@ -306,62 +296,4 @@ public class ParityFixture : IAsyncLifetime
 
         throw new InvalidOperationException($"No CLAUDE.md above {AppContext.BaseDirectory}");
     }
-}
-
-/// <summary>Every parity test that drives a browser shares one <see cref="ParityFixture"/>: one application started once per run.</summary>
-[CollectionDefinition(Name)]
-public sealed class ParityGroup : ICollectionFixture<ParityFixture>
-{
-    public const string Name = "Parity";
-}
-
-/// <summary>
-/// Both applications with self-registration on (roadmap item P-006): the original's <c>ticketdesk:RegisterEnabled</c> and the port's
-/// <c>TicketDesk:RegisterEnabled</c>, from their starts' <c>--register</c>.
-/// </summary>
-public sealed class RegistrationParityFixture : ParityFixture
-{
-    protected override bool RegisterEnabled => true;
-}
-
-/// <summary>
-/// The parity tests that need registration on share one <see cref="RegistrationParityFixture"/>. The group runs alone, after the
-/// <see cref="ParityGroup"/> stopped its application, since both start the same application on the same addresses.
-/// </summary>
-[CollectionDefinition(Name, DisableParallelization = true)]
-public sealed class RegistrationParityGroup : ICollectionFixture<RegistrationParityFixture>
-{
-    public const string Name = "Parity with registration";
-}
-
-/// <summary>Both applications out of demo mode (roadmap item P-015): uploads accepted, on the demo data.</summary>
-public sealed class UploadParityFixture : ParityFixture
-{
-    protected override bool DemoMode => false;
-}
-
-/// <summary>
-/// The parity tests that need demo mode off share one <see cref="UploadParityFixture"/>; the group runs alone, as the registration
-/// group does, since it starts the same application on the same addresses.
-/// </summary>
-[CollectionDefinition(Name, DisableParallelization = true)]
-public sealed class UploadParityGroup : ICollectionFixture<UploadParityFixture>
-{
-    public const string Name = "Parity with uploads";
-}
-
-/// <summary>Both applications on the empty database (roadmap item P-024): their first-run setup.</summary>
-public sealed class EmptyDatabaseParityFixture : ParityFixture
-{
-    protected override bool EmptyDatabase => true;
-}
-
-/// <summary>
-/// The parity tests of the first-run setup share one <see cref="EmptyDatabaseParityFixture"/>; the group runs alone, as the registration
-/// group does, since it starts the same application on the same addresses.
-/// </summary>
-[CollectionDefinition(Name, DisableParallelization = true)]
-public sealed class EmptyDatabaseParityGroup : ICollectionFixture<EmptyDatabaseParityFixture>
-{
-    public const string Name = "Parity on the empty database";
 }

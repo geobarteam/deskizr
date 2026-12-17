@@ -117,7 +117,7 @@ public sealed partial class ArchitectureTests
     public void BR4_The_time_comes_from_the_clock_never_from_the_system_clock_directly()
     {
         var sources = Directory.EnumerateFiles(Path.Combine(SolutionRoot(), "src", "Application"), "*.cs", SearchOption.AllDirectories)
-            .Where(path => !path.Split(Path.DirectorySeparatorChar).Contains("obj") && !path.EndsWith("SharedInfrastructure.cs", StringComparison.Ordinal));
+            .Where(path => !path.Split(Path.DirectorySeparatorChar).Contains("obj") && !path.EndsWith("SystemClock.cs", StringComparison.Ordinal));
         var offenders = sources
             .Where(path => SystemClockRead().IsMatch(File.ReadAllText(path)))
             .Select(path => Path.GetRelativePath(SolutionRoot(), path));
