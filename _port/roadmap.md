@@ -39,7 +39,7 @@ Size, the scale of the inventory: **S** fits in one session, **M** takes two or 
 | P-026 | E-mail preview page `/EmailTest/Index/{id}` | F-27, EP-21 | | Drop | - | An anonymous test page marked for removal in the original (DEV-22) | DEV-22 | ⚠️ | dropped | pending | 0h 22m | pending |
 | P-027 | Upgrade from TicketDesk 2.0 | F-2, D-21, EP-25 | | Drop | - | A one-off migration path the reference run cannot exercise (DEV-23) | DEV-23 | | dropped | pending | 0h 05m | pending |
 | P-028 | Azure support: Azure Search, Azure Blob storage and queue, the two WebJobs, the publish scripts | EP-26, EP-27, X-20 | | Drop | - | Not used without Azure settings, as in the reference run; clients without successors (DEV-24). The port's own hosting on Azure is the `azure-deploy` pack's, not this item | DEV-24 | | dropped | pending | 0h 05m | pending |
-| P-029 | Application Insights telemetry | X-14 | | Drop | - | Off in the original's own configuration (DEV-25) | DEV-25 | | todo | | | |
+| P-029 | Application Insights telemetry | X-14 | | Drop | - | Off in the original's own configuration (DEV-25) | DEV-25 | | dropped | pending | 0h 03m | pending |
 | P-030 | Unreferenced project TicketDesk.Search | PRJ-14 | | Drop | - | Dead code, referenced by no project (DEV-26) | DEV-26 | | todo | | | |
 
 ## Costs
