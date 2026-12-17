@@ -1,0 +1,6 @@
+{
+  "sdk": {
+    "version": "<sdk-version>",
+    "rollForward": "latestFeature"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "name": "blazor-wasm-azure",
+  "description": "The architecture of a Blazor WebAssembly client on an Azure Static Web App (Free plan, under the application's own domain) with its API on an Azure App Service (under its Azure name), as a guideline of role architecture scoped to the source, infrastructure and workflow files: what runs where and why, what may stand in the browser, the code structure and registrations, the cross-site security rules in full (CORS, the session cookie with a revocable session token as fallback, the Data Protection keys, the state-changing requests), the static host, the service worker and what the architecture asks of the deployment; and the client's and the API's files that must be literally right as templates. It fixes the hosting: a project hosted otherwise does not take it. Needs azure-deploy, which holds every Bicep and workflow file.",
+  "recommend": "when the project has a Blazor WebAssembly project (a .csproj on Microsoft.NET.Sdk.BlazorWebAssembly) or a staticwebapp.config.json, and for a port when the owner names Blazor WebAssembly on Azure as the target",
+  "needs": ["azure-deploy"],
+  "agents": [],
+  "skills": [],
+  "rules": ["architecture-blazor-wasm-azure"],
+  "templates": [
+    "blazor-wasm-azure/staticwebapp.config.json",
+    "blazor-wasm-azure/service-worker.published.js",
+    "blazor-wasm-azure/index-service-worker.html",
+    "blazor-wasm-azure/CookieHandler.cs.txt",
+    "blazor-wasm-azure/ApiCrossSiteSetup.cs.txt",
+    "blazor-wasm-azure/SessionTokens.cs.txt",
+    "blazor-wasm-azure/ISessionTokenValidator.cs.txt",
+    "blazor-wasm-azure/SessionTokenAuthenticationHandler.cs.txt",
+    "blazor-wasm-azure/ISessionTokenStore.cs.txt"
+  ]
+}

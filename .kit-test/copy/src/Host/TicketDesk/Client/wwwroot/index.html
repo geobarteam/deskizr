@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="msapplication-config" content="none" />
+    <title>TicketDesk</title>
+    <base href="/" />
+    <link rel="preload" id="webassembly" />
+    <!-- The original's style bundle ~/content/styles (TicketDesk.Web.Client/App_Start/Startup.Bundles.cs:26-29), served as it is. -->
+    <link rel="stylesheet" href="Content/bootstrap.css" />
+    <link rel="stylesheet" href="Content/Site.css" />
+    <link rel="stylesheet" href="Content/font-awesome.css" />
+    <link rel="stylesheet" href="css/app.css" />
+    <!-- If you add any scoped CSS files, uncomment the following to load them
+    <link href="Deskizr.Host.TicketDesk.Client.styles.css" rel="stylesheet" /> -->
+    <link href="manifest.webmanifest" rel="manifest" />
+    <link rel="apple-touch-icon" sizes="512x512" href="icon-512.png" />
+    <link rel="apple-touch-icon" sizes="192x192" href="icon-192.png" />
+    <script type="importmap"></script>
+</head>
+
+<body>
+    <div id="app">
+        <svg class="loading-progress">
+            <circle r="40%" cx="50%" cy="50%" />
+            <circle r="40%" cx="50%" cy="50%" />
+        </svg>
+        <div class="loading-progress-text"></div>
+    </div>
+
+    <div id="blazor-error-ui">
+        An unhandled error has occurred.
+        <a href="." class="reload">Reload</a>
+        <span class="dismiss">🗙</span>
+    </div>
+    <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
+    <script>
+        if ('serviceWorker' in navigator) {
+            // Reload once when a new worker takes control (a deployment), so the running application is the new build.
+            // Not on the first install, when no worker controlled the page and the page is already fresh; never twice.
+            var hadController = !!navigator.serviceWorker.controller;
+            var reloading = false;
+            navigator.serviceWorker.addEventListener('controllerchange', function () {
+                if (!hadController) { hadController = true; return; }
+                if (reloading) { return; }
+                reloading = true;
+                window.location.reload();
+            });
+
+            // service-worker.js is the same file in every build; the version stands in service-worker-assets.js, which it
+            // imports, so the check for an update must pass the HTTP cache.
+            navigator.serviceWorker.register('service-worker.js', { updateViaCache: 'none' }).then(function (registration) {
+                // An application opened from the home screen never navigates, so the browser never checks by itself:
+                // ask for an update each time the page becomes visible again.
+                document.addEventListener('visibilitychange', function () {
+                    if (document.visibilityState === 'visible') {
+                        registration.update().catch(function () { /* offline: the next return checks again */ });
+                    }
+                });
+            }).catch(function (error) {
+                console.warn('The service worker was not registered:', error);
+            });
+        }
+    </script>
+</body>
+
+</html>

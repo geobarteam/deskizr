@@ -1,0 +1,39 @@
+@page "/"
+@page "/index"
+@using HomeText = Deskizr.Contracts.Localization.Views.Home.Index
+
+@* The original's home page (TicketDesk.Web.Client/Controllers/HomeController.cs:40-52, Views/Home/Index.cshtml). *@
+
+@if (ViewModel.Failed)
+{
+    <ErrorView />
+}
+else if (ViewModel.ShowHome)
+{
+    <PageTitle>TicketDesk</PageTitle>
+
+    <main role="main" class="row">
+        <article class="col-md-8 left-side-box">
+            <a class="hidden-md hidden-lg" href="https://github.com/nulldesk/ticketdesk">@((MarkupString)HomeText.ForkMe)</a>
+
+            <div class="container-responsive">
+                <fieldset style="min-height: 350px; padding-right: 25px;">
+                    <legend>
+                        @((MarkupString)HomeText.Welcome)
+                    </legend>
+                    @if (ViewModel.OnAzureAppService)
+                    {
+                        <div class="alert alert-info">
+                            <h5>@HomeText.Congrat_Azure</h5>
+                        </div>
+                    }
+                    @((MarkupString)HomeText.Instructions)
+                </fieldset>
+            </div>
+        </article>
+        <aside class="col-md-4 right-side-box">
+            <a class="hidden-xs hidden-sm" href="https://github.com/nulldesk/ticketdesk">@((MarkupString)HomeText.ForkMe)</a>
+            @((MarkupString)HomeText.ChangeList)
+        </aside>
+    </main>
+}

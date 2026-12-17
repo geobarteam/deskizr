@@ -1,0 +1,47 @@
+// Goes to: src/Host/<SubSystem>/Client/Identity/Pages/SignInPage.razor.cs (drop the .txt), written by scripts/scaffold.mjs unless --no-auth.
+// Replace: <Client.Namespace>. The page's code-behind (the blazor-wasm-azure guideline): it injects the view model, hands it the
+// fragment of the page's address (the link in the mail carries the token there, so no server logs it, BR-15) and the page's
+// events, and after a sign-in on this visit sends the visitor back to where they came from. It holds no logic of its own.
+
+using Microsoft.AspNetCore.Components;
+
+namespace <Client.Namespace>.Identity.Pages;
+
+public partial class SignInPage
+{
+    [Inject]
+    public required ISignInViewModel ViewModel { get; set; }
+
+    [Inject]
+    public required NavigationManager Navigation { get; set; }
+
+    /// <summary>Where the visitor came from (?returnUrl=...), as the redirect to this page sets it.</summary>
+    [SupplyParameterFromQuery(Name = "returnUrl")]
+    public string? ReturnTo { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ViewModel.LoadAsync(new Uri(Navigation.Uri).Fragment, CancellationToken.None);
+        LeaveWhenSignedIn();
+    }
+
+    private Task RequestCodeAsync() => ViewModel.RequestCodeAsync(CancellationToken.None);
+
+    private async Task VerifyCodeAsync()
+    {
+        await ViewModel.VerifyCodeAsync(CancellationToken.None);
+        LeaveWhenSignedIn();
+    }
+
+    private Task SignOutAsync() => ViewModel.SignOutAsync(CancellationToken.None);
+
+    private Task SignOutEverywhereAsync() => ViewModel.SignOutEverywhereAsync(CancellationToken.None);
+
+    private void LeaveWhenSignedIn()
+    {
+        if (ViewModel.JustSignedIn)
+        {
+            Navigation.NavigateTo(SignInViewModel.ReturnTo(ReturnTo));
+        }
+    }
+}

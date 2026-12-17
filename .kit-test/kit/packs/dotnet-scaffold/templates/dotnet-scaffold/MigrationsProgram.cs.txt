@@ -1,0 +1,33 @@
+// Goes to: src/Migrations/Program.cs (drop the .txt), written by scripts/scaffold.mjs in the place of the SDK's. Replace: <Solution>.
+// BR-12: the program around the runner. The connection string comes from the first argument or from the environment
+// variable ConnectionStrings__Database, never from a default in the code; without one it stops with exit code 2 and says
+// what is missing. A failure ends with exit code 1. It never waits for a key.
+
+using DbUp.Engine.Output;
+
+namespace <Solution>.Migrations;
+
+public static class Program
+{
+    private const string ConnectionStringVariable = "ConnectionStrings__Database";
+
+    public static int Main(string[] args)
+    {
+        var connectionString = args.Length > 0 ? args[0] : Environment.GetEnvironmentVariable(ConnectionStringVariable);
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            Console.Error.WriteLine($"migrations: no connection string: pass it as the first argument or set {ConnectionStringVariable}.");
+            return 2;
+        }
+
+        var result = MigrationRunner.Run(connectionString, new ConsoleUpgradeLog());
+        if (!result.Successful)
+        {
+            Console.Error.WriteLine($"migrations: failed at {result.ErrorScript?.Name ?? "the connection"}: {result.Error?.Message}");
+            return 1;
+        }
+
+        Console.WriteLine($"migrations: {result.Scripts.Count()} script(s) run; the database is at the current schema.");
+        return 0;
+    }
+}

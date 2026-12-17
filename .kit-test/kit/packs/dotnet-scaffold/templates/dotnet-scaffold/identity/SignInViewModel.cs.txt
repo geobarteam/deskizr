@@ -1,0 +1,161 @@
+// Goes to: src/Host/<SubSystem>/Client/Identity/SignInViewModel.cs (drop the .txt), written by scripts/scaffold.mjs unless --no-auth.
+// Replace: <Solution>, <Client.Namespace>. The sign-in page's view model (the blazor-wasm-azure guideline): an interface and a
+// class, registered scoped in the client's one registration method. It holds what the page shows (the address, then the code;
+// the signed-in user) and calls the service delegate and the authentication state, never a Refit client, an HttpClient or the
+// browser. The link's token comes in from the page's fragment and is sent in the body of the call, never in a path or a query.
+
+using <Client.Namespace>.Shared.Services;
+using <Solution>.Contracts.Identity;
+
+namespace <Client.Namespace>.Identity;
+
+public interface ISignInViewModel
+{
+    string Email { get; set; }
+
+    string Code { get; set; }
+
+    /// <summary>True once a code was asked for: the page then asks the code instead of the address.</summary>
+    bool CodeRequested { get; }
+
+    /// <summary>The signed-in user, or null for an anonymous visitor.</summary>
+    CurrentUserDto? User { get; }
+
+    /// <summary>True when a sign-in succeeded on this visit of the page, so the page can go back to where the visitor came from.</summary>
+    bool JustSignedIn { get; }
+
+    string? Message { get; }
+
+    bool IsBusy { get; }
+
+    /// <summary>On load: a token in the fragment signs in by the link; otherwise the signed-in user, if any, is read.</summary>
+    Task LoadAsync(string fragment, CancellationToken cancellationToken);
+
+    Task RequestCodeAsync(CancellationToken cancellationToken);
+
+    Task VerifyCodeAsync(CancellationToken cancellationToken);
+
+    void UseAnotherAddress();
+
+    Task SignOutAsync(CancellationToken cancellationToken);
+
+    Task SignOutEverywhereAsync(CancellationToken cancellationToken);
+}
+
+public sealed class SignInViewModel(IAuthServiceDelegate auth, ApiAuthenticationStateProvider authenticationState) : ISignInViewModel
+{
+    private const string TokenParameter = "token=";
+
+    public string Email { get; set; } = string.Empty;
+
+    public string Code { get; set; } = string.Empty;
+
+    public bool CodeRequested { get; private set; }
+
+    public CurrentUserDto? User { get; private set; }
+
+    public bool JustSignedIn { get; private set; }
+
+    public string? Message { get; private set; }
+
+    public bool IsBusy { get; private set; }
+
+    /// <summary>The token of a sign-in link's fragment (#token=...), or null.</summary>
+    public static string? TokenOf(string? fragment)
+    {
+        foreach (var part in (fragment ?? string.Empty).TrimStart('#').Split('&'))
+        {
+            if (part.StartsWith(TokenParameter, StringComparison.Ordinal))
+            {
+                return Uri.UnescapeDataString(part[TokenParameter.Length..]);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Where to go after a sign-in: the requested path when it is one of this site, the home page otherwise (no open redirect).</summary>
+    public static string ReturnTo(string? requested) =>
+        requested is { Length: > 1 } path && path[0] == '/' && path[1] != '/' && path[1] != '\\' ? path : "/";
+
+    public Task LoadAsync(string fragment, CancellationToken cancellationToken) => BusyAsync(async () =>
+    {
+        if (TokenOf(fragment) is { } token)
+        {
+            await SignInWithAsync(() => auth.VerifyLinkAsync(token, cancellationToken), cancellationToken);
+        }
+        else
+        {
+            await RefreshUserAsync(cancellationToken);
+        }
+    });
+
+    public Task RequestCodeAsync(CancellationToken cancellationToken) => BusyAsync(async () =>
+    {
+        var result = await auth.RequestCodeAsync(Email, cancellationToken);
+        Message = result.Error ?? result.Value?.Message;
+        CodeRequested = result.Error is null;
+    });
+
+    public Task VerifyCodeAsync(CancellationToken cancellationToken) => BusyAsync(() =>
+        SignInWithAsync(() => auth.VerifyCodeAsync(Email, Code, cancellationToken), cancellationToken));
+
+    public void UseAnotherAddress()
+    {
+        CodeRequested = false;
+        Code = string.Empty;
+        Message = null;
+    }
+
+    public Task SignOutAsync(CancellationToken cancellationToken) => BusyAsync(() =>
+        SignOutWithAsync(() => auth.SignOutAsync(cancellationToken), cancellationToken));
+
+    public Task SignOutEverywhereAsync(CancellationToken cancellationToken) => BusyAsync(() =>
+        SignOutWithAsync(() => auth.SignOutEverywhereAsync(cancellationToken), cancellationToken));
+
+    private async Task SignInWithAsync(Func<Task<ServiceResult<SignedInDto>>> verify, CancellationToken cancellationToken)
+    {
+        var result = await verify();
+        Message = result.Error;
+        if (result.Value is { } signedIn)
+        {
+            await authenticationState.SignedInAsync(signedIn, cancellationToken);
+            Code = string.Empty;
+            CodeRequested = false;
+            JustSignedIn = true;
+            await RefreshUserAsync(cancellationToken);
+        }
+    }
+
+    private async Task SignOutWithAsync(Func<Task<ServiceResult<bool>>> signOut, CancellationToken cancellationToken)
+    {
+        var result = await signOut();
+        Message = result.Error;
+        if (result.Error is null)
+        {
+            await authenticationState.SignedOutAsync(cancellationToken);
+            User = null;
+            JustSignedIn = false;
+        }
+    }
+
+    /// <summary>The signed-in user from the API; anonymous, without a message, when the call fails.</summary>
+    private async Task RefreshUserAsync(CancellationToken cancellationToken)
+    {
+        var me = await auth.MeAsync(cancellationToken);
+        User = me.Value;
+    }
+
+    private async Task BusyAsync(Func<Task> work)
+    {
+        IsBusy = true;
+        try
+        {
+            await work();
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+}

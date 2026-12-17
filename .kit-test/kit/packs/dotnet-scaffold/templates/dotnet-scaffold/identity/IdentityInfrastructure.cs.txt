@@ -1,0 +1,125 @@
+// Goes to: src/Application/Identity/Infrastructure/IdentityInfrastructure.cs (drop the .txt), written by scripts/scaffold.mjs unless --no-auth.
+// Replace: <Application.Namespace>. The sign-in's Infrastructure: the EF mappings to the tables the migration script made
+// (BR-12: the data store creates nothing) and the repositories (BR-8), found by the registration convention through their
+// suffix (BR-7). A repository loads and adds and never saves on its own: the handler saves once (BR-6).
+
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using <Application.Namespace>.Identity.Domain;
+using <Application.Namespace>.Shared.Infrastructure;
+
+namespace <Application.Namespace>.Identity.Infrastructure;
+
+/// <summary>The mapping of User to dbo.Users, as the script 2026120703_Identity.sql made it.</summary>
+public sealed class UserConfiguration : IEntityTypeConfiguration<User>
+{
+    public void Configure(EntityTypeBuilder<User> builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        builder.ToTable("Users");
+        builder.HasKey(user => user.Id);
+        builder.Property(user => user.Id).ValueGeneratedNever();
+        builder.Property(user => user.Name).HasMaxLength(User.MaximumNameLength).IsRequired();
+        builder.Property(user => user.Email).HasMaxLength(User.MaximumEmailLength).IsRequired();
+        builder.Property(user => user.NormalizedEmail).HasMaxLength(User.MaximumEmailLength).IsRequired();
+    }
+}
+
+/// <summary>The mapping of SignInChallenge to dbo.SignInChallenges: the hashes as hex, never a code or a token.</summary>
+public sealed class SignInChallengeConfiguration : IEntityTypeConfiguration<SignInChallenge>
+{
+    public void Configure(EntityTypeBuilder<SignInChallenge> builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        builder.ToTable("SignInChallenges");
+        builder.HasKey(challenge => challenge.Id);
+        builder.Property(challenge => challenge.Id).ValueGeneratedNever();
+        builder.Property(challenge => challenge.NormalizedEmail).HasMaxLength(User.MaximumEmailLength).IsRequired();
+        builder.Property(challenge => challenge.CodeHash).HasMaxLength(64).IsRequired();
+        builder.Property(challenge => challenge.TokenHash).HasMaxLength(64).IsRequired();
+        builder.Property(challenge => challenge.CreatedAt).IsRequired();
+        builder.Property(challenge => challenge.ExpiresAt).IsRequired();
+        builder.Property(challenge => challenge.Attempts).IsRequired();
+        builder.Property(challenge => challenge.UsedAt);
+        builder.Property(challenge => challenge.EndedAt);
+    }
+}
+
+/// <summary>The mapping of Session to dbo.Sessions: the token's hash as hex, never the token.</summary>
+public sealed class SessionConfiguration : IEntityTypeConfiguration<Session>
+{
+    public void Configure(EntityTypeBuilder<Session> builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        builder.ToTable("Sessions");
+        builder.HasKey(session => session.Id);
+        builder.Property(session => session.Id).ValueGeneratedNever();
+        builder.Property(session => session.UserId).IsRequired();
+        builder.Property(session => session.TokenHash).HasMaxLength(64).IsRequired();
+        builder.Property(session => session.CreatedAt).IsRequired();
+        builder.Property(session => session.LastUsedAt).IsRequired();
+        builder.Property(session => session.ExpiresAt).IsRequired();
+        builder.Property(session => session.RevokedAt);
+    }
+}
+
+/// <summary>The mapping of SignInRequestEntry to dbo.SignInRequestEntries, the count of BR-16.</summary>
+public sealed class SignInRequestEntryConfiguration : IEntityTypeConfiguration<SignInRequestEntry>
+{
+    public void Configure(EntityTypeBuilder<SignInRequestEntry> builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        builder.ToTable("SignInRequestEntries");
+        builder.HasKey(entry => entry.Id);
+        builder.Property(entry => entry.Id).ValueGeneratedNever();
+        builder.Property(entry => entry.NormalizedEmail).HasMaxLength(User.MaximumEmailLength).IsRequired();
+        builder.Property(entry => entry.RequestedAt).IsRequired();
+    }
+}
+
+public sealed class UserRepository(DataStore store) : IUserRepository
+{
+    public Task<User?> FindByEmailAsync(string normalizedEmail, CancellationToken cancellationToken) =>
+        store.Set<User>().SingleOrDefaultAsync(user => user.NormalizedEmail == normalizedEmail, cancellationToken);
+
+    public Task<User?> FindByIdAsync(Guid id, CancellationToken cancellationToken) =>
+        store.Set<User>().SingleOrDefaultAsync(user => user.Id == id, cancellationToken);
+}
+
+public sealed class SignInChallengeRepository(DataStore store) : ISignInChallengeRepository
+{
+    public async Task AddAsync(SignInChallenge challenge, CancellationToken cancellationToken) =>
+        await store.Set<SignInChallenge>().AddAsync(challenge, cancellationToken);
+
+    public async Task<IReadOnlyList<SignInChallenge>> FindOpenAsync(string normalizedEmail, CancellationToken cancellationToken) =>
+        await store.Set<SignInChallenge>()
+            .Where(challenge => challenge.NormalizedEmail == normalizedEmail && challenge.UsedAt == null && challenge.EndedAt == null)
+            .OrderByDescending(challenge => challenge.CreatedAt)
+            .ToListAsync(cancellationToken);
+
+    public Task<SignInChallenge?> FindByIdAsync(Guid id, CancellationToken cancellationToken) =>
+        store.Set<SignInChallenge>().SingleOrDefaultAsync(challenge => challenge.Id == id, cancellationToken);
+}
+
+public sealed class SessionRepository(DataStore store) : ISessionRepository
+{
+    public async Task AddAsync(Session session, CancellationToken cancellationToken) =>
+        await store.Set<Session>().AddAsync(session, cancellationToken);
+
+    public Task<Session?> FindByIdAsync(Guid id, CancellationToken cancellationToken) =>
+        store.Set<Session>().SingleOrDefaultAsync(session => session.Id == id, cancellationToken);
+
+    public async Task<IReadOnlyList<Session>> FindOpenOfUserAsync(Guid userId, CancellationToken cancellationToken) =>
+        await store.Set<Session>()
+            .Where(session => session.UserId == userId && session.RevokedAt == null)
+            .ToListAsync(cancellationToken);
+}
+
+public sealed class SignInRequestEntryRepository(DataStore store) : ISignInRequestEntryRepository
+{
+    public Task<int> CountSinceAsync(string normalizedEmail, DateTimeOffset since, CancellationToken cancellationToken) =>
+        store.Set<SignInRequestEntry>().CountAsync(entry => entry.NormalizedEmail == normalizedEmail && entry.RequestedAt >= since, cancellationToken);
+
+    public async Task AddAsync(SignInRequestEntry entry, CancellationToken cancellationToken) =>
+        await store.Set<SignInRequestEntry>().AddAsync(entry, cancellationToken);
+}

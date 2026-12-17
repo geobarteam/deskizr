@@ -1,0 +1,2 @@
+-- The schema starts here. This script creates nothing: the next one creates the first table of the first module, so the
+-- journal exists before the first real change and the runner is proven on an empty database.

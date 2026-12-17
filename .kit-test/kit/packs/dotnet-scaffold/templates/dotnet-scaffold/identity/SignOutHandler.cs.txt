@@ -1,0 +1,34 @@
+// Goes to: src/Application/Identity/Handlers/SignOut/SignOutHandler.cs (drop the .txt), written by scripts/scaffold.mjs unless --no-auth.
+// Replace: <Solution>, <Application.Namespace>. Sign-out (BR-17): the session of the request, as the host knows it from the
+// cookie or the token, is revoked; from then on both paths are refused.
+
+using LanguageExt;
+using <Application.Namespace>.Identity.Domain;
+using <Application.Namespace>.Shared.Domain;
+using <Solution>.Contracts.Identity;
+
+namespace <Application.Namespace>.Identity.Handlers.SignOut;
+
+public interface ISignOutHandler
+{
+    Task<Either<Error, Unit>> Handle(SignOutCommand command, CancellationToken cancellationToken);
+}
+
+public sealed class SignOutHandler(ICurrentSession currentSession, ISessionRepository sessions, IClock clock, IUnitOfWork unitOfWork) : ISignOutHandler
+{
+    public const string NoSessionMessage = "No session is signed in.";
+
+    public async Task<Either<Error, Unit>> Handle(SignOutCommand command, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var session = currentSession.Id is { } id ? await sessions.FindByIdAsync(id, cancellationToken) : null;
+        if (session is null)
+        {
+            return Error.Forbidden(NoSessionMessage);
+        }
+
+        session.Revoke(clock.Now);
+        await unitOfWork.SaveAsync(cancellationToken);
+        return Unit.Default;
+    }
+}

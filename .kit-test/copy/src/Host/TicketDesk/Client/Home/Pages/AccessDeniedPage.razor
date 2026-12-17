@@ -1,0 +1,25 @@
+@page "/access-denied"
+@using Deskizr.Contracts.Localization.Views.Home
+
+@* The original's access-denied page (TicketDesk.Web.Client/Controllers/HomeController.cs:60-64, Views/Home/AccessDenied.cshtml)
+   as an anonymous visitor sees it. The message for a signed-in user in the role TdPendingUsers comes with sign-in, roadmap
+   item P-004. *@
+
+<PageTitle>TicketDesk</PageTitle>
+
+<main>
+    <div class="container">
+        <fieldset>
+            <legend class="col-lg-8 col-lg-offset-2 col-md-9 col-md-offset-1 col-sm-12">@AccessDenied.Legend</legend>
+            <div class="col-lg-7 col-lg-offset-2 col-md-8 col-md-offset-1 col-sm-12">
+                <div class="panel panel-danger">
+                    <div class="panel-body">
+                        @((MarkupString)AccessDenied.PermissionDenied)
+                    </div><div class="panel-footer">
+                        <a class="btn btn-default" href="/">@AccessDenied.HomeLink</a>
+                    </div>
+                </div>
+            </div>
+        </fieldset>
+    </div>
+</main>

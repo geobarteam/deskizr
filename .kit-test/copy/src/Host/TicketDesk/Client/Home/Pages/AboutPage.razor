@@ -1,0 +1,15 @@
+@page "/about"
+@using Deskizr.Contracts.Localization.Views.Home
+
+@* The original's about page (TicketDesk.Web.Client/Controllers/HomeController.cs:54-58, Views/Home/About.cshtml). *@
+
+<PageTitle>@About.Title</PageTitle>
+
+<main role="main" class="row">
+    <article class="col-md-8">
+        <header>
+            <h2>@About.Header</h2>
+        </header>
+        @((MarkupString)About.Description)
+    </article>
+</main>

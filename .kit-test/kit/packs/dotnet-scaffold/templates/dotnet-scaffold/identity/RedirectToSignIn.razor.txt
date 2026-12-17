@@ -1,0 +1,10 @@
+@* Goes to: src/Host/<SubSystem>/Client/Identity/RedirectToSignIn.razor (drop the .txt), written by scripts/scaffold.mjs unless --no-auth. Replace: nothing. *@
+@* The one place an anonymous visitor of a page that requires sign-in is sent to the sign-in page, with where to return to *@
+@* afterwards; App.razor renders it for a page marked [Authorize]. *@
+
+@inject NavigationManager Navigation
+
+@code {
+  protected override void OnInitialized() =>
+    Navigation.NavigateTo($"/sign-in?returnUrl={Uri.EscapeDataString("/" + Navigation.ToBaseRelativePath(Navigation.Uri))}");
+}

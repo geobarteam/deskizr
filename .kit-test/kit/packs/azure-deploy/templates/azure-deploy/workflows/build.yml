@@ -1,0 +1,35 @@
+# Goes to: .github/workflows/build.yml. Replace: <main-branch>, <dotnet-version> and <solution>.
+# Restores, builds and tests on every push to the main branch and on every pull request. It deploys nothing and
+# reaches nothing in Azure; the deployment of the first environment starts only when this workflow ends green.
+
+name: Build and test
+
+on:
+  push:
+    branches: ['<main-branch>']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Restore, build and test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '<dotnet-version>'
+
+      - name: Restore
+        run: dotnet restore <solution>
+
+      - name: Build
+        run: dotnet build <solution> --configuration Release --no-restore
+
+      - name: Test
+        run: dotnet test <solution> --configuration Release --no-build

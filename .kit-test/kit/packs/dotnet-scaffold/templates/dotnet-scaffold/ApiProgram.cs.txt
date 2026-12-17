@@ -1,0 +1,45 @@
+// Goes to: src/Host/<SubSystem>/Api/Program.cs (drop the .txt), written by scripts/scaffold.mjs in the place of the SDK's.
+// Replace: <Api.Namespace>, <Application.Namespace>. BR-7: the API's composition. Application registers itself by convention
+// through its one method; the host registers only what is the host's. The cross-site setup is the blazor-wasm-azure pack's:
+// it is called before Build() and before the controllers are mapped, and this file adds no CORS, authentication or health of
+// its own. With sign-in the identity setup follows it (the lines between the sign-in markers): the server key, the session
+// check on both paths, the fallback policy, the rate limiter and the mail sender of Development (BR-15 to BR-18). The
+// connection string comes from configuration, never from a default here.
+
+using Microsoft.EntityFrameworkCore;
+using <Api.Namespace>.CrossSite;
+// <sign-in>
+using <Api.Namespace>.Identity;
+// </sign-in>
+using <Application.Namespace>;
+
+namespace <Api.Namespace>;
+
+public sealed class Program
+{
+    public static void Main(string[] args)
+    {
+        var builder = WebApplication.CreateBuilder(args);
+        builder.AddApiCrossSite();
+        // <sign-in>
+        builder.AddApiIdentity();
+        // </sign-in>
+
+        var connectionString = builder.Configuration.GetConnectionString("Database")
+            ?? throw new InvalidOperationException("ConnectionStrings:Database is not configured: set it in appsettings.Development.json or in user secrets.");
+        builder.Services.AddApplication(dataStore => dataStore.UseSqlServer(connectionString));
+
+        builder.Services.AddControllers();
+        builder.Services.AddProblemDetails();
+        builder.Services.AddExceptionHandler<UnexpectedExceptionHandler>();
+
+        var app = builder.Build();
+        app.UseExceptionHandler();
+        app.UseApiCrossSite();
+        // <sign-in>
+        app.UseApiIdentity();
+        // </sign-in>
+        app.MapControllers();
+        app.Run();
+    }
+}

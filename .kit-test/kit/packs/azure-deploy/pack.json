@@ -1,0 +1,23 @@
+{
+  "name": "azure-deploy",
+  "description": "For an application that is deployed to Azure: how it gets there, as a rule scoped to the infrastructure and workflow files (one resource group, one GitHub environment and one parameter file per environment; every resource as Bicep, its name derived from a prefix and the environment; no secret in a file, a default or an output; the sign-in by OIDC federation, without a stored client secret; four GitHub Actions workflows that build, deploy the infrastructure and deploy the applications in a fixed order), the Bicep modules, the parameter file and the workflows as templates, and the skill setup-azure-deploy, which writes them for the applications a project has. Serves an ASP.NET Core application on an App Service, a Blazor WebAssembly client on a Static Web App, and a database with a project that migrates it.",
+  "recommend": "when the project has an infrastructure/ folder with a .bicep file or a workflow that signs in to Azure, or when blazor-wasm-azure is chosen, which needs it",
+  "needs": [],
+  "agents": [],
+  "skills": ["setup-azure-deploy"],
+  "rules": ["deployment-azure"],
+  "templates": [
+    "azure-deploy/infrastructure/main.bicep",
+    "azure-deploy/infrastructure/modules/app-service-plan.bicep",
+    "azure-deploy/infrastructure/modules/app-service.bicep",
+    "azure-deploy/infrastructure/modules/static-web-app.bicep",
+    "azure-deploy/infrastructure/modules/sql-database.bicep",
+    "azure-deploy/infrastructure/modules/storage.bicep",
+    "azure-deploy/infrastructure/modules/application-insights.bicep",
+    "azure-deploy/infrastructure/parameters/environment.bicepparam",
+    "azure-deploy/workflows/build.yml",
+    "azure-deploy/workflows/deploy-infrastructure.yml",
+    "azure-deploy/workflows/deploy.yml",
+    "azure-deploy/workflows/deploy-environment.yml"
+  ]
+}

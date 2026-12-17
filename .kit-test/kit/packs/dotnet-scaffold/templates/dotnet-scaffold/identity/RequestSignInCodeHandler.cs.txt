@@ -1,0 +1,61 @@
+// Goes to: src/Application/Identity/Handlers/RequestSignInCode/RequestSignInCodeHandler.cs (drop the .txt), written by scripts/scaffold.mjs unless --no-auth.
+// Replace: <Solution>, <Application.Namespace>. The request for a code (BR-15, BR-16): the limit per address is counted in the
+// database over every request, known address or not; every earlier challenge of the address is ended; a challenge is made and
+// the mail sent only for an address that has a user; the outcome is the same either way. The production mail sender a project
+// registers should queue the mail rather than send it inline, so the time the answer takes reveals nothing either.
+
+using LanguageExt;
+using <Application.Namespace>.Identity.Domain;
+using <Application.Namespace>.Shared.Domain;
+using <Solution>.Contracts.Identity;
+
+namespace <Application.Namespace>.Identity.Handlers.RequestSignInCode;
+
+public interface IRequestSignInCodeHandler
+{
+    Task<Either<Error, RequestSignInCodeOutcome>> Handle(RequestSignInCodeCommand command, CancellationToken cancellationToken);
+}
+
+public sealed class RequestSignInCodeHandler(
+    IUserRepository users,
+    ISignInChallengeRepository challenges,
+    ISignInRequestEntryRepository requests,
+    IServerKey serverKey,
+    SignInLinkAddress signInLink,
+    IMailSender mail,
+    IClock clock,
+    IUnitOfWork unitOfWork) : IRequestSignInCodeHandler
+{
+    /// <summary>The one answer, for a known and an unknown address alike (BR-15).</summary>
+    public const string AcceptedMessage = "If the address has an account, a mail with a code is on its way.";
+
+    public const string LimitMessage = "Too many requests for this address; wait fifteen minutes.";
+
+    public async Task<Either<Error, RequestSignInCodeOutcome>> Handle(RequestSignInCodeCommand command, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var now = clock.Now;
+        var normalizedEmail = Emails.Normalize(command.Email);
+        if (await requests.CountSinceAsync(normalizedEmail, now - SignInRequestEntry.Window, cancellationToken) >= SignInRequestEntry.RequestsPerWindow)
+        {
+            return RequestSignInCodeOutcome.OverLimit;
+        }
+
+        await requests.AddAsync(SignInRequestEntry.Create(normalizedEmail, now), cancellationToken);
+        var user = await users.FindByEmailAsync(normalizedEmail, cancellationToken);
+        if (user is not null)
+        {
+            foreach (var earlier in await challenges.FindOpenAsync(normalizedEmail, cancellationToken))
+            {
+                earlier.End(now);
+            }
+
+            var (challenge, code, token) = SignInChallenge.Create(normalizedEmail, now, serverKey.Bytes.Span);
+            await challenges.AddAsync(challenge, cancellationToken);
+            await mail.SendAsync(SignInMail.For(user.Email, code, token, signInLink.Address), cancellationToken);
+        }
+
+        await unitOfWork.SaveAsync(cancellationToken);
+        return RequestSignInCodeOutcome.Accepted;
+    }
+}

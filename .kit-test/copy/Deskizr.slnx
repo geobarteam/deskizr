@@ -1,0 +1,30 @@
+<Solution>
+  <Folder Name="/src/" />
+  <Folder Name="/src/Application/">
+    <Project Path="src/Application/Deskizr.Application.csproj" />
+  </Folder>
+  <Folder Name="/src/Contracts/">
+    <Project Path="src/Contracts/Deskizr.Contracts.csproj" />
+  </Folder>
+  <Folder Name="/src/Host/" />
+  <Folder Name="/src/Host/TicketDesk/" />
+  <Folder Name="/src/Host/TicketDesk/Api/">
+    <Project Path="src/Host/TicketDesk/Api/Deskizr.Host.TicketDesk.Api.csproj" />
+  </Folder>
+  <Folder Name="/src/Host/TicketDesk/Client/">
+    <Project Path="src/Host/TicketDesk/Client/Deskizr.Host.TicketDesk.Client.csproj" />
+  </Folder>
+  <Folder Name="/src/Migrations/">
+    <Project Path="src/Migrations/Deskizr.Migrations.csproj" />
+  </Folder>
+  <Folder Name="/src/Test/" />
+  <Folder Name="/src/Test/Architecture/">
+    <Project Path="src/Test/Architecture/Deskizr.Test.Architecture.csproj" />
+  </Folder>
+  <Folder Name="/src/Test/Integration/">
+    <Project Path="src/Test/Integration/Deskizr.Test.Integration.csproj" />
+  </Folder>
+  <Folder Name="/src/Test/Unit/">
+    <Project Path="src/Test/Unit/Deskizr.Test.Unit.csproj" />
+  </Folder>
+</Solution>

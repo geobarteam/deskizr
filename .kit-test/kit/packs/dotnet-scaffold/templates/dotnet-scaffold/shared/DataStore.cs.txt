@@ -1,0 +1,25 @@
+// Goes to: src/Application/Shared/Infrastructure/DataStore.cs (drop the .txt), written by scripts/scaffold.mjs. Replace: <Application.Namespace>.
+
+using Microsoft.EntityFrameworkCore;
+using <Application.Namespace>.Shared.Domain;
+
+namespace <Application.Namespace>.Shared.Infrastructure;
+
+/// <summary>
+/// The data store: EF Core over the schema the migration scripts made. Each module's Infrastructure maps its own entities
+/// with an IEntityTypeConfiguration in this assembly, found here by convention.
+/// </summary>
+public sealed class DataStore(DbContextOptions<DataStore> options) : DbContext(options), IUnitOfWork, IReadOnlyDataStore
+{
+    public IQueryable<T> Query<T>()
+        where T : class
+        => Set<T>().AsNoTracking();
+
+    Task IUnitOfWork.SaveAsync(CancellationToken cancellationToken) => SaveChangesAsync(cancellationToken);
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        ArgumentNullException.ThrowIfNull(modelBuilder);
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(DataStore).Assembly);
+    }
+}

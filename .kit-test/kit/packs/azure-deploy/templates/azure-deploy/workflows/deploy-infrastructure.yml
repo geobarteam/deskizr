@@ -1,0 +1,63 @@
+# Goes to: .github/workflows/deploy-infrastructure.yml. Replace: <prefix>.
+# Started by hand only, with the environment as input: creates the resource group when it is missing and deploys
+# infrastructure/main.bicep with infrastructure/parameters/<env>.bicepparam.
+# Needs, in the GitHub environment: the variables AZURE_CLIENT_ID, AZURE_TENANT_ID and AZURE_SUBSCRIPTION_ID, and
+# the secret SQL_ADMINISTRATOR_PASSWORD. The sign-in is OIDC federation: no client secret is stored anywhere.
+
+name: Deploy infrastructure
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: The environment to deploy the infrastructure of
+        required: true
+        type: environment
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  infrastructure:
+    name: Infrastructure of ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    env:
+      RESOURCE_GROUP: <prefix>-${{ inputs.environment }}-rg
+      PARAMETER_FILE: infrastructure/parameters/${{ inputs.environment }}.bicepparam
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Sign in to Azure (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      # The region is the parameter file's, so it is typed once. The one-time setup creates the group, because the
+      # sign-in's role is given on it; this step creates it only where it is missing and the sign-in may.
+      - name: Create the resource group when it is missing
+        run: |
+          if [ "$(az group exists --name "$RESOURCE_GROUP")" = "false" ]; then
+            LOCATION=$(sed -n "s/^param location = '\(.*\)'.*/\1/p" "$PARAMETER_FILE")
+            az group create --name "$RESOURCE_GROUP" --location "$LOCATION" --tags environment="${{ inputs.environment }}"
+          fi
+
+      # The parameter file reads the secret from this step's environment; it is on no command line and in no output.
+      - name: Deploy main.bicep
+        env:
+          SQL_ADMINISTRATOR_PASSWORD: ${{ secrets.SQL_ADMINISTRATOR_PASSWORD }}
+        run: |
+          az deployment group create \
+            --resource-group "$RESOURCE_GROUP" \
+            --name "infrastructure-${{ github.run_number }}" \
+            --parameters "$PARAMETER_FILE" \
+            --query properties.outputs
+
+      - name: Summary
+        run: |
+          echo "## Infrastructure of ${{ inputs.environment }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "Resource group: $RESOURCE_GROUP, from $PARAMETER_FILE" >> "$GITHUB_STEP_SUMMARY"

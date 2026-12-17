@@ -1,0 +1,36 @@
+// Goes to: src/Host/<SubSystem>/Api/Controllers/SamplesController.cs (drop the .txt), written by scripts/scaffold.mjs unless --no-sample,
+// once per API. Replace: <Solution>, <Api.Namespace>, <Application.Namespace>. The reference feature's controller: it takes the
+// use cases' interfaces and nothing else (BR-6, BR-8), answers through the API's one error mapping (BR-9) and holds no logic
+// and no mapping of its own. The part that requires sign-in stands between the markers `// <sign-in>` and `// </sign-in>`:
+// without sign-in the endpoints are public.
+
+using Microsoft.AspNetCore.Mvc;
+// <sign-in>
+using Microsoft.AspNetCore.Authorization;
+// </sign-in>
+using <Application.Namespace>.Samples.Handlers.AddSample;
+using <Application.Namespace>.Samples.Queries.GetSampleById;
+using <Application.Namespace>.Samples.Queries.GetSamples;
+using <Solution>.Contracts.Samples;
+
+namespace <Api.Namespace>.Controllers;
+
+[ApiController]
+[Route("api/samples")]
+// <sign-in>
+[Authorize]
+// </sign-in>
+public sealed class SamplesController(IAddSampleHandler addSample, IGetSamplesQuery getSamples, IGetSampleByIdQuery getSampleById) : ControllerBase
+{
+    [HttpGet]
+    public async Task<IActionResult> List(CancellationToken cancellationToken) =>
+        (await getSamples.Execute(cancellationToken)).ToActionResult(this, Ok);
+
+    [HttpGet("{id:guid}")]
+    public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken) =>
+        (await getSampleById.Execute(id, cancellationToken)).ToActionResult(this, Ok);
+
+    [HttpPost]
+    public async Task<IActionResult> Add(AddSampleCommand command, CancellationToken cancellationToken) =>
+        (await addSample.Handle(command, cancellationToken)).ToActionResult(this, sample => CreatedAtAction(nameof(GetById), new { id = sample.Id }, sample));
+}

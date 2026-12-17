@@ -1,0 +1,236 @@
+@page "/tickets"
+@page "/tickets/{ListName}"
+@page "/tickets/{ListName}/{Page:int}"
+@using System.Globalization
+@using Texts = Deskizr.Contracts.Localization.Views.TicketCenter.Index
+@using ModelStrings = Deskizr.Contracts.Localization.Models.Strings
+@using InfrastructureStrings = Deskizr.Contracts.Localization.Infrastructure.Strings
+
+@* The original's ticket center (TicketDesk.Web.Client/Views/TicketCenter/Texts.cshtml with _ListMenu, _TicketList and _FilterBar):
+   the same menu, filter bar, table and pager. Paging, sorting and filtering re-render the list in place, as the original's Ajax partials
+   do (DEV-27); the reset link becomes a button with the same confirmation (DEV-7). Bootstrap's modal script is replaced by the view model. *@
+
+<PageTitle>@Texts.Title</PageTitle>
+<main>
+    @if (ViewModel.List is { } list)
+    {
+        <div class="row menulist">
+            <ul class="nav nav-tabs pull-right" role="tablist">
+                @foreach (var entry in list.Lists)
+                {
+                    <li class="@(entry.ListName == list.ListName ? "active" : string.Empty) small">
+                        <a href="@($"/tickets/{entry.ListName}")">@entry.DisplayName</a>
+                    </li>
+                }
+                <li title="@Texts.ResetAllSettings">
+                    <a href="#" class="" data-toggle="modal" data-target="#reset-confirm" @onclick="ViewModel.OpenReset" @onclick:preventDefault>
+                        <i class="fa fa-repeat"></i> <span class="hidden-xs hidden-sm">@Texts.ResetLists</span>
+                    </a>
+                </li>
+            </ul>
+        </div>
+        <div class="modal fade @(ViewModel.ConfirmingReset ? "in" : string.Empty)" id="reset-confirm" tabindex="-1" role="dialog" aria-labelledby="reset-confirm-label"
+             aria-hidden="@(ViewModel.ConfirmingReset ? "false" : "true")" style="@(ViewModel.ConfirmingReset ? "display: block;" : "display: none;")">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <button type="button" class="close" aria-label="@Texts.CloseOption" @onclick="ViewModel.CloseReset"><span aria-hidden="true">&times;</span></button>
+                        <h4 class="modal-title" id="reset-confirm-label">@Texts.Reset_Confirmation</h4>
+                    </div>
+                    <div class="modal-body">
+                        <p class="alert alert-danger">
+                            @Texts.Reser_Alert
+                        </p>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-default" @onclick="ViewModel.CloseReset">@Texts.CancelOption</button>
+                        <button type="button" class="btn btn-primary" @onclick="ResetAsync">@Texts.SaveOption</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        @if (ViewModel.ConfirmingReset)
+        {
+            <div class="modal-backdrop fade in" @onclick="ViewModel.CloseReset"></div>
+        }
+
+        <div id="ticketList" class="panel panel-default">
+            <div class="panel-heading row-no-padding">
+                <div class="navbar" style="min-height: 0; margin: 0">
+                    <div class="">
+                        <button type="button" class="navbar-toggle @(ViewModel.FilterBarExpanded ? string.Empty : "collapsed")" style="margin: 0; min-height: 0; padding: 0;" @onclick="ViewModel.ToggleFilterBar">
+                            <div class="btn btn-default btn-sm">
+                                <span class="sr-only">@Texts.ToggleNav</span>
+                                <span class=""><i class="fa fa-filter"></i></span>
+                            </div>
+                        </button>
+                        <div class="collapse navbar-collapse @(ViewModel.FilterBarExpanded ? "in" : string.Empty)" id="filterbar-collapse">
+                            <form id="filterForm" class="form-horizontal navbar-form" role="form" @onsubmit:preventDefault>
+                                <div class="row">
+                                    <div class="form-group form-group-xs small" style="width: 100%; margin: 0;">
+                                        <label class="control-label col-sm-1 text-right">
+                                            @Texts.Status
+                                        </label>
+                                        <div class="col-sm-2">
+                                            <select class="@SelectClass(list.Filter.TicketStatusDisabled)" disabled="@list.Filter.TicketStatusDisabled" id="TicketStatus" name="TicketStatus"
+                                                    value="@list.Filter.TicketStatus" @onchange="@(change => FilterAsync(ticketStatus: (string?)change.Value))">
+                                                @foreach (var (value, text) in Statuses)
+                                                {
+                                                    <option value="@value" selected="@(value == list.Filter.TicketStatus)">@text</option>
+                                                }
+                                            </select>
+                                        </div>
+
+                                        <label class="control-label col-sm-1 text-right form-control-static">
+                                            @Texts.Owner
+                                        </label>
+                                        <div class="col-sm-2">
+                                            <select class="@SelectClass(list.Filter.OwnerDisabled)" disabled="@list.Filter.OwnerDisabled" id="Owner" name="Owner"
+                                                    value="@list.Filter.Owner" @onchange="@(change => FilterAsync(owner: (string?)change.Value))">
+                                                <option value="anyone" selected="@(list.Filter.Owner == "anyone")">@ModelStrings.AssignedTo_Anyone</option>
+                                                @foreach (var user in list.Owners)
+                                                {
+                                                    <option value="@user.Id" selected="@(user.Id == list.Filter.Owner)">@user.DisplayName</option>
+                                                }
+                                            </select>
+                                        </div>
+
+                                        <label class="control-label col-sm-1 text-right form-control-static">
+                                            @Texts.Assigned
+                                        </label>
+                                        <div class="col-sm-2">
+                                            <select class="@SelectClass(list.Filter.AssignedToDisabled)" disabled="@list.Filter.AssignedToDisabled" id="AssignedTo" name="AssignedTo"
+                                                    value="@list.Filter.AssignedTo" @onchange="@(change => FilterAsync(assignedTo: (string?)change.Value))">
+                                                <option value="anyone" selected="@(list.Filter.AssignedTo == "anyone")">@ModelStrings.AssignedTo_Anyone</option>
+                                                <option value="unassigned" selected="@(list.Filter.AssignedTo == "unassigned")">@ModelStrings.AssignedTo_Unassigned</option>
+                                                @foreach (var user in list.AssignedUsers)
+                                                {
+                                                    <option value="@user.Id" selected="@(user.Id == list.Filter.AssignedTo)">@user.DisplayName</option>
+                                                }
+                                            </select>
+                                        </div>
+                                        <label class="control-label col-sm-1 text-right form-control-static">
+                                            @Texts.Show
+                                        </label>
+                                        <div class="col-sm-2" style="white-space: nowrap">
+                                            <select class="postback form-control number-select" id="PageSize" name="PageSize"
+                                                    value="@list.Filter.PageSize" @onchange="@(change => FilterAsync(pageSize: (string?)change.Value))">
+                                                @foreach (var size in PageSizes)
+                                                {
+                                                    <option value="@size" selected="@(size == list.Filter.PageSize)">@size</option>
+                                                }
+                                            </select><label class="control-label form-control-static"> @string.Format(CultureInfo.CurrentCulture, Texts.TotalItemCount, list.TotalItemCount)</label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="panel-body" style="padding: 0;">
+                <div class="table-responsive">
+                    <table class="table table-hover table-condensed">
+                        <thead>
+                            <tr>
+                                @foreach (var (column, text, cssClass) in Columns)
+                                {
+                                    var index = Array.FindIndex(list.SortColumns, sort => sort.ColumnName == column);
+                                    <th class="@cssClass">
+                                        <span style="white-space:nowrap;">
+                                            <a href="#" title="@InfrastructureStrings.RemoveColumnsFromSort" @onclick="@(click => SortAsync(column, click.ShiftKey))" @onclick:preventDefault>@text</a>@if (index >= 0)
+                                            {
+                                                <sup>[@(index + 1)]</sup>
+                                                <img src="@(list.SortColumns[index].Descending ? "/Content/Images/arrow_down.png" : "/Content/Images/arrow_top.png")" alt="@(list.SortColumns[index].Descending ? "Descending" : "Ascending")" />
+                                            }
+                                        </span>
+                                    </th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody class="ticketItems">
+                            @foreach (var ticket in list.Tickets)
+                            {
+                                <tr class="@TicketCenterViewModel.RowClass(ticket)" @onclick="() => ViewModel.OpenTicket(ticket.TicketId)">
+                                    <td colspan="2" style="white-space: normal;">
+                                        <a href="@($"/ticket/{ticket.TicketId}")" style="margin-right: 1ex;" @onclick:preventDefault>
+                                            #@ticket.TicketId
+                                        </a>
+                                        @ticket.Title
+                                        @if (list.DisplayProjects)
+                                        {
+                                            <div>
+                                                <span class="small text-muted">
+                                                    <i class="fa fa-book"></i>
+                                                    @ticket.ProjectName
+                                                </span>
+                                            </div>
+                                        }
+                                    </td>
+                                    <td>
+                                        @TicketCenterViewModel.StatusName(ticket.TicketStatus)
+                                    </td>
+                                    <td class="hidden-xs">
+                                        @ticket.OwnerName
+                                    </td>
+                                    <td>
+                                        @ticket.AssignedToName
+                                    </td>
+                                    <td class="hidden-sm hidden-xs">
+                                        @ticket.TicketType
+                                    </td>
+                                    <td class="hidden-sm hidden-xs">
+                                        @ticket.Category
+                                    </td>
+                                    <td class="hidden-sm hidden-xs">
+                                        @ticket.Priority
+                                    </td>
+                                    <td class="hidden-sm hidden-xs">
+                                        @ticket.TargetDate?.Date.ToString("d", CultureInfo.CurrentCulture)
+                                    </td>
+                                    <td class="hidden-sm hidden-xs">
+                                        @ticket.DueDate?.Date.ToString("d", CultureInfo.CurrentCulture)
+                                    </td>
+                                    <td class="hidden-sm hidden-xs">
+                                        @ticket.CreatedDate.DateTime.ToString("d", CultureInfo.CurrentCulture)<br />
+                                        @ticket.CreatedDate.DateTime.ToString("t", CultureInfo.CurrentCulture)
+                                    </td>
+                                    <td>
+                                        @ticket.LastUpdateDate.DateTime.ToString("d", CultureInfo.CurrentCulture)<br />
+                                        @ticket.LastUpdateDate.DateTime.ToString("t", CultureInfo.CurrentCulture)
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="panel-footer">
+                @if (ViewModel.Pager is { Count: > 0 } pager)
+                {
+                    <div class="pagination-container">
+                        <ul class="pagination pagination-sm">
+                            @foreach (var item in pager)
+                            {
+                                <li class="@item.CssClass">
+                                    @if (item.Page is { } target)
+                                    {
+                                        <a href="#" @onclick="() => PageAsync(target)" @onclick:preventDefault>@item.Text</a>
+                                    }
+                                    else if (item.Active)
+                                    {
+                                        <span>@item.Text</span>
+                                    }
+                                    else
+                                    {
+                                        <a>@item.Text</a>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+</main>

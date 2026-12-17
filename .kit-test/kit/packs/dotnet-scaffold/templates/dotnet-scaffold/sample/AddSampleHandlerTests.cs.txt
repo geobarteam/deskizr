@@ -1,0 +1,55 @@
+// Goes to: src/Test/Unit/Samples/AddSampleHandlerTests.cs (drop the .txt), written by scripts/scaffold.mjs unless --no-sample.
+// Replace: <Solution>, <Application.Namespace>. The reference feature's handler on fakes at its interfaces (BR-13; the testing
+// guideline's T-5): the repository, the unit of work and the clock are substitutes, the handler and Domain are real. The
+// outcome is asserted first; the calls at the boundary (added, saved once) are the behavior, so they are verified (R-4).
+
+using NSubstitute;
+using Shouldly;
+using <Application.Namespace>.Samples.Domain;
+using <Application.Namespace>.Samples.Handlers.AddSample;
+using <Application.Namespace>.Shared.Domain;
+using <Solution>.Contracts.Samples;
+
+namespace <Solution>.Test.Unit.Samples;
+
+public sealed class AddSampleHandlerTests
+{
+    private static readonly DateTimeOffset s_now = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
+
+    private readonly ISampleRepository _repository = Substitute.For<ISampleRepository>();
+    private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
+    private readonly IClock _clock = Substitute.For<IClock>();
+    private readonly AddSampleHandler _handler;
+
+    public AddSampleHandlerTests()
+    {
+        _clock.Now.Returns(s_now);
+        _handler = new AddSampleHandler(_repository, _unitOfWork, _clock);
+    }
+
+    [Fact]
+    [Trait("Rule", "BR-6")]
+    public async Task A_valid_command_adds_the_sample_through_the_repository_saves_once_and_answers_its_DTO()
+    {
+        var result = await _handler.Handle(new AddSampleCommand("Alpha"), CancellationToken.None);
+
+        var added = result.Match(Right: sample => sample, Left: error => throw new InvalidOperationException(error.Message));
+        added.Name.ShouldBe("Alpha");
+        added.AddedAt.ShouldBe(s_now);
+        await _repository.Received(1).AddAsync(Arg.Is<Sample>(sample => sample.Id == added.Id), Arg.Any<CancellationToken>());
+        await _unitOfWork.Received(1).SaveAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    [Trait("Rule", "BR-6")]
+    public async Task A_command_that_breaks_the_rule_answers_invalid_and_neither_adds_nor_saves()
+    {
+        var result = await _handler.Handle(new AddSampleCommand("ab"), CancellationToken.None);
+
+        var error = result.Match(Right: sample => throw new InvalidOperationException($"{sample.Name} was accepted"), Left: error => error);
+        error.Kind.ShouldBe(ErrorKind.Invalid);
+        error.Message.ShouldBe(Sample.NameRule);
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Sample>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveAsync(Arg.Any<CancellationToken>());
+    }
+}

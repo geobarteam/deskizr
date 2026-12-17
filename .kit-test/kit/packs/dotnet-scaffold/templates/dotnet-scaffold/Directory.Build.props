@@ -1,0 +1,37 @@
+<!-- Goes to: <root>/Directory.Build.props, written by scripts/scaffold.mjs. Replace: nothing. BR-2: one build setting for all:
+     nullable reference types, implicit usings, the analyzers at their recommended level, code style in the build, warnings as
+     errors. No project file turns one of these off for itself. BR-20: the settings of § The build settings of the coding
+     guideline (the dotnet-shared pack's coding-csharp.md), which let the build check the code-style rules of .editorconfig that
+     it would otherwise check only in the IDE. -->
+<Project>
+
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- A package audit finding stays a warning to read, never a build that silently passes: it is listed, and fixed by a version. -->
+    <WarningsNotAsErrors>NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
+    <Deterministic>true</Deterministic>
+    <!-- C-3: IDE0005 (an unnecessary using) is reported by the build only when the XML documentation file is generated; a public
+         member without a documentation comment (CS1591) is not a fault in this solution. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <!-- BR-2: a build agent's build is reproducible: its file paths are normalized (CI is set by GitHub Actions and most agents,
+       TF_BUILD by Azure Pipelines). -->
+  <PropertyGroup Condition="'$(CI)' == 'true' or '$(TF_BUILD)' == 'true'">
+    <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+
+  <!-- C-3: IDE0130 (the namespace matches the folder) reads these two properties, which the command-line build does not hand to
+       the analyzers by itself. -->
+  <ItemGroup>
+    <CompilerVisibleProperty Include="RootNamespace" />
+    <CompilerVisibleProperty Include="ProjectDir" />
+  </ItemGroup>
+
+</Project>

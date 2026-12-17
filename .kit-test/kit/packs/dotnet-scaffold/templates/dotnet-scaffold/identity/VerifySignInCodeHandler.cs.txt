@@ -1,0 +1,51 @@
+// Goes to: src/Application/Identity/Handlers/VerifySignInCode/VerifySignInCodeHandler.cs (drop the .txt), written by scripts/scaffold.mjs unless --no-auth.
+// Replace: <Solution>, <Application.Namespace>. Sign-in by code (BR-15, BR-17): the open challenge of the address is verified
+// in Domain (a wrong code counts an attempt, and the count is saved); on success a session is created and its token answered
+// once. Every failure has the one answer, whatever the cause: unknown address, no challenge, wrong code, expired, used, dead.
+
+using LanguageExt;
+using <Application.Namespace>.Identity.Domain;
+using <Application.Namespace>.Shared.Domain;
+using <Solution>.Contracts.Identity;
+
+namespace <Application.Namespace>.Identity.Handlers.VerifySignInCode;
+
+public interface IVerifySignInCodeHandler
+{
+    Task<Either<Error, SignedInDto>> Handle(VerifySignInCodeCommand command, CancellationToken cancellationToken);
+}
+
+public sealed class VerifySignInCodeHandler(
+    IUserRepository users,
+    ISignInChallengeRepository challenges,
+    ISessionRepository sessions,
+    IServerKey serverKey,
+    IClock clock,
+    IUnitOfWork unitOfWork) : IVerifySignInCodeHandler
+{
+    public async Task<Either<Error, SignedInDto>> Handle(VerifySignInCodeCommand command, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var now = clock.Now;
+        var normalizedEmail = Emails.Normalize(command.Email);
+        var open = await challenges.FindOpenAsync(normalizedEmail, cancellationToken);
+        var challenge = open.Count > 0 ? open[0] : null;
+        var user = await users.FindByEmailAsync(normalizedEmail, cancellationToken);
+        if (challenge is null || user is null)
+        {
+            return Error.Invalid(SignInChallenge.FailureMessage);
+        }
+
+        if (!challenge.VerifyCode(command.Code, now, serverKey.Bytes.Span))
+        {
+            // The attempt counts (BR-15): it is saved before the one answer goes out.
+            await unitOfWork.SaveAsync(cancellationToken);
+            return Error.Invalid(SignInChallenge.FailureMessage);
+        }
+
+        var (session, token) = Session.Create(user.Id, now);
+        await sessions.AddAsync(session, cancellationToken);
+        await unitOfWork.SaveAsync(cancellationToken);
+        return new SignedInDto(user.Id, session.Id, token, session.ExpiresAt);
+    }
+}

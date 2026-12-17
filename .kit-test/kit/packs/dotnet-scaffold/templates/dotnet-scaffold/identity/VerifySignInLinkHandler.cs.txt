@@ -1,0 +1,42 @@
+// Goes to: src/Application/Identity/Handlers/VerifySignInLink/VerifySignInLinkHandler.cs (drop the .txt), written by scripts/scaffold.mjs unless --no-auth.
+// Replace: <Solution>, <Application.Namespace>. Sign-in by the link's token (BR-15, BR-17): the challenge is found by the
+// id the token starts with, never by a comparison on a hash, and the token is verified in Domain in constant time; on success a session is created and its token answered once. Every failure has the one
+// answer, whatever the cause.
+
+using LanguageExt;
+using <Application.Namespace>.Identity.Domain;
+using <Application.Namespace>.Shared.Domain;
+using <Solution>.Contracts.Identity;
+
+namespace <Application.Namespace>.Identity.Handlers.VerifySignInLink;
+
+public interface IVerifySignInLinkHandler
+{
+    Task<Either<Error, SignedInDto>> Handle(VerifySignInLinkCommand command, CancellationToken cancellationToken);
+}
+
+public sealed class VerifySignInLinkHandler(
+    IUserRepository users,
+    ISignInChallengeRepository challenges,
+    ISessionRepository sessions,
+    IClock clock,
+    IUnitOfWork unitOfWork) : IVerifySignInLinkHandler
+{
+    public async Task<Either<Error, SignedInDto>> Handle(VerifySignInLinkCommand command, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var now = clock.Now;
+        var challengeId = Tokens.IdOf(command.Token);
+        var challenge = challengeId is { } id ? await challenges.FindByIdAsync(id, cancellationToken) : null;
+        var user = challenge is null ? null : await users.FindByEmailAsync(challenge.NormalizedEmail, cancellationToken);
+        if (challenge is null || user is null || !challenge.VerifyToken(command.Token, now))
+        {
+            return Error.Invalid(SignInChallenge.FailureMessage);
+        }
+
+        var (session, token) = Session.Create(user.Id, now);
+        await sessions.AddAsync(session, cancellationToken);
+        await unitOfWork.SaveAsync(cancellationToken);
+        return new SignedInDto(user.Id, session.Id, token, session.ExpiresAt);
+    }
+}

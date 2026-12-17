@@ -1,0 +1,33 @@
+// Goes to: src/Test/Integration/Parity/<FirstPage>ParityTests.cs (drop the .txt), written by P-000, the parity harness
+// (port-item), from this template of the porting-dotnet pack. Replace: <Solution>; <FirstPage> (the page's name, such as
+// About); <FirstTest.Route> (its route, the same on both applications, or the original's with a deviation id); <FirstTest.Text>
+// (the exact text its heading shows on both, as the original renders it); <FirstTest.Source> (the file and lines
+// of the original's source the asserted text comes from, such as `Views/Home/About.cshtml:3-5`, so a reader can check it).
+// PortLessons BR-12: the first parity test, a page opened anonymously. It proves the harness: green on the original with
+// the reference gate, red on the port until the port shows the page, then green with the item gate. It asserts the same on
+// both applications (BR-5), the exact text, not a part of it; only the selectors differ, from the fixture's map.
+
+using Microsoft.Playwright;
+
+namespace <Solution>.Test.Integration.Parity;
+
+[Collection(ParityGroup.Name)]
+public sealed class <FirstPage>ParityTests(ParityFixture parity)
+{
+    [Fact]
+    [Trait("Item", "P-000")]
+    public async Task The_page_opened_anonymously_shows_its_heading()
+    {
+        await using var context = await parity.Browser.NewContextAsync(new BrowserNewContextOptions
+        {
+            BaseURL = parity.BaseAddress.ToString(),
+            IgnoreHTTPSErrors = true,
+        });
+        var page = await context.NewPageAsync();
+
+        await page.GotoAsync("<FirstTest.Route>");
+
+        // The original: <FirstTest.Source>.
+        await Assertions.Expect(page.Locator(parity.Selectors.Heading)).ToHaveTextAsync("<FirstTest.Text>");
+    }
+}

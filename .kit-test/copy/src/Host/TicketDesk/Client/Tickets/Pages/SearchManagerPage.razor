@@ -1,0 +1,26 @@
+@page "/admin/search-manager"
+@using Texts = Deskizr.Contracts.Localization.Views.SearchManager.Index
+
+@* The original's search manager (TicketDesk.Web.Client/Views/SearchManager/Index.cshtml): the header, the two actions, and "Removed" or
+   "Populated" after one. The actions were GET links; they are buttons with the same labels that post to the API (DEV-7). *@
+
+<PageTitle>@Texts.Title</PageTitle>
+<div class="contentContainer">
+    <h2>@Texts.Header</h2>
+    <p>
+    </p>
+    <div><button type="button" class="btn btn-link" style="padding: 0;" @onclick="ViewModel.RemoveIndexAsync">@Texts.RemoveSearchIndex</button></div>
+    <p>
+        @if (ViewModel.IndexRemoved)
+        {
+            <span>@Texts.Removed</span>
+        }
+    </p>
+    <div><button type="button" class="btn btn-link" style="padding: 0;" @onclick="ViewModel.PopulateIndexAsync">@Texts.PopulateSearchIndex</button></div>
+    <p>
+        @if (ViewModel.IndexPopulated)
+        {
+            <span>@Texts.Populated</span>
+        }
+    </p>
+</div>

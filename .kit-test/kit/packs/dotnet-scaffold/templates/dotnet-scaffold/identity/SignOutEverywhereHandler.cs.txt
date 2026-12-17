@@ -1,0 +1,38 @@
+// Goes to: src/Application/Identity/Handlers/SignOutEverywhere/SignOutEverywhereHandler.cs (drop the .txt), written by scripts/scaffold.mjs unless --no-auth.
+// Replace: <Solution>, <Application.Namespace>. Sign-out everywhere (BR-17): every open session of the user of the request is
+// revoked, the one of the request included.
+
+using LanguageExt;
+using <Application.Namespace>.Identity.Domain;
+using <Application.Namespace>.Shared.Domain;
+using <Solution>.Contracts.Identity;
+
+namespace <Application.Namespace>.Identity.Handlers.SignOutEverywhere;
+
+public interface ISignOutEverywhereHandler
+{
+    Task<Either<Error, Unit>> Handle(SignOutEverywhereCommand command, CancellationToken cancellationToken);
+}
+
+public sealed class SignOutEverywhereHandler(ICurrentUser currentUser, ISessionRepository sessions, IClock clock, IUnitOfWork unitOfWork) : ISignOutEverywhereHandler
+{
+    public const string NoUserMessage = "No user is signed in.";
+
+    public async Task<Either<Error, Unit>> Handle(SignOutEverywhereCommand command, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        if (currentUser.Id is not { } userId)
+        {
+            return Error.Forbidden(NoUserMessage);
+        }
+
+        var now = clock.Now;
+        foreach (var session in await sessions.FindOpenOfUserAsync(userId, cancellationToken))
+        {
+            session.Revoke(now);
+        }
+
+        await unitOfWork.SaveAsync(cancellationToken);
+        return Unit.Default;
+    }
+}

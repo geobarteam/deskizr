@@ -1,0 +1,322 @@
+// Goes to: _tools/port.mjs (drop the .txt), written by P-000, the parity harness (port-item), from this template of the
+// porting-dotnet pack. Replace: <Port.Database> (the port's database, the name in the API's development settings);
+// <Api.Project> and <Client.Project> (the paths of the API's and the client's .csproj, such as src/<Solution>.Api/<Solution>.Api.csproj);
+// <Api.Address> and <Client.Address> (their https addresses, from their launch settings' https profiles);
+// <Client.Http.Address> (the client's http address, the http URL of the same https profile); <Api.Health> (the API's
+// health address on its http listener, such as `http://localhost:<port>/health/live`, the blazor-wasm-azure setup's).
+//
+//   node _tools/port.mjs reset   stops the port, drops and creates its database, then runs the migration runner on it;
+//                                later resets restore a backup of that state while the migration project is unchanged
+//   node _tools/port.mjs start   starts the API and the client on their https launch profiles, waits until both answer
+//   node _tools/port.mjs stop    stops what start began
+//
+// The reset's backup (kit 3.27.0, PortLessons BR-44, from Deskizr's fast gates): after a migration run, reset writes a backup
+// of the freshly migrated database into SQL Server's default backup folder (outside the project; the server's own account
+// can always write there) and a stamp, artifacts/port-run/reset.stamp: the hash of the migration project's files (its
+// scripts and the runner's build, src/Migrations without obj/), the server and the database, and the backup's path. While
+// the stamp matches, a reset restores the backup (WITH REPLACE) in place of the create and the migration run. Any other
+// stamp, no runner's build yet, or a failed restore: it migrates as before and replaces the backup. A backup that cannot be
+// written leaves no stamp and does not fail the reset. PORT_SQLCMD and PORT_DOTNET name other sqlcmd and dotnet commands for
+// the reset (a .mjs runs with node: the kit's own tests).
+//
+// PortLessons BR-4, BR-5, BR-12: the port's data on the same local SQL Server as the original's, reached with Windows
+// sign-in: `.` (the default instance), or the instance the environment variable TEST_SQLSERVER names; no credential is
+// written anywhere. sqlcmd runs on master with -E -C -b (Windows sign-in, the local server's certificate trusted, a SQL
+// error ends it non-zero). The database is dropped with a plain DROP first; only when that fails (open connections) is it
+// put in single-user mode and dropped again, so a database whose files are gone (ALTER fails with Msg 5120) still drops.
+// The schema is the DbUp migration runner's (src/Migrations); EF Core creates nothing. Start refuses when something
+// already answers on one of the port's addresses (the tests would run against a stale instance), naming the process that
+// holds it (pid and command line, where the platform tells) and the exact command to end it (kit 3.31.0), writes a pid file and a
+// log per application under artifacts/port-run/, and waits for a real HTTP answer on each application's http listener
+// (not a TCP connect, which a starting process answers before it serves); an application that ends before it answers
+// fails the start at once. Stop ends each process tree by the recorded pid (PortLessons BR-25).
+// A process is never ended by the port it listens on: on Windows a server listening through http.sys has the System process, PID 4, as the port's owner;
+// without a pid file, end it by its process name and its command line. Stop checks the process's name before it ends it
+// (PortLessons BR-39):
+// it ends a recorded pid only when its process is dotnet and its command line names the project start ran (the run copy);
+// a recorded pid that now belongs to another program is left running. When it cannot check the process (the process list
+// cannot be read), it says so and leaves the pid file, and stop and reset exit 1. The addresses are the launch
+// settings' (dotnet new picks them below 49152, outside the dynamic range where Windows reserves excluded port ranges at
+// start-up; an address there may fail to register: check `netsh interface ipv4 show excludedportrange protocol=tcp`).
+// The parity fixture calls reset and start before the parity tests
+// and stop in its dispose; none of them stands as a gate command. Needs the solution built (the gate's dotnet build runs
+// first): the applications and the runner run with --no-build.
+
+import { spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { connect } from 'node:net';
+import { join } from 'node:path';
+
+const SERVER = process.env.TEST_SQLSERVER || '.';
+const DATABASE = '<Port.Database>';
+const CONNECTION_STRING = `Server=${SERVER};Database=${DATABASE};Integrated Security=True;TrustServerCertificate=True`;
+const SQLCMD = ['-S', SERVER, '-d', 'master', '-E', '-C', '-b'];
+const RUN = join('artifacts', 'port-run');
+const APPS = [
+  { name: 'api', project: '<Api.Project>', addresses: ['<Api.Address>', '<Api.Health>'], ready: '<Api.Health>' },
+  { name: 'client', project: '<Client.Project>', addresses: ['<Client.Address>', '<Client.Http.Address>'], ready: '<Client.Http.Address>' },
+];
+/** How long start waits for an application to answer, in milliseconds. */
+const START_TIMEOUT = 120_000;
+/** The migration project: its scripts and the runner's build decide the migrated schema (the reset's stamp). */
+const MIGRATIONS = join('src', 'Migrations');
+
+/** The command for a tool of the reset: the one the environment variable names (a .mjs runs with node), else the tool. */
+function tool(variable, name) {
+  const command = process.env[variable] || name;
+  return /\.m?js$/.test(command) ? [process.execPath, [command]] : [command, []];
+}
+
+function run([command, first], args) {
+  const result = spawnSync(command, [...first, ...args], { stdio: 'inherit', windowsHide: true });
+  if (result.status !== 0) {
+    console.error(`port: ${command} ${args.join(' ')} ended with exit code ${result.status ?? result.error?.message}`);
+    process.exit(1);
+  }
+}
+
+/** Runs one query with sqlcmd on master and gives its exit code. */
+function sqlcmd(query) {
+  const [command, first] = tool('PORT_SQLCMD', 'sqlcmd');
+  const result = spawnSync(command, [...first, ...SQLCMD, '-Q', query], { stdio: 'inherit', windowsHide: true });
+  return result.status ?? 1;
+}
+
+/** The folder SQL Server writes its backups to by default, or null when it names none or cannot be asked. */
+function backupFolder() {
+  const [command, first] = tool('PORT_SQLCMD', 'sqlcmd');
+  const query = "SET NOCOUNT ON; SELECT CAST(SERVERPROPERTY('InstanceDefaultBackupPath') AS nvarchar(4000));";
+  const result = spawnSync(command, [...first, ...SQLCMD, '-h', '-1', '-W', '-Q', query], { encoding: 'utf8', windowsHide: true });
+  const folder = result.status === 0 ? String(result.stdout ?? '').trim().split(/\r?\n/).pop().trim() : '';
+  return folder && folder !== 'NULL' ? folder : null;
+}
+
+/** The hash of the migration project's files (without obj/), the server and the database; null before the runner's first build. */
+function migrationStamp() {
+  if (!existsSync(join(MIGRATIONS, 'bin'))) return null;
+  const files = [];
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (entry.name !== 'obj') walk(path);
+      } else files.push(path);
+    }
+  };
+  walk(MIGRATIONS);
+  const hash = createHash('sha256');
+  for (const file of files.sort()) hash.update(file.split('\\').join('/')).update('\0').update(readFileSync(file)).update('\0');
+  return hash.update(`${SERVER}\0${DATABASE}`).digest('hex');
+}
+
+const sqlString = (text) => text.replace(/'/g, "''");
+
+function drop() {
+  const exists = `IF DB_ID(N'${DATABASE}') IS NOT NULL`;
+  if (sqlcmd(`${exists} DROP DATABASE [${DATABASE}];`) !== 0) {
+    console.log(`port: ${DATABASE} did not drop (open connections); single-user mode, then the drop`);
+    run(tool('PORT_SQLCMD', 'sqlcmd'), [...SQLCMD, '-Q', `${exists} BEGIN ALTER DATABASE [${DATABASE}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [${DATABASE}]; END;`]);
+  }
+}
+
+function reset() {
+  if (!stop()) {
+    console.error('port: reset stops before the drop: a process start began may still hold the database');
+    process.exit(1);
+  }
+  drop();
+  const stamp = migrationStamp();
+  const stampFile = join(RUN, 'reset.stamp');
+  const recorded = existsSync(stampFile) ? readFileSync(stampFile, 'utf8').trim() : '';
+  const at = recorded.indexOf(' ');
+  if (stamp && at > 0 && recorded.slice(0, at) === stamp) {
+    const backup = recorded.slice(at + 1);
+    if (sqlcmd(`SET NOCOUNT ON; RESTORE DATABASE [${DATABASE}] FROM DISK = N'${sqlString(backup)}' WITH REPLACE, RECOVERY;`) === 0) {
+      console.log(`port: ${DATABASE} on ${SERVER} restored at the current schema (stamp ${stamp.slice(0, 12)})`);
+      return;
+    }
+    console.log('port: the restore failed; the database is migrated again');
+    drop();
+  }
+  rmSync(stampFile, { force: true });
+  run(tool('PORT_SQLCMD', 'sqlcmd'), [...SQLCMD, '-Q', `CREATE DATABASE [${DATABASE}];`]);
+  run(tool('PORT_DOTNET', 'dotnet'), ['run', '--project', 'src/Migrations', '--no-build', '--', CONNECTION_STRING]);
+  console.log(`port: ${DATABASE} on ${SERVER} reset to the migrations' schema`);
+  if (!stamp) return;
+  const folder = backupFolder();
+  if (!folder) {
+    console.log('port: no backup written (SQL Server names no default backup folder); the next reset migrates again');
+    return;
+  }
+  const backup = `${folder}${/[\\/]$/.test(folder) ? '' : folder.includes('\\') ? '\\' : '/'}${DATABASE}-port-reset.bak`;
+  if (sqlcmd(`SET NOCOUNT ON; BACKUP DATABASE [${DATABASE}] TO DISK = N'${sqlString(backup)}' WITH INIT, FORMAT, COPY_ONLY;`) !== 0) {
+    console.log(`port: no backup written (the backup to ${backup} failed); the next reset migrates again`);
+    return;
+  }
+  mkdirSync(RUN, { recursive: true });
+  writeFileSync(stampFile, `${stamp} ${backup}`);
+  console.log(`port: backup written to ${backup} (stamp ${stamp.slice(0, 12)})`);
+}
+
+/** Resolves true when something accepts a TCP connection on the address's port: a listener is there, whatever it is. */
+function listening(address) {
+  const { hostname, port } = new URL(address);
+  return new Promise((resolve) => {
+    const socket = connect({ host: hostname, port: Number(port) }, () => { socket.end(); resolve(true); });
+    socket.on('error', () => resolve(false));
+  });
+}
+
+/**
+ * Resolves true when the application answers an HTTP request on its http listener: any status below 500. A redirect to
+ * https is not followed (Node does not trust the development certificate) and counts as an answer.
+ */
+async function ready(address) {
+  try {
+    const response = await fetch(address, { redirect: 'manual', signal: AbortSignal.timeout(5_000) });
+    return response.status < 500;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Kit 3.31.0 (PortLessons BR-58): which process holds a busy address, and the exact command to end it, so that a run of
+ * the owner's own (or one left from an earlier job) is named at the very start: the listening pid from
+ * Get-NetTCPConnection on Windows, lsof elsewhere, then its name and command line (processOf). PID 4 is http.sys: never
+ * ended by its pid. Where the platform does not tell, it says how to find the process by hand.
+ */
+function holderOf(address) {
+  const { port } = new URL(address);
+  let pid = 0;
+  if (process.platform === 'win32') {
+    const query = `(Get-NetTCPConnection -LocalPort ${port} -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1).OwningProcess`;
+    const result = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', query], { encoding: 'utf8', windowsHide: true });
+    pid = Number(String(result.stdout ?? '').trim()) || 0;
+  } else {
+    const result = spawnSync('lsof', ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-t'], { encoding: 'utf8', windowsHide: true });
+    pid = Number(String(result.stdout ?? '').trim().split(/\s+/)[0]) || 0;
+  }
+  const find = process.platform === 'win32' ? `netstat -ano | findstr :${port}` : `lsof -nP -iTCP:${port} -sTCP:LISTEN`;
+  if (!pid) return `the process that holds port ${port} could not be found here; find it with: ${find}`;
+  if (pid === 4) return `port ${port} is held through http.sys (pid 4, System): find the program by its name and command line, never end pid 4`;
+  const found = processOf(pid);
+  const what = found.name ? `${found.name}: ${found.commandLine || 'no command line readable'}` : 'its name and command line not readable';
+  const end = process.platform === 'win32' ? `taskkill /PID ${pid} /T /F` : `kill ${pid}`;
+  return `held by pid ${pid} (${what}); end it with: ${end}`;
+}
+
+async function start() {
+  for (const app of APPS) {
+    for (const address of app.addresses) {
+      if (await listening(address)) {
+        console.error(`port: something already answers at ${address}; end it (node _tools/port.mjs stop) before a start`);
+        console.error(`port: ${holderOf(address)}`);
+        process.exit(1);
+      }
+    }
+  }
+  mkdirSync(RUN, { recursive: true });
+  const ended = new Map();
+  for (const app of APPS) {
+    const log = openSync(join(RUN, `${app.name}.log`), 'w');
+    const child = spawn('dotnet', ['run', '--project', app.project, '--no-build', '--launch-profile', 'https'], {
+      detached: true, windowsHide: true, stdio: ['ignore', log, log], env: { ...process.env, ConnectionStrings__Database: CONNECTION_STRING },
+    });
+    child.on('exit', (code) => ended.set(app.name, `exit code ${code}`));
+    child.on('error', (error) => ended.set(app.name, error.message));
+    writeFileSync(join(RUN, `${app.name}.pid`), String(child.pid ?? ''));
+    child.unref();
+  }
+  for (const app of APPS) {
+    const until = Date.now() + START_TIMEOUT;
+    while (!(await ready(app.ready))) {
+      const logFile = join(RUN, `${app.name}.log`);
+      if (ended.has(app.name)) {
+        console.error(`port: ${app.name} ended before it answered (${ended.get(app.name)}); see ${logFile}`);
+        stop();
+        process.exit(1);
+      }
+      if (Date.now() > until) {
+        console.error(`port: ${app.name} did not answer at ${app.ready}; see ${logFile}`);
+        stop();
+        process.exit(1);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+    console.log(`port: ${app.name} answers at ${app.ready}`);
+  }
+}
+
+/**
+ * The process that has this pid now: { name, commandLine } (the name lower case without .exe), { gone: true } when none
+ * has it, or { unknown: <why> } when the process list could not be read (the command missing or failing): then nothing
+ * is known about the pid, and it is neither ended nor called ended.
+ */
+function processOf(pid) {
+  if (process.platform === 'win32') {
+    // tasklist gives no command line; the CIM query gives both. No row (exit 0, no output) means no such process.
+    const query = `Get-CimInstance Win32_Process -Filter "ProcessId=${pid}" | Select-Object Name,CommandLine | ConvertTo-Json -Compress`;
+    const result = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', query], { encoding: 'utf8', windowsHide: true });
+    if (result.error || result.status !== 0 || result.stderr?.trim()) return { unknown: result.error?.message ?? (result.stderr?.trim() || `exit code ${result.status}`) };
+    if (!result.stdout.trim()) return { gone: true };
+    try {
+      const row = JSON.parse(result.stdout);
+      return { name: String(row.Name ?? '').replace(/\.exe$/i, '').toLowerCase(), commandLine: String(row.CommandLine ?? '') };
+    } catch (error) {
+      return { unknown: `unreadable process list: ${error.message}` };
+    }
+  }
+  // ps -p exits 1 with no output when no process has the pid; anything else that is not a row is a failure.
+  const name = spawnSync('ps', ['-p', String(pid), '-o', 'comm='], { encoding: 'utf8', windowsHide: true });
+  if (name.error || (name.status !== 0 && (name.status !== 1 || name.stdout.trim() || name.stderr.trim()))) return { unknown: name.error?.message ?? (name.stderr.trim() || `exit code ${name.status}`) };
+  if (!name.stdout.trim()) return { gone: true };
+  const args = spawnSync('ps', ['-p', String(pid), '-o', 'args='], { encoding: 'utf8', windowsHide: true });
+  if (args.error || args.status !== 0) return { unknown: args.error?.message ?? (args.stderr.trim() || `exit code ${args.status}`) };
+  return { name: name.stdout.trim().split('/').pop().toLowerCase(), commandLine: args.stdout.trim() };
+}
+
+/** True when the command line names the project start ran (slashes either way, any case). */
+const namesProject = (commandLine, project) => commandLine.split('\\').join('/').toLowerCase().includes(project.split('\\').join('/').toLowerCase());
+
+/**
+ * PortLessons BR-39 (kit 3.25.2): Stop ends a recorded pid only when its process is dotnet and its command line names the
+ * project start ran (`dotnet run --project <project>`). After a restart, or a start that failed without its Stop, the
+ * recorded pid may belong to another program, or to another dotnet; that one is left running and its pid file removed,
+ * as is the pid file of a process that is gone. When Stop cannot check the process (the process list cannot be read), it
+ * says so and leaves the pid file: it neither ends the pid nor says it had ended. Returns false in that case.
+ */
+function stop() {
+  let checked = true;
+  for (const app of APPS) {
+    const file = join(RUN, `${app.name}.pid`);
+    if (!existsSync(file)) continue;
+    const pid = Number(readFileSync(file, 'utf8'));
+    const found = pid > 0 ? processOf(pid) : { gone: true };
+    if (found.unknown) {
+      console.log(`port: could not check the process of pid ${pid} (${found.unknown}); the ${app.name} pid file left: end it by hand if it is the ${app.name} start began`);
+      checked = false;
+      continue;
+    }
+    if (found.gone) console.log(`port: ${app.name} had ended (pid ${pid}); its pid file removed`);
+    else if (found.name !== 'dotnet') console.log(`port: pid ${pid} is ${found.name}, not the ${app.name} start began; left running, its pid file removed`);
+    else if (!namesProject(found.commandLine, app.project)) console.log(`port: pid ${pid} is dotnet, but its command line does not name ${app.project}, not the ${app.name} start began; left running, its pid file removed`);
+    else {
+      if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
+      else try { process.kill(-pid, 'SIGTERM'); } catch { /* already ended */ }
+      console.log(`port: ${app.name} stopped`);
+    }
+    rmSync(file);
+  }
+  return checked;
+}
+
+switch (process.argv[2]) {
+  case 'reset': reset(); break;
+  case 'start': await start(); break;
+  case 'stop': if (!stop()) process.exit(1); break;
+  default:
+    console.error('Usage: node _tools/port.mjs reset|start|stop');
+    process.exit(2);
+}

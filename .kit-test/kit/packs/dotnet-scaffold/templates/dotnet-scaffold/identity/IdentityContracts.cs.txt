@@ -1,0 +1,55 @@
+// Goes to: src/Contracts/Identity/IdentityContracts.cs (drop the .txt), written by scripts/scaffold.mjs unless --no-auth. Replace: <Solution>.
+// The sign-in's contract (BR-6, BR-15): the commands of the three anonymous endpoints, which carry the address, the code and
+// the token in the JSON body and never in a path or a query; the two sign-out commands (no value); the answers; and the Refit
+// interface, each route equal to the controller's. Everything here is public: the client ships it to the browser.
+
+using System.ComponentModel.DataAnnotations;
+using Refit;
+
+namespace <Solution>.Contracts.Identity;
+
+/// <summary>Ask for a sign-in code by e-mail. The shape (an address) is checked at the API boundary, on the record's parameters as the model validation reads them; the answer is the same whether or not the address has an account (BR-15).</summary>
+public sealed record RequestSignInCodeCommand([Required, EmailAddress] string Email);
+
+/// <summary>Sign in with the code the mail holds, for the address it was sent to.</summary>
+public sealed record VerifySignInCodeCommand([Required] string Email, [Required] string Code);
+
+/// <summary>Sign in with the token of the link the mail holds (the client reads it from the fragment of its URL).</summary>
+public sealed record VerifySignInLinkCommand([Required] string Token);
+
+/// <summary>End the session of the caller.</summary>
+public sealed record SignOutCommand;
+
+/// <summary>End every session of the caller's user.</summary>
+public sealed record SignOutEverywhereCommand;
+
+/// <summary>The one answer of request-code, for a known and an unknown address alike (BR-15).</summary>
+public sealed record SignInRequestedDto(string Message);
+
+/// <summary>A sign-in: the session's id (the cookie carries it too) and its token, given once and never again (BR-17).</summary>
+public sealed record SignedInDto(Guid UserId, Guid SessionId, string SessionToken, DateTimeOffset ExpiresAt);
+
+/// <summary>The signed-in user, as GET /api/auth/me answers (BR-17).</summary>
+public sealed record CurrentUserDto(Guid Id, string Name, string Email);
+
+/// <summary>The sign-in API as the client calls it; each route equals the controller's.</summary>
+public interface IAuthApi
+{
+    [Post("/api/auth/request-code")]
+    Task<SignInRequestedDto> RequestCodeAsync([Body] RequestSignInCodeCommand command, CancellationToken cancellationToken);
+
+    [Post("/api/auth/verify-code")]
+    Task<SignedInDto> VerifyCodeAsync([Body] VerifySignInCodeCommand command, CancellationToken cancellationToken);
+
+    [Post("/api/auth/verify-link")]
+    Task<SignedInDto> VerifyLinkAsync([Body] VerifySignInLinkCommand command, CancellationToken cancellationToken);
+
+    [Post("/api/auth/sign-out")]
+    Task SignOutAsync(CancellationToken cancellationToken);
+
+    [Post("/api/auth/sign-out-everywhere")]
+    Task SignOutEverywhereAsync(CancellationToken cancellationToken);
+
+    [Get("/api/auth/me")]
+    Task<CurrentUserDto> MeAsync(CancellationToken cancellationToken);
+}

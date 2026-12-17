@@ -1,0 +1,25 @@
+# Goes to: .github/workflows/deploy-<env>.yml, one copy per environment. Replace: <env> and <main-branch>.
+# The caller of deploy.yml for one environment. The first environment keeps both triggers: it starts when the build
+# on the main branch ends green, and by hand. Production keeps workflow_dispatch only: remove the workflow_run
+# trigger, so it is deployed by hand only.
+
+name: Deploy to <env>
+
+on:
+  workflow_run:
+    workflows: ['Build and test']
+    types: [completed]
+    branches: ['<main-branch>']
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    # By hand, or after a build of a push that ended green: nothing is deployed from a red build or a pull request.
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push') }}
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: <env>
