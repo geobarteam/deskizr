@@ -1,0 +1,101 @@
+# Port note: P-025 Demo data management and demo mode
+
+## Item
+
+- **Id**: P-025
+- **Name**: Demo data management and demo mode: remove all data or create the demo data from the administrator pages
+- **Class**: Redesign
+
+## Source paths
+
+Here and in Target paths a code span that looks like a path (it holds a / or ends in a file extension, such as Web.config, with its lines if any) is checked as one: it exists, and so do its lines; any other code span is not read as a path.
+
+`TicketDesk/TicketDesk.Web.Client/Controllers/DataManagementController.cs`
+`TicketDesk/TicketDesk.Web.Client/Views/DataManagement/Demo.cshtml`
+`TicketDesk/TicketDesk.Web.Client/Views/Shared/_AdminMenuItems.cshtml`
+`TicketDesk/TicketDesk.Domain/Migrations/DemoDataManager.cs`
+`TicketDesk/TicketDesk.Web.Identity/Migrations/DemoIdentityDataManager.cs`
+`TicketDesk/TicketDesk.Web.Identity/Migrations/Configuration.cs`
+`TicketDesk/TicketDesk.PushNotifications/Migrations/DemoPushNotificationDataManager.cs`
+`TicketDesk/TicketDesk.PushNotifications/Migrations/Configuration.cs`
+`TicketDesk/TicketDesk.Web.Client/App_Start/Startup.Database.cs`
+`TicketDesk/TicketDesk.Web.Client/App_Start/DatabaseConfig.cs:47-75`
+
+## Target paths
+
+To be completed with the code (step 3 of the job).
+
+## Preflight (2026-12-17)
+
+`node scripts/port.mjs preflight 1` on P-025: "nothing to decide before the build" (no open deviation, no undecided question, no Covers claimed by a later row; DEV-7 and DEV-21 approved). The scope read against the original, with the original running (reference Reset `--demo`, Start, admin@example.com, then Stop):
+
+- **F-25, EP-19** (`DataManagementController.cs`): `/admin/data-management/demo` (title and header "Manage Demo Data", the links "Remove Demo Data" and "Create Demo Data"), `remove-demo-data` and `create-demo-data`, each rendering the same view with "Removed" or "Created", administrators only (`TdAuthorize(Roles = "TdAdministrators")`). `Views/DataManagement/Index.cshtml` has no action and is not reachable: not ported (inventory EP-19 says so).
+- **Remove, observed**: right after "Removed": no ticket, the Default project only, the four stock roles made again, only the signed-in administrator left, in TdAdministrators alone, no subscriber notification setting, one application settings row and one push notification settings row (both at their defaults). The administrator stays signed in, the administrator menu shown. Then the application domain restarts (`HttpRuntime.UnloadAppDomain` after 500 ms); at the next request the identity seed, which runs at every start (`TicketDesk.Web.Identity/Migrations/Configuration.cs`), in demo mode sets up staff@example.com and user@example.com again, each with its one role. Observed: after a visit to the ticket center, the three users are back.
+- **Create, observed**: "Created"; the domain demo data set up again (all data removed first, the NullSoft project added, the 37 demo tickets in the Default project, ids going on: the first is 38); staff and regular demo users deleted and created again with the demo password (the administrator not, since a user is signed in); a subscriber notification setting with an e-mail destination for each of the three demo users when none exists.
+- **The restart (DEV-21)**: the port runs in place, inside the same request, what the restart made happen: the start's seeds (the domain seed with ResetDemoDataOnStartup, the users' seed in demo mode), the memory cache cleared (the user display names, the only in-memory cache), the push notification settings signalled as changed, and the search index rebuilt from every ticket. The original's own search index is not rebuilt by its restart (only with ResetDemoDataOnStartup), so a search between the action and the next ticket save differs: that difference is DEV-21's, and no parity test searches after the actions.
+- **F-26, demo mode**: the original's data management actions have no demo mode check: in demo mode an administrator may remove all data. Every refusal of demo mode was ported with its own item and is pinned there: the demo users on the sign-in page (P-004), the own profile and password (P-005), the administrator's edits of demo users (P-020), uploads (P-015), notifications (P-021, P-023), ResetDemoDataOnStartup and the demo seed at start (P-003). This item adds no refusal; its API test pins that demo mode does not refuse the actions, as on the original.
+- **The signed-in administrator after "Remove"**: kept, with TdAdministrators only (any other role is lost with the roles), and still signed in: the port's session row is the user's and stays (the cascade removes only the other users' sessions).
+- **Security (⚠️)**: both actions are POSTs under the origin check (DEV-7); a non-administrator is refused (403) by the API, and the page's refusal is P-004's `PageAuthorization`; an anonymous caller is P-004's fallback policy's (roadmap Class rulings).
+
+## Behaviour
+
+| Behaviour | Source | Parity test |
+|---|---|---|
+| `/admin/data-management/demo`, from the administrator menu's "Demo Data Management": title and header "Manage Demo Data", the actions "Remove Demo Data" and "Create Demo Data", no outcome | `TicketDesk/TicketDesk.Web.Client/Views/DataManagement/Demo.cshtml` | `DemoDataParityTests.The_demo_data_page_shows_its_header_and_its_two_actions` |
+| Remove: "Removed"; no ticket, the Default project only, the four stock roles, the signed-in administrator alone and in TdAdministrators, no notification settings; the administrator stays signed in; the restart's demo seed then sets up the staff and regular users again | `TicketDesk/TicketDesk.Web.Client/Controllers/DataManagementController.cs`, `TicketDesk/TicketDesk.Domain/Migrations/DemoDataManager.cs:24-36`, `TicketDesk/TicketDesk.Web.Identity/Migrations/DemoIdentityDataManager.cs:25-50`, `TicketDesk/TicketDesk.PushNotifications/Migrations/DemoPushNotificationDataManager.cs:20-32` | `DemoDataParityTests.Remove_leaves_the_signed_in_administrator_and_create_sets_up_the_demo_data_again` |
+| Create: "Created" alone; the 37 demo tickets and the NullSoft project, the three demo users with their roles, a notification setting for each demo user | `TicketDesk/TicketDesk.Domain/Migrations/DemoDataManager.cs:38-121`, `TicketDesk/TicketDesk.Web.Identity/Migrations/DemoIdentityDataManager.cs:52-101`, `TicketDesk/TicketDesk.PushNotifications/Migrations/DemoPushNotificationDataManager.cs:33-101` | `DemoDataParityTests.Remove_leaves_the_signed_in_administrator_and_create_sets_up_the_demo_data_again` |
+| Administrators only: another user is refused both actions (the page's refusal is P-004's) | `TicketDesk/TicketDesk.Web.Client/Controllers/DataManagementController.cs` | `TicketDeskDataManagementApiTests.A_user_who_is_no_administrator_is_refused` (API only: the original's actions are pages, P-004 pins their refusal) |
+| The restart, in place (DEV-21): the search index rebuilt from the tickets left, the user display names read again | `TicketDesk/TicketDesk.Web.Client/Controllers/DataManagementController.cs` | port only, DEV-21: `TicketDeskDataManagementApiTests.After_each_action_the_search_finds_only_the_tickets_left`, `TicketDeskDataManagementApiTests.Remove_forgets_the_display_names_of_the_users_removed` |
+
+## Tests
+
+| Parity test | In-process twin | Behaviour |
+|---|---|---|
+| `DemoDataParityTests.The_demo_data_page_shows_its_header_and_its_two_actions` | `TicketDeskDataManagementPageTests.The_page_shows_its_header_and_its_two_actions_and_no_outcome` | The page, its header and its two actions |
+| `DemoDataParityTests.Remove_leaves_the_signed_in_administrator_and_create_sets_up_the_demo_data_again` | `TicketDeskDataManagementApiTests.Remove_leaves_the_administrator_the_Default_project_and_the_stock_roles_and_the_demo_seed_runs_again` | Remove, and the restart's demo seed, DEV-21; a POST, DEV-7 |
+| `DemoDataParityTests.Remove_leaves_the_signed_in_administrator_and_create_sets_up_the_demo_data_again` | `TicketDeskDataManagementApiTests.Create_sets_up_the_demo_tickets_users_and_notification_settings` | Create; a POST, DEV-7 |
+| `DemoDataParityTests.Remove_leaves_the_signed_in_administrator_and_create_sets_up_the_demo_data_again` | `TicketDeskDataManagementApiTests.A_user_who_is_no_administrator_is_refused` | Administrators only |
+| `DemoDataParityTests.Remove_leaves_the_signed_in_administrator_and_create_sets_up_the_demo_data_again` | `TicketDeskDataManagementApiTests.After_each_action_the_search_finds_only_the_tickets_left` | The index rebuilt in place, DEV-21 |
+| `DemoDataParityTests.Remove_leaves_the_signed_in_administrator_and_create_sets_up_the_demo_data_again` | `TicketDeskDataManagementApiTests.Remove_forgets_the_display_names_of_the_users_removed` | The memory cache cleared in place, DEV-21 |
+| `DemoDataParityTests.Remove_leaves_the_signed_in_administrator_and_create_sets_up_the_demo_data_again` | `TicketDeskDataManagementClientTests.Each_action_is_posted_to_its_route` | Each action posted to its route, DEV-7 |
+| `DemoDataParityTests.Remove_leaves_the_signed_in_administrator_and_create_sets_up_the_demo_data_again` | `DataManagementViewModelTests.A_failed_action_fails_the_page_and_shows_no_outcome` | A failed action shows the error page and no outcome |
+
+## Flows
+
+| # | Flow | Outcome |
+|---|---|---|
+| W-1 | Signed in as `admin@example.com`, open the administrator menu (the gears) and choose "Demo Data Management" | The "Manage Demo Data" page: the header "Manage Demo Data", the actions "Remove Demo Data" and "Create Demo Data", no outcome line |
+| W-2 | On the demo data page, choose "Remove Demo Data"; then open the ticket center, then the user administration | "Removed" under the first action; the administrator stays signed in with the administrator menu; the ticket center lists no ticket; the user list shows the administrator, and the staff and regular demo users set up again by the restart's demo seed |
+| W-3 | On the demo data page, choose "Create Demo Data"; then open the ticket center | "Created" under the second action, and no "Removed"; the ticket center lists the demo tickets again |
+| W-4 | Signed in as `staff@example.com`, open `/admin/data-management/demo` | The access denied page (no administrator menu either) |
+
+## Deviations
+
+DEV-7, DEV-21
+
+## Proof
+
+To be completed by the gates.
+
+## Review
+
+- **Verdict**: <PARITY, DIFFERENCES (n) or NOT WALKED>, <YYYY-MM-DD>, <report path>
+
+## Questions
+
+A bare `Q-3` is this note's own question or the roadmap's; a question of another artefact is named with that artefact before its id, `inventory Q-12` or `reference run Q-5`, never put in backticks.
+
+- **Q-1**: The original's demo push notification data (a subscriber setting and an e-mail destination per demo user) is made by its push notification seed at the first use of that context in demo mode (P-003 Q-3 gave it to P-021 and P-023), but no earlier item seeds it at the port's start; "Create Demo Data" makes it on the original. Recommended: P-025 makes it on "Create Demo Data", as the original's `CreateDemoData` does, and pins it with the parity test; the seed at start stays as it is (in demo mode no notification is queued, so a user sees nothing of it). Alternative: also seed it at the port's start in demo mode, as a repair of P-021 outside this item. Applied: the recommended answer, pending Central's answer for the owner.
+- **Q-2**: DEV-21 says the index is rebuilt "in the background"; the port rebuilds it inside the action's request, before the answer, so the page's "Removed" or "Created" comes once the search is right again. Recommended: keep it in the request (the demo data is 37 tickets; the outcome is the same, sooner); no change to DEV-21's decision. Applied: the recommended answer, pending Central's answer for the owner.
+
+## Cost
+
+- **Start**: 2026-12-17 08:56
+- **End**: pending
+- **Elapsed**: pending
+- **Agent cost**: pending
+- **Owner time**: pending
+
+## Lessons for the pack
+
+To be completed.
