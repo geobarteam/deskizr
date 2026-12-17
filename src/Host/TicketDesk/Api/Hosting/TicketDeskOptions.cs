@@ -1,0 +1,16 @@
+namespace Deskizr.Host.TicketDesk.Api.Hosting;
+
+/// <summary>
+/// The settings under <c>TicketDesk</c> that the API's controllers and hosted services read (coding rule C-9), bound at start in
+/// <c>Program.cs</c>: each is off when it is not set, as the configuration's <c>GetValue&lt;bool&gt;</c> read them before.
+/// </summary>
+public sealed class TicketDeskOptions
+{
+    public const string Section = "TicketDesk";
+
+    /// <summary><c>TicketDesk:DemoModeEnabled</c>: the demo mode, which refuses the changes the original refuses to its demo users.</summary>
+    public bool DemoModeEnabled { get; set; }
+
+    /// <summary><c>TicketDesk:RegisterEnabled</c>: self-registration (roadmap item P-006).</summary>
+    public bool RegisterEnabled { get; set; }
+}

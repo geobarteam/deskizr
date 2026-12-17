@@ -4,9 +4,11 @@ using Deskizr.Application.Tickets.Queries.GetAttachedFile;
 using Deskizr.Application.Tickets.Queries.GetAttachmentsInfo;
 using Deskizr.Contracts.Tickets;
 using Deskizr.Contracts.Users;
+using Deskizr.Host.TicketDesk.Api.Hosting;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.StaticFiles;
+using Microsoft.Extensions.Options;
 
 namespace Deskizr.Host.TicketDesk.Api.Controllers;
 
@@ -18,7 +20,7 @@ namespace Deskizr.Host.TicketDesk.Api.Controllers;
 [ApiController]
 [Authorize(Policy = TicketDeskPolicies.TicketUsers)]
 [Route("api/file")]
-public sealed class FileController(IConfiguration configuration) : ControllerBase
+public sealed class FileController(IOptions<TicketDeskOptions> options) : ControllerBase
 {
     private static readonly FileExtensionContentTypeProvider s_contentTypes = new();
 
@@ -28,7 +30,7 @@ public sealed class FileController(IConfiguration configuration) : ControllerBas
     /// <summary>The file stored as pending under the form's temporary id; answered, and nothing stored, in demo mode.</summary>
     [HttpPost("upload")]
     public async Task<IActionResult> Upload([FromBody] AttachmentUpload upload, [FromServices] IUploadPendingAttachmentHandler handler, CancellationToken cancellationToken) =>
-        (await handler.Handle(new UploadPendingAttachment(upload, configuration.GetValue<bool>("TicketDesk:DemoModeEnabled")), cancellationToken))
+        (await handler.Handle(new UploadPendingAttachment(upload, options.Value.DemoModeEnabled), cancellationToken))
             .ToActionResult(this, _ => Ok(s_dropzoneAnswer));
 
     [HttpPost("delete")]

@@ -3,9 +3,11 @@ using Deskizr.Application.Users.Handlers.ChangeOwnPassword;
 using Deskizr.Application.Users.Handlers.EditOwnProfile;
 using Deskizr.Application.Users.Queries.GetOwnProfile;
 using Deskizr.Contracts.Users;
+using Deskizr.Host.TicketDesk.Api.Hosting;
 using Deskizr.Host.TicketDesk.Api.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 
 namespace Deskizr.Host.TicketDesk.Api.Controllers;
 
@@ -17,11 +19,11 @@ namespace Deskizr.Host.TicketDesk.Api.Controllers;
 [ApiController]
 [Authorize(Policy = TicketDeskPolicies.SignedIn)]
 [Route("api/account")]
-public sealed class AccountController(IConfiguration configuration) : ControllerBase
+public sealed class AccountController(IOptions<TicketDeskOptions> options) : ControllerBase
 {
     private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
 
-    private bool DemoMode => configuration.GetValue<bool>("TicketDesk:DemoModeEnabled");
+    private bool DemoMode => options.Value.DemoModeEnabled;
 
     [HttpGet("profile")]
     public async Task<IActionResult> Profile([FromServices] IGetOwnProfileQuery query, CancellationToken cancellationToken) =>

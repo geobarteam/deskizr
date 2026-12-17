@@ -4,8 +4,10 @@ using Deskizr.Application.Tickets.Queries.GetDeliveryProviderConfiguration;
 using Deskizr.Application.Tickets.Queries.GetNotificationSettings;
 using Deskizr.Contracts.Tickets;
 using Deskizr.Contracts.Users;
+using Deskizr.Host.TicketDesk.Api.Hosting;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 
 namespace Deskizr.Host.TicketDesk.Api.Controllers;
 
@@ -17,9 +19,9 @@ namespace Deskizr.Host.TicketDesk.Api.Controllers;
 [ApiController]
 [Authorize(Policy = TicketDeskPolicies.Administrators)]
 [Route("api/admin/push-notification-settings")]
-public sealed class NotificationSettingsController(IConfiguration configuration) : ControllerBase
+public sealed class NotificationSettingsController(IOptions<TicketDeskOptions> options) : ControllerBase
 {
-    private bool DemoMode => configuration.GetValue<bool>("TicketDesk:DemoModeEnabled");
+    private bool DemoMode => options.Value.DemoModeEnabled;
 
     [HttpGet]
     public async Task<IActionResult> Get([FromServices] IGetNotificationSettingsQuery query, CancellationToken cancellationToken) =>

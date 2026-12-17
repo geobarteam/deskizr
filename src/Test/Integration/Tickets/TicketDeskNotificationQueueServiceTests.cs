@@ -6,9 +6,9 @@ using Deskizr.Application.Users.Handlers.EnsureBroadcastDestinations;
 using Deskizr.Contracts.Tickets;
 using Deskizr.Host.TicketDesk.Api.Hosting;
 using LanguageExt;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using NSubstitute;
 using Shouldly;
 
@@ -119,7 +119,7 @@ public sealed class TicketDeskNotificationQueueServiceTests
     private static NotificationQueueService Service(FakeHandlers handlers, SavedEventsChannel channel, RecordingLogger logger, bool demoMode, NotificationSettingsSignal? signal = null)
     {
         var services = new ServiceCollection().AddSingleton(handlers.Settings).AddSingleton(handlers.Broadcast).AddSingleton(handlers.Queue).BuildServiceProvider();
-        var configuration = new ConfigurationBuilder().AddInMemoryCollection([new("TicketDesk:DemoModeEnabled", demoMode ? "true" : "false")]).Build();
+        var configuration = Options.Create(new TicketDeskOptions { DemoModeEnabled = demoMode });
         return new NotificationQueueService(services.GetRequiredService<IServiceScopeFactory>(), channel, signal ?? s_unchanged, configuration, logger);
     }
 

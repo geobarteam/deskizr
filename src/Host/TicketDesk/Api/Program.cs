@@ -23,6 +23,11 @@ public sealed class Program
         builder.Services.AddApplication(dataStore => dataStore.UseSqlServer(connectionString));
         builder.Services.AddSingleton<IHostingPlatform, AppServicePlatform>();
 
+        // The settings the controllers and the hosted services read (coding rule C-9): TicketDesk:DemoModeEnabled and
+        // TicketDesk:RegisterEnabled, off when not set, and the App Service's WEBSITE_SITE_NAME from the environment.
+        builder.Services.AddOptions<TicketDeskOptions>().BindConfiguration(TicketDeskOptions.Section).ValidateOnStart();
+        builder.Services.AddOptions<AppServiceOptions>().Bind(builder.Configuration).ValidateOnStart();
+
         // The first-run setup (roadmap item P-024): TicketDesk:SetupEnabled, on in appsettings.json as the original's Web.config has it, and the
         // demo settings the seed after create-database reads.
         builder.Services.AddSingleton(new SetupSetting(
