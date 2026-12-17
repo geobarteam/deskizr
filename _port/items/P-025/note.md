@@ -109,6 +109,8 @@ The page tests `TicketDeskDataManagementPageTests.Remove_asks_the_api_and_shows_
 
 The mutation check ran once (`--parallel 1`, base `812650c`, 2026-12-17 09:16-10:03) and exits red, its score below the threshold 80%: every survivor is classified in `mutation-P-025.md`, 12 by the class rulings (argument null guards; log messages only), 11 with an aimed test written after the run (`TicketDeskDataManagementApiTests`: `Remove_tells_the_notification_work_to_read_its_settings_again`, `Create_sets_up_no_notification_setting_for_a_demo_address_a_destination_holds`, `Out_of_demo_mode_create_sets_up_the_staff_and_regular_users`, `With_ResetDemoDataOnStartup_remove_ends_with_the_demo_data_again`; green at their first run, not seen red, T-2), 1 accepted with its reason (Q-3). A second run, which would prove the aimed tests kill their mutants, was not made: the job allows one.
 
+Feature gate, once, 2026-12-17 10:07-10:30, on commit `4b45309`: "Verification green: feature gate (every Verification Command, every integration test)." Unit 507, Architecture 20, Integration 1107 (every parity test on the port, the new `DemoDataParityGroup` included), the format check without a change. The item gate's green run was before `dotnet format` changed whitespace only in two files; the feature gate ran the same tests after it.
+
 ## Review
 
 - **Verdict**: <PARITY, DIFFERENCES (n) or NOT WALKED>, <YYYY-MM-DD>, <report path>
