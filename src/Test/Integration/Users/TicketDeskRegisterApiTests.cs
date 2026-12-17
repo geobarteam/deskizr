@@ -4,7 +4,6 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Deskizr.Contracts.Users;
 using Deskizr.Host.TicketDesk.Api.Identity;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.SqlClient;
 using Shouldly;

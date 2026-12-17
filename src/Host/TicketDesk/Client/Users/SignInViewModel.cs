@@ -1,5 +1,4 @@
 using Deskizr.Contracts.Users;
-using Deskizr.Host.TicketDesk.Client.Shared;
 using Microsoft.AspNetCore.Components;
 using ControllerStrings = Deskizr.Contracts.Localization.Controllers.Strings;
 

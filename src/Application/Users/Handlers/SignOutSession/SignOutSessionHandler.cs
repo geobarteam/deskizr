@@ -1,6 +1,5 @@
 using Deskizr.Application.Shared.Domain;
 using Deskizr.Application.Users.Domain;
-using Deskizr.Contracts.Users;
 using LanguageExt;
 
 namespace Deskizr.Application.Users.Handlers.SignOutSession;

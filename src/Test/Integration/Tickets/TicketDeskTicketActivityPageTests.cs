@@ -2,7 +2,6 @@ using System.Net;
 using System.Text;
 using Bunit;
 using Deskizr.Contracts.Tickets;
-using Deskizr.Contracts.Users;
 using Deskizr.Host.TicketDesk.Client;
 using Deskizr.Host.TicketDesk.Client.Tickets;
 using Deskizr.Host.TicketDesk.Client.Tickets.Pages;

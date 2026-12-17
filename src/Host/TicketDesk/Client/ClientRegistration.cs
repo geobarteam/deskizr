@@ -7,8 +7,6 @@ using Deskizr.Host.TicketDesk.Client.Shared;
 using Deskizr.Host.TicketDesk.Client.Shared.Services;
 using Deskizr.Host.TicketDesk.Client.Tickets;
 using Deskizr.Host.TicketDesk.Client.Users;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using Refit;
 
 namespace Deskizr.Host.TicketDesk.Client;

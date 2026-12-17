@@ -5,7 +5,6 @@ using Deskizr.Application.Users.Handlers.UpdateUserAccount;
 using Deskizr.Application.Users.Queries.GetUserEdit;
 using Deskizr.Application.Users.Queries.GetUserList;
 using Deskizr.Contracts.Users;
-using Deskizr.Host.TicketDesk.Api.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 

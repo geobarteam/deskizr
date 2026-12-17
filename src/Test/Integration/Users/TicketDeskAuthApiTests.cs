@@ -5,7 +5,6 @@ using System.Security.Claims;
 using Deskizr.Contracts.Users;
 using Deskizr.Host.TicketDesk.Api.Identity;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;

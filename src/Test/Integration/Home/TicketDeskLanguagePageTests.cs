@@ -6,7 +6,6 @@ using Bunit.TestDoubles;
 using Deskizr.Host.TicketDesk.Client;
 using Deskizr.Host.TicketDesk.Client.Home.Pages;
 using Deskizr.Host.TicketDesk.Client.Shared;
-using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http;

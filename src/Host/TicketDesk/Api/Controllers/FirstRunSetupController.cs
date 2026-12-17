@@ -8,7 +8,6 @@ using Deskizr.Application.Users.Handlers.SeedUsers;
 using Deskizr.Application.Users.Handlers.SetUpAdministrator;
 using Deskizr.Contracts.Tickets;
 using Deskizr.Contracts.Users;
-using LanguageExt;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
