@@ -179,8 +179,9 @@ The references between the projects, and no other:
 - A database a test class created is dropped when the class ends, and its name starts with the solution's name and `_Test_`, so nothing else on the instance is ever touched.
 - Faked in integration tests: the mail sender (it keeps what was sent), the clock, and nothing else of Application.
 - Every test that proves an acceptance criterion carries the criterion's id as a trait.
+- A test is named and shaped as the coding guideline's C-11 says: for the behavior and the outcome it proves, in three parts, arrange, act, assert, with no logic.
 
-**Enforced by**: the project layout.
+**Enforced by**: the project layout; a test's name and shape by the reviewers.
 
 ## Sign-in by e-mail and code ⚠️
 
@@ -241,29 +242,50 @@ An address without an account is not given one: how users come to exist is the p
 
 The lifetimes and limits of BR-15 to BR-17 are settings with these values as their defaults. A project that changes one writes the new value and its reason in its own rules.
 
+## The code inside a file
+
+How the C# in every project of the solution is written is the `dotnet-shared` pack's coding guideline, `.claude/rules/coding-csharp.md` (first line `<!-- guideline: coding -->`), rules C-1 to C-11: one type per file, names, the style the build checks, null, exceptions, async, logging, types, configuration and secrets, data access, and a test's name and its arrange, act, assert. This guideline does not repeat them; it says only what this solution adds. One type per file is C-1; BR-19 is its architecture test here.
+
+### BR-20: The build checks the coding guideline
+
+- The solution's `.editorconfig` and `Directory.Build.props`, written by the scaffold, hold every setting of the coding guideline's § The build settings, the naming rules among them (C-2: `_camelCase` private fields, `s_camelCase` private static fields), and no project file turns one off (BR-2).
+- They add what the names of this architecture need: CA1716 off (the folder `Shared` and the type `Error`) and `Delegate` allowed as a suffix (CA1711, the client's service delegates).
+
+**Enforced by**: the build, and the format check in the final review.
+
+### BR-21: The coding rules in this architecture
+
+- An expected failure is an `Error` of `Either<Error, T>`, never an exception, and an unexpected one reaches the API's exception handler (BR-9): these are the result type and the host's exception handler of C-5.
+- Nothing under Application reads configuration (BR-4); a host reads a setting in its registration code or binds it there to an options class (C-9); the server key is a required secret that stops the API at start outside Development (BR-15).
+- A query reads through the read-only data store, which does not track, and projects to the DTO it returns with `Select` (C-10); it never takes a repository and never saves (BR-4).
+- A command, a DTO and a value object are `sealed record`s (C-8), and a command and a DTO live in Contracts only (BR-6).
+
+**Enforced by**: the architecture tests (BR-4), the integration tests of the reference feature (BR-9), the architecture test over the root (BR-3) for credential-named files; the rest by the reviewers.
+
 ## The reference feature
 
 The module `Samples` is the reference feature until the first real one exists: one vertical slice from the page to the database, written by `scripts/scaffold.mjs` from the templates under `.claude/templates/dotnet-scaffold/sample/` (left out with `--no-sample`). A later feature follows it: the same four folders, the same names, a test at each level. When the first real feature exists, the project names that one as its reference feature in `CLAUDE.md` § Project settings and may delete the sample (its module, its contract, its controller, its page, its tests, and a migration script that drops its table: the one that created it is not edited, BR-12).
 
-| Template | Goes to |
-|---|---|
-| `sample/SampleContracts.cs.txt` | `src/Contracts/Samples/SampleContracts.cs`: the command, the DTO and the Refit interface (BR-6) |
-| `sample/SampleDomain.cs.txt` | `src/Application/Samples/Domain/Sample.cs`: the entity with its one rule, and the repository interface (BR-4) |
-| `sample/AddSampleHandler.cs.txt` | `src/Application/Samples/Handlers/AddSample/AddSampleHandler.cs`: the use case that adds, interface and class (BR-6) |
-| `sample/GetSamplesQuery.cs.txt` | `src/Application/Samples/Queries/GetSamples/GetSamplesQuery.cs`: the use case that lists (BR-6) |
-| `sample/GetSampleByIdQuery.cs.txt` | `src/Application/Samples/Queries/GetSampleById/GetSampleByIdQuery.cs`: the use case behind a created sample's location, not found for an unknown id (BR-9) |
-| `sample/SampleInfrastructure.cs.txt` | `src/Application/Samples/Infrastructure/SampleInfrastructure.cs`: the EF mapping and the repository (BR-8) |
-| `sample/SamplesController.cs.txt` | `src/Host/<SubSystem>/Api/Controllers/SamplesController.cs`, once per API: the controller on the three interfaces and the one error mapping (BR-9) |
-| `sample/SampleScript.sql` | `src/Migrations/Scripts/2026120702_Samples.sql`: the table (BR-12) |
-| `sample/SamplesPage.razor.txt` | `src/Host/<SubSystem>/Client/Samples/Pages/SamplesPage.razor`: the page, routed at `/samples` and linked from the layout's navigation |
-| `sample/SamplesPage.razor.cs.txt` | `src/Host/<SubSystem>/Client/Samples/Pages/SamplesPage.razor.cs`: the code-behind that injects the view model |
-| `sample/SamplesViewModel.cs.txt` | `src/Host/<SubSystem>/Client/Samples/SamplesViewModel.cs`: the view model, interface and class |
-| `sample/SamplesServiceDelegate.cs.txt` | `src/Host/<SubSystem>/Client/Samples/SamplesServiceDelegate.cs`: the service delegate over the Refit client |
-| `sample/SampleDomainTests.cs.txt` | `src/Test/Unit/Samples/SampleDomainTests.cs`: the rule, data-driven (BR-13) |
-| `sample/AddSampleHandlerTests.cs.txt` | `src/Test/Unit/Samples/AddSampleHandlerTests.cs`: the handler on fakes at its interfaces (BR-13) |
-| `sample/SamplesApiTests.cs.txt` | `src/Test/Integration/Samples/<SubSystem>SamplesApiTests.cs`, once per API: the four answers of BR-9 on the real database |
-| `sample/SamplesPageTests.cs.txt` | `src/Test/Integration/Samples/<SubSystem>SamplesPageTests.cs`, once per client: the page with bUnit on the client's real registrations, only the API client faked (BR-13) |
-| `ServiceResult.cs.txt` | `src/Host/<SubSystem>/Client/Shared/Services/ServiceResult.cs`, always: what every service delegate answers, and the one failure handling they call |
+| Destination folder | Templates | What they hold |
+|---|---|---|
+| `src/Contracts/Samples/` | `sample/AddSampleCommand.cs.txt`, `sample/SampleDto.cs.txt`, `sample/ISamplesApi.cs.txt` | the command, the DTO and the Refit interface, one file each (BR-6) |
+| `src/Application/Samples/Domain/` | `sample/Sample.cs.txt`, `sample/ISampleRepository.cs.txt` | the entity with its one rule, and the repository interface (BR-4) |
+| `src/Application/Samples/Handlers/AddSample/` | `sample/IAddSampleHandler.cs.txt`, `sample/AddSampleHandler.cs.txt` | the use case that adds, interface and class (BR-6) |
+| `src/Application/Samples/Queries/GetSamples/` | `sample/IGetSamplesQuery.cs.txt`, `sample/GetSamplesQuery.cs.txt` | the use case that lists (BR-6) |
+| `src/Application/Samples/Queries/GetSampleById/` | `sample/IGetSampleByIdQuery.cs.txt`, `sample/GetSampleByIdQuery.cs.txt` | the use case behind a created sample's location, not found for an unknown id (BR-9) |
+| `src/Application/Samples/Infrastructure/` | `sample/SampleConfiguration.cs.txt`, `sample/SampleRepository.cs.txt` | the EF mapping and the repository (BR-8) |
+| `src/Application/Shared/Domain/` | `shared/IClock.cs.txt`, `shared/ErrorKind.cs.txt`, `shared/Error.cs.txt`, `shared/ICurrentUser.cs.txt`, `shared/IUnitOfWork.cs.txt`, `shared/IReadOnlyDataStore.cs.txt`, `shared/Mail.cs.txt`, `shared/IMailSender.cs.txt` | what every module shares and Domain may depend on, one type per file, always (BR-4, BR-9, BR-10) |
+| `src/Application/Shared/Infrastructure/` | `shared/DataStore.cs.txt`, `shared/SystemClock.cs.txt` | the data store and the one place that reads the system clock, always (BR-4, BR-6, BR-12) |
+| `src/Host/<SubSystem>/Api/` | `UnexpectedExceptionHandler.cs.txt` (beside `ApiErrorMapping.cs.txt`) | the exception handler that answers 500 as problem details, once per API, always (BR-9) |
+| `src/Host/<SubSystem>/Api/Controllers/` | `sample/SamplesController.cs.txt` | once per API: the controller on the three interfaces and the one error mapping (BR-9) |
+| `src/Migrations/Scripts/` | `sample/SampleScript.sql` | `2026120702_Samples.sql`: the table (BR-12) |
+| `src/Host/<SubSystem>/Client/` | `ApiJsonContext.cs.txt` (beside `ClientRegistration.cs.txt`) | the source-generated JSON of every type that crosses the API, once per client, always |
+| `src/Host/<SubSystem>/Client/Samples/Pages/` | `sample/SamplesPage.razor.txt`, `sample/SamplesPage.razor.cs.txt` | the page, routed at `/samples` and linked from the layout's navigation, and the code-behind that injects the view model |
+| `src/Host/<SubSystem>/Client/Samples/` | `sample/ISamplesViewModel.cs.txt`, `sample/SamplesViewModel.cs.txt`, `sample/ISamplesServiceDelegate.cs.txt`, `sample/SamplesServiceDelegate.cs.txt` | the view model and the service delegate over the Refit client, interface and class each |
+| `src/Host/<SubSystem>/Client/Shared/Services/` | `ServiceResult.cs.txt`, `ServiceCalls.cs.txt` | always: what every service delegate answers, and the one failure handling they call |
+| `src/Test/Unit/Samples/` | `sample/SampleDomainTests.cs.txt`, `sample/AddSampleHandlerTests.cs.txt` | the rule, data-driven, and the handler on fakes at its interfaces (BR-13) |
+| `src/Test/Integration/` | `FakeClock.cs.txt`, `FakeMailSender.cs.txt` (beside `ApiFixture.cs.txt`) | the clock and the mail sender of the tests, always (BR-13) |
+| `src/Test/Integration/Samples/` | `sample/SamplesApiTests.cs.txt`, `sample/SamplesPageTests.cs.txt` | `<SubSystem>SamplesApiTests.cs` once per API (the four answers of BR-9 on the real database), `<SubSystem>SamplesPageTests.cs` once per client (the page with bUnit on the client's real registrations, only the API client faked, BR-13) |
 
 The registration convention finds the handler, the queries and the repository with no line added (BR-7); the client's one registration method holds the Refit client, the service delegate and the view model.
 
@@ -302,6 +324,7 @@ The registration convention finds the handlers, the query and the repositories w
 - **The hosts and the session** are the `blazor-wasm-azure` pack's: what runs where, what may stand in the browser, the client's structure and registrations, the cross-site rules, the session's cookie and bearer value, the controllers and health are stated in its guideline, `.claude/rules/architecture-blazor-wasm-azure.md`, and not here. This guideline adds only what lies behind them: how a user proves who they are (BR-14 to BR-18) and the session row that guideline's session token is checked against (BR-17).
 - **`infrastructure/`** is the `azure-deploy` pack's: its rule, `.claude/rules/deployment-azure.md`, and its templates. This guideline says nothing of what is deployed or how.
 - **The tests' rules** (their order, which tests are worth writing) are the `dotnet-shared` pack's testing guideline; BR-13 says only which project holds which kind.
+- **The code inside a file** (one type per file, names, style, null, exceptions, async, logging, types, configuration and secrets, data access, a test's name and shape) is the `dotnet-shared` pack's coding guideline, `.claude/rules/coding-csharp.md`, with its anti-patterns; BR-20 and BR-21 say only what this solution adds.
 
 ## Anti-patterns
 
