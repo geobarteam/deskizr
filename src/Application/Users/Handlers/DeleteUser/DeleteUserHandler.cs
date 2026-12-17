@@ -5,13 +5,6 @@ using LanguageExt;
 
 namespace Deskizr.Application.Users.Handlers.DeleteUser;
 
-/// <summary>An administrator deletes a user (roadmap item P-020).</summary>
-public interface IDeleteUserHandler
-{
-    /// <summary>Back to the list after the delete, or for a user who does not exist; the user's page again for one's own account.</summary>
-    Task<Either<Error, UserDeletedDto>> Handle(Contracts.Users.DeleteUser command, CancellationToken cancellationToken);
-}
-
 /// <summary>
 /// The original's <c>UserAdministrationController.Delete</c> (<c>TicketDesk.Web.Client/Controllers/UserAdministrationController.cs:57-86</c>):
 /// the list for a user who does not exist; the signed-in administrator's own account is not deleted, and the original's message for it is

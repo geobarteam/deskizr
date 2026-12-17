@@ -8,12 +8,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Deskizr.Application.Tickets.Queries.GetNewTicketForm;
 
-/// <summary>The new ticket form of the signed-in ticket user (roadmap item P-011).</summary>
-public interface IGetNewTicketFormQuery
-{
-    Task<Either<Error, NewTicketFormDto>> Execute(Contracts.Tickets.GetNewTicketForm query, CancellationToken cancellationToken);
-}
-
 /// <summary>
 /// The original's <c>TicketController.New</c> and <c>SetProjectInfoForModelAsync</c> (<c>TicketController.cs:61-76, 171-182</c>) with what
 /// <c>Views/Ticket/New.cshtml</c> asks of <c>TicketExtensions</c> (<c>TicketExtensions.cs:89-176</c>): the editor of the settings; the

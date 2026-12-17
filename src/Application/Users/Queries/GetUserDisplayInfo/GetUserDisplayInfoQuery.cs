@@ -7,12 +7,6 @@ using Microsoft.Extensions.Caching.Memory;
 
 namespace Deskizr.Application.Users.Queries.GetUserDisplayInfo;
 
-/// <summary>Every user's display name, for the pages that name other users (roadmap item P-008).</summary>
-public interface IGetUserDisplayInfoQuery
-{
-    Task<Either<Error, UserDisplayInfoDto[]>> Execute(Contracts.Users.GetUserDisplayInfo query, CancellationToken cancellationToken);
-}
-
 /// <summary>
 /// The original's <c>UserDisplayInfoCache</c> (<c>TicketDesk.Web.Identity/Model/UserDisplayInfoCache.cs:40-60</c>): every user read once
 /// and kept in the memory cache for 15 minutes from then, under the original's key. The original never clears it on a change of a user,

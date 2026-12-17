@@ -6,13 +6,6 @@ using LanguageExt;
 
 namespace Deskizr.Application.Tickets.Handlers.UpdateNotificationSettings;
 
-/// <summary>The push notification settings saved (roadmap item P-023).</summary>
-public interface IUpdateNotificationSettingsHandler
-{
-    /// <summary>The page again, as the original shows it after its post.</summary>
-    Task<Either<Error, NotificationSettingsDto>> Handle(Contracts.Tickets.UpdateNotificationSettings command, CancellationToken cancellationToken);
-}
-
 /// <summary>
 /// The original's <c>PushNotificationSettingsController.Index</c> post (<c>PushNotificationSettingsController.cs:56-73</c>): the settings
 /// (the defaults when none are stored) changed and saved with the delivery providers kept, the site root URL saved in the application

@@ -5,13 +5,6 @@ using LanguageExt;
 
 namespace Deskizr.Application.Tickets.Handlers.ChangeTicketSubscription;
 
-/// <summary>The watch button of a ticket's page (roadmap item P-010).</summary>
-public interface IChangeTicketSubscriptionHandler
-{
-    /// <summary>Whether the user watches the ticket afterwards; not found for a ticket that does not exist.</summary>
-    Task<Either<Error, TicketSubscriptionDto>> Handle(Contracts.Tickets.ChangeTicketSubscription command, CancellationToken cancellationToken);
-}
-
 /// <summary>
 /// The original's <c>TicketController.ChangeTicketSubscription</c> (<c>TicketDesk.Web.Client/Controllers/TicketController.cs:145-169</c>):
 /// a user who does not watch the ticket starts to, one who does stops.

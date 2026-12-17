@@ -11,13 +11,6 @@ using DomainStrings = Deskizr.Contracts.Localization.Domain.Strings;
 
 namespace Deskizr.Application.Tickets.Queries.GetTicketList;
 
-/// <summary>One page of one of the signed-in user's ticket lists (roadmap item P-008).</summary>
-public interface IGetTicketListQuery
-{
-    /// <summary>The list; not found for a list the user has not, invalid for a page below 1.</summary>
-    Task<Either<Error, TicketListDto>> Execute(Contracts.Tickets.GetTicketList query, CancellationToken cancellationToken);
-}
-
 /// <summary>
 /// The original's <c>TicketCenterListViewModel</c> (<c>TicketDesk.Web.Client/Models/TicketCenterListViewModel.cs:28-85</c>) with its
 /// <c>FilterBarViewModel</c>: the user's lists, the list's filters and the selected project's filter applied to the tickets, its sort, one

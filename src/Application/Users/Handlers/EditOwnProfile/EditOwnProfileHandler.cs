@@ -5,13 +5,6 @@ using ControllerStrings = Deskizr.Contracts.Localization.Controllers.Strings;
 
 namespace Deskizr.Application.Users.Handlers.EditOwnProfile;
 
-/// <summary>The signed-in user changes their e-mail address and display name (roadmap item P-005).</summary>
-public interface IEditOwnProfileHandler
-{
-    /// <summary>Done; invalid for a demo user in demo mode and for an e-mail address another user has.</summary>
-    Task<Either<Error, Unit>> Handle(Contracts.Users.EditOwnProfile command, CancellationToken cancellationToken);
-}
-
 /// <summary>
 /// The original's <c>AccountController.EditProfile</c> POST (<c>TicketDesk.Web.Client/Controllers/AccountController.cs:93-126</c>), once
 /// its form passed: in demo mode refused for a demo user; otherwise the e-mail address and the display name set (never the user name),

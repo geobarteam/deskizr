@@ -5,12 +5,6 @@ using LanguageExt;
 
 namespace Deskizr.Application.Tickets.Queries.GetDatabaseState;
 
-/// <summary>The database's state for the first-run setup (roadmap item P-024).</summary>
-public interface IGetDatabaseStateQuery
-{
-    Task<Either<Error, DatabaseStateDto>> Execute(Contracts.Tickets.GetDatabaseState query, CancellationToken cancellationToken);
-}
-
 /// <summary>
 /// The original's <c>SystemInfoViewModel</c>, read for each request as the original builds it per request, with the setup's switch; the
 /// Azure SQL service is the database's name when the edition names Azure (<c>SystemInfoViewModel.cs</c>, <c>AzureInfoViewModel</c>).

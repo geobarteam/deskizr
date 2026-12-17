@@ -9,12 +9,6 @@ using Strings = Deskizr.Contracts.Localization.PushNotifications.Strings;
 
 namespace Deskizr.Application.Tickets.Queries.GetDeliveryProviderConfiguration;
 
-/// <summary>A delivery provider's configuration page (roadmap item P-023).</summary>
-public interface IGetDeliveryProviderConfigurationQuery
-{
-    Task<Either<Error, DeliveryProviderConfigurationDto>> Execute(Contracts.Tickets.GetDeliveryProviderConfiguration query, CancellationToken cancellationToken);
-}
-
 /// <summary>
 /// The original's <c>PushNotificationSettingsController.ConfigureDeliveryProvider</c> and its view (<c>ConfigureDeliveryProvider.cshtml</c>):
 /// the provider's name, whether it is on, and each property of its configuration as stored, the defaults of a new configuration while none

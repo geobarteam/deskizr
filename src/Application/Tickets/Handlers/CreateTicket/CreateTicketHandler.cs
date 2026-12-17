@@ -9,13 +9,6 @@ using DomainStrings = Deskizr.Contracts.Localization.Domain.Strings;
 
 namespace Deskizr.Application.Tickets.Handlers.CreateTicket;
 
-/// <summary>The new ticket form's post (roadmap item P-011).</summary>
-public interface ICreateTicketHandler
-{
-    /// <summary>The ticket created; invalid, with its field, for an HTML text that holds nothing or a duration the culture cannot read.</summary>
-    Task<Either<Error, CreatedTicketDto>> Handle(Contracts.Tickets.CreateTicket command, CancellationToken cancellationToken);
-}
-
 /// <summary>
 /// The original's <c>TicketController.New</c> post (<c>TicketController.cs:80-116, 185-193</c>) after the form's data annotations: an HTML
 /// text that holds nothing is refused as the Details' required message; the durations and the dates are read in the request's culture as

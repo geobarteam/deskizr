@@ -5,12 +5,6 @@ using LanguageExt;
 
 namespace Deskizr.Application.Tickets.Handlers.EnsurePushNotificationSettings;
 
-/// <summary>The push notification settings at the API's start (roadmap item P-021).</summary>
-public interface IEnsurePushNotificationSettingsHandler
-{
-    Task<Either<Error, PushNotificationSettingsDto>> Handle(Contracts.Tickets.EnsurePushNotificationSettings command, CancellationToken cancellationToken);
-}
-
 /// <summary>
 /// The original's <c>TdPushNotificationContext.TicketDeskPushNotificationSettings</c> getter (<c>TdPushNotificationContext.cs:69-89</c>) as
 /// its start reads it (<c>Startup.PushNotifications.cs:57</c>): the stored settings, or the defaults stored first when there are none.

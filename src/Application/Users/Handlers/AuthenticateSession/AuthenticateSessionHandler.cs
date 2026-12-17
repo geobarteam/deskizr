@@ -5,13 +5,6 @@ using LanguageExt;
 
 namespace Deskizr.Application.Users.Handlers.AuthenticateSession;
 
-/// <summary>The user of a request's session token, the session slid forward (DEV-6).</summary>
-public interface IAuthenticateSessionHandler
-{
-    /// <summary>The session's user, or not found for a token of no valid session.</summary>
-    Task<Either<Error, SessionUserDto>> Handle(Contracts.Users.AuthenticateSession command, CancellationToken cancellationToken);
-}
-
 /// <summary>
 /// The original's application cookie, checked on every request (<c>App_Start/Startup.Auth.cs:36-48</c>): a session that was signed
 /// out, expired, or whose user's security stamp changed since the sign-in is no session; a valid one slides 14 days forward.

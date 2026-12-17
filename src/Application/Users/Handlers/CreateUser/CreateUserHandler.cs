@@ -4,13 +4,6 @@ using LanguageExt;
 
 namespace Deskizr.Application.Users.Handlers.CreateUser;
 
-/// <summary>An administrator creates a user (roadmap item P-020).</summary>
-public interface ICreateUserHandler
-{
-    /// <summary>Done; invalid for a user name or an e-mail address another user has (one message per line, the user name's first).</summary>
-    Task<Either<Error, Unit>> Handle(Contracts.Users.CreateUser command, CancellationToken cancellationToken);
-}
-
 /// <summary>
 /// The original's <c>UserAdministrationController.New</c> POST (<c>TicketDesk.Web.Client/Controllers/UserAdministrationController.cs:180-222</c>),
 /// once its form passed: ASP.NET Identity 2's <c>CreateAsync(user, password)</c> under TicketDesk's user validator, the default new user

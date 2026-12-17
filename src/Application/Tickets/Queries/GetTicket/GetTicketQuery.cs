@@ -8,13 +8,6 @@ using DomainStrings = Deskizr.Contracts.Localization.Domain.Strings;
 
 namespace Deskizr.Application.Tickets.Queries.GetTicket;
 
-/// <summary>One ticket's page for the signed-in ticket user (roadmap item P-010).</summary>
-public interface IGetTicketQuery
-{
-    /// <summary>The ticket; not found for a ticket that does not exist.</summary>
-    Task<Either<Error, TicketDto>> Execute(Contracts.Tickets.GetTicket query, CancellationToken cancellationToken);
-}
-
 /// <summary>
 /// The original's <c>TicketController.Index</c>, <c>TicketDetails</c>, <c>TicketEvents</c> and <c>TicketFiles</c>
 /// (<c>TicketDesk.Web.Client/Controllers/TicketController.cs:47-59, 118-143</c>) with <c>TicketActivityController.ActivityButtons</c>: the

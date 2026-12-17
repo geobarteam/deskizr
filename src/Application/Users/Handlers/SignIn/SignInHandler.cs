@@ -7,13 +7,6 @@ using LockoutStrings = Deskizr.Contracts.Localization.Views.User.Lockout;
 
 namespace Deskizr.Application.Users.Handlers.SignIn;
 
-/// <summary>Sign-in by user name or e-mail address and password (roadmap item P-004).</summary>
-public interface ISignInHandler
-{
-    /// <summary>The new session; invalid for a wrong user or password, forbidden while the account is locked out.</summary>
-    Task<Either<Error, SessionDto>> Handle(Contracts.Users.SignIn command, CancellationToken cancellationToken);
-}
-
 /// <summary>
 /// The original's <c>UserController.SignIn</c> POST (<c>TicketDesk.Web.Client/Controllers/UserController.cs:128-191</c>) on ASP.NET
 /// Identity 2's <c>SignInManager.PasswordSignInAsync</c> with lockout on: the value is tried as a user name, and when that fails and it

@@ -9,13 +9,6 @@ using DomainStrings = Deskizr.Contracts.Localization.Domain.Strings;
 
 namespace Deskizr.Application.Tickets.Handlers.PerformTicketActivity;
 
-/// <summary>An activity's post on a ticket's page (roadmap item P-012).</summary>
-public interface IPerformTicketActivityHandler
-{
-    /// <summary>The activity performed; not found for a ticket or an activity that does not exist, forbidden where the ticket and the role do not allow it.</summary>
-    Task<Either<Error, Unit>> Handle(Contracts.Tickets.PerformTicketActivity command, CancellationToken cancellationToken);
-}
-
 /// <summary>
 /// The original's <c>TicketActivityController</c> posts (<c>TicketActivityController.cs:74-302</c>) through <c>TicketActionManager</c>: the
 /// ticket changed by the activity and saved once, its event described in the request's culture as <c>TicketTextUtility.GetTicketEventDescription</c>

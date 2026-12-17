@@ -6,12 +6,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Deskizr.Application.Users.Queries.GetNotificationSubscriber;
 
-/// <summary>A subscriber's notification settings, for the notification queue (roadmap item P-021).</summary>
-public interface IGetNotificationSubscriberQuery
-{
-    Task<Either<Error, NotificationSubscriberDto>> Execute(Contracts.Users.GetNotificationSubscriber query, CancellationToken cancellationToken);
-}
-
 /// <summary>
 /// The original's <c>GetSettingsForUser</c> (<c>Model/Extensions/UserPushNotificationSettingsExtensions.cs:27-32</c>): the stored settings,
 /// or the defaults when the subscriber has none, which are on and have no destination (<c>SubscriberNotificationSetting.cs:25-29</c>).
