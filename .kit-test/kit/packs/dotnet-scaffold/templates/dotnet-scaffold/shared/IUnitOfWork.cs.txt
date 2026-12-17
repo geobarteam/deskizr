@@ -1,9 +1,0 @@
-// Goes to: src/Application/Shared/Domain/IUnitOfWork.cs (drop the .txt), written by scripts/scaffold.mjs. Replace: <Application.Namespace>.
-
-namespace <Application.Namespace>.Shared.Domain;
-
-/// <summary>A handler saves once, here, after it changed what it loaded through a repository (BR-6). Queries never save (BR-4).</summary>
-public interface IUnitOfWork
-{
-    Task SaveAsync(CancellationToken cancellationToken);
-}

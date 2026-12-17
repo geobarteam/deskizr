@@ -1,6 +1,0 @@
-// Goes to: src/Application/Shared/Domain/Mail.cs (drop the .txt), written by scripts/scaffold.mjs. Replace: <Application.Namespace>.
-
-namespace <Application.Namespace>.Shared.Domain;
-
-/// <summary>A mail to send: the address, the subject and the text.</summary>
-public sealed record Mail(string To, string Subject, string Body);

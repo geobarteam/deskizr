@@ -1,6 +1,0 @@
-// Goes to: src/Contracts/Samples/SampleDto.cs (drop the .txt), written by scripts/scaffold.mjs unless --no-sample. Replace: <Solution>.
-
-namespace <Solution>.Contracts.Samples;
-
-/// <summary>A sample as the API answers it.</summary>
-public sealed record SampleDto(Guid Id, string Name, DateTimeOffset AddedAt);
