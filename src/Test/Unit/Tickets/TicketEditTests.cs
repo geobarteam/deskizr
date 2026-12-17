@@ -15,12 +15,12 @@ public sealed class TicketEditTests
     private const string Owner = "owner";
     private const string NewLine = "\r\n";
 
-    private static readonly DateTimeOffset Now = new(2026, 12, 13, 10, 30, 0, TimeSpan.FromHours(1));
-    private static readonly CultureInfo EnUs = CultureInfo.GetCultureInfo("en-US");
-    private static readonly PermissionsSetting None = new(false, false, false, false);
-    private static readonly PermissionsSetting All = new(true, true, true, true);
+    private static readonly DateTimeOffset s_now = new(2026, 12, 13, 10, 30, 0, TimeSpan.FromHours(1));
+    private static readonly CultureInfo s_enUs = CultureInfo.GetCultureInfo("en-US");
+    private static readonly PermissionsSetting s_none = new(false, false, false, false);
+    private static readonly PermissionsSetting s_all = new(true, true, true, true);
 
-    private static readonly TicketEditTexts Texts = new(
+    private static readonly TicketEditTexts s_texts = new(
         "Changes:", "{0}: from \"{1}\" to \"{2}\"", "Title", "Project", "Details", "Tags", "Priority", "Due Date", "Target Date", "Resolution Date", "Type", "Category",
         "Estimated Duration", "Actual Duration", "Owner");
 
@@ -50,15 +50,15 @@ public sealed class TicketEditTests
     {
         var ticket = NewTicket();
 
-        var outcome = Edit(ticket, Change(Unchanged(), field), new TicketActivityUser(Me, false, true), None);
+        var outcome = Edit(ticket, Change(Unchanged(), field), new TicketActivityUser(Me, false, true), s_none);
 
         outcome.ShouldBe(TicketEditOutcome.Done);
         var ticketEvent = ticket.TicketEvents.Single();
         ticketEvent.Comment.ShouldBe($"A note.{NewLine}<dl><dt>{NewLine}Changes:{NewLine}</dt>{NewLine}{line}{NewLine}</dl>{NewLine}");
         (ticketEvent.ForActivity, ticketEvent.EventBy, ticketEvent.EventDate, ticketEvent.EventDescription, ticketEvent.IsHtml)
-            .ShouldBe((TicketActivity.EditTicketInfo, Me, Now, "modified ticket", false));
+            .ShouldBe((TicketActivity.EditTicketInfo, Me, s_now, "modified ticket", false));
         Value(ticket, field).ShouldBe(Value(Changed(), field));
-        (ticket.LastUpdateBy, ticket.LastUpdateDate).ShouldBe((Me, Now));
+        (ticket.LastUpdateBy, ticket.LastUpdateDate).ShouldBe((Me, s_now));
     }
 
     /// <summary>Nothing changed: the event holds the comment and an empty list; no comment, the list alone after a new line.</summary>
@@ -70,7 +70,7 @@ public sealed class TicketEditTests
     {
         var ticket = NewTicket();
 
-        TicketWorkflow.Edit(ticket, Unchanged(), comment, new TicketActivityUser(Me, false, true), None, Now, Texts, Name, EnUs, "modified ticket");
+        TicketWorkflow.Edit(ticket, Unchanged(), comment, new TicketActivityUser(Me, false, true), s_none, s_now, s_texts, Name, s_enUs, "modified ticket");
 
         ticket.TicketEvents.Single().Comment.ShouldBe(expected);
         (ticket.Title, ticket.Priority, ticket.TagList, ticket.DueDate).ShouldBe(("Old title", "Low", "test,moretest", (DateTimeOffset?)new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.FromHours(1))));
@@ -91,7 +91,7 @@ public sealed class TicketEditTests
         var ticket = NewTicket();
         ticket.AssignedTo = Me;
 
-        Edit(ticket, Unchanged() with { Priority = "High", TagList = "printer", Owner = Me }, new TicketActivityUser(Me, isAdministrator, isHelpDeskUser), permitted ? All : None)
+        Edit(ticket, Unchanged() with { Priority = "High", TagList = "printer", Owner = Me }, new TicketActivityUser(Me, isAdministrator, isHelpDeskUser), permitted ? s_all : s_none)
             .ShouldBe(TicketEditOutcome.Done);
 
         $"{ticket.Priority}|{ticket.TagList}|{ticket.Owner}".ShouldBe(expected);
@@ -110,7 +110,7 @@ public sealed class TicketEditTests
     {
         var ticket = NewTicket();
 
-        Edit(ticket, Unchanged() with { TagList = tagList }, new TicketActivityUser(Me, false, true), None);
+        Edit(ticket, Unchanged() with { TagList = tagList }, new TicketActivityUser(Me, false, true), s_none);
 
         string.Join(',', ticket.TicketTags.Select(tag => tag.TagName).Order(StringComparer.Ordinal)).ShouldBe(rows);
     }
@@ -124,7 +124,7 @@ public sealed class TicketEditTests
         ticket.AssignedTo = "assignee";
         ticket.TicketSubscribers.Add(new TicketSubscriber { SubscriberId = Owner });
 
-        Edit(ticket, Unchanged() with { Owner = Me }, new TicketActivityUser("assignee", false, true), None).ShouldBe(TicketEditOutcome.Done);
+        Edit(ticket, Unchanged() with { Owner = Me }, new TicketActivityUser("assignee", false, true), s_none).ShouldBe(TicketEditOutcome.Done);
 
         ticket.TicketSubscribers.Select(subscriber => subscriber.SubscriberId).ShouldBe([Owner, Me, "assignee"]);
     }
@@ -138,7 +138,7 @@ public sealed class TicketEditTests
     {
         var ticket = NewTicket();
 
-        Edit(ticket, Unchanged() with { DueDate = dueDate }, new TicketActivityUser(Me, false, true), None);
+        Edit(ticket, Unchanged() with { DueDate = dueDate }, new TicketActivityUser(Me, false, true), s_none);
 
         ticket.TicketEvents.Single().Comment!.ShouldContain(line);
         ticket.DueDate.HasValue.ShouldBe(kept);
@@ -180,7 +180,7 @@ public sealed class TicketEditTests
             _ => Unchanged() with { ProjectId = 2, ProjectName = text },
         };
 
-        Edit(ticket, edit, new TicketActivityUser(Me, false, true), None).ShouldBe(TicketEditOutcome.Invalid);
+        Edit(ticket, edit, new TicketActivityUser(Me, false, true), s_none).ShouldBe(TicketEditOutcome.Invalid);
 
         ticket.TicketEvents.ShouldBeEmpty();
     }
@@ -193,7 +193,7 @@ public sealed class TicketEditTests
         var ticket = NewTicket();
 
         Edit(ticket, Unchanged() with { Title = new string('t', 500), Priority = new string('p', 25), TagList = new string('g', 100), TicketType = new string('y', 50), Category = new string('c', 50) },
-            new TicketActivityUser(Me, false, true), None).ShouldBe(TicketEditOutcome.Done);
+            new TicketActivityUser(Me, false, true), s_none).ShouldBe(TicketEditOutcome.Done);
     }
 
     /// <summary>Edit where the ticket and the role do not allow it (a closed ticket; a user who neither owns it nor is assigned it) changes nothing.</summary>
@@ -208,7 +208,7 @@ public sealed class TicketEditTests
         ticket.TicketStatus = status;
         ticket.AssignedTo = assignedTo;
 
-        Edit(ticket, Changed(), new TicketActivityUser(Me, false, true), All).ShouldBe(TicketEditOutcome.Refused);
+        Edit(ticket, Changed(), new TicketActivityUser(Me, false, true), s_all).ShouldBe(TicketEditOutcome.Refused);
 
         (ticket.Title, ticket.TicketEvents.Count).ShouldBe(("Old title", 0));
     }
@@ -218,12 +218,12 @@ public sealed class TicketEditTests
     [Trait("Item", "P-013")]
     public void A_date_shows_as_its_short_date()
     {
-        TicketWorkflow.ShortDate(new DateTimeOffset(2026, 12, 24, 23, 30, 0, TimeSpan.FromHours(-5)), EnUs).ShouldBe("12/24/2026");
-        TicketWorkflow.ShortDate(null, EnUs).ShouldBe(string.Empty);
+        TicketWorkflow.ShortDate(new DateTimeOffset(2026, 12, 24, 23, 30, 0, TimeSpan.FromHours(-5)), s_enUs).ShouldBe("12/24/2026");
+        TicketWorkflow.ShortDate(null, s_enUs).ShouldBe(string.Empty);
     }
 
     private static TicketEditOutcome Edit(Ticket ticket, TicketEdit edit, TicketActivityUser user, PermissionsSetting permissions) =>
-        TicketWorkflow.Edit(ticket, edit, "A note.", user, permissions, Now, Texts, Name, EnUs, "modified ticket");
+        TicketWorkflow.Edit(ticket, edit, "A note.", user, permissions, s_now, s_texts, Name, s_enUs, "modified ticket");
 
     private static string? Name(string? userId) => userId switch
     {
@@ -267,9 +267,9 @@ public sealed class TicketEditTests
         "Details" => ticket.Details,
         "Tags" => ticket.TagList,
         "Priority" => ticket.Priority,
-        "DueDate" => TicketWorkflow.ShortDate(ticket.DueDate, EnUs),
-        "TargetDate" => TicketWorkflow.ShortDate(ticket.TargetDate, EnUs),
-        "ResolutionDate" => TicketWorkflow.ShortDate(ticket.ResolutionDate, EnUs),
+        "DueDate" => TicketWorkflow.ShortDate(ticket.DueDate, s_enUs),
+        "TargetDate" => TicketWorkflow.ShortDate(ticket.TargetDate, s_enUs),
+        "ResolutionDate" => TicketWorkflow.ShortDate(ticket.ResolutionDate, s_enUs),
         "TicketType" => ticket.TicketType,
         "Category" => ticket.Category,
         "EstimatedDuration" => ticket.EstimatedDuration?.ToString(CultureInfo.InvariantCulture),

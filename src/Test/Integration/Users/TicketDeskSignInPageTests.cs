@@ -1,15 +1,12 @@
 using System.Net;
-using System.Text;
 using Bunit;
 using Deskizr.Contracts.Users;
 using Deskizr.Host.TicketDesk.Client;
 using Deskizr.Host.TicketDesk.Client.Layout;
-using Deskizr.Host.TicketDesk.Client.Users;
 using Deskizr.Host.TicketDesk.Client.Users.Pages;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Http;
 using NSubstitute;
 using Shouldly;
 
@@ -21,7 +18,7 @@ namespace Deskizr.Test.Integration.Users;
 /// </summary>
 public sealed class TicketDeskSignInPageTests : BunitContext
 {
-    private readonly IAuthApi api;
+    private readonly IAuthApi _api;
 
     public TicketDeskSignInPageTests()
     {
@@ -29,7 +26,7 @@ public sealed class TicketDeskSignInPageTests : BunitContext
             .AddInMemoryCollection(new Dictionary<string, string?> { ["Api:BaseAddress"] = "https://localhost:7028/", ["ticketdesk:HomeEnabled"] = "true" })
             .Build();
         Services.AddClient(configuration);
-        api = Services.AddFakeAuthApi();
+        _api = Services.AddFakeAuthApi();
         JSInterop.Mode = JSRuntimeMode.Loose;
     }
 
@@ -43,7 +40,7 @@ public sealed class TicketDeskSignInPageTests : BunitContext
 
         cut.WaitForAssertion(() => cut.FindAll(".validation-message").Select(message => message.TextContent)
             .ShouldBe(["The Username / Email field is required.", "The Password field is required."]));
-        api.DidNotReceive().SignInAsync(Arg.Any<SignIn>(), Arg.Any<CancellationToken>());
+        _api.DidNotReceive().SignInAsync(Arg.Any<SignIn>(), Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -52,7 +49,7 @@ public sealed class TicketDeskSignInPageTests : BunitContext
     [InlineData(false, 0)]
     public void The_demo_users_show_in_demo_mode(bool demoMode, int alerts)
     {
-        api.GetSignInOptionsAsync(Arg.Any<CancellationToken>()).Returns(new SignInOptionsDto(demoMode, RegisterEnabled: false));
+        _api.GetSignInOptionsAsync(Arg.Any<CancellationToken>()).Returns(new SignInOptionsDto(demoMode, RegisterEnabled: false));
 
         var cut = Render<SignInPage>();
 
@@ -66,7 +63,7 @@ public sealed class TicketDeskSignInPageTests : BunitContext
     [Trait("Item", "P-004")]
     public void A_wrong_password_shows_the_invalid_login_attempt_and_keeps_the_user_name()
     {
-        api.SignInAsync(Arg.Any<SignIn>(), Arg.Any<CancellationToken>()).Returns(FakeAuthApi.Response<SessionDto>(HttpStatusCode.BadRequest, null));
+        _api.SignInAsync(Arg.Any<SignIn>(), Arg.Any<CancellationToken>()).Returns(FakeAuthApi.Response<SessionDto>(HttpStatusCode.BadRequest, null));
         var cut = Render<SignInPage>();
 
         Submit(cut, "pat", "wrong");
@@ -80,7 +77,7 @@ public sealed class TicketDeskSignInPageTests : BunitContext
     [Trait("Item", "P-004")]
     public void A_locked_out_account_shows_the_lockout_view()
     {
-        api.SignInAsync(Arg.Any<SignIn>(), Arg.Any<CancellationToken>()).Returns(FakeAuthApi.Response<SessionDto>(HttpStatusCode.Forbidden, null));
+        _api.SignInAsync(Arg.Any<SignIn>(), Arg.Any<CancellationToken>()).Returns(FakeAuthApi.Response<SessionDto>(HttpStatusCode.Forbidden, null));
         var cut = Render<SignInPage>();
 
         Submit(cut, "pat", "wrong");
@@ -94,7 +91,7 @@ public sealed class TicketDeskSignInPageTests : BunitContext
     [Trait("Item", "P-004")]
     public void A_sign_in_sends_the_form_and_goes_to_the_return_url()
     {
-        api.SignInAsync(Arg.Any<SignIn>(), Arg.Any<CancellationToken>())
+        _api.SignInAsync(Arg.Any<SignIn>(), Arg.Any<CancellationToken>())
             .Returns(FakeAuthApi.Response<SessionDto>(HttpStatusCode.OK, new SessionDto("token", DateTimeOffset.UtcNow.AddDays(14), true)));
         var navigation = Services.GetRequiredService<NavigationManager>();
         navigation.NavigateTo("/user/sign-in?ReturnUrl=%2Fabout");
@@ -103,14 +100,14 @@ public sealed class TicketDeskSignInPageTests : BunitContext
         Submit(cut, "pat", "secret", rememberMe: true);
 
         cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/about"));
-        api.Received(1).SignInAsync(new SignIn { UserNameOrEmail = "pat", Password = "secret", RememberMe = true }, Arg.Any<CancellationToken>());
+        _api.Received(1).SignInAsync(new SignIn { UserNameOrEmail = "pat", Password = "secret", RememberMe = true }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
     [Trait("Item", "P-004")]
     public void The_signed_in_layout_names_the_user_and_gives_an_administrator_the_settings_menu()
     {
-        api.SignedIn(new CurrentUserDto("admin@example.com", "Admin User", [TicketDeskRoles.Administrators]));
+        _api.SignedIn(new CurrentUserDto("admin@example.com", "Admin User", [TicketDeskRoles.Administrators]));
 
         var cut = RenderLayout();
 
@@ -124,7 +121,7 @@ public sealed class TicketDeskSignInPageTests : BunitContext
     [Trait("Item", "P-004")]
     public void The_settings_menu_of_the_bar_opens_on_its_toggle()
     {
-        api.SignedIn(new CurrentUserDto("admin@example.com", "Admin User", [TicketDeskRoles.Administrators]));
+        _api.SignedIn(new CurrentUserDto("admin@example.com", "Admin User", [TicketDeskRoles.Administrators]));
         var cut = RenderLayout();
         cut.WaitForAssertion(() => cut.Find("#mainNav > .container-fluid button.dropdown-toggle"));
 
@@ -151,7 +148,7 @@ public sealed class TicketDeskSignInPageTests : BunitContext
     [Trait("Item", "P-004")]
     public void A_user_without_the_role_goes_to_access_denied_and_the_page_is_not_shown()
     {
-        api.SignedIn(new CurrentUserDto("user@example.com", "Regular User", [TicketDeskRoles.InternalUsers]));
+        _api.SignedIn(new CurrentUserDto("user@example.com", "Regular User", [TicketDeskRoles.InternalUsers]));
         var navigation = Services.GetRequiredService<NavigationManager>();
         navigation.NavigateTo("/admin/users");
 
@@ -165,14 +162,14 @@ public sealed class TicketDeskSignInPageTests : BunitContext
     [Trait("Item", "P-004")]
     public void Log_off_signs_out_on_the_api_and_shows_the_anonymous_menu()
     {
-        api.SignedIn(new CurrentUserDto("user@example.com", "Regular User", [TicketDeskRoles.InternalUsers]));
+        _api.SignedIn(new CurrentUserDto("user@example.com", "Regular User", [TicketDeskRoles.InternalUsers]));
         var cut = RenderLayout();
         cut.WaitForAssertion(() => cut.Find("#main-menu-collapse li.dropdown:has(.fa-user) > a").TextContent.Trim().ShouldBe("Regular User"));
 
         cut.FindAll("#main-menu-collapse li.dropdown:has(.fa-user) .dropdown-menu a").Single(link => link.TextContent == "Log Off").Click();
 
         cut.WaitForAssertion(() => cut.Find("#main-menu-collapse li.dropdown:has(.fa-user) > a").TextContent.Trim().ShouldBe("Account"));
-        api.Received(1).SignOutAsync(Arg.Any<CancellationToken>());
+        _api.Received(1).SignOutAsync(Arg.Any<CancellationToken>());
         cut.FindAll("#mainNav > .container-fluid").ShouldBeEmpty();
     }
 
@@ -190,86 +187,5 @@ public sealed class TicketDeskSignInPageTests : BunitContext
         cut.Find("#Password").Change(password);
         cut.Find("#RememberMe").Change(rememberMe);
         cut.Find("form").Submit();
-    }
-}
-
-/// <summary>
-/// P-004: the sign-in API's client on the client's real registrations with its real Refit client, only the network faked: the routes,
-/// the JSON both ways, and the session token sent as the bearer value once a sign-in kept it.
-/// </summary>
-public sealed class TicketDeskAuthClientTests : BunitContext
-{
-    private readonly RecordingHandler network = new();
-
-    public TicketDeskAuthClientTests()
-    {
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["Api:BaseAddress"] = "https://localhost:7028/" })
-            .Build();
-        Services.AddClient(configuration);
-        Services.ConfigureAll<HttpClientFactoryOptions>(options => options.HttpMessageHandlerBuilderActions.Add(builder => builder.PrimaryHandler = network));
-        JSInterop.Mode = JSRuntimeMode.Loose;
-    }
-
-    [Fact]
-    [Trait("Item", "P-004")]
-    public async Task A_sign_in_posts_the_form_keeps_the_token_and_asks_who_is_signed_in_with_it()
-    {
-        var currentUser = Services.GetRequiredService<ICurrentUserService>();
-        var auth = Services.GetRequiredService<IAuthServiceDelegate>();
-
-        var (outcome, session) = await auth.SignInAsync(new SignIn { UserNameOrEmail = "pat", Password = "secret" }, CancellationToken.None);
-        await currentUser.SignedInAsync(session!, CancellationToken.None);
-
-        outcome.ShouldBe(SignInOutcome.SignedIn);
-        currentUser.User.ShouldBe(new CurrentUserDto("pat", "Pat", ["TdInternalUsers"]), new CurrentUserComparer());
-        network.Requests.ShouldBe([
-            ("POST https://localhost:7028/api/auth/sign-in", null, """{"userNameOrEmail":"pat","password":"secret","rememberMe":false}"""),
-            ("GET https://localhost:7028/api/auth/me", "Bearer the-token", null),
-        ]);
-    }
-
-    [Fact]
-    [Trait("Item", "P-004")]
-    public async Task The_sign_in_options_and_sign_out_take_their_routes()
-    {
-        var auth = Services.GetRequiredService<IAuthServiceDelegate>();
-
-        (await auth.IsDemoModeAsync(CancellationToken.None)).ShouldBeTrue();
-        (await auth.SignOutAsync(CancellationToken.None)).Value.ShouldBeTrue();
-
-        network.Requests.Select(request => request.Line).ShouldBe([
-            "GET https://localhost:7028/api/auth/sign-in-options", "POST https://localhost:7028/api/auth/sign-out"]);
-    }
-
-    /// <summary>Compares the users by value, their roles included.</summary>
-    private sealed class CurrentUserComparer : IEqualityComparer<CurrentUserDto?>
-    {
-        public bool Equals(CurrentUserDto? x, CurrentUserDto? y) =>
-            x is not null && y is not null && x.UserName == y.UserName && x.DisplayName == y.DisplayName && x.Roles.SequenceEqual(y.Roles);
-
-        public int GetHashCode(CurrentUserDto? obj) => 0;
-    }
-
-    /// <summary>The network: it answers each route of the sign-in API and keeps what was asked.</summary>
-    private sealed class RecordingHandler : HttpMessageHandler
-    {
-        public List<(string Line, string? Authorization, string? Body)> Requests { get; } = [];
-
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            var body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
-            Requests.Add(($"{request.Method} {request.RequestUri}", request.Headers.Authorization?.ToString(), body));
-            var json = request.RequestUri!.AbsolutePath switch
-            {
-                "/api/auth/sign-in" => """{"token":"the-token","expires":"2099-01-01T00:00:00+00:00","persistent":false}""",
-                "/api/auth/me" => """{"userName":"pat","displayName":"Pat","roles":["TdInternalUsers"]}""",
-                "/api/auth/sign-in-options" => """{"demoMode":true}""",
-                _ => null,
-            };
-            return json is null
-                ? new HttpResponseMessage(HttpStatusCode.NoContent)
-                : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
-        }
     }
 }

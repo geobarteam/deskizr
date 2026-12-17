@@ -25,23 +25,23 @@ public sealed class TicketDeskNotificationQueueApiTests(ApiFixture<Deskizr.Host.
     private const string AdminUserId = "64165817-9cb5-472f-8bfb-6a35ca54be6a";
     private const string TitlePrefix = "P021 ";
 
-    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>? host;
+    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>? _host;
 
-    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program> Host => host!;
+    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program> Host => _host!;
 
     public async Task InitializeAsync()
     {
         await SeedDatabase.StartAsync(api, ("TicketDesk:DemoModeEnabled", "true")); // The demo data: the tickets and the demo users.
         await SeedDatabase.ExecuteAsync(api, NotificationQueueParityFixture.NotificationSettingsSql);
-        host = api.WithWebHostBuilder(_ => { });
-        _ = host.Server;
+        _host = api.WithWebHostBuilder(_ => { });
+        _ = _host.Server;
     }
 
     public async Task DisposeAsync()
     {
-        if (host is not null)
+        if (_host is not null)
         {
-            await host.DisposeAsync();
+            await _host.DisposeAsync();
         }
     }
 

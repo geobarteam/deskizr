@@ -153,12 +153,10 @@ The infrastructure and the pipeline are those of the `azure-deploy` pack: its ru
 
 The templates stand in `.claude/templates/blazor-wasm-azure/`. Each but the JSON file starts with a comment that says where it goes and what to replace; every project value is a placeholder in angle brackets. A template of C# code ends in `.cs.txt`, so that no project compiles it where it lies.
 
-| Template | Goes to |
-|---|---|
-| `staticwebapp.config.json` | `<client-project>/wwwroot/staticwebapp.config.json`: the static host's configuration, complete; nothing to replace |
-| `service-worker.published.js` | `<client-project>/wwwroot/service-worker.published.js`: the published service worker, complete |
-| `index-service-worker.html` | `<client-project>/wwwroot/index.html`, as its last script: the registration of the worker |
-| `CookieHandler.cs.txt` | `<client-project>/Shared/Services/CookieHandler.cs`: the client's handler (credentials, request mode and the bearer value) |
-| `ApiCrossSiteSetup.cs.txt` | `<api-project>/CrossSite/ApiCrossSiteSetup.cs`: the API's setup (the CORS policy, the policy scheme with the cookie and the session token handler, the Data Protection keys, the origin check, the health endpoints, and the order of the middleware) |
+| Destination folder | Templates | What they hold |
+|---|---|---|
+| `<client-project>/wwwroot/` | `staticwebapp.config.json`, `service-worker.published.js`, `index-service-worker.html` | the static host's configuration, complete, nothing to replace; the published service worker, complete; and, as the last script of `index.html`, the registration of the worker |
+| `<client-project>/Shared/Services/` | `CookieHandler.cs.txt`, `ISessionTokenStore.cs.txt` | the client's handler (credentials, request mode and the bearer value), and the interface of the store of the session token (written only with the sign-in) |
+| `<api-project>/CrossSite/` | `ApiCrossSiteSetup.cs.txt`, `SessionTokens.cs.txt`, `ISessionTokenValidator.cs.txt`, `SessionTokenAuthenticationHandler.cs.txt` | the API's setup (the CORS policy, the policy scheme with the cookie and the session token handler, the Data Protection keys, the origin check, the health endpoints, and the order of the middleware); the session token's creation and hash, the project's session store and the handler that authenticates by the token (the last three written only with the sign-in) |
 
 The guideline and the templates say the same: a statement that a template implements names the template, and a template implements no rule this guideline does not state.

@@ -4,12 +4,6 @@ using LanguageExt;
 
 namespace Deskizr.Application.Tickets.Handlers.ChangeSelectedProject;
 
-/// <summary>The project the user chose in the project menu (roadmap item P-009).</summary>
-public interface IChangeSelectedProjectHandler
-{
-    Task<Either<Error, Unit>> Handle(Contracts.Tickets.ChangeSelectedProject command, CancellationToken cancellationToken);
-}
-
 /// <summary>
 /// The original's <c>NavigationController.ChangeProject</c> (<c>TicketDesk.Web.Client/Controllers/NavigationController.cs:44-59</c>):
 /// the project is kept in the user's settings only when it exists or is 0, all projects; otherwise nothing changes, and neither is an

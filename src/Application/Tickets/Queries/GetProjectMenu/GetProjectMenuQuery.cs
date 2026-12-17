@@ -6,12 +6,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Deskizr.Application.Tickets.Queries.GetProjectMenu;
 
-/// <summary>The project menu of the signed-in user (roadmap item P-009).</summary>
-public interface IGetProjectMenuQuery
-{
-    Task<Either<Error, ProjectMenuDto>> Execute(Contracts.Tickets.GetProjectMenu query, CancellationToken cancellationToken);
-}
-
 /// <summary>
 /// The original's <c>NavigationController.ProjectMenu</c> (<c>TicketDesk.Web.Client/Controllers/NavigationController.cs:21-42</c>): the
 /// projects by name, none when there are fewer than two; the user's selected project, 0 when none is selected or it no longer exists

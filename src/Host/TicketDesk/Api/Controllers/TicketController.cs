@@ -7,8 +7,10 @@ using Deskizr.Application.Tickets.Queries.GetTicket;
 using Deskizr.Application.Tickets.Queries.GetTicketActivityForm;
 using Deskizr.Contracts.Tickets;
 using Deskizr.Contracts.Users;
+using Deskizr.Host.TicketDesk.Api.Hosting;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 
 namespace Deskizr.Host.TicketDesk.Api.Controllers;
 
@@ -20,12 +22,12 @@ namespace Deskizr.Host.TicketDesk.Api.Controllers;
 [ApiController]
 [Authorize(Policy = TicketDeskPolicies.TicketUsers)]
 [Route("api/ticket")]
-public sealed class TicketController(IConfiguration configuration) : ControllerBase
+public sealed class TicketController(IOptions<TicketDeskOptions> options) : ControllerBase
 {
     private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
 
     /// <summary>The original's <c>ticketdesk:DemoModeEnabled</c>.</summary>
-    private bool DemoMode => configuration.GetValue<bool>("TicketDesk:DemoModeEnabled");
+    private bool DemoMode => options.Value.DemoModeEnabled;
 
     /// <summary>
     /// The new ticket form (roadmap item P-011, the original's <c>TicketController.New</c>): the help desk includes the administrators,

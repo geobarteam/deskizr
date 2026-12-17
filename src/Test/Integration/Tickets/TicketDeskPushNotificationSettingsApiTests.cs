@@ -32,38 +32,38 @@ public sealed class TicketDeskPushNotificationSettingsApiTests(ApiFixture<Deskiz
     private const string StoredSmtpJson =
         """{"DeliveryProviderSettings":[{"ProviderAssemblyQualifiedName":"TicketDesk.PushNotifications.Delivery.SmtpDeliveryProvider, TicketDesk.PushNotifications, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null","IsEnabled":true,"ProviderConfigurationData":{"SmtpServer":"mail.example.com","SmtpPort":587,"EnableSsl":true,"SmtpUserName":"mailer","SmtpPassword":"Sm7p-pass","SmtpFromAddress":"helpdesk@example.com","SmtpFromDisplayName":"TicketDesk"}}],"IsEnabled":true,"IsBackgroundQueueEnabled":false,"DeliveryIntervalMinutes":5,"RetryAttempts":3,"RetryIntervalMinutes":4,"AntiNoiseSettings":{"IsConsolidationEnabled":false,"InitialConsolidationDelayMinutes":3,"MaxConsolidationDelayMinutes":12,"ExcludeSubscriberEvents":false},"BroadcastSettings":{"BroadcastMode":1,"IsBroadcastEnabled":false,"SendToCustomEmailAddress":"desk@example.com","SendToCustomEmailDisplayName":"Desk"}}""";
 
-    private static readonly string RestoreSql = $$$"""
+    private static readonly string s_restoreSql = $$$"""
         DELETE FROM notifications.ApplicationPushNotificationSettings;
         INSERT INTO notifications.ApplicationPushNotificationSettings (ApplicationName, PushNotificationSettingsJson) VALUES (N'TicketDesk', N'{{{DefaultJson}}}');
         INSERT INTO dbo.ApplicationSettings (ApplicationName) SELECT N'TicketDesk' WHERE NOT EXISTS (SELECT 1 FROM dbo.ApplicationSettings);
         UPDATE dbo.ApplicationSettings SET ClientSettingsJson = N'{"Settings":{}}' WHERE ApplicationName = N'TicketDesk';
         """;
 
-    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>? seeded;
-    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>? host;
+    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>? _seeded;
+    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>? _host;
 
-    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program> Host => host!;
+    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program> Host => _host!;
 
     public async Task InitializeAsync()
     {
-        seeded = api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:DemoModeEnabled", "true"));
-        _ = seeded.Server; // The start in demo mode seeds the demo data: the settings, the roles and the demo users.
-        host = api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:DemoModeEnabled", "false"));
-        _ = host.Server;
-        await SeedDatabase.ExecuteAsync(api, RestoreSql);
+        _seeded = api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:DemoModeEnabled", "true"));
+        _ = _seeded.Server; // The start in demo mode seeds the demo data: the settings, the roles and the demo users.
+        _host = api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:DemoModeEnabled", "false"));
+        _ = _host.Server;
+        await SeedDatabase.ExecuteAsync(api, s_restoreSql);
     }
 
     public async Task DisposeAsync()
     {
-        await SeedDatabase.ExecuteAsync(api, RestoreSql);
-        if (host is not null)
+        await SeedDatabase.ExecuteAsync(api, s_restoreSql);
+        if (_host is not null)
         {
-            await host.DisposeAsync();
+            await _host.DisposeAsync();
         }
 
-        if (seeded is not null)
+        if (_seeded is not null)
         {
-            await seeded.DisposeAsync();
+            await _seeded.DisposeAsync();
         }
     }
 
@@ -128,7 +128,7 @@ public sealed class TicketDeskPushNotificationSettingsApiTests(ApiFixture<Deskiz
     [Trait("Item", "P-023")]
     public async Task In_demo_mode_the_page_says_so()
     {
-        using var client = await SignedInClientAsync(seeded!, Admin);
+        using var client = await SignedInClientAsync(_seeded!, Admin);
 
         var page = await client.GetFromJsonAsync<NotificationSettingsDto>(Address);
 

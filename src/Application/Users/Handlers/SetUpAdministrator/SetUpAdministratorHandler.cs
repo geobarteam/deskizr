@@ -4,12 +4,6 @@ using LanguageExt;
 
 namespace Deskizr.Application.Users.Handlers.SetUpAdministrator;
 
-/// <summary>The first-run setup's administrator (roadmap item P-024), after create-database made the schema and seeded the roles.</summary>
-public interface ISetUpAdministratorHandler
-{
-    Task<Either<Error, Unit>> Handle(Contracts.Users.SetUpAdministrator command, CancellationToken cancellationToken);
-}
-
 /// <summary>
 /// The rest of the original's <c>FirstRunSetupController.CreateDatabase</c> (<c>FirstRunSetupController.cs:187-237</c>). A user name nobody
 /// has: a new user named and addressed by the e-mail address, with the display name and the password, in TdAdministrators, and their e-mail

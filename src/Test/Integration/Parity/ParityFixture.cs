@@ -4,16 +4,6 @@ using Microsoft.Playwright;
 
 namespace Deskizr.Test.Integration.Parity;
 
-/// <summary>The application a parity test runs against.</summary>
-public enum ParityApplication
-{
-    /// <summary>The port: the API and the client of this solution, started by <c>_tools/port.mjs</c> (the item gate).</summary>
-    Port,
-
-    /// <summary>The original, TicketDesk 2.5, started from its disposable copy by the reference run's scripts (the reference gate).</summary>
-    Original,
-}
-
 /// <summary>
 /// The parity harness (roadmap item P-000, roadmap Q-3): one application in its first state and a headless browser on it, shared
 /// by every parity test of the run. The environment variable <c>PARITY_TARGET</c> names the application: <c>original</c> for the
@@ -52,13 +42,13 @@ public class ParityFixture : IAsyncLifetime
     /// <summary>The environment variable that names the application of the run.</summary>
     public const string TargetVariable = "PARITY_TARGET";
 
-    private static readonly TimeSpan ScriptTimeout = TimeSpan.FromMinutes(15);
+    private static readonly TimeSpan s_scriptTimeout = TimeSpan.FromMinutes(15);
 
-    private readonly ConcurrentBag<IBrowserContext> contexts = [];
-    private IPlaywright? playwright;
-    private IBrowser? browser;
-    private bool startRequested;
-    private bool stopped;
+    private readonly ConcurrentBag<IBrowserContext> _contexts = [];
+    private IPlaywright? _playwright;
+    private IBrowser? _browser;
+    private bool _startRequested;
+    private bool _stopped;
 
     /// <summary>The application of this run.</summary>
     public ParityApplication Application { get; } =
@@ -124,14 +114,14 @@ public class ParityFixture : IAsyncLifetime
             if (EmptyDatabase)
             {
                 await RunNodeAsync(Application == ParityApplication.Original ? "_port/reference/reset.mjs" : "_tools/port.mjs", Application == ParityApplication.Original ? [] : ["reset", "--empty"]);
-                startRequested = true;
+                _startRequested = true;
                 await RunNodeAsync(Application == ParityApplication.Original ? "_port/reference/start.mjs" : "_tools/port.mjs", Application == ParityApplication.Original ? [] : ["start"]);
             }
             else if (Application == ParityApplication.Original)
             {
                 await RunNodeAsync("_port/reference/reset.mjs", "--demo");
                 string[] startArguments = [.. RegisterEnabled ? ["--register"] : Array.Empty<string>(), .. DemoMode ? Array.Empty<string>() : ["--no-demo"]];
-                startRequested = true;
+                _startRequested = true;
                 if (BeforeStartSql is not null)
                 {
                     // The original creates its notifications schema, and its default notification settings, at its first start out of
@@ -146,7 +136,7 @@ public class ParityFixture : IAsyncLifetime
             else
             {
                 await RunNodeAsync("_tools/port.mjs", "reset");
-                startRequested = true;
+                _startRequested = true;
                 await RunNodeAsync("_tools/port.mjs", RegisterEnabled ? ["start", "--demo", "--register"] : ["start", "--demo"]);
                 if (!DemoMode)
                 {
@@ -162,8 +152,8 @@ public class ParityFixture : IAsyncLifetime
                 throw new InvalidOperationException($"playwright install chromium ended with {installed}");
             }
 
-            playwright = await Playwright.CreateAsync();
-            browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = true });
+            _playwright = await Playwright.CreateAsync();
+            _browser = await _playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = true });
             Assertions.SetDefaultExpectTimeout(30_000);
         }
         catch (Exception startError)
@@ -185,17 +175,17 @@ public class ParityFixture : IAsyncLifetime
     {
         try
         {
-            foreach (var context in contexts)
+            foreach (var context in _contexts)
             {
                 await context.DisposeAsync();
             }
 
-            if (browser is not null)
+            if (_browser is not null)
             {
-                await browser.DisposeAsync();
+                await _browser.DisposeAsync();
             }
 
-            playwright?.Dispose();
+            _playwright?.Dispose();
         }
         finally
         {
@@ -209,21 +199,21 @@ public class ParityFixture : IAsyncLifetime
     /// </summary>
     public async Task<IPage> NewPageAsync()
     {
-        var context = await (browser ?? throw new InvalidOperationException("The parity fixture is not initialized."))
+        var context = await (_browser ?? throw new InvalidOperationException("The parity fixture is not initialized."))
             .NewContextAsync(new BrowserNewContextOptions { BaseURL = BaseUrl.ToString(), IgnoreHTTPSErrors = true });
-        contexts.Add(context);
+        _contexts.Add(context);
         return await context.NewPageAsync();
     }
 
     /// <summary>Stops what this fixture started, once; a start that failed halfway is stopped too.</summary>
     private async Task StopAsync()
     {
-        if (!startRequested || stopped)
+        if (!_startRequested || _stopped)
         {
             return;
         }
 
-        stopped = true;
+        _stopped = true;
         if (Application == ParityApplication.Original)
         {
             await RunNodeAsync("_port/reference/stop.mjs");
@@ -267,7 +257,7 @@ public class ParityFixture : IAsyncLifetime
         using var process = Process.Start(start) ?? throw new InvalidOperationException($"node {script} did not start");
         var output = process.StandardOutput.ReadToEndAsync();
         var error = process.StandardError.ReadToEndAsync();
-        using var timeout = new CancellationTokenSource(ScriptTimeout);
+        using var timeout = new CancellationTokenSource(s_scriptTimeout);
         try
         {
             await process.WaitForExitAsync(timeout.Token);
@@ -275,7 +265,7 @@ public class ParityFixture : IAsyncLifetime
         catch (OperationCanceledException)
         {
             process.Kill(entireProcessTree: true);
-            throw new TimeoutException($"node {script} {string.Join(' ', arguments)} did not end within {ScriptTimeout.TotalMinutes} minutes and was killed:\n{await output}\n{await error}");
+            throw new TimeoutException($"node {script} {string.Join(' ', arguments)} did not end within {s_scriptTimeout.TotalMinutes} minutes and was killed:\n{await output}\n{await error}");
         }
 
         if (process.ExitCode != 0)
@@ -306,62 +296,4 @@ public class ParityFixture : IAsyncLifetime
 
         throw new InvalidOperationException($"No CLAUDE.md above {AppContext.BaseDirectory}");
     }
-}
-
-/// <summary>Every parity test that drives a browser shares one <see cref="ParityFixture"/>: one application started once per run.</summary>
-[CollectionDefinition(Name)]
-public sealed class ParityGroup : ICollectionFixture<ParityFixture>
-{
-    public const string Name = "Parity";
-}
-
-/// <summary>
-/// Both applications with self-registration on (roadmap item P-006): the original's <c>ticketdesk:RegisterEnabled</c> and the port's
-/// <c>TicketDesk:RegisterEnabled</c>, from their starts' <c>--register</c>.
-/// </summary>
-public sealed class RegistrationParityFixture : ParityFixture
-{
-    protected override bool RegisterEnabled => true;
-}
-
-/// <summary>
-/// The parity tests that need registration on share one <see cref="RegistrationParityFixture"/>. The group runs alone, after the
-/// <see cref="ParityGroup"/> stopped its application, since both start the same application on the same addresses.
-/// </summary>
-[CollectionDefinition(Name, DisableParallelization = true)]
-public sealed class RegistrationParityGroup : ICollectionFixture<RegistrationParityFixture>
-{
-    public const string Name = "Parity with registration";
-}
-
-/// <summary>Both applications out of demo mode (roadmap item P-015): uploads accepted, on the demo data.</summary>
-public sealed class UploadParityFixture : ParityFixture
-{
-    protected override bool DemoMode => false;
-}
-
-/// <summary>
-/// The parity tests that need demo mode off share one <see cref="UploadParityFixture"/>; the group runs alone, as the registration
-/// group does, since it starts the same application on the same addresses.
-/// </summary>
-[CollectionDefinition(Name, DisableParallelization = true)]
-public sealed class UploadParityGroup : ICollectionFixture<UploadParityFixture>
-{
-    public const string Name = "Parity with uploads";
-}
-
-/// <summary>Both applications on the empty database (roadmap item P-024): their first-run setup.</summary>
-public sealed class EmptyDatabaseParityFixture : ParityFixture
-{
-    protected override bool EmptyDatabase => true;
-}
-
-/// <summary>
-/// The parity tests of the first-run setup share one <see cref="EmptyDatabaseParityFixture"/>; the group runs alone, as the registration
-/// group does, since it starts the same application on the same addresses.
-/// </summary>
-[CollectionDefinition(Name, DisableParallelization = true)]
-public sealed class EmptyDatabaseParityGroup : ICollectionFixture<EmptyDatabaseParityFixture>
-{
-    public const string Name = "Parity on the empty database";
 }

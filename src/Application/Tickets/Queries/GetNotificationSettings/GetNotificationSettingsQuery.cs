@@ -8,12 +8,6 @@ using Strings = Deskizr.Contracts.Localization.PushNotifications.Strings;
 
 namespace Deskizr.Application.Tickets.Queries.GetNotificationSettings;
 
-/// <summary>The push notification settings page (roadmap item P-023).</summary>
-public interface IGetNotificationSettingsQuery
-{
-    Task<Either<Error, NotificationSettingsDto>> Execute(Contracts.Tickets.GetNotificationSettings query, CancellationToken cancellationToken);
-}
-
 /// <summary>
 /// The original's <c>PushNotificationSettingsController.Index</c> and its view (<c>Views/PushNotificationSettings/Index.cshtml</c>,
 /// <c>ListDeliveryProviderSettings.cshtml</c>): the stored settings (the defaults while none are stored), the stored site root URL (empty

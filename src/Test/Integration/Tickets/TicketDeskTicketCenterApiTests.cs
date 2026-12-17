@@ -23,23 +23,23 @@ public sealed class TicketDeskTicketCenterApiTests(ApiFixture<Deskizr.Host.Ticke
     private const string RegularId = "17f78f38-fa68-445f-90de-38896140db28";
     private const string StaffId = "72bdddfb-805a-4883-94b9-aa494f5f52dc";
 
-    private static readonly TicketListSortColumnDto[] DefaultOpenSort =
+    private static readonly TicketListSortColumnDto[] s_defaultOpenSort =
         [new("TicketStatus", false), new("TargetDate", false), new("DueDate", false), new("LastUpdateDate", true)];
 
-    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>? host;
+    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>? _host;
 
     public async Task InitializeAsync()
     {
-        host = api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:DemoModeEnabled", "true"));
-        _ = host.Server; // The start seeds the demo data: the tickets and the demo users.
+        _host = api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:DemoModeEnabled", "true"));
+        _ = _host.Server; // The start seeds the demo data: the tickets and the demo users.
         await SeedDatabase.ExecuteAsync(api, "DELETE FROM dbo.UserSettings;");
     }
 
     public async Task DisposeAsync()
     {
-        if (host is not null)
+        if (_host is not null)
         {
-            await host.DisposeAsync();
+            await _host.DisposeAsync();
         }
     }
 
@@ -87,7 +87,7 @@ public sealed class TicketDeskTicketCenterApiTests(ApiFixture<Deskizr.Host.Ticke
         var second = await GetListAsync(client, "OpenTickets", 2);
 
         (first.Page, first.PageCount, first.TotalItemCount).ShouldBe((1, 2, 36));
-        first.SortColumns.ShouldBe(DefaultOpenSort);
+        first.SortColumns.ShouldBe(s_defaultOpenSort);
         first.Tickets.Select(ticket => ticket.TicketId).ShouldBe([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20, 21]);
         second.ListName.ShouldBe("opentickets");
         (second.Page, second.PageCount).ShouldBe((2, 2));
@@ -152,7 +152,7 @@ public sealed class TicketDeskTicketCenterApiTests(ApiFixture<Deskizr.Host.Ticke
         using var client = await SignedInClientAsync(Staff);
 
         (await SortAsync(client, new SortTicketList("opentickets", 1, "Title", IsMultiSort: true))).SortColumns
-            .ShouldBe([.. DefaultOpenSort, new TicketListSortColumnDto("Title", false)]);
+            .ShouldBe([.. s_defaultOpenSort, new TicketListSortColumnDto("Title", false)]);
         (await SortAsync(client, new SortTicketList("opentickets", 1, "TicketStatus", IsMultiSort: true))).SortColumns
             .ShouldBe([new("TargetDate", false), new("DueDate", false), new("LastUpdateDate", true), new("Title", false)]);
         await SortAsync(client, new SortTicketList("opentickets", 1, "Owner", IsMultiSort: false));
@@ -213,7 +213,7 @@ public sealed class TicketDeskTicketCenterApiTests(ApiFixture<Deskizr.Host.Ticke
 
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         var open = await GetListAsync(client, "opentickets", 1);
-        open.SortColumns.ShouldBe(DefaultOpenSort);
+        open.SortColumns.ShouldBe(s_defaultOpenSort);
         open.Filter.ShouldBe(new TicketListFilterDto(20, "Open", "anyone", "anyone", true, false, false));
     }
 
@@ -341,7 +341,7 @@ public sealed class TicketDeskTicketCenterApiTests(ApiFixture<Deskizr.Host.Ticke
         }
     }
 
-    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program> Host => host ?? throw new InvalidOperationException("Not initialized.");
+    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program> Host => _host ?? throw new InvalidOperationException("Not initialized.");
 
     private static async Task<TicketListDto> GetListAsync(HttpClient client, string? listName, int page)
     {

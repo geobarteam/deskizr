@@ -30,23 +30,23 @@ public sealed class TicketDeskApplicationSettingsApiTests(ApiFixture<Deskizr.Hos
         WHERE ApplicationName = N'TicketDesk';
         """;
 
-    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>? host;
+    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>? _host;
 
-    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program> Host => host!;
+    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program> Host => _host!;
 
     public async Task InitializeAsync()
     {
-        host = api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:DemoModeEnabled", "true"));
-        _ = host.Server; // The start seeds the demo data: the settings, the roles and the demo users.
+        _host = api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:DemoModeEnabled", "true"));
+        _ = _host.Server; // The start seeds the demo data: the settings, the roles and the demo users.
         await SeedDatabase.ExecuteAsync(api, RestoreSql);
     }
 
     public async Task DisposeAsync()
     {
         await SeedDatabase.ExecuteAsync(api, RestoreSql);
-        if (host is not null)
+        if (_host is not null)
         {
-            await host.DisposeAsync();
+            await _host.DisposeAsync();
         }
     }
 

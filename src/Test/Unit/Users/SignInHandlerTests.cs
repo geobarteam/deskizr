@@ -14,15 +14,15 @@ namespace Deskizr.Test.Unit.Users;
 /// </summary>
 public sealed class SignInHandlerTests
 {
-    private static readonly DateTimeOffset Now = new(2026, 3, 1, 9, 0, 0, TimeSpan.Zero);
-    private readonly IUserRepository users = Substitute.For<IUserRepository>();
-    private readonly ISessionRepository sessions = Substitute.For<ISessionRepository>();
-    private readonly IUnitOfWork unitOfWork = Substitute.For<IUnitOfWork>();
-    private readonly PasswordHashGateway passwords = new();
-    private readonly SessionTokenGateway tokens = new();
-    private readonly IClock clock = Substitute.For<IClock>();
+    private static readonly DateTimeOffset s_now = new(2026, 3, 1, 9, 0, 0, TimeSpan.Zero);
+    private readonly IUserRepository _users = Substitute.For<IUserRepository>();
+    private readonly ISessionRepository _sessions = Substitute.For<ISessionRepository>();
+    private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
+    private readonly PasswordHashGateway _passwords = new();
+    private readonly SessionTokenGateway _tokens = new();
+    private readonly IClock _clock = Substitute.For<IClock>();
 
-    public SignInHandlerTests() => clock.Now.Returns(Now);
+    public SignInHandlerTests() => _clock.Now.Returns(s_now);
 
     [Theory]
     [Trait("Item", "P-004")]
@@ -37,10 +37,10 @@ public sealed class SignInHandlerTests
 
         var session = result.ShouldBeRight();
         session.Persistent.ShouldBeTrue();
-        session.Expires.ShouldBe(Now.AddDays(14));
-        sessions.Received(1).Add(Arg.Is<UserSession>(added =>
-            added.UserId == user.Id && added.TokenHash == tokens.HashOf(session.Token) && added.SecurityStamp == user.SecurityStamp && added.Persistent));
-        await unitOfWork.Received(1).SaveAsync(Arg.Any<CancellationToken>());
+        session.Expires.ShouldBe(s_now.AddDays(14));
+        _sessions.Received(1).Add(Arg.Is<UserSession>(added =>
+            added.UserId == user.Id && added.TokenHash == _tokens.HashOf(session.Token) && added.SecurityStamp == user.SecurityStamp && added.Persistent));
+        await _unitOfWork.Received(1).SaveAsync(Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -58,8 +58,8 @@ public sealed class SignInHandlerTests
 
         result.ShouldBeLeft().ShouldBe(Error.Invalid("Invalid login attempt."));
         user.AccessFailedCount.ShouldBe(failures);
-        sessions.DidNotReceive().Add(Arg.Any<UserSession>());
-        await unitOfWork.Received(1).SaveAsync(Arg.Any<CancellationToken>());
+        _sessions.DidNotReceive().Add(Arg.Any<UserSession>());
+        await _unitOfWork.Received(1).SaveAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -72,7 +72,7 @@ public sealed class SignInHandlerTests
 
         (await handler.Handle(new SignInCommand { UserNameOrEmail = "pat", Password = "wrong" }, CancellationToken.None))
             .ShouldBeLeft().Kind.ShouldBe(ErrorKind.Forbidden);
-        user.LockoutEndDateUtc.ShouldBe(Now.UtcDateTime.AddMinutes(5));
+        user.LockoutEndDateUtc.ShouldBe(s_now.UtcDateTime.AddMinutes(5));
         user.AccessFailedCount.ShouldBe(0);
 
         (await handler.Handle(new SignInCommand { UserNameOrEmail = "pat", Password = "secret" }, CancellationToken.None))
@@ -84,7 +84,7 @@ public sealed class SignInHandlerTests
     public async Task A_lockout_that_ended_lets_the_right_password_in_and_forgets_the_failures()
     {
         var user = User("pat", "pat@example.com");
-        user.LockoutEndDateUtc = Now.UtcDateTime.AddSeconds(-1);
+        user.LockoutEndDateUtc = s_now.UtcDateTime.AddSeconds(-1);
         user.AccessFailedCount = 3;
 
         var result = await Handler().Handle(new SignInCommand { UserNameOrEmail = "pat", Password = "secret" }, CancellationToken.None);
@@ -119,7 +119,7 @@ public sealed class SignInHandlerTests
         (await Handler().Handle(new SignInCommand { UserNameOrEmail = "pat", Password = "secret" }, CancellationToken.None)).IsRight.ShouldBeTrue();
 
         Convert.FromBase64String(user.PasswordHash!)[0].ShouldBe((byte)0x01);
-        passwords.Verify(user.PasswordHash, "secret").ShouldBe(PasswordCheck.Success);
+        _passwords.Verify(user.PasswordHash, "secret").ShouldBe(PasswordCheck.Success);
     }
 
     [Fact]
@@ -131,14 +131,14 @@ public sealed class SignInHandlerTests
         (await Handler().Handle(new SignInCommand(), CancellationToken.None)).ShouldBeLeft().Kind.ShouldBe(ErrorKind.Invalid);
     }
 
-    private SignInHandler Handler() => new(users, sessions, passwords, tokens, clock, unitOfWork);
+    private SignInHandler Handler() => new(_users, _sessions, _passwords, _tokens, _clock, _unitOfWork);
 
     private TicketDeskUser User(string userName, string email)
     {
         var user = new TicketDeskUser { Id = Guid.NewGuid().ToString(), UserName = userName, Email = email, DisplayName = "Pat" };
-        user.Create(passwords.Hash("secret"));
-        users.FindByNameAsync(userName, Arg.Any<CancellationToken>()).Returns(user);
-        users.FindByEmailAsync(email, Arg.Any<CancellationToken>()).Returns(user);
+        user.Create(_passwords.Hash("secret"));
+        _users.FindByNameAsync(userName, Arg.Any<CancellationToken>()).Returns(user);
+        _users.FindByEmailAsync(email, Arg.Any<CancellationToken>()).Returns(user);
         return user;
     }
 }

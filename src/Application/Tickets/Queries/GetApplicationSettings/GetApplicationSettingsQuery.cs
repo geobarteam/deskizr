@@ -8,12 +8,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Deskizr.Application.Tickets.Queries.GetApplicationSettings;
 
-/// <summary>The application settings page (roadmap item P-019).</summary>
-public interface IGetApplicationSettingsQuery
-{
-    Task<Either<Error, ApplicationSettingsDto>> Execute(Contracts.Tickets.GetApplicationSettings query, CancellationToken cancellationToken);
-}
-
 /// <summary>
 /// The original's <c>ApplicationSettingsController.Index</c> and its view (<c>Views/ApplicationSettings/Index.cshtml</c>): the stored
 /// settings, the defaults while none are stored, the text editor <c>summernote</c> unless another is stored, and every role.

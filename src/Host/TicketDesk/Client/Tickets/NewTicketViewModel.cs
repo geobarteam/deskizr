@@ -4,44 +4,13 @@ using Microsoft.AspNetCore.Components.Forms;
 
 namespace Deskizr.Host.TicketDesk.Client.Tickets;
 
-/// <summary>
-/// The new ticket page (roadmap item P-011; the original's <c>TicketController.New</c> and <c>Views/Ticket/New.cshtml</c>): the form the
-/// API gives, the editors started on it, and Create: the editors' values taken in, the form's own checks, then the API's; the ticket's page
-/// after it is created, the messages at their fields when it is refused. A failure of the API shows the error page.
-/// </summary>
-public interface INewTicketViewModel
-{
-    /// <summary>The form, or null before it came.</summary>
-    NewTicketFormDto? Form { get; }
-
-    NewTicket Model { get; }
-
-    /// <summary>The API's messages of the whole form.</summary>
-    IReadOnlyList<string> Errors { get; }
-
-    /// <summary>A new visit of the page: the form of the API, the fields it does not show left empty.</summary>
-    Task LoadAsync(CancellationToken cancellationToken);
-
-    /// <summary>Starts the editors once the form is on the page, once per visit.</summary>
-    Task StartEditorsAsync();
-
-    /// <summary>Takes the editors off the page when it goes.</summary>
-    Task StopEditorsAsync();
-
-    /// <summary>
-    /// Create: the editors' values taken into the form, the form's checks (the original's client validation), and only then the API; the
-    /// API's messages go to their fields.
-    /// </summary>
-    Task SubmitAsync(EditContext context, CancellationToken cancellationToken);
-}
-
 public sealed class NewTicketViewModel(ITicketServiceDelegate tickets, ITicketEditor editor, NavigationManager navigation, IAttachmentUploader uploader) : INewTicketViewModel
 {
-    private bool editorsStarted;
+    private bool _editorsStarted;
 
-    private bool uploaderStarted;
+    private bool _uploaderStarted;
 
-    private ValidationMessageStore? messages;
+    private ValidationMessageStore? _messages;
 
     public NewTicketFormDto? Form { get; private set; }
 
@@ -63,21 +32,21 @@ public sealed class NewTicketViewModel(ITicketServiceDelegate tickets, ITicketEd
             TempId = form.DemoMode ? null : Guid.NewGuid(),
         };
         Errors = [];
-        messages = null;
-        editorsStarted = false;
-        uploaderStarted = false;
+        _messages = null;
+        _editorsStarted = false;
+        _uploaderStarted = false;
         Form = form;
     }
 
     public async Task StartEditorsAsync()
     {
-        if (Form is { } form && !editorsStarted)
+        if (Form is { } form && !_editorsStarted)
         {
-            editorsStarted = true;
+            _editorsStarted = true;
             await editor.StartAsync(form.IsHtml, form.AllowEditTags);
             if (Model.TempId is { } tempId)
             {
-                uploaderStarted = true;
+                _uploaderStarted = true;
                 await uploader.StartAsync(tempId, null);
             }
         }
@@ -85,12 +54,12 @@ public sealed class NewTicketViewModel(ITicketServiceDelegate tickets, ITicketEd
 
     public async Task StopEditorsAsync()
     {
-        if (editorsStarted)
+        if (_editorsStarted)
         {
             await editor.StopAsync();
         }
 
-        if (uploaderStarted)
+        if (_uploaderStarted)
         {
             await uploader.StopAsync();
         }
@@ -107,8 +76,8 @@ public sealed class NewTicketViewModel(ITicketServiceDelegate tickets, ITicketEd
         Model.TargetDate = values.TargetDate;
         Model.ResolutionDate = values.ResolutionDate;
 
-        messages ??= new ValidationMessageStore(context);
-        messages.Clear();
+        _messages ??= new ValidationMessageStore(context);
+        _messages.Clear();
         Errors = [];
         if (!context.Validate())
         {
@@ -125,7 +94,7 @@ public sealed class NewTicketViewModel(ITicketServiceDelegate tickets, ITicketEd
         foreach (var (field, message) in result.Errors.Where(error => error.Key.Length > 0))
         {
             // The API names a field by the form's property, as its model state does.
-            messages.Add(context.Field(field), message);
+            _messages.Add(context.Field(field), message);
         }
 
         Errors = [.. result.Errors.Where(error => error.Key.Length == 0).Select(error => error.Value)];

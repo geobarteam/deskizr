@@ -2,14 +2,6 @@ using System.Globalization;
 
 namespace Deskizr.Host.TicketDesk.Client.Tickets;
 
-/// <summary>An item of the pager: its text, the page it opens (none for the current page and an ellipsis) and its class.</summary>
-public sealed record PagerItem(string Text, int? Page, string? CssClass)
-{
-    public bool Active => CssClass == "active";
-
-    public bool Ellipsis => Page is null && !Active;
-}
-
 /// <summary>
 /// The pager of a ticket list (roadmap item P-008): PagedList.Mvc's <c>PagedListPager</c> with its default options, as the original's
 /// <c>Views/TicketCenter/_TicketList.cshtml:134</c> renders it, as the original runs (the parity review, 2026-12-12): nothing without a

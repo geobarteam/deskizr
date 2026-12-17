@@ -5,9 +5,10 @@ using Deskizr.Application.Users.Handlers.UpdateUserAccount;
 using Deskizr.Application.Users.Queries.GetUserEdit;
 using Deskizr.Application.Users.Queries.GetUserList;
 using Deskizr.Contracts.Users;
-using Deskizr.Host.TicketDesk.Api.Identity;
+using Deskizr.Host.TicketDesk.Api.Hosting;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 
 namespace Deskizr.Host.TicketDesk.Api.Controllers;
 
@@ -19,11 +20,11 @@ namespace Deskizr.Host.TicketDesk.Api.Controllers;
 [ApiController]
 [Authorize(Policy = TicketDeskPolicies.Administrators)]
 [Route("api/admin")]
-public sealed class UserAdministrationController(IConfiguration configuration) : ControllerBase
+public sealed class UserAdministrationController(IOptions<TicketDeskOptions> options) : ControllerBase
 {
     private string CurrentUserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
 
-    private bool DemoMode => configuration.GetValue<bool>("TicketDesk:DemoModeEnabled");
+    private bool DemoMode => options.Value.DemoModeEnabled;
 
     [HttpGet("users")]
     public async Task<IActionResult> Users([FromQuery] int page, [FromServices] IGetUserListQuery query, CancellationToken cancellationToken) =>

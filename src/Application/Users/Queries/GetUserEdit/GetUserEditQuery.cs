@@ -7,12 +7,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Deskizr.Application.Users.Queries.GetUserEdit;
 
-/// <summary>A user's edit page (roadmap item P-020).</summary>
-public interface IGetUserEditQuery
-{
-    Task<Either<Error, UserEditDto>> Execute(Contracts.Users.GetUserEdit query, CancellationToken cancellationToken);
-}
-
 /// <summary>
 /// The original's <c>UserAdministrationController.Edit</c> (<c>TicketDesk.Web.Client/Controllers/UserAdministrationController.cs:88-102</c>)
 /// and its <c>UserAccountInfoViewModel</c>: no account for a user who does not exist; otherwise the account with its lock and disabled

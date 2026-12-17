@@ -39,31 +39,31 @@ public sealed class TicketDeskUserAdministrationApiTests(ApiFixture<Deskizr.Host
         UPDATE dbo.ApplicationSettings SET SecuritySettingsJson = N'{"DefaultNewUserRoles":["TdPendingUsers"],"DefaultLogonDomain":null}';
         """;
 
-    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>? demoHost;
+    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>? _demoHost;
 
-    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>? host;
+    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>? _host;
 
     public async Task InitializeAsync()
     {
         // The locks are compared with the database's own clock (GETUTCDATE) in these tests.
         api.Clock.Now = DateTimeOffset.UtcNow;
-        demoHost = api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:DemoModeEnabled", "true"));
-        _ = demoHost.Server; // The start seeds the demo data: the settings, the roles and the demo users.
-        host = api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:DemoModeEnabled", "false"));
+        _demoHost = api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:DemoModeEnabled", "true"));
+        _ = _demoHost.Server; // The start seeds the demo data: the settings, the roles and the demo users.
+        _host = api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:DemoModeEnabled", "false"));
         await SeedDatabase.ExecuteAsync(api, RestoreSql);
     }
 
     public async Task DisposeAsync()
     {
         await SeedDatabase.ExecuteAsync(api, RestoreSql);
-        if (host is not null)
+        if (_host is not null)
         {
-            await host.DisposeAsync();
+            await _host.DisposeAsync();
         }
 
-        if (demoHost is not null)
+        if (_demoHost is not null)
         {
-            await demoHost.DisposeAsync();
+            await _demoHost.DisposeAsync();
         }
     }
 
@@ -71,7 +71,7 @@ public sealed class TicketDeskUserAdministrationApiTests(ApiFixture<Deskizr.Host
     [Trait("Item", "P-020")]
     public async Task The_list_gives_each_user_by_display_name_with_role_names_and_lock()
     {
-        using var client = await SignedInClientAsync(host!, Admin);
+        using var client = await SignedInClientAsync(_host!, Admin);
         await SeedDatabase.ExecuteAsync(api, $"""
             UPDATE dbo.IdentityUsers SET LockoutEndDateUtc = DATEADD(MINUTE, 3, GETUTCDATE()) WHERE Id = N'{StaffId}';
             UPDATE dbo.IdentityUsers SET LockoutEndDateUtc = DATEADD(MINUTE, -3, GETUTCDATE()) WHERE Id = N'{UserId}';
@@ -91,7 +91,7 @@ public sealed class TicketDeskUserAdministrationApiTests(ApiFixture<Deskizr.Host
     [Trait("Item", "P-020")]
     public async Task The_list_counts_a_lock_without_end_as_held_and_the_largest_date_as_not()
     {
-        using var client = await SignedInClientAsync(host!, Admin);
+        using var client = await SignedInClientAsync(_host!, Admin);
         await SeedDatabase.ExecuteAsync(api, $"""
             UPDATE dbo.IdentityUsers SET LockoutEndDateUtc = '9999-12-31T23:59:59.997' WHERE Id = N'{StaffId}';
             """);
@@ -105,7 +105,7 @@ public sealed class TicketDeskUserAdministrationApiTests(ApiFixture<Deskizr.Host
     [Trait("Item", "P-020")]
     public async Task The_list_gives_25_users_a_page()
     {
-        using var client = await SignedInClientAsync(host!, Admin);
+        using var client = await SignedInClientAsync(_host!, Admin);
         await SeedDatabase.ExecuteAsync(api, """
             INSERT INTO dbo.IdentityUsers (Id, UserName, Email, DisplayName, EmailConfirmed, PhoneNumberConfirmed, TwoFactorEnabled, LockoutEnabled, AccessFailedCount)
             SELECT CONCAT(N'paged-', n), CONCAT(N'paged', n), CONCAT(N'paged', n, N'@example.org'), CONCAT(N'Zed ', FORMAT(n, '00')), 0, 0, 0, 1, 0
@@ -125,7 +125,7 @@ public sealed class TicketDeskUserAdministrationApiTests(ApiFixture<Deskizr.Host
     [Trait("Item", "P-020")]
     public async Task The_list_of_exactly_25_users_is_one_page()
     {
-        using var client = await SignedInClientAsync(host!, Admin);
+        using var client = await SignedInClientAsync(_host!, Admin);
         await SeedDatabase.ExecuteAsync(api, """
             INSERT INTO dbo.IdentityUsers (Id, UserName, Email, DisplayName, EmailConfirmed, PhoneNumberConfirmed, TwoFactorEnabled, LockoutEnabled, AccessFailedCount)
             SELECT CONCAT(N'paged-', n), CONCAT(N'paged', n), CONCAT(N'paged', n, N'@example.org'), CONCAT(N'Zed ', FORMAT(n, '00')), 0, 0, 0, 1, 0
@@ -146,7 +146,7 @@ public sealed class TicketDeskUserAdministrationApiTests(ApiFixture<Deskizr.Host
     [Trait("Item", "P-020")]
     public async Task The_edit_page_gives_a_users_roles_and_every_role_in_the_order_of_the_role_tables_key()
     {
-        using var client = await SignedInClientAsync(host!, Admin);
+        using var client = await SignedInClientAsync(_host!, Admin);
         await SeedDatabase.ExecuteAsync(api, $"""
             INSERT INTO dbo.IdentityUserRoles (UserId, RoleId) SELECT N'{StaffId}', Id FROM dbo.IdentityRoles WHERE Name = N'TdInternalUsers';
             """);
@@ -163,7 +163,7 @@ public sealed class TicketDeskUserAdministrationApiTests(ApiFixture<Deskizr.Host
     [Trait("Item", "P-020")]
     public async Task The_list_gives_a_users_roles_in_the_order_of_the_role_tables_key()
     {
-        using var client = await SignedInClientAsync(host!, Admin);
+        using var client = await SignedInClientAsync(_host!, Admin);
         await SeedDatabase.ExecuteAsync(api, $"""
             INSERT INTO dbo.IdentityUserRoles (UserId, RoleId) SELECT N'{StaffId}', Id FROM dbo.IdentityRoles WHERE Name <> N'TdHelpDeskUsers';
             """);
@@ -178,7 +178,7 @@ public sealed class TicketDeskUserAdministrationApiTests(ApiFixture<Deskizr.Host
     [Trait("Item", "P-020")]
     public async Task The_list_refuses_a_page_before_the_first()
     {
-        using var client = await SignedInClientAsync(host!, Admin);
+        using var client = await SignedInClientAsync(_host!, Admin);
 
         using var response = await client.GetAsync("/api/admin/users?page=0");
 
@@ -190,7 +190,7 @@ public sealed class TicketDeskUserAdministrationApiTests(ApiFixture<Deskizr.Host
     [Trait("Item", "P-020")]
     public async Task A_new_user_whose_default_role_does_not_exist_fails_and_is_not_stored()
     {
-        using var client = await SignedInClientAsync(host!, Admin);
+        using var client = await SignedInClientAsync(_host!, Admin);
         await SeedDatabase.ExecuteAsync(api, """UPDATE dbo.ApplicationSettings SET SecuritySettingsJson = N'{"DefaultNewUserRoles":["NoSuchRole"]}';""");
 
         using var response = await client.PostAsJsonAsync("/api/admin/new-user", NewUser("morgan.diaz", "morgan.diaz@example.org"));
@@ -203,7 +203,7 @@ public sealed class TicketDeskUserAdministrationApiTests(ApiFixture<Deskizr.Host
     [Trait("Item", "P-020")]
     public async Task The_edit_page_gives_the_account_and_every_role()
     {
-        using var client = await SignedInClientAsync(host!, Admin);
+        using var client = await SignedInClientAsync(_host!, Admin);
 
         var page = await client.GetFromJsonAsync<UserEditDto>($"/api/admin/users/{StaffId}");
 
@@ -224,7 +224,7 @@ public sealed class TicketDeskUserAdministrationApiTests(ApiFixture<Deskizr.Host
     [Trait("Item", "P-020")]
     public async Task The_edit_page_of_a_user_who_does_not_exist_has_no_account()
     {
-        using var client = await SignedInClientAsync(host!, Admin);
+        using var client = await SignedInClientAsync(_host!, Admin);
 
         var page = await client.GetFromJsonAsync<UserEditDto>("/api/admin/users/no-such-user");
 
@@ -235,7 +235,7 @@ public sealed class TicketDeskUserAdministrationApiTests(ApiFixture<Deskizr.Host
     [Trait("Item", "P-020")]
     public async Task A_save_changes_the_account_locks_it_and_replaces_the_pending_role()
     {
-        using var client = await SignedInClientAsync(host!, Admin);
+        using var client = await SignedInClientAsync(_host!, Admin);
         await SeedDatabase.ExecuteAsync(api, $"""
             DELETE FROM dbo.IdentityUserRoles WHERE UserId = N'{UserId}';
             INSERT INTO dbo.IdentityUserRoles (UserId, RoleId) SELECT N'{UserId}', Id FROM dbo.IdentityRoles WHERE Name = N'TdPendingUsers';
@@ -264,7 +264,7 @@ public sealed class TicketDeskUserAdministrationApiTests(ApiFixture<Deskizr.Host
     [Trait("Item", "P-020")]
     public async Task A_save_with_only_the_pending_role_keeps_it()
     {
-        using var client = await SignedInClientAsync(host!, Admin);
+        using var client = await SignedInClientAsync(_host!, Admin);
 
         using var response = await client.PostAsJsonAsync($"/api/admin/users/{UserId}", Account(UserId, "user@example.com", "Regular User", ["TdPendingUsers"]));
 
@@ -276,7 +276,7 @@ public sealed class TicketDeskUserAdministrationApiTests(ApiFixture<Deskizr.Host
     [Trait("Item", "P-020")]
     public async Task A_save_that_disables_the_account_locks_it_until_the_end_of_time()
     {
-        using var client = await SignedInClientAsync(host!, Admin);
+        using var client = await SignedInClientAsync(_host!, Admin);
 
         using var response = await client.PostAsJsonAsync($"/api/admin/users/{UserId}", Account(UserId, "user@example.com", "Regular User", ["TdInternalUsers"]) with { IsDisabled = true });
 
@@ -289,7 +289,7 @@ public sealed class TicketDeskUserAdministrationApiTests(ApiFixture<Deskizr.Host
     [Trait("Item", "P-020")]
     public async Task A_save_that_unlocks_the_account_clears_the_lock()
     {
-        using var client = await SignedInClientAsync(host!, Admin);
+        using var client = await SignedInClientAsync(_host!, Admin);
         await SeedDatabase.ExecuteAsync(api, $"UPDATE dbo.IdentityUsers SET LockoutEndDateUtc = DATEADD(MINUTE, 3, GETUTCDATE()) WHERE Id = N'{UserId}';");
 
         using var response = await client.PostAsJsonAsync($"/api/admin/users/{UserId}", Account(UserId, "user@example.com", "Regular User", ["TdInternalUsers"]));
@@ -303,7 +303,7 @@ public sealed class TicketDeskUserAdministrationApiTests(ApiFixture<Deskizr.Host
     [Trait("Item", "P-020")]
     public async Task A_save_that_leaves_a_held_lock_as_it_was_keeps_its_end()
     {
-        using var client = await SignedInClientAsync(host!, Admin);
+        using var client = await SignedInClientAsync(_host!, Admin);
         await SeedDatabase.ExecuteAsync(api, $"UPDATE dbo.IdentityUsers SET LockoutEndDateUtc = '2099-01-01T00:00:00' WHERE Id = N'{UserId}';");
 
         using var response = await client.PostAsJsonAsync($"/api/admin/users/{UserId}", Account(UserId, "user@example.com", "Regular User", ["TdInternalUsers"]) with { IsLocked = true });
@@ -317,7 +317,7 @@ public sealed class TicketDeskUserAdministrationApiTests(ApiFixture<Deskizr.Host
     [Trait("Item", "P-020")]
     public async Task A_lock_on_an_account_without_lockout_is_refused()
     {
-        using var client = await SignedInClientAsync(host!, Admin);
+        using var client = await SignedInClientAsync(_host!, Admin);
         await SeedDatabase.ExecuteAsync(api, $"UPDATE dbo.IdentityUsers SET LockoutEnabled = 0 WHERE Id = N'{UserId}';");
 
         using var response = await client.PostAsJsonAsync($"/api/admin/users/{UserId}", Account(UserId, "user@example.com", "Changed", ["TdInternalUsers"]) with { IsLocked = true });
@@ -330,7 +330,7 @@ public sealed class TicketDeskUserAdministrationApiTests(ApiFixture<Deskizr.Host
     [Trait("Item", "P-020")]
     public async Task A_save_with_a_taken_name_and_email_is_refused_and_the_lock_stays_changed()
     {
-        using var client = await SignedInClientAsync(host!, Admin);
+        using var client = await SignedInClientAsync(_host!, Admin);
 
         using var response = await client.PostAsJsonAsync($"/api/admin/users/{UserId}", Account(UserId, "STAFF@example.com", "Changed", ["TdAdministrators"]) with
         {
@@ -350,7 +350,7 @@ public sealed class TicketDeskUserAdministrationApiTests(ApiFixture<Deskizr.Host
     [Trait("Item", "P-020")]
     public async Task A_save_with_an_empty_display_name_is_refused_with_the_fields_message()
     {
-        using var client = await SignedInClientAsync(host!, Admin);
+        using var client = await SignedInClientAsync(_host!, Admin);
 
         using var response = await client.PostAsJsonAsync($"/api/admin/users/{UserId}", Account(UserId, "user@example.com", string.Empty, ["TdInternalUsers"]));
 
@@ -361,7 +361,7 @@ public sealed class TicketDeskUserAdministrationApiTests(ApiFixture<Deskizr.Host
     [Trait("Item", "P-020")]
     public async Task In_demo_mode_a_demo_users_account_is_refused()
     {
-        using var client = await SignedInClientAsync(demoHost!, Admin);
+        using var client = await SignedInClientAsync(_demoHost!, Admin);
 
         using var response = await client.PostAsJsonAsync($"/api/admin/users/{StaffId}", Account(StaffId, "staff@example.com", "Changed", ["TdHelpDeskUsers"]) with
         {
@@ -378,7 +378,7 @@ public sealed class TicketDeskUserAdministrationApiTests(ApiFixture<Deskizr.Host
     [Trait("Item", "P-020")]
     public async Task In_demo_mode_an_account_whose_new_address_is_no_demo_address_is_saved()
     {
-        using var client = await SignedInClientAsync(demoHost!, Admin);
+        using var client = await SignedInClientAsync(_demoHost!, Admin);
 
         using var response = await client.PostAsJsonAsync($"/api/admin/users/{StaffId}", Account(StaffId, "staff@example.com", "Changed", ["TdHelpDeskUsers"]) with { Email = "staff@example.org" });
 
@@ -390,7 +390,7 @@ public sealed class TicketDeskUserAdministrationApiTests(ApiFixture<Deskizr.Host
     [Trait("Item", "P-020")]
     public async Task The_administrator_keeps_their_own_administrator_role()
     {
-        using var client = await SignedInClientAsync(host!, Admin);
+        using var client = await SignedInClientAsync(_host!, Admin);
 
         using var response = await client.PostAsJsonAsync($"/api/admin/users/{AdminId}", Account(AdminId, Admin, "Admin Person", ["TdInternalUsers"]));
 
@@ -403,7 +403,7 @@ public sealed class TicketDeskUserAdministrationApiTests(ApiFixture<Deskizr.Host
     [Trait("Item", "P-020")]
     public async Task Another_users_administrator_role_is_taken_away()
     {
-        using var client = await SignedInClientAsync(host!, Admin);
+        using var client = await SignedInClientAsync(_host!, Admin);
         await SeedDatabase.ExecuteAsync(api, $"INSERT INTO dbo.IdentityUserRoles (UserId, RoleId) SELECT N'{StaffId}', Id FROM dbo.IdentityRoles WHERE Name = N'TdAdministrators';");
 
         using var response = await client.PostAsJsonAsync($"/api/admin/users/{StaffId}", Account(StaffId, "staff@example.com", "HelpDesk User", ["TdHelpDeskUsers", "NoSuchRole"]));
@@ -416,7 +416,7 @@ public sealed class TicketDeskUserAdministrationApiTests(ApiFixture<Deskizr.Host
     [Trait("Item", "P-020")]
     public async Task A_save_of_a_user_who_does_not_exist_is_not_found()
     {
-        using var client = await SignedInClientAsync(host!, Admin);
+        using var client = await SignedInClientAsync(_host!, Admin);
 
         using var response = await client.PostAsJsonAsync("/api/admin/users/no-such-user", Account("no-such-user", "nobody", "Nobody", []));
 
@@ -427,7 +427,7 @@ public sealed class TicketDeskUserAdministrationApiTests(ApiFixture<Deskizr.Host
     [Trait("Item", "P-020")]
     public async Task A_user_is_deleted_with_their_roles()
     {
-        using var client = await SignedInClientAsync(host!, Admin);
+        using var client = await SignedInClientAsync(_host!, Admin);
         await SeedDatabase.ExecuteAsync(api, """
             INSERT INTO dbo.IdentityUsers (Id, UserName, Email, DisplayName, EmailConfirmed, PhoneNumberConfirmed, TwoFactorEnabled, LockoutEnabled, AccessFailedCount)
             VALUES (N'gone-soon', N'morgan.diaz', N'morgan.diaz@example.org', N'Morgan Diaz', 0, 0, 0, 1, 0);
@@ -445,7 +445,7 @@ public sealed class TicketDeskUserAdministrationApiTests(ApiFixture<Deskizr.Host
     [Trait("Item", "P-020")]
     public async Task The_administrator_cannot_delete_themselves()
     {
-        using var client = await SignedInClientAsync(host!, Admin);
+        using var client = await SignedInClientAsync(_host!, Admin);
 
         using var response = await client.PostAsync($"/api/admin/users/{AdminId}/delete", null);
 
@@ -457,7 +457,7 @@ public sealed class TicketDeskUserAdministrationApiTests(ApiFixture<Deskizr.Host
     [Trait("Item", "P-020")]
     public async Task A_delete_of_a_user_who_does_not_exist_goes_back_to_the_list()
     {
-        using var client = await SignedInClientAsync(host!, Admin);
+        using var client = await SignedInClientAsync(_host!, Admin);
 
         using var response = await client.PostAsync("/api/admin/users/no-such-user/delete", null);
 
@@ -468,7 +468,7 @@ public sealed class TicketDeskUserAdministrationApiTests(ApiFixture<Deskizr.Host
     [Trait("Item", "P-020")]
     public async Task A_new_user_gets_the_default_roles_and_email_notification_settings()
     {
-        using var client = await SignedInClientAsync(demoHost!, Admin);
+        using var client = await SignedInClientAsync(_demoHost!, Admin);
         await SeedDatabase.ExecuteAsync(api, """UPDATE dbo.ApplicationSettings SET SecuritySettingsJson = N'{"DefaultNewUserRoles":["TdInternalUsers","TdPendingUsers"]}';""");
 
         using var response = await client.PostAsJsonAsync("/api/admin/new-user", NewUser("morgan.diaz", "morgan.diaz@example.org"));
@@ -492,7 +492,7 @@ public sealed class TicketDeskUserAdministrationApiTests(ApiFixture<Deskizr.Host
     [Trait("Item", "P-020")]
     public async Task A_new_user_with_a_taken_name_and_email_is_refused()
     {
-        using var client = await SignedInClientAsync(host!, Admin);
+        using var client = await SignedInClientAsync(_host!, Admin);
 
         using var response = await client.PostAsJsonAsync("/api/admin/new-user", NewUser("Staff@Example.com", "staff@example.com"));
 
@@ -504,7 +504,7 @@ public sealed class TicketDeskUserAdministrationApiTests(ApiFixture<Deskizr.Host
     [Trait("Item", "P-020")]
     public async Task A_new_user_whose_form_breaks_its_rules_is_refused()
     {
-        using var client = await SignedInClientAsync(host!, Admin);
+        using var client = await SignedInClientAsync(_host!, Admin);
 
         using var response = await client.PostAsJsonAsync("/api/admin/new-user", NewUser("morgan.diaz", "morgan.diaz@example.org") with { ConfirmPassword = "other-one" });
 
@@ -526,7 +526,7 @@ public sealed class TicketDeskUserAdministrationApiTests(ApiFixture<Deskizr.Host
     [InlineData("user@example.com", "POST", "/api/admin/new-user")]
     public async Task A_user_who_is_no_administrator_is_refused(string userName, string method, string address)
     {
-        using var client = await SignedInClientAsync(host!, userName);
+        using var client = await SignedInClientAsync(_host!, userName);
         await RefusedAsync(client, method, address);
     }
 
@@ -544,7 +544,7 @@ public sealed class TicketDeskUserAdministrationApiTests(ApiFixture<Deskizr.Host
             DELETE FROM dbo.IdentityUserRoles WHERE UserId = N'{UserId}';
             INSERT INTO dbo.IdentityUserRoles (UserId, RoleId) SELECT N'{UserId}', Id FROM dbo.IdentityRoles WHERE Name = N'TdPendingUsers';
             """);
-        using var client = await SignedInClientAsync(host!, "user@example.com");
+        using var client = await SignedInClientAsync(_host!, "user@example.com");
         await RefusedAsync(client, method, address);
     }
 

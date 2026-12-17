@@ -7,12 +7,6 @@ using ValidationTexts = Deskizr.Contracts.Localization.Validation;
 
 namespace Deskizr.Application.Tickets.Handlers.UpdateDeliveryProviderConfiguration;
 
-/// <summary>A delivery provider's configuration saved (roadmap item P-023).</summary>
-public interface IUpdateDeliveryProviderConfigurationHandler
-{
-    Task<Either<Error, Unit>> Handle(Contracts.Tickets.UpdateDeliveryProviderConfiguration command, CancellationToken cancellationToken);
-}
-
 /// <summary>
 /// The original's <c>ConfigureDeliveryProvider</c> post (<c>PushNotificationSettingsController.cs:114-144</c>): the configuration posted is
 /// checked as the original's model binding checks it (a required field left empty, a number that is none, each with its field's message),

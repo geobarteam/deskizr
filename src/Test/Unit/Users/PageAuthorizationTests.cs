@@ -1,6 +1,5 @@
 using Deskizr.Contracts.Users;
 using Deskizr.Host.TicketDesk.Client.Users;
-using Microsoft.AspNetCore.Components;
 using Shouldly;
 
 namespace Deskizr.Test.Unit.Users;
@@ -71,14 +70,4 @@ public sealed class PageAuthorizationTests
     [InlineData(null, false)]
     public void Only_an_address_of_this_application_is_local(string? url, bool local) =>
         PageAuthorization.IsLocalUrl(url).ShouldBe(local);
-}
-
-/// <summary>A navigation manager that records where it was sent.</summary>
-public sealed class FakeNavigationManager : NavigationManager
-{
-    public FakeNavigationManager() => Initialize("https://localhost/", "https://localhost/");
-
-    public List<(string Uri, bool Replace)> Navigated { get; } = [];
-
-    protected override void NavigateToCore(string uri, NavigationOptions options) => Navigated.Add((uri, options.ReplaceHistoryEntry));
 }

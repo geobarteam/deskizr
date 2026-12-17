@@ -24,11 +24,11 @@ Here and in Target paths a code span that looks like a path (it holds a / or end
 
 ## Target paths
 
-`src/Contracts/Tickets/NotificationSettingsContracts.cs`
+`src/Contracts/Tickets/` (NotificationSettingsContracts.cs until it was split one type per file, 2026-12-17)
 `src/Application/ApplicationRegistration.cs`
-`src/Application/Tickets/Domain/NotificationSettingsDomain.cs`
-`src/Application/Tickets/Domain/TicketsDomain.cs`
-`src/Application/Tickets/Infrastructure/NotificationQueueInfrastructure.cs`
+`src/Application/Tickets/Domain/` (NotificationSettingsDomain.cs until it was split one type per file, 2026-12-17)
+`src/Application/Tickets/Domain/` (TicketsDomain.cs until it was split one type per file, 2026-12-17)
+`src/Application/Tickets/Infrastructure/` (NotificationQueueInfrastructure.cs until it was split one type per file, 2026-12-17)
 `src/Application/Tickets/Queries/GetNotificationSettings/GetNotificationSettingsQuery.cs`
 `src/Application/Tickets/Queries/GetDeliveryProviderConfiguration/GetDeliveryProviderConfigurationQuery.cs`
 `src/Application/Tickets/Handlers/UpdateNotificationSettings/UpdateNotificationSettingsHandler.cs`
@@ -37,7 +37,7 @@ Here and in Target paths a code span that looks like a path (it holds a / or end
 `src/Host/TicketDesk/Api/Hosting/NotificationQueueService.cs`
 `src/Host/TicketDesk/Api/Hosting/NotificationDeliveryService.cs`
 `src/Host/TicketDesk/Client/ClientRegistration.cs`
-`src/Host/TicketDesk/Client/Tickets/NotificationSettingsViewModels.cs`
+`src/Host/TicketDesk/Client/Tickets/` (NotificationSettingsViewModels.cs until it was split one type per file, 2026-12-17)
 `src/Host/TicketDesk/Client/Tickets/Pages/NotificationSettingsPage.razor`
 `src/Host/TicketDesk/Client/Tickets/Pages/NotificationSettingsPage.razor.cs`
 `src/Host/TicketDesk/Client/Tickets/Pages/ConfigureDeliveryProviderPage.razor`

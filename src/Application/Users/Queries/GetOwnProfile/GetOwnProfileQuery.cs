@@ -6,12 +6,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Deskizr.Application.Users.Queries.GetOwnProfile;
 
-/// <summary>The signed-in user's profile, as the edit-profile page shows it (roadmap item P-005).</summary>
-public interface IGetOwnProfileQuery
-{
-    Task<Either<Error, ProfileDto>> Execute(Contracts.Users.GetOwnProfile query, CancellationToken cancellationToken);
-}
-
 /// <summary>The original's <c>AccountController.EditProfile</c> GET (<c>TicketDesk.Web.Client/Controllers/AccountController.cs:84-89</c>).</summary>
 public sealed class GetOwnProfileQuery(IReadOnlyDataStore store) : IGetOwnProfileQuery
 {

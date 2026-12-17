@@ -12,18 +12,6 @@ using Microsoft.AspNetCore.Components.WebAssembly.Http;
 
 namespace <Client.Namespace>.Shared.Services;
 
-// <sign-in>
-/// <summary>
-/// What the browser's storage holds of the session: the session token and its expiry, and nothing else. No name, no
-/// e-mail address, no other personal data: those come from the API (GET /api/auth/me) and live in memory.
-/// </summary>
-public interface ISessionTokenStore
-{
-    /// <summary>The session token, or null when there is none, it has expired, or the browser refuses storage.</summary>
-    ValueTask<string?> GetTokenAsync(CancellationToken cancellationToken);
-}
-
-// </sign-in>
 /// <summary>
 /// Every request to the API is cross-origin: the client is served by the Static Web App, the API by the App Service.
 /// This handler makes the browser send the API's session cookie with it, and adds the session token as the bearer

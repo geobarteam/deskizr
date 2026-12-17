@@ -115,7 +115,7 @@
                                         <div class="col-sm-2" style="white-space: nowrap">
                                             <select class="postback form-control number-select" id="PageSize" name="PageSize"
                                                     value="@list.Filter.PageSize" @onchange="@(change => FilterAsync(pageSize: (string?)change.Value))">
-                                                @foreach (var size in PageSizes)
+                                                @foreach (var size in s_pageSizes)
                                                 {
                                                     <option value="@size" selected="@(size == list.Filter.PageSize)">@size</option>
                                                 }

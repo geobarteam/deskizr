@@ -18,9 +18,9 @@ The original as it runs: the reference run's Reset with demo data and its Start,
 
 API: `src/Host/TicketDesk/Api/Controllers/TicketController.cs` (`GET` and `POST /api/ticket/{id}/activity/{activity}`)
 
-Application: `src/Application/Tickets/Domain/TicketsDomain.cs` (`TicketWorkflow`, `TicketActivityNames`, `TicketActivityUser`, `TicketActivityChange`, `DescribeTicketActivity`, `ITicketRepository.FindAsync`), `src/Application/Tickets/Handlers/PerformTicketActivity/PerformTicketActivityHandler.cs`, `src/Application/Tickets/Queries/GetTicketActivityForm/GetTicketActivityFormQuery.cs`, `src/Application/Tickets/Queries/GetTicket/GetTicketQuery.cs` (the buttons' labels shared), `src/Application/Tickets/Infrastructure/TicketsInfrastructure.cs` (`TicketRepository.FindAsync`)
+Application: `src/Application/Tickets/Domain/` (TicketsDomain.cs until it was split one type per file, 2026-12-17) (`TicketWorkflow`, `TicketActivityNames`, `TicketActivityUser`, `TicketActivityChange`, `DescribeTicketActivity`, `ITicketRepository.FindAsync`), `src/Application/Tickets/Handlers/PerformTicketActivity/PerformTicketActivityHandler.cs`, `src/Application/Tickets/Queries/GetTicketActivityForm/GetTicketActivityFormQuery.cs`, `src/Application/Tickets/Queries/GetTicket/GetTicketQuery.cs` (the buttons' labels shared), `src/Application/Tickets/Infrastructure/` (TicketsInfrastructure.cs until it was split one type per file, 2026-12-17) (`TicketRepository.FindAsync`)
 
-Contracts: `src/Contracts/Tickets/TicketsContracts.cs` (`GetTicketActivityForm`, `TicketActivityFormDto`, `TicketActivityValues`, `PerformTicketActivity`, the two routes of `ITicketApi`)
+Contracts: `src/Contracts/Tickets/` (TicketsContracts.cs until it was split one type per file, 2026-12-17) (`GetTicketActivityForm`, `TicketActivityFormDto`, `TicketActivityValues`, `PerformTicketActivity`, the two routes of `ITicketApi`)
 
 Client: `src/Host/TicketDesk/Client/Tickets/Pages/TicketPage.razor` (the form under the buttons), `src/Host/TicketDesk/Client/Tickets/TicketViewModel.cs`, `src/Host/TicketDesk/Client/Tickets/TicketServiceDelegate.cs`, `src/Host/TicketDesk/Client/Tickets/TicketEditor.cs` (`ICommentEditor`, `CommentEditor`), `src/Host/TicketDesk/Client/wwwroot/js/ticket-editor.js` (`startComment`, `readComment`, `stopComment`), `src/Host/TicketDesk/Client/ClientRegistration.cs`
 

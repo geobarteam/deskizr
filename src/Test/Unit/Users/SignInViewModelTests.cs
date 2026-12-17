@@ -10,11 +10,11 @@ namespace Deskizr.Test.Unit.Users;
 /// <summary>P-004: the sign-in page's view model, its layout's sign-in state and page guard, and who is signed in, on fakes at the API's edge.</summary>
 public sealed class SignInViewModelTests
 {
-    private static readonly SessionDto Session = new("token", new DateTimeOffset(2026, 3, 15, 9, 0, 0, TimeSpan.Zero), false);
-    private static readonly CurrentUserDto Admin = new("admin@example.com", "Admin User", [TicketDeskRoles.Administrators]);
-    private readonly IAuthServiceDelegate auth = Substitute.For<IAuthServiceDelegate>();
-    private readonly ISessionTokenStore tokens = Substitute.For<ISessionTokenStore>();
-    private readonly FakeNavigationManager navigation = new();
+    private static readonly SessionDto s_session = new("token", new DateTimeOffset(2026, 3, 15, 9, 0, 0, TimeSpan.Zero), false);
+    private static readonly CurrentUserDto s_admin = new("admin@example.com", "Admin User", [TicketDeskRoles.Administrators]);
+    private readonly IAuthServiceDelegate _auth = Substitute.For<IAuthServiceDelegate>();
+    private readonly ISessionTokenStore _tokens = Substitute.For<ISessionTokenStore>();
+    private readonly FakeNavigationManager _navigation = new();
 
     [Theory]
     [Trait("Item", "P-004")]
@@ -24,16 +24,16 @@ public sealed class SignInViewModelTests
     [InlineData(null, "/")]
     public async Task A_sign_in_keeps_the_session_learns_the_user_and_goes_to_the_local_return_url_or_home(string? returnUrl, string expected)
     {
-        auth.SignInAsync(Arg.Any<SignIn>(), Arg.Any<CancellationToken>()).Returns((SignInOutcome.SignedIn, Session));
-        auth.GetCurrentUserAsync(Arg.Any<CancellationToken>()).Returns(Admin);
-        var currentUser = new CurrentUserService(auth, tokens);
+        _auth.SignInAsync(Arg.Any<SignIn>(), Arg.Any<CancellationToken>()).Returns((SignInOutcome.SignedIn, s_session));
+        _auth.GetCurrentUserAsync(Arg.Any<CancellationToken>()).Returns(s_admin);
+        var currentUser = new CurrentUserService(_auth, _tokens);
         var viewModel = ViewModel(currentUser);
 
         await viewModel.SubmitAsync(returnUrl, CancellationToken.None);
 
-        await tokens.Received(1).SaveAsync(Session);
-        currentUser.User.ShouldBe(Admin);
-        navigation.Navigated.ShouldBe([(expected, false)]);
+        await _tokens.Received(1).SaveAsync(s_session);
+        currentUser.User.ShouldBe(s_admin);
+        _navigation.Navigated.ShouldBe([(expected, false)]);
         viewModel.Error.ShouldBeNull();
     }
 
@@ -44,8 +44,8 @@ public sealed class SignInViewModelTests
     [InlineData(SignInOutcome.Failed, false, ServiceCalls.Unreachable)]
     public async Task A_failed_sign_in_stays_with_its_message_the_user_name_kept_and_the_password_emptied(SignInOutcome outcome, bool lockedOut, string error)
     {
-        auth.SignInAsync(Arg.Any<SignIn>(), Arg.Any<CancellationToken>()).Returns((outcome, (SessionDto?)null));
-        var viewModel = ViewModel(new CurrentUserService(auth, tokens));
+        _auth.SignInAsync(Arg.Any<SignIn>(), Arg.Any<CancellationToken>()).Returns((outcome, (SessionDto?)null));
+        var viewModel = ViewModel(new CurrentUserService(_auth, _tokens));
         viewModel.Model.UserNameOrEmail = "pat";
         viewModel.Model.Password = "wrong";
 
@@ -55,7 +55,7 @@ public sealed class SignInViewModelTests
         viewModel.LockedOut.ShouldBe(lockedOut);
         viewModel.Model.UserNameOrEmail.ShouldBe("pat");
         viewModel.Model.Password.ShouldBeNull();
-        navigation.Navigated.ShouldBeEmpty();
+        _navigation.Navigated.ShouldBeEmpty();
     }
 
     [Theory]
@@ -64,9 +64,9 @@ public sealed class SignInViewModelTests
     [InlineData(false)]
     public async Task A_new_visit_empties_the_form_and_asks_the_api_for_the_demo_mode(bool demoMode)
     {
-        auth.SignInAsync(Arg.Any<SignIn>(), Arg.Any<CancellationToken>()).Returns((SignInOutcome.LockedOut, (SessionDto?)null));
-        auth.IsDemoModeAsync(Arg.Any<CancellationToken>()).Returns(demoMode);
-        var viewModel = ViewModel(new CurrentUserService(auth, tokens));
+        _auth.SignInAsync(Arg.Any<SignIn>(), Arg.Any<CancellationToken>()).Returns((SignInOutcome.LockedOut, (SessionDto?)null));
+        _auth.IsDemoModeAsync(Arg.Any<CancellationToken>()).Returns(demoMode);
+        var viewModel = ViewModel(new CurrentUserService(_auth, _tokens));
         viewModel.Model.UserNameOrEmail = "pat";
         viewModel.Model.RememberMe = true;
         await viewModel.SubmitAsync(null, CancellationToken.None);
@@ -83,17 +83,17 @@ public sealed class SignInViewModelTests
     [Trait("Item", "P-004")]
     public async Task The_api_is_asked_who_is_signed_in_once()
     {
-        auth.GetCurrentUserAsync(Arg.Any<CancellationToken>()).Returns(Admin);
-        var currentUser = new CurrentUserService(auth, tokens);
+        _auth.GetCurrentUserAsync(Arg.Any<CancellationToken>()).Returns(s_admin);
+        var currentUser = new CurrentUserService(_auth, _tokens);
         var changes = 0;
         currentUser.Changed += () => changes++;
 
         await currentUser.EnsureLoadedAsync(CancellationToken.None);
         await currentUser.EnsureLoadedAsync(CancellationToken.None);
 
-        currentUser.User.ShouldBe(Admin);
+        currentUser.User.ShouldBe(s_admin);
         changes.ShouldBe(1);
-        await auth.Received(1).GetCurrentUserAsync(Arg.Any<CancellationToken>());
+        await _auth.Received(1).GetCurrentUserAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -101,15 +101,15 @@ public sealed class SignInViewModelTests
     public async Task A_sign_in_ends_only_once_the_api_said_who_is_signed_in()
     {
         var answer = new TaskCompletionSource<CurrentUserDto?>();
-        auth.GetCurrentUserAsync(Arg.Any<CancellationToken>()).Returns(answer.Task);
-        var currentUser = new CurrentUserService(auth, tokens);
+        _auth.GetCurrentUserAsync(Arg.Any<CancellationToken>()).Returns(answer.Task);
+        var currentUser = new CurrentUserService(_auth, _tokens);
 
-        var signedIn = currentUser.SignedInAsync(Session, CancellationToken.None);
+        var signedIn = currentUser.SignedInAsync(s_session, CancellationToken.None);
         signedIn.IsCompleted.ShouldBeFalse();
-        answer.SetResult(Admin);
+        answer.SetResult(s_admin);
         await signedIn;
 
-        currentUser.User.ShouldBe(Admin);
+        currentUser.User.ShouldBe(s_admin);
     }
 
     [Theory]
@@ -120,8 +120,8 @@ public sealed class SignInViewModelTests
     [InlineData("about", null, null)]
     public async Task The_layout_sends_a_visitor_the_page_does_not_allow_to_sign_in_or_access_denied(string path, string? role, string? expected)
     {
-        auth.GetCurrentUserAsync(Arg.Any<CancellationToken>()).Returns(role is null ? null : new CurrentUserDto("pat", "Pat", [role]));
-        var layout = Layout(new CurrentUserService(auth, tokens));
+        _auth.GetCurrentUserAsync(Arg.Any<CancellationToken>()).Returns(role is null ? null : new CurrentUserDto("pat", "Pat", [role]));
+        var layout = Layout(new CurrentUserService(_auth, _tokens));
 
         (await layout.AuthorizeAsync(path, CancellationToken.None)).ShouldBe(expected);
     }
@@ -132,8 +132,8 @@ public sealed class SignInViewModelTests
     [InlineData(TicketDeskRoles.HelpDeskUsers, false)]
     public async Task Only_an_administrator_has_the_settings_menu_in_the_bar(string role, bool administrator)
     {
-        auth.GetCurrentUserAsync(Arg.Any<CancellationToken>()).Returns(new CurrentUserDto("pat", "Pat", [TicketDeskRoles.InternalUsers, role]));
-        var layout = Layout(new CurrentUserService(auth, tokens));
+        _auth.GetCurrentUserAsync(Arg.Any<CancellationToken>()).Returns(new CurrentUserDto("pat", "Pat", [TicketDeskRoles.InternalUsers, role]));
+        var layout = Layout(new CurrentUserService(_auth, _tokens));
 
         await layout.AuthorizeAsync("", CancellationToken.None);
 
@@ -145,7 +145,7 @@ public sealed class SignInViewModelTests
     [Trait("Item", "P-004")]
     public async Task An_anonymous_visitor_is_no_administrator()
     {
-        var layout = Layout(new CurrentUserService(auth, tokens));
+        var layout = Layout(new CurrentUserService(_auth, _tokens));
 
         await layout.AuthorizeAsync("", CancellationToken.None);
 
@@ -157,8 +157,8 @@ public sealed class SignInViewModelTests
     [Trait("Item", "P-004")]
     public async Task Log_off_signs_out_on_the_api_forgets_the_session_closes_the_menus_and_goes_home()
     {
-        auth.GetCurrentUserAsync(Arg.Any<CancellationToken>()).Returns(Admin);
-        var currentUser = new CurrentUserService(auth, tokens);
+        _auth.GetCurrentUserAsync(Arg.Any<CancellationToken>()).Returns(s_admin);
+        var currentUser = new CurrentUserService(_auth, _tokens);
         var layout = Layout(currentUser);
         await layout.AuthorizeAsync("", CancellationToken.None);
         var changes = 0;
@@ -167,17 +167,17 @@ public sealed class SignInViewModelTests
 
         await layout.SignOutAsync(CancellationToken.None);
 
-        await auth.Received(1).SignOutAsync(Arg.Any<CancellationToken>());
-        await tokens.Received(1).ClearAsync();
+        await _auth.Received(1).SignOutAsync(Arg.Any<CancellationToken>());
+        await _tokens.Received(1).ClearAsync();
         layout.User.ShouldBeNull();
         layout.IsOpen(LayoutViewModel.AccountMenu).ShouldBeFalse();
         changes.ShouldBe(1);
-        navigation.Navigated.ShouldBe([("/", false)]);
+        _navigation.Navigated.ShouldBe([("/", false)]);
     }
 
     private SignInViewModel ViewModel(ICurrentUserService currentUser) =>
-        new(auth, currentUser, navigation);
+        new(_auth, currentUser, _navigation);
 
     private LayoutViewModel Layout(ICurrentUserService currentUser) =>
-        new(new TicketDeskSettings(HomeEnabled: true), TimeProvider.System, currentUser, auth, navigation);
+        new(new TicketDeskSettings(HomeEnabled: true), TimeProvider.System, currentUser, _auth, _navigation);
 }

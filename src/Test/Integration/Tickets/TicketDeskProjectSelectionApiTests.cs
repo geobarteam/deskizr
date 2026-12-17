@@ -21,22 +21,22 @@ public sealed class TicketDeskProjectSelectionApiTests(ApiFixture<Deskizr.Host.T
     private const string Regular = "user@example.com";
     private const string StaffId = "72bdddfb-805a-4883-94b9-aa494f5f52dc";
 
-    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>? host;
+    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>? _host;
 
-    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program> Host => host!;
+    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program> Host => _host!;
 
     public async Task InitializeAsync()
     {
-        host = api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:DemoModeEnabled", "true"));
-        _ = host.Server; // The start seeds the demo data: the two projects and the demo users.
+        _host = api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:DemoModeEnabled", "true"));
+        _ = _host.Server; // The start seeds the demo data: the two projects and the demo users.
         await SeedDatabase.ExecuteAsync(api, "DELETE FROM dbo.UserSettings;");
     }
 
     public async Task DisposeAsync()
     {
-        if (host is not null)
+        if (_host is not null)
         {
-            await host.DisposeAsync();
+            await _host.DisposeAsync();
         }
     }
 

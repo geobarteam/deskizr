@@ -1,15 +1,11 @@
 using System.Net;
-using System.Text;
 using Bunit;
 using Deskizr.Contracts.Tickets;
-using Deskizr.Contracts.Users;
 using Deskizr.Host.TicketDesk.Client;
-using Deskizr.Host.TicketDesk.Client.Tickets;
 using Deskizr.Host.TicketDesk.Client.Tickets.Pages;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Http;
 using NSubstitute;
 using Shouldly;
 
@@ -23,9 +19,9 @@ namespace Deskizr.Test.Integration.Tickets;
 /// </summary>
 public sealed class TicketDeskTicketActivityPageTests : BunitContext
 {
-    private readonly ITicketApi api = Substitute.For<ITicketApi>();
+    private readonly ITicketApi _api = Substitute.For<ITicketApi>();
 
-    private readonly BunitJSModuleInterop editor;
+    private readonly BunitJSModuleInterop _editor;
 
     public TicketDeskTicketActivityPageTests()
     {
@@ -37,19 +33,19 @@ public sealed class TicketDeskTicketActivityPageTests : BunitContext
         Services.AddClient(configuration);
         Services.AddFakeAuthApi();
         Services.RemoveAll<ITicketApi>();
-        Services.AddSingleton(api);
+        Services.AddSingleton(_api);
         JSInterop.Mode = JSRuntimeMode.Loose;
-        editor = JSInterop.SetupModule("./js/ticket-editor.js");
-        editor.Mode = JSRuntimeMode.Loose;
-        api.GetTicketAsync(4, Arg.Any<CancellationToken>()).Returns(Ticket("Regular User", "created the ticket"));
-        api.GetActivityFormAsync(4, "AddComment", Arg.Any<CancellationToken>()).Returns(new TicketActivityFormDto("AddComment", "Comment", true, true, null, null, null));
+        _editor = JSInterop.SetupModule("./js/ticket-editor.js");
+        _editor.Mode = JSRuntimeMode.Loose;
+        _api.GetTicketAsync(4, Arg.Any<CancellationToken>()).Returns(Ticket("Regular User", "created the ticket"));
+        _api.GetActivityFormAsync(4, "AddComment", Arg.Any<CancellationToken>()).Returns(new TicketActivityFormDto("AddComment", "Comment", true, true, null, null, null));
     }
 
     [Fact]
     [Trait("Item", "P-012")]
     public void An_activity_opens_its_form_and_its_post_shows_the_ticket_again()
     {
-        editor.Setup<string>("readComment").SetResult("Looked at it.");
+        _editor.Setup<string>("readComment").SetResult("Looked at it.");
         var cut = Render<TicketPage>(parameters => parameters.Add(page => page.TicketId, 4));
         cut.WaitForElement("#activityButtonsPanel button[data-ticket-activity='AddComment']").Click();
 
@@ -57,22 +53,22 @@ public sealed class TicketDeskTicketActivityPageTests : BunitContext
         Texts(cut, "#activityPanel label.control-label").ShouldBe(["Comment"]);
         Texts(cut, "#activityPanel .panel-footer a").ShouldBe(["Cancel"]);
         cut.FindAll("#activityPanel #wmd-input-activity").Count.ShouldBe(1);
-        editor.VerifyInvoke("startComment").Arguments[0].ShouldBe(true);
-        api.GetTicketAsync(4, Arg.Any<CancellationToken>()).Returns(Ticket("HelpDesk User", "added comment"));
+        _editor.VerifyInvoke("startComment").Arguments[0].ShouldBe(true);
+        _api.GetTicketAsync(4, Arg.Any<CancellationToken>()).Returns(Ticket("HelpDesk User", "added comment"));
 
         cut.Find("#activityPanel form").Submit();
 
         cut.WaitForAssertion(() => cut.FindAll("#activityPanel button[type=submit]").ShouldBeEmpty());
         Texts(cut, "#eventPanel .panel-heading > div:first-child").ShouldBe(["HelpDesk User added comment"]);
-        api.Received(1).PerformActivityAsync(4, "AddComment", new TicketActivityValues("Looked at it.", null, null, false), Arg.Any<CancellationToken>());
-        editor.VerifyInvoke("stopComment");
+        _api.Received(1).PerformActivityAsync(4, "AddComment", new TicketActivityValues("Looked at it.", null, null, false), Arg.Any<CancellationToken>());
+        _editor.VerifyInvoke("stopComment");
     }
 
     [Fact]
     [Trait("Item", "P-012")]
     public void A_required_comment_is_asked_for_and_cancel_closes_the_form()
     {
-        editor.Setup<string>("readComment").SetResult(string.Empty);
+        _editor.Setup<string>("readComment").SetResult(string.Empty);
         var cut = Render<TicketPage>(parameters => parameters.Add(page => page.TicketId, 4));
         cut.WaitForElement("#activityButtonsPanel button[data-ticket-activity='AddComment']").Click();
         cut.WaitForElement("#activityPanel form");
@@ -80,12 +76,12 @@ public sealed class TicketDeskTicketActivityPageTests : BunitContext
         cut.Find("#activityPanel form").Submit();
 
         cut.WaitForAssertion(() => Texts(cut, "#activityPanel .validation-message").ShouldBe(["This field is required."]));
-        api.DidNotReceiveWithAnyArgs().PerformActivityAsync(default, default!, default!, default);
+        _api.DidNotReceiveWithAnyArgs().PerformActivityAsync(default, default!, default!, default);
 
         cut.Find("#activityPanel .panel-footer a").Click();
 
         cut.WaitForAssertion(() => cut.FindAll("#activityPanel form").ShouldBeEmpty());
-        api.DidNotReceiveWithAnyArgs().PerformActivityAsync(default, default!, default!, default);
+        _api.DidNotReceiveWithAnyArgs().PerformActivityAsync(default, default!, default!, default);
     }
 
     /// <summary>An activity without a required comment is sent without one; the Markdown editor stands in when the settings name it.</summary>
@@ -93,9 +89,9 @@ public sealed class TicketDeskTicketActivityPageTests : BunitContext
     [Trait("Item", "P-012")]
     public void Assign_sends_the_user_and_the_priority_chosen()
     {
-        api.GetActivityFormAsync(4, "Assign", Arg.Any<CancellationToken>()).Returns(new TicketActivityFormDto(
+        _api.GetActivityFormAsync(4, "Assign", Arg.Any<CancellationToken>()).Returns(new TicketActivityFormDto(
             "Assign", "Assign", false, false, [new UserOptionDto("a", "Admin User"), new UserOptionDto("h", "HelpDesk User")], ["High", "Medium", "Low"], "Low"));
-        editor.Setup<string>("readComment").SetResult(string.Empty);
+        _editor.Setup<string>("readComment").SetResult(string.Empty);
         var cut = Render<TicketPage>(parameters => parameters.Add(page => page.TicketId, 4));
         cut.WaitForElement("#activityButtonsPanel button[data-ticket-activity='Assign']").Click();
 
@@ -109,7 +105,7 @@ public sealed class TicketDeskTicketActivityPageTests : BunitContext
 
         cut.Find("#activityPanel form").Submit();
 
-        cut.WaitForAssertion(() => api.Received(1).PerformActivityAsync(4, "Assign", new TicketActivityValues(string.Empty, "h", "High", false), Arg.Any<CancellationToken>()));
+        cut.WaitForAssertion(() => _api.Received(1).PerformActivityAsync(4, "Assign", new TicketActivityValues(string.Empty, "h", "High", false), Arg.Any<CancellationToken>()));
     }
 
     /// <summary>Provide Info reactivates unless its box is cleared; Re-open's box is shown but not sent, as the original's form posts it under another name.</summary>
@@ -121,8 +117,8 @@ public sealed class TicketDeskTicketActivityPageTests : BunitContext
     public void The_status_box_is_sent_where_the_activity_reads_it(
         string activity, string displayName, string boxLabel, bool checkedFirst, bool check, bool reactivate)
     {
-        api.GetActivityFormAsync(4, activity, Arg.Any<CancellationToken>()).Returns(new TicketActivityFormDto(activity, displayName, true, true, null, null, null));
-        editor.Setup<string>("readComment").SetResult("Text.");
+        _api.GetActivityFormAsync(4, activity, Arg.Any<CancellationToken>()).Returns(new TicketActivityFormDto(activity, displayName, true, true, null, null, null));
+        _editor.Setup<string>("readComment").SetResult("Text.");
         var cut = Render<TicketPage>(parameters => parameters.Add(page => page.TicketId, 4));
         cut.WaitForElement($"#activityButtonsPanel button[data-ticket-activity='{activity}']").Click();
 
@@ -133,7 +129,7 @@ public sealed class TicketDeskTicketActivityPageTests : BunitContext
 
         cut.Find("#activityPanel form").Submit();
 
-        cut.WaitForAssertion(() => api.Received(1).PerformActivityAsync(4, activity, new TicketActivityValues("Text.", null, null, reactivate), Arg.Any<CancellationToken>()));
+        cut.WaitForAssertion(() => _api.Received(1).PerformActivityAsync(4, activity, new TicketActivityValues("Text.", null, null, reactivate), Arg.Any<CancellationToken>()));
     }
 
     /// <summary>
@@ -144,8 +140,8 @@ public sealed class TicketDeskTicketActivityPageTests : BunitContext
     [Trait("Item", "P-012")]
     public void Another_activity_replaces_the_open_form_and_another_ticket_closes_it()
     {
-        api.GetActivityFormAsync(4, "Assign", Arg.Any<CancellationToken>()).Returns(new TicketActivityFormDto("Assign", "Assign", false, true, [], ["High"], "High"));
-        api.GetTicketAsync(5, Arg.Any<CancellationToken>()).Returns(Ticket("Regular User", "created the ticket") with { TicketId = 5 });
+        _api.GetActivityFormAsync(4, "Assign", Arg.Any<CancellationToken>()).Returns(new TicketActivityFormDto("Assign", "Assign", false, true, [], ["High"], "High"));
+        _api.GetTicketAsync(5, Arg.Any<CancellationToken>()).Returns(Ticket("Regular User", "created the ticket") with { TicketId = 5 });
         var cut = Render<TicketPage>(parameters => parameters.Add(page => page.TicketId, 4));
         cut.WaitForElement("#activityButtonsPanel button[data-ticket-activity='AddComment']").Click();
         cut.WaitForAssertion(() => Texts(cut, "#activityPanel button[type=submit]").ShouldBe(["Comment"]));
@@ -153,14 +149,14 @@ public sealed class TicketDeskTicketActivityPageTests : BunitContext
         cut.Find("#activityButtonsPanel button[data-ticket-activity='Assign']").Click();
 
         cut.WaitForAssertion(() => Texts(cut, "#activityPanel button[type=submit]").ShouldBe(["Assign"]));
-        editor.VerifyInvoke("startComment", 2);
-        editor.VerifyInvoke("stopComment", 1);
+        _editor.VerifyInvoke("startComment", 2);
+        _editor.VerifyInvoke("stopComment", 1);
         JSInterop.VerifyInvoke("import", 1);
 
         cut.Render(parameters => parameters.Add(page => page.TicketId, 5));
 
         cut.WaitForAssertion(() => cut.FindAll("#activityPanel form").ShouldBeEmpty());
-        editor.VerifyInvoke("stopComment", 2);
+        _editor.VerifyInvoke("stopComment", 2);
     }
 
     /// <summary>
@@ -171,18 +167,18 @@ public sealed class TicketDeskTicketActivityPageTests : BunitContext
     [Trait("Item", "P-012")]
     public async Task A_refused_activity_keeps_the_form()
     {
-        api.GetActivityFormAsync(4, "TakeOver", Arg.Any<CancellationToken>()).Returns(new TicketActivityFormDto("TakeOver", "Take Over", false, true, null, null, null));
-        api.PerformActivityAsync(4, "TakeOver", Arg.Any<TicketActivityValues>(), Arg.Any<CancellationToken>()).Returns(Task.FromException(await ForbiddenAsync()));
-        api.GetTicketAsync(4, Arg.Any<CancellationToken>()).Returns(Ticket("Regular User", "created the ticket") with { Activities = [new("TakeOver", "Take Over")] });
+        _api.GetActivityFormAsync(4, "TakeOver", Arg.Any<CancellationToken>()).Returns(new TicketActivityFormDto("TakeOver", "Take Over", false, true, null, null, null));
+        _api.PerformActivityAsync(4, "TakeOver", Arg.Any<TicketActivityValues>(), Arg.Any<CancellationToken>()).Returns(Task.FromException(await ForbiddenAsync()));
+        _api.GetTicketAsync(4, Arg.Any<CancellationToken>()).Returns(Ticket("Regular User", "created the ticket") with { Activities = [new("TakeOver", "Take Over")] });
         var cut = Render<TicketPage>(parameters => parameters.Add(page => page.TicketId, 4));
         cut.WaitForElement("#activityButtonsPanel button[data-ticket-activity='TakeOver']").Click();
         cut.WaitForElement("#activityPanel form");
 
         cut.Find("#activityPanel form").Submit();
 
-        cut.WaitForAssertion(() => api.Received(1).PerformActivityAsync(4, "TakeOver", new TicketActivityValues(string.Empty, null, null, false), Arg.Any<CancellationToken>()));
+        cut.WaitForAssertion(() => _api.Received(1).PerformActivityAsync(4, "TakeOver", new TicketActivityValues(string.Empty, null, null, false), Arg.Any<CancellationToken>()));
         Texts(cut, "#activityPanel button[type=submit]").ShouldBe(["Take Over"]);
-        await api.Received(1).GetTicketAsync(4, Arg.Any<CancellationToken>());
+        await _api.Received(1).GetTicketAsync(4, Arg.Any<CancellationToken>());
     }
 
     /// <summary>A change of assignment with nobody to offer and a ticket without a priority sends neither (written after the code, for the mutation check).</summary>
@@ -190,15 +186,15 @@ public sealed class TicketDeskTicketActivityPageTests : BunitContext
     [Trait("Item", "P-012")]
     public void An_assignment_without_users_or_priority_sends_none()
     {
-        api.GetActivityFormAsync(4, "Assign", Arg.Any<CancellationToken>()).Returns(new TicketActivityFormDto("Assign", "Assign", false, true, [], ["High"], null));
-        editor.Setup<string>("readComment").SetResult(string.Empty);
+        _api.GetActivityFormAsync(4, "Assign", Arg.Any<CancellationToken>()).Returns(new TicketActivityFormDto("Assign", "Assign", false, true, [], ["High"], null));
+        _editor.Setup<string>("readComment").SetResult(string.Empty);
         var cut = Render<TicketPage>(parameters => parameters.Add(page => page.TicketId, 4));
         cut.WaitForElement("#activityButtonsPanel button[data-ticket-activity='Assign']").Click();
         cut.WaitForElement("#activityPanel form");
 
         cut.Find("#activityPanel form").Submit();
 
-        cut.WaitForAssertion(() => api.Received(1).PerformActivityAsync(4, "Assign", new TicketActivityValues(string.Empty, null, string.Empty, false), Arg.Any<CancellationToken>()));
+        cut.WaitForAssertion(() => _api.Received(1).PerformActivityAsync(4, "Assign", new TicketActivityValues(string.Empty, null, string.Empty, false), Arg.Any<CancellationToken>()));
     }
 
     private static async Task<Refit.ApiException> ForbiddenAsync()
@@ -240,100 +236,4 @@ public sealed class TicketDeskTicketActivityPageTests : BunitContext
         Activities: [new("AddComment", "Comment"), new("SupplyMoreInfo", "Provide Info"), new("Assign", "Assign"), new("ReOpen", "Re-open")],
         Events: [new(eventBy, eventDescription, new DateTimeOffset(2026, 12, 20, 19, 5, 0, TimeSpan.FromHours(1)), null)],
         Files: []);
-}
-
-/// <summary>P-012: the comment editor's module on the client's registrations, only the browser faked (written after the code, for the mutation check).</summary>
-public sealed class TicketDeskCommentEditorTests : BunitContext
-{
-    public TicketDeskCommentEditorTests()
-    {
-        System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo("en-US");
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["Api:BaseAddress"] = "https://localhost:7028/" })
-            .Build();
-        Services.AddClient(configuration);
-        JSInterop.Mode = JSRuntimeMode.Loose;
-    }
-
-    [Fact]
-    [Trait("Item", "P-012")]
-    public async Task The_editor_is_read_only_once_started_and_stops_nothing_once_released()
-    {
-        var module = JSInterop.SetupModule("./js/ticket-editor.js");
-        module.Mode = JSRuntimeMode.Loose;
-        var editor = Services.GetRequiredService<ICommentEditor>();
-
-        await Should.ThrowAsync<InvalidOperationException>(editor.ReadAsync);
-        await editor.StartAsync(isHtml: false);
-        await ((IAsyncDisposable)editor).DisposeAsync();
-        await editor.StopAsync();
-
-        module.VerifyInvoke("startComment").Arguments.ShouldBe([false, "en-US"]);
-        module.VerifyNotInvoke("stopComment");
-    }
-}
-
-/// <summary>P-012: the activity calls through the real Refit client, only the network faked: their routes, their JSON and the refusal.</summary>
-public sealed class TicketDeskTicketActivityClientTests : BunitContext
-{
-    private readonly ActivityNetwork network = new();
-
-    public TicketDeskTicketActivityClientTests()
-    {
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["Api:BaseAddress"] = "https://localhost:7028/" })
-            .Build();
-        Services.AddClient(configuration);
-        Services.ConfigureAll<HttpClientFactoryOptions>(options => options.HttpMessageHandlerBuilderActions.Add(builder => builder.PrimaryHandler = network));
-        JSInterop.Mode = JSRuntimeMode.Loose;
-    }
-
-    [Fact]
-    [Trait("Item", "P-012")]
-    public async Task The_activity_calls_take_their_routes_and_read_the_answers()
-    {
-        var tickets = Services.GetRequiredService<ITicketServiceDelegate>();
-
-        var form = await tickets.GetActivityFormAsync(5, "Assign", CancellationToken.None);
-        var done = await tickets.PerformActivityAsync(5, "Assign", new TicketActivityValues("c", "a", "High", false), CancellationToken.None);
-        var refused = await tickets.PerformActivityAsync(403, "Assign", new TicketActivityValues(null, null, null, false), CancellationToken.None);
-
-        form.Error.ShouldBeNull();
-        form.Value!.AssignedUsers.ShouldBe([new UserOptionDto("a", "Admin User")]);
-        form.Value.Priority.ShouldBe("Low");
-        (done.Error, done.Value).ShouldBe(((string?)null, true));
-        (refused.Error, refused.Value).ShouldBe(((string?)null, false));
-        network.Requests.ShouldBe([
-            "GET https://localhost:7028/api/ticket/5/activity/Assign",
-            """POST https://localhost:7028/api/ticket/5/activity/Assign {"comment":"c","assignedTo":"a","priority":"High","reactivate":false}""",
-            """POST https://localhost:7028/api/ticket/403/activity/Assign {"comment":null,"assignedTo":null,"priority":null,"reactivate":false}""",
-        ]);
-    }
-
-    /// <summary>The network: it answers the routes as the API does, 403 for ticket 403, and keeps what was asked.</summary>
-    private sealed class ActivityNetwork : HttpMessageHandler
-    {
-        public List<string> Requests { get; } = [];
-
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            var body = request.Content is null ? string.Empty : " " + await request.Content.ReadAsStringAsync(cancellationToken);
-            Requests.Add($"{request.Method} {request.RequestUri}{body}");
-            if (request.Method == HttpMethod.Get)
-            {
-                return new HttpResponseMessage(HttpStatusCode.OK)
-                {
-                    RequestMessage = request,
-                    Content = new StringContent(
-                        """{"activity":"Assign","displayName":"Assign","commentRequired":false,"isHtml":true,"assignedUsers":[{"id":"a","displayName":"Admin User"}],"priorities":["High"],"priority":"Low"}""",
-                        Encoding.UTF8,
-                        "application/json"),
-                };
-            }
-
-            return request.RequestUri!.AbsolutePath.StartsWith("/api/ticket/403/", StringComparison.Ordinal)
-                ? new HttpResponseMessage(HttpStatusCode.Forbidden) { RequestMessage = request, Content = new StringContent("""{"title":"Not authorized.","status":403}""", Encoding.UTF8, "application/problem+json") }
-                : new HttpResponseMessage(HttpStatusCode.NoContent) { RequestMessage = request };
-        }
-    }
 }

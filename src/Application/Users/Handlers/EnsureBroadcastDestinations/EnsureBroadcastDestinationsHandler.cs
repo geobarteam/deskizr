@@ -5,12 +5,6 @@ using LanguageExt;
 
 namespace Deskizr.Application.Users.Handlers.EnsureBroadcastDestinations;
 
-/// <summary>The new ticket broadcast's destinations at the API's start (roadmap item P-021).</summary>
-public interface IEnsureBroadcastDestinationsHandler
-{
-    Task<Either<Error, Unit>> Handle(Contracts.Users.EnsureBroadcastDestinations command, CancellationToken cancellationToken);
-}
-
 /// <summary>
 /// The original's <c>EnsureBroadcastNotificaitonsConfiguration</c> (<c>Startup.PushNotifications.cs:98-175</c>): the broadcast's settings,
 /// made when there are none, their destinations set from the settings or from the help desk users and the administrators

@@ -11,13 +11,13 @@ namespace Deskizr.Test.Integration.Tickets;
 /// </summary>
 public sealed class TicketDeskSearchIndexRemoveTests : IDisposable
 {
-    private readonly string folder = Path.Combine(Path.GetTempPath(), "deskizr-index-" + Guid.NewGuid().ToString("N"));
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), "deskizr-index-" + Guid.NewGuid().ToString("N"));
 
     [Fact]
     [Trait("Item", "P-017")]
     public void After_a_removal_a_saved_ticket_does_not_bring_back_the_other_entries()
     {
-        using (var index = new LuceneSearchIndex(new SearchIndexSetting(folder)))
+        using (var index = new LuceneSearchIndex(new SearchIndexSetting(_folder)))
         {
             index.Update([Item(1, "printer"), Item(2, "monitor")]);
             index.Remove();
@@ -30,9 +30,9 @@ public sealed class TicketDeskSearchIndexRemoveTests : IDisposable
 
     public void Dispose()
     {
-        if (Directory.Exists(folder))
+        if (Directory.Exists(_folder))
         {
-            Directory.Delete(folder, recursive: true);
+            Directory.Delete(_folder, recursive: true);
         }
     }
 

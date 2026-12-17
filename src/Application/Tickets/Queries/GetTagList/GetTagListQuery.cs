@@ -6,12 +6,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Deskizr.Application.Tickets.Queries.GetTagList;
 
-/// <summary>The tag picker's suggestions (roadmap item P-007).</summary>
-public interface IGetTagListQuery
-{
-    Task<Either<Error, TagSuggestionDto[]>> Execute(Contracts.Tickets.GetTagList query, CancellationToken cancellationToken);
-}
-
 /// <summary>
 /// The original's <c>AutoCompleteController.TagList</c> (<c>TicketDesk.Web.Client/Controllers/AutoCompleteController.cs:31-48</c>): the
 /// distinct tag names that start with the term (by the database's collation, a wildcard taken as itself), in the database's order, at

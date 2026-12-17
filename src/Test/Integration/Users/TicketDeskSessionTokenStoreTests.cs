@@ -17,9 +17,9 @@ namespace Deskizr.Test.Integration.Users;
 /// </summary>
 public sealed class TicketDeskSessionTokenStoreTests : BunitContext
 {
-    private static readonly DateTimeOffset Now = new(2026, 3, 1, 9, 0, 0, TimeSpan.Zero);
-    private readonly BunitJSModuleInterop module;
-    private readonly TimeProvider time = Substitute.For<TimeProvider>();
+    private static readonly DateTimeOffset s_now = new(2026, 3, 1, 9, 0, 0, TimeSpan.Zero);
+    private readonly BunitJSModuleInterop _module;
+    private readonly TimeProvider _time = Substitute.For<TimeProvider>();
 
     public TicketDeskSessionTokenStoreTests()
     {
@@ -27,12 +27,12 @@ public sealed class TicketDeskSessionTokenStoreTests : BunitContext
             .AddInMemoryCollection(new Dictionary<string, string?> { ["Api:BaseAddress"] = "https://localhost:7028/" })
             .Build();
         Services.AddClient(configuration);
-        time.GetUtcNow().Returns(Now);
+        _time.GetUtcNow().Returns(s_now);
         Services.RemoveAll<TimeProvider>();
-        Services.AddSingleton(time);
-        module = JSInterop.SetupModule("./js/session.js");
-        module.SetupVoid("save", _ => true).SetVoidResult();
-        module.SetupVoid("clear").SetVoidResult();
+        Services.AddSingleton(_time);
+        _module = JSInterop.SetupModule("./js/session.js");
+        _module.SetupVoid("save", _ => true).SetVoidResult();
+        _module.SetupVoid("clear").SetVoidResult();
     }
 
     private ISessionTokenStore Store => Services.GetRequiredService<ISessionTokenStore>();
@@ -43,10 +43,10 @@ public sealed class TicketDeskSessionTokenStoreTests : BunitContext
     [InlineData(false)]
     public async Task A_session_is_kept_with_its_expiry_and_whether_to_remember_it(bool persistent)
     {
-        await Store.SaveAsync(new SessionDto("the-token", Now.AddDays(14), persistent));
+        await Store.SaveAsync(new SessionDto("the-token", s_now.AddDays(14), persistent));
 
         Store.Token.ShouldBe("the-token");
-        var saved = module.Invocations["save"].ShouldHaveSingleItem();
+        var saved = _module.Invocations["save"].ShouldHaveSingleItem();
         saved.Arguments.ShouldBe(["the-token 2026-03-15T09:00:00.0000000+00:00", persistent]);
     }
 
@@ -60,7 +60,7 @@ public sealed class TicketDeskSessionTokenStoreTests : BunitContext
     [InlineData(null, null)]
     public async Task At_the_start_a_kept_token_is_read_back_and_sent_only_until_it_expires(string? stored, string? token)
     {
-        module.Setup<string?>("load").SetResult(stored);
+        _module.Setup<string?>("load").SetResult(stored);
 
         await Store.LoadAsync();
 
@@ -71,11 +71,11 @@ public sealed class TicketDeskSessionTokenStoreTests : BunitContext
     [Trait("Item", "P-004")]
     public async Task Sign_out_forgets_the_token_in_the_page_and_in_the_storage()
     {
-        await Store.SaveAsync(new SessionDto("the-token", Now.AddDays(14), true));
+        await Store.SaveAsync(new SessionDto("the-token", s_now.AddDays(14), true));
 
         await Store.ClearAsync();
 
         Store.Token.ShouldBeNull();
-        module.Invocations["clear"].ShouldHaveSingleItem();
+        _module.Invocations["clear"].ShouldHaveSingleItem();
     }
 }

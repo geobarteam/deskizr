@@ -6,12 +6,6 @@ using LanguageExt;
 
 namespace Deskizr.Application.Tickets.Handlers.DeliverNotifications;
 
-/// <summary>One round of the delivery of the queued notifications (roadmap item P-022).</summary>
-public interface IDeliverNotificationsHandler
-{
-    Task<Either<Error, DeliveryRoundDto>> Handle(Contracts.Tickets.DeliverNotifications command, CancellationToken cancellationToken);
-}
-
 /// <summary>
 /// The original's scheduler round (<c>InProcessPushNotificationScheduler.cs:32-46</c>, <c>PushNotificationDeliveryManager.cs:99-155</c>):
 /// while an item is due, the next one is taken, its destination's provider sends it, and the outcome is saved before the next one; an item

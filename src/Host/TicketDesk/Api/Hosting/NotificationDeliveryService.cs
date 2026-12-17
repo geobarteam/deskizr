@@ -3,6 +3,7 @@ using Deskizr.Application.Tickets.Handlers.DeliverNotifications;
 using Deskizr.Application.Tickets.Infrastructure;
 using Deskizr.Application.Tickets.Queries.GetDeliverySchedule;
 using Deskizr.Contracts.Tickets;
+using Microsoft.Extensions.Options;
 
 namespace Deskizr.Host.TicketDesk.Api.Hosting;
 
@@ -15,12 +16,12 @@ namespace Deskizr.Host.TicketDesk.Api.Hosting;
 /// delivery starts again on them, as after the original's restart.
 /// </summary>
 public sealed partial class NotificationDeliveryService(
-    IServiceScopeFactory scopes, NotificationSettingsSignal settingsChanged, IConfiguration configuration, TimeProvider time, ILogger<NotificationDeliveryService> logger)
+    IServiceScopeFactory scopes, NotificationSettingsSignal settingsChanged, IOptions<TicketDeskOptions> options, TimeProvider time, ILogger<NotificationDeliveryService> logger)
     : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (configuration.GetValue<bool>("TicketDesk:DemoModeEnabled"))
+        if (options.Value.DemoModeEnabled)
         {
             return;
         }

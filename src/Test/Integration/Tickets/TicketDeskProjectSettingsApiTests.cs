@@ -25,23 +25,23 @@ public sealed class TicketDeskProjectSettingsApiTests(ApiFixture<Deskizr.Host.Ti
         IF NOT EXISTS (SELECT 1 FROM dbo.Projects WHERE ProjectName = N'NullSoft') INSERT INTO dbo.Projects (ProjectName, ProjectDescription) VALUES (N'NullSoft', N'NullSoft Rocks');
         """;
 
-    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>? host;
+    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>? _host;
 
-    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program> Host => host!;
+    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program> Host => _host!;
 
     public async Task InitializeAsync()
     {
-        host = api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:DemoModeEnabled", "true"));
-        _ = host.Server; // The start seeds the demo data: the two projects, the tickets and the demo users.
+        _host = api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:DemoModeEnabled", "true"));
+        _ = _host.Server; // The start seeds the demo data: the two projects, the tickets and the demo users.
         await SeedDatabase.ExecuteAsync(api, RestoreSql);
     }
 
     public async Task DisposeAsync()
     {
         await SeedDatabase.ExecuteAsync(api, RestoreSql);
-        if (host is not null)
+        if (_host is not null)
         {
-            await host.DisposeAsync();
+            await _host.DisposeAsync();
         }
     }
 

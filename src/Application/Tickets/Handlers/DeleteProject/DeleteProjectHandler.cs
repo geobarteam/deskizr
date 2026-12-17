@@ -5,12 +5,6 @@ using LanguageExt;
 
 namespace Deskizr.Application.Tickets.Handlers.DeleteProject;
 
-/// <summary>A project removed, its tickets moved to another (roadmap item P-018).</summary>
-public interface IDeleteProjectHandler
-{
-    Task<Either<Error, ProjectDeletedDto>> Handle(Contracts.Tickets.DeleteProject command, CancellationToken cancellationToken);
-}
-
 /// <summary>
 /// The original's <c>ProjectSettingsController.Delete</c>: a project that does not exist sends back to the list; with one project only, or
 /// no project to move the tickets to, nothing changes and the edit page shows again; otherwise the tickets move and the project goes, and

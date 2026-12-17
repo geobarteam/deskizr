@@ -1,5 +1,3 @@
-using Microsoft.Extensions.Configuration;
-
 namespace Deskizr.Host.TicketDesk.Client.Shared;
 
 /// <summary>
