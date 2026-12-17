@@ -91,11 +91,11 @@ public sealed class NotificationQueueRepository(DataStore store) : INotification
 /// <summary>The events saved and not yet queued as notifications, for the API's life (DEV-13): the hosted service of the API reads them.</summary>
 public sealed class SavedEventsChannel
 {
-    private readonly Channel<QueueTicketNotifications> saved = Channel.CreateUnbounded<QueueTicketNotifications>();
+    private readonly Channel<QueueTicketNotifications> _saved = Channel.CreateUnbounded<QueueTicketNotifications>();
 
-    public ChannelReader<QueueTicketNotifications> Reader => saved.Reader;
+    public ChannelReader<QueueTicketNotifications> Reader => _saved.Reader;
 
-    public void Add(QueueTicketNotifications events) => saved.Writer.TryWrite(events);
+    public void Add(QueueTicketNotifications events) => _saved.Writer.TryWrite(events);
 }
 
 /// <summary>
@@ -105,18 +105,18 @@ public sealed class SavedEventsChannel
 /// </summary>
 public sealed class NotificationSettingsSignal : IDisposable
 {
-    private CancellationTokenSource changes = new();
+    private CancellationTokenSource _changes = new();
 
     /// <summary>Cancelled at the next change of the settings.</summary>
-    public CancellationToken Changed => Volatile.Read(ref changes).Token;
+    public CancellationToken Changed => Volatile.Read(ref _changes).Token;
 
     public void Raise()
     {
-        using var previous = Interlocked.Exchange(ref changes, new CancellationTokenSource());
+        using var previous = Interlocked.Exchange(ref _changes, new CancellationTokenSource());
         previous.Cancel();
     }
 
-    public void Dispose() => changes.Dispose();
+    public void Dispose() => _changes.Dispose();
 }
 
 /// <summary>Each save of the push notification settings raises the signal.</summary>

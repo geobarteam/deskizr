@@ -76,17 +76,17 @@ public sealed class TicketSubscriberRepository(DataStore store) : ITicketSubscri
 /// </summary>
 public sealed class TicketTextGateway : ITicketTextGateway
 {
-    private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
+    private static readonly MarkdownPipeline s_pipeline = new MarkdownPipelineBuilder()
         .UseAutoLinks()
         .UseSoftlineBreakAsHardlineBreak()
         .Build();
 
-    private readonly Ganss.Xss.HtmlSanitizer sanitizer = new();
+    private readonly Ganss.Xss.HtmlSanitizer _sanitizer = new();
 
     public string ToSafeHtml(string? text, bool isHtml)
     {
         var content = text ?? string.Empty;
-        return sanitizer.Sanitize(isHtml ? content : Markdown.ToHtml(content, Pipeline));
+        return _sanitizer.Sanitize(isHtml ? content : Markdown.ToHtml(content, s_pipeline));
     }
 }
 

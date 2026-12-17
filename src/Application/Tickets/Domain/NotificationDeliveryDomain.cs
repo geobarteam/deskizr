@@ -11,9 +11,9 @@ namespace Deskizr.Application.Tickets.Domain;
 /// </summary>
 public sealed record QueuedMail(string Subject, int TicketId, bool ForNewTicket, bool IsMultiProject, string? Html = null, string? Text = null)
 {
-    private static readonly JsonSerializerOptions Options = new() { DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull };
+    private static readonly JsonSerializerOptions s_options = new() { DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull };
 
-    public string ToJson() => JsonSerializer.Serialize(this, Options);
+    public string ToJson() => JsonSerializer.Serialize(this, s_options);
 
     /// <summary>The mail a queued item's message holds; null for a message that is none.</summary>
     public static QueuedMail? FromJson(string? json)

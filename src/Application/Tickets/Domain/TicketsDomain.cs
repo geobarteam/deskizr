@@ -767,7 +767,7 @@ public sealed class ApplicationSetting
     /// <summary>The one application name the original stores its settings under.</summary>
     public const string TicketDesk = "TicketDesk";
 
-    private static readonly JsonSerializerOptions Json = new() { WriteIndented = false };
+    private static readonly JsonSerializerOptions s_json = new() { WriteIndented = false };
 
     public required string ApplicationName { get; set; }
 
@@ -785,11 +785,11 @@ public sealed class ApplicationSetting
         ApplicationName = TicketDesk,
         PermissionsSettingsJson = JsonSerializer.Serialize(
             new PermissionsSetting(AllowInternalUsersToEditPriority: false, AllowInternalUsersToEditTags: true, AllowInternalUsersToSetAssigned: false, AllowInternalUsersToSetOwner: false),
-            Json),
+            s_json),
         SelectListSettingsJson = JsonSerializer.Serialize(
-            new SelectListSetting(["Software", "Hardware", "Network"], ["High", "Medium", "Low"], ["Problem", "Question", "Request"]), Json),
-        SecuritySettingsJson = JsonSerializer.Serialize(new SecuritySetting(["TdPendingUsers"], DefaultLogonDomain: null), Json),
-        ClientSettingsJson = JsonSerializer.Serialize(new ClientSetting([]), Json),
+            new SelectListSetting(["Software", "Hardware", "Network"], ["High", "Medium", "Low"], ["Problem", "Question", "Request"]), s_json),
+        SecuritySettingsJson = JsonSerializer.Serialize(new SecuritySetting(["TdPendingUsers"], DefaultLogonDomain: null), s_json),
+        ClientSettingsJson = JsonSerializer.Serialize(new ClientSetting([]), s_json),
     };
 
     /// <summary>The select lists of the forms (roadmap item P-011); the defaults while none is written.</summary>
@@ -822,13 +822,13 @@ public sealed class ApplicationSetting
     public void Change(PermissionsSetting permissions, SelectListSetting lists, IEnumerable<string> defaultNewUserRoles, string? defaultTextEditorType)
     {
         ArgumentNullException.ThrowIfNull(defaultNewUserRoles);
-        PermissionsSettingsJson = JsonSerializer.Serialize(permissions, Json);
-        SelectListSettingsJson = JsonSerializer.Serialize(lists, Json);
+        PermissionsSettingsJson = JsonSerializer.Serialize(permissions, s_json);
+        SelectListSettingsJson = JsonSerializer.Serialize(lists, s_json);
         SecuritySettingsJson = JsonSerializer.Serialize(
-            new SecuritySetting([.. WithPendingUsers(defaultNewUserRoles)], Read<SecuritySetting>(SecuritySettingsJson)?.DefaultLogonDomain), Json);
+            new SecuritySetting([.. WithPendingUsers(defaultNewUserRoles)], Read<SecuritySetting>(SecuritySettingsJson)?.DefaultLogonDomain), s_json);
         var client = Read<ClientSetting>(ClientSettingsJson)?.Settings ?? [];
         client[EditorKey] = defaultTextEditorType;
-        ClientSettingsJson = JsonSerializer.Serialize(new ClientSetting(client), Json);
+        ClientSettingsJson = JsonSerializer.Serialize(new ClientSetting(client), s_json);
     }
 
     /// <summary>
@@ -839,7 +839,7 @@ public sealed class ApplicationSetting
     {
         var client = Read<ClientSetting>(ClientSettingsJson)?.Settings ?? [];
         client["DefaultSiteRootUrl"] = (siteRootUrl ?? string.Empty).TrimEnd('/');
-        ClientSettingsJson = JsonSerializer.Serialize(new ClientSetting(client), Json);
+        ClientSettingsJson = JsonSerializer.Serialize(new ClientSetting(client), s_json);
     }
 
     private const string EditorKey = "DefaultTextEditorType";
@@ -905,7 +905,7 @@ public static class NewTickets
             return content;
         }
 
-        var text = Tags.Replace(content, string.Empty).ToLowerInvariant();
+        var text = s_tags.Replace(content, string.Empty).ToLowerInvariant();
         return text.Replace("\n", " ", StringComparison.Ordinal).Replace("&nbsp;", " ", StringComparison.Ordinal).Trim().Length > 0 ? content : null;
     }
 
@@ -980,7 +980,7 @@ public static class NewTickets
     private static string? NoneWhenEmpty(string? value) => string.IsNullOrEmpty(value) ? null : value;
 
     /// <summary>A tag of an HTML text (a plain expression: a generated one puts its types outside the module's folders, BR-5).</summary>
-    private static readonly System.Text.RegularExpressions.Regex Tags = new("<[^>]*>", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1));
+    private static readonly System.Text.RegularExpressions.Regex s_tags = new("<[^>]*>", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1));
 }
 
 /// <summary>A ticket added (roadmap item P-011), or one changed by an activity (P-012).</summary>

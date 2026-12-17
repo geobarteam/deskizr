@@ -37,12 +37,12 @@ public static class TicketSearch
     /// </summary>
     public static string DetailsText(string html)
     {
-        var text = Markup.Replace(html, string.Empty);
+        var text = s_markup.Replace(html, string.Empty);
         return text.Length > DetailsLength ? string.Concat(text.AsSpan(0, DetailsLength), "\n\n...") : text;
     }
 
     /// <summary>The view's <c>&lt;(.|\n)*?&gt;</c>: a tag, over lines too (a plain expression: a generated one puts its types outside the module's folders, BR-5).</summary>
-    private static readonly System.Text.RegularExpressions.Regex Markup = new("<(.|\n)*?>", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1));
+    private static readonly System.Text.RegularExpressions.Regex s_markup = new("<(.|\n)*?>", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1));
 }
 
 /// <summary>

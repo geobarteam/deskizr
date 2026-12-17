@@ -25,21 +25,21 @@ public sealed class LuceneSearchIndex : IDisposable
     private const LuceneVersion Version = LuceneVersion.LUCENE_48;
 
     /// <summary>The fields a query searches (<c>LuceneSearchLocatorProvider.cs:43</c>).</summary>
-    private static readonly string[] SearchedFields = ["id", "title", "details", "tags", "events"];
+    private static readonly string[] s_searchedFields = ["id", "title", "details", "tags", "events"];
 
-    private readonly FSDirectory directory;
-    private readonly StandardAnalyzer analyzer = new(Version);
-    private readonly IndexWriter writer;
+    private readonly FSDirectory _directory;
+    private readonly StandardAnalyzer _analyzer = new(Version);
+    private readonly IndexWriter _writer;
 
     /// <summary>Removed and not yet written again (roadmap item P-017).</summary>
-    private volatile bool removed;
+    private volatile bool _removed;
 
     public LuceneSearchIndex(SearchIndexSetting setting)
     {
         ArgumentNullException.ThrowIfNull(setting);
-        directory = FSDirectory.Open(new DirectoryInfo(setting.Path));
-        writer = new IndexWriter(directory, new IndexWriterConfig(Version, analyzer) { OpenMode = OpenMode.CREATE_OR_APPEND });
-        writer.Commit();
+        _directory = FSDirectory.Open(new DirectoryInfo(setting.Path));
+        _writer = new IndexWriter(_directory, new IndexWriterConfig(Version, _analyzer) { OpenMode = OpenMode.CREATE_OR_APPEND });
+        _writer.Commit();
     }
 
     /// <summary>Each ticket in place of its earlier entry (<c>LuceneIndexProvider.UpdateIndexForItem</c>), then committed.</summary>
@@ -47,25 +47,25 @@ public sealed class LuceneSearchIndex : IDisposable
     {
         foreach (var item in items)
         {
-            writer.UpdateDocument(new Term("id", item.Id.ToString(CultureInfo.InvariantCulture)), Document(item));
+            _writer.UpdateDocument(new Term("id", item.Id.ToString(CultureInfo.InvariantCulture)), Document(item));
         }
 
-        writer.Commit();
-        removed = false;
+        _writer.Commit();
+        _removed = false;
     }
 
     /// <summary>Every entry removed and committed; a search fails until the next update or rebuild (roadmap item P-017).</summary>
     public void Remove()
     {
-        writer.DeleteAll();
-        writer.Commit();
-        removed = true;
+        _writer.DeleteAll();
+        _writer.Commit();
+        _removed = true;
     }
 
     /// <summary>Every entry removed, the tickets added, then committed.</summary>
     public void Rebuild(IEnumerable<SearchIndexItem> items)
     {
-        writer.DeleteAll();
+        _writer.DeleteAll();
         Update(items);
     }
 
@@ -75,14 +75,14 @@ public sealed class LuceneSearchIndex : IDisposable
     /// </summary>
     public IReadOnlyList<int> Search(string query, int projectId)
     {
-        if (removed)
+        if (_removed)
         {
             throw new InvalidOperationException("The search index was removed: populate it first.");
         }
 
-        using var reader = DirectoryReader.Open(writer, applyAllDeletes: true);
+        using var reader = DirectoryReader.Open(_writer, applyAllDeletes: true);
         var searcher = new IndexSearcher(reader);
-        var parsed = new MultiFieldQueryParser(Version, SearchedFields, analyzer).Parse(query);
+        var parsed = new MultiFieldQueryParser(Version, s_searchedFields, _analyzer).Parse(query);
         var filter = projectId == 0 ? null : new QueryWrapperFilter(new TermQuery(new Term("projectid", projectId.ToString(CultureInfo.InvariantCulture))));
         return [.. searcher.Search(parsed, filter, TicketSearch.MaxResults).ScoreDocs
             .Select(found => int.Parse(searcher.Doc(found.Doc).Get("id", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture))];
@@ -90,9 +90,9 @@ public sealed class LuceneSearchIndex : IDisposable
 
     public void Dispose()
     {
-        writer.Dispose();
-        analyzer.Dispose();
-        directory.Dispose();
+        _writer.Dispose();
+        _analyzer.Dispose();
+        _directory.Dispose();
     }
 
     /// <summary>
@@ -113,11 +113,11 @@ public sealed class LuceneSearchIndex : IDisposable
 /// <summary>The tickets saved and not yet indexed, for the API's life (DEV-13): the hosted service of the API reads them.</summary>
 public sealed class SavedTicketsChannel
 {
-    private readonly Channel<int[]> saved = Channel.CreateUnbounded<int[]>();
+    private readonly Channel<int[]> _saved = Channel.CreateUnbounded<int[]>();
 
-    public ChannelReader<int[]> Reader => saved.Reader;
+    public ChannelReader<int[]> Reader => _saved.Reader;
 
-    public void Add(int[] ticketIds) => saved.Writer.TryWrite(ticketIds);
+    public void Add(int[] ticketIds) => _saved.Writer.TryWrite(ticketIds);
 }
 
 public sealed class LuceneSearchIndexGateway(LuceneSearchIndex index) : ISearchIndexGateway

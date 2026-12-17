@@ -9,7 +9,7 @@ namespace Deskizr.Application;
 public static class ApplicationRegistration
 {
     /// <summary>The suffixes in use (BR-8): a class with one of them is registered, scoped, against every interface of this assembly it implements.</summary>
-    private static readonly string[] Suffixes = ["Handler", "Query", "Repository", "Gateway", "Service"];
+    private static readonly string[] s_suffixes = ["Handler", "Query", "Repository", "Gateway", "Service"];
 
     public static IServiceCollection AddApplication(this IServiceCollection services, Action<DbContextOptionsBuilder> dataStore)
     {
@@ -34,7 +34,7 @@ public static class ApplicationRegistration
         var assembly = typeof(ApplicationRegistration).Assembly;
         var implementations = assembly.GetTypes()
             .Where(type => type.IsClass && !type.IsAbstract && !type.IsNested)
-            .Where(type => Suffixes.Any(suffix => type.Name.EndsWith(suffix, StringComparison.Ordinal)));
+            .Where(type => s_suffixes.Any(suffix => type.Name.EndsWith(suffix, StringComparison.Ordinal)));
         foreach (var implementation in implementations)
         {
             foreach (var contract in implementation.GetInterfaces().Where(contract => contract.Assembly == assembly))

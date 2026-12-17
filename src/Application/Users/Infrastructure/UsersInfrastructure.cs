@@ -122,14 +122,14 @@ public sealed class UserRepository(DataStore store) : IUserRepository
 /// </summary>
 public sealed class PasswordHashGateway : IPasswordHashGateway
 {
-    private static readonly PasswordHasher<object> Hasher = new();
+    private static readonly PasswordHasher<object> s_hasher = new();
 
-    public string Hash(string password) => Hasher.HashPassword(new object(), password);
+    public string Hash(string password) => s_hasher.HashPassword(new object(), password);
 
     public PasswordCheck Verify(string? hash, string password) =>
         hash is null
             ? PasswordCheck.Failed
-            : Hasher.VerifyHashedPassword(new object(), hash, password) switch
+            : s_hasher.VerifyHashedPassword(new object(), hash, password) switch
             {
                 PasswordVerificationResult.Success => PasswordCheck.Success,
                 PasswordVerificationResult.SuccessRehashNeeded => PasswordCheck.SuccessRehashNeeded,

@@ -108,7 +108,7 @@ public sealed class PerformTicketActivityHandler(
     }
 
     /// <summary>MVC 5's message for a posted value its binding cannot read (<c>Common_ValueNotValidForProperty</c>, the original ships no language pack of MVC).</summary>
-    private static readonly CompositeFormat ValueNotValid = CompositeFormat.Parse("The value '{0}' is invalid.");
+    private static readonly CompositeFormat s_valueNotValid = CompositeFormat.Parse("The value '{0}' is invalid.");
 
     /// <summary>
     /// Edit (roadmap item P-013, the original's <c>TicketActivityController.EditTicketInfo</c> and <c>PerformTicketAction</c>): the durations
@@ -130,7 +130,7 @@ public sealed class PerformTicketActivityHandler(
             // One error for both durations: each field on its own line, with its message on the same line of the message.
             return Error.Invalid(
                 string.Join('\n', refused.Select(duration => duration.Field)),
-                string.Join('\n', refused.Select(duration => string.Format(CultureInfo.CurrentCulture, ValueNotValid, duration.Text))));
+                string.Join('\n', refused.Select(duration => string.Format(CultureInfo.CurrentCulture, s_valueNotValid, duration.Text))));
         }
 
         var edit = new TicketEdit(
