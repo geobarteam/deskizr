@@ -12,6 +12,8 @@
 //                                                     slice gate; never records the tree as verified
 // Kit 3.0.0: the format check (dotnet format --verify-no-changes) never runs in the slice gate; it runs once per feature,
 // in the final review (the feature gate, then the Analysis), like the analyzers.
+// Unreleased (2026-12-17): the feature gate runs every `dotnet build` of verify.commands with --no-incremental, so the
+// analyzers see every file; the slice gate's build stays incremental.
 //   --verbose (with either gate)                      every command's full output; by default one line per command
 //                                                     with the test count lines under it (3.25.0), and, for a failing one, its failing tests and at most 30 lines;
 //                                                     with either, for a red dotnet test that names no failing test
@@ -179,7 +181,20 @@ const NO_TESTS = 'No test matches the given testcase filter|No test is available
 const FORMAT_CHECK = '\\bdotnet\\s+format\\b';
 
 /**
- * The commands of a gate. The feature gate (the default) is every command of verify.commands. The slice gate is
+ * Unreleased (2026-12-17, the coding rules after their test on Deskizr): the feature gate's `dotnet build` is a clean build.
+ * An incremental build recompiles a project only when an input is newer than its last output, so the analyzers report
+ * nothing on a project it skips: after `.editorconfig` is replaced by a copy that keeps its original's older date, an
+ * incremental build passes while a clean one fails. `--no-incremental` goes right after
+ * `dotnet build`; a command that already has it, and every other command, is left as it is.
+ */
+export function cleanBuild(command) {
+  if (/(?:^|\s)--no-incremental(?:\s|$)/.test(command)) return command;
+  return command.replace(/\bdotnet\s+build(?=\s|$)/g, 'dotnet build --no-incremental');
+}
+
+/**
+ * The commands of a gate. The feature gate (the default) is every command of verify.commands, each `dotnet build` of them
+ * as a clean build (cleanBuild). The slice gate is
  * the same list without the format check (verify.format, or FORMAT_CHECK; returned as skipped), and with the
  * integration command (verify.integration.command) filtered to the given tests:
  * `${command} ${filter}`, where {tests} in filter is each name put into test ({name}), joined by separator.
@@ -198,7 +213,7 @@ export function gateCommands(config, gate = { mode: 'feature' }) {
   }
   const verify = config.verify ?? {};
   const commands = verify.commands ?? [];
-  if (gate.mode !== 'slice') return { mode: 'feature', commands, skipped: [], integrationTests: null, note: null, filtered: null, noTests: null };
+  if (gate.mode !== 'slice') return { mode: 'feature', commands: commands.map(cleanBuild), skipped: [], integrationTests: null, note: null, filtered: null, noTests: null };
   const tests = gate.tests ?? [];
   if (tests.length === 0) throw new Error('the slice gate needs the integration tests written in this slice: --slice <test> [<test>...]');
   for (const name of tests) {

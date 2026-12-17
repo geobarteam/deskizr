@@ -1,7 +1,4 @@
-// Goes to: src/Application/Shared/Infrastructure/SharedInfrastructure.cs (drop the .txt), written by scripts/scaffold.mjs.
-// Replace: <Application.Namespace>. The data store, implementing the unit of work and the read-only view Shared/Domain
-// declares (BR-4, BR-6), and the one place that reads the system clock. The schema is the migration scripts' (BR-12): the
-// data store creates and migrates nothing.
+// Goes to: src/Application/Shared/Infrastructure/DataStore.cs (drop the .txt), written by scripts/scaffold.mjs. Replace: <Application.Namespace>.
 
 using Microsoft.EntityFrameworkCore;
 using <Application.Namespace>.Shared.Domain;
@@ -25,10 +22,4 @@ public sealed class DataStore(DbContextOptions<DataStore> options) : DbContext(o
         ArgumentNullException.ThrowIfNull(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(DataStore).Assembly);
     }
-}
-
-/// <summary>The one place that reads the system clock (BR-4). Everything else takes IClock.</summary>
-public sealed class SystemClock : IClock
-{
-    public DateTimeOffset Now => DateTimeOffset.UtcNow;
 }

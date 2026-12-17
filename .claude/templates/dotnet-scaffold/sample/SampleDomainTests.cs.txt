@@ -10,7 +10,7 @@ namespace <Solution>.Test.Unit.Samples;
 
 public sealed class SampleDomainTests
 {
-    private static readonly DateTimeOffset Now = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset s_now = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
 
     [Theory]
     [Trait("Rule", "BR-9")]
@@ -22,7 +22,7 @@ public sealed class SampleDomainTests
         var sample = Created(name);
 
         sample.Name.ShouldBe(expected);
-        sample.AddedAt.ShouldBe(Now);
+        sample.AddedAt.ShouldBe(s_now);
         sample.Id.ShouldNotBe(Guid.Empty);
     }
 
@@ -55,8 +55,8 @@ public sealed class SampleDomainTests
     }
 
     private static Sample Created(string name) =>
-        Sample.Create(name, Now).Match(Right: sample => sample, Left: error => throw new InvalidOperationException(error.Message));
+        Sample.Create(name, s_now).Match(Right: sample => sample, Left: error => throw new InvalidOperationException(error.Message));
 
     private static Error Refused(string name) =>
-        Sample.Create(name, Now).Match(Right: sample => throw new InvalidOperationException($"{sample.Name} was accepted"), Left: error => error);
+        Sample.Create(name, s_now).Match(Right: sample => throw new InvalidOperationException($"{sample.Name} was accepted"), Left: error => error);
 }

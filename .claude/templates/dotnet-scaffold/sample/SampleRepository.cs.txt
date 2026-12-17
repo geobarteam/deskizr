@@ -1,0 +1,13 @@
+// Goes to: src/Application/Samples/Infrastructure/SampleRepository.cs (drop the .txt), written by scripts/scaffold.mjs unless --no-sample. Replace: <Application.Namespace>.
+
+using <Application.Namespace>.Samples.Domain;
+using <Application.Namespace>.Shared.Infrastructure;
+
+namespace <Application.Namespace>.Samples.Infrastructure;
+
+/// <summary>The repository of the module (BR-8): it adds to the data store; the handler saves once through the unit of work.</summary>
+public sealed class SampleRepository(DataStore store) : ISampleRepository
+{
+    public async Task AddAsync(Sample sample, CancellationToken cancellationToken) =>
+        await store.Set<Sample>().AddAsync(sample, cancellationToken);
+}
