@@ -191,7 +191,11 @@ public sealed class TicketDeskDataManagementApiTests(ApiFixture<Deskizr.Host.Tic
         using var client = await SignedInClientAsync(Host, Admin);
         using (var added = await client.PostAsJsonAsync("/api/admin/new-user", new Register
         {
-            UserName = "morgan.diaz", Email = "morgan.diaz@example.org", Password = "Secret-12", ConfirmPassword = "Secret-12", DisplayName = "Morgan Diaz",
+            UserName = "morgan.diaz",
+            Email = "morgan.diaz@example.org",
+            Password = "Secret-12",
+            ConfirmPassword = "Secret-12",
+            DisplayName = "Morgan Diaz",
         }))
         {
             added.StatusCode.ShouldBe(HttpStatusCode.NoContent);

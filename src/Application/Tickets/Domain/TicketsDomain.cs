@@ -1102,6 +1102,12 @@ public interface ITicketDataRepository
     /// </summary>
     Task RemoveAllDataAsync(CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Removes the notification queue, every notification destination and setting, and the push notification settings, at once
+    /// (<c>DemoPushNotificationDataManager.RemoveAllPushNotificationData</c>, which saves on its own).
+    /// </summary>
+    Task RemoveAllPushNotificationDataAsync(CancellationToken cancellationToken);
+
     /// <summary>The project with the lowest id, the one the original's <c>Projects.First()</c> finds; it fails as that does when there is none.</summary>
     Task<Project> FirstProjectAsync(CancellationToken cancellationToken);
 

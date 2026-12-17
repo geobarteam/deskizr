@@ -23,7 +23,30 @@ Here and in Target paths a code span that looks like a path (it holds a / or end
 
 ## Target paths
 
-To be completed with the code (step 3 of the job).
+`src/Contracts/Tickets/TicketsContracts.cs`
+`src/Contracts/Users/UsersContracts.cs`
+`src/Application/Tickets/Domain/TicketsDomain.cs`
+`src/Application/Tickets/Handlers/RemoveAllData/RemoveAllDataHandler.cs`
+`src/Application/Tickets/Infrastructure/TicketsInfrastructure.cs`
+`src/Application/Users/Domain/UsersDomain.cs`
+`src/Application/Users/Handlers/RemoveUsers/RemoveUsersHandler.cs`
+`src/Application/Users/Handlers/ResetCaches/ResetCachesHandler.cs`
+`src/Application/Users/Handlers/SeedUsers/SeedUsersHandler.cs`
+`src/Application/Users/Handlers/SetUpDemoNotificationSettings/SetUpDemoNotificationSettingsHandler.cs`
+`src/Application/Users/Infrastructure/UsersInfrastructure.cs`
+`src/Host/TicketDesk/Api/Controllers/DataManagementController.cs`
+`src/Host/TicketDesk/Client/ClientRegistration.cs`
+`src/Host/TicketDesk/Client/Tickets/DataManagementViewModel.cs`
+`src/Host/TicketDesk/Client/Tickets/Pages/DataManagementPage.razor`
+`src/Host/TicketDesk/Client/Tickets/Pages/DataManagementPage.razor.cs`
+`src/Test/Integration/Parity/DemoDataParityTests.cs`
+`src/Test/Integration/Parity/ParityFixture.cs`
+`src/Test/Integration/Parity/ParitySelectors.cs`
+`src/Test/Integration/Tickets/TicketDeskDataManagementApiTests.cs`
+`src/Test/Integration/Tickets/TicketDeskDataManagementPageTests.cs`
+`src/Test/Unit/Tickets/DataManagementViewModelTests.cs`
+
+How the port differs inside, with nothing a user sees: the original removes every role and makes the four stock roles again, then puts the administrator back in TdAdministrators; the port keeps the stock roles and that membership and removes the rest, which leaves the same names and memberships (a role's id is seen nowhere). Each use case of an action runs in a scope of its own, one unit of work each, as the API's start runs its seeds. The in-place restart (DEV-21) runs the start's two seeds, empties the memory cache, rebuilds the search index and signals the push notification settings as changed, inside the request, before the answer (Q-2).
 
 ## Preflight (2026-12-17)
 
@@ -81,7 +104,7 @@ The page tests `TicketDeskDataManagementPageTests.Remove_asks_the_api_and_shows_
 
 - **Reference gate**: Verification green: reference gate (against the original; tests: DemoDataParityTests).
 - **Seen red on the port**: `DemoDataParityTests.The_demo_data_page_shows_its_header_and_its_two_actions` red because the page is missing: Expect(locator).ToHaveTextAsync(expected) failed Locator: Locator(".body-content .contentContainer h2") Expected: "Manage Demo Data" Timeout: 30000ms Error: element(s) not found; `DemoDataParityTests.Remove_leaves_the_signed_in_administrator_and_create_sets_up_the_demo_data_again` red because the page is missing: Locator.ClickAsync: Timeout 30000ms exceeded, waiting for Locator(".body-content .contentContainer > div > button").GetByText("Remove Demo Data"); `TicketDeskDataManagementPageTests.The_page_shows_its_header_and_its_two_actions_and_no_outcome` assertion failed: No elements were found that matches the selector '.contentContainer h2'; `TicketDeskDataManagementApiTests.Remove_leaves_the_administrator_the_Default_project_and_the_stock_roles_and_the_demo_seed_runs_again` assertion failed: removed.StatusCode should be HttpStatusCode.NoContent but was HttpStatusCode.NotFound; `TicketDeskDataManagementApiTests.Out_of_demo_mode_remove_leaves_the_administrator_alone` assertion failed: removed.StatusCode should be HttpStatusCode.NoContent but was HttpStatusCode.NotFound; `TicketDeskDataManagementApiTests.Create_sets_up_the_demo_tickets_users_and_notification_settings` assertion failed: created.StatusCode should be HttpStatusCode.NoContent but was HttpStatusCode.NotFound; `TicketDeskDataManagementApiTests.A_user_who_is_no_administrator_is_refused` assertion failed: response.StatusCode should be HttpStatusCode.Forbidden but was HttpStatusCode.NotFound; `TicketDeskDataManagementApiTests.After_each_action_the_search_finds_only_the_tickets_left` assertion failed: await SearchAsync(client, "K1") should be empty but had 1 item and was ["Test Ticket K1"]; `TicketDeskDataManagementApiTests.Remove_forgets_the_display_names_of_the_users_removed` assertion failed: await DisplayNamesAsync() should be ["Admin User", "HelpDesk User", "Regular User"] but was ["Regular User", "Admin User", "Morgan Diaz", "HelpDesk User"]; `TicketDeskDataManagementClientTests.Each_action_is_posted_to_its_route` assertion failed: (await manager.RemoveDemoDataAsync(CancellationToken.None)).Error should be null but was "missing"; `DataManagementViewModelTests.A_failed_action_fails_the_page_and_shows_no_outcome` assertion failed: Task should throw System.InvalidOperationException but did not; not seen red: DEV-7 keeps behaviour the port already has (`TicketDeskDataManagementApiTests.An_action_from_another_origin_is_refused`)
-- **Item gate**: pending
+- **Item gate**: Verification green: roadmap item gate (integration tests: DemoDataParityTests, TicketDeskDataManagementApiTests, TicketDeskDataManagementPageTests, TicketDeskDataManagementClientTests).
 - **Mutation**: pending
 
 ## Review
@@ -105,4 +128,6 @@ A bare `Q-3` is this note's own question or the roadmap's; a question of another
 
 ## Lessons for the pack
 
-To be completed.
+- **An action that restarts the original.** The original's `HttpRuntime.UnloadAppDomain` makes its start code run again at the next request (here the identity seed, which in demo mode brings the demo users back after "Remove"). Reading the action alone misses it; watching the original's database after the action and after one more request showed it. What the kit should change: `porting-dotnet-framework.md` § What to inventory could name `UnloadAppDomain` and a `Web.config` write as a restart whose start code is part of the behaviour.
+- **A parity test that removes all data needs a start of its own.** The group of such a test gets its own fixture and collection (`DemoDataParityGroup`), as the registration group does, so no other parity test sees the changed database.
+- **Two use cases on one unit of work.** Running the seed of the demo users twice in one request scope tracks the same rows twice; each use case of the action runs in a scope of its own, as the API's start runs its seeds.

@@ -16,10 +16,10 @@ public interface IDataManagementServiceDelegate
 public sealed class DataManagementServiceDelegate(IDataManagementApi api) : IDataManagementServiceDelegate
 {
     public Task<ServiceResult<bool>> RemoveDemoDataAsync(CancellationToken cancellationToken) =>
-        Task.FromResult(ServiceResult.Failed<bool>("missing"));
+        ServiceCalls.CallAsync(() => api.RemoveDemoDataAsync(cancellationToken));
 
     public Task<ServiceResult<bool>> CreateDemoDataAsync(CancellationToken cancellationToken) =>
-        Task.FromResult(ServiceResult.Failed<bool>("missing " + api));
+        ServiceCalls.CallAsync(() => api.CreateDemoDataAsync(cancellationToken));
 }
 
 /// <summary>
@@ -46,7 +46,25 @@ public sealed class DataManagementViewModel(IDataManagementServiceDelegate manag
 
     public bool DemoDataCreated { get; private set; }
 
-    public Task RemoveDemoDataAsync() => Task.FromResult(manager);
+    public async Task RemoveDemoDataAsync()
+    {
+        DemoDataRemoved = DemoDataCreated = false;
+        Done(await manager.RemoveDemoDataAsync(CancellationToken.None));
+        DemoDataRemoved = true;
+    }
 
-    public Task CreateDemoDataAsync() => Task.CompletedTask;
+    public async Task CreateDemoDataAsync()
+    {
+        DemoDataRemoved = DemoDataCreated = false;
+        Done(await manager.CreateDemoDataAsync(CancellationToken.None));
+        DemoDataCreated = true;
+    }
+
+    private static void Done(ServiceResult<bool> result)
+    {
+        if (result.Error is not null)
+        {
+            throw new InvalidOperationException(result.Error);
+        }
+    }
 }
