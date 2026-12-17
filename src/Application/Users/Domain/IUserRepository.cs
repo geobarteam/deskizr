@@ -27,6 +27,17 @@ public interface IUserRepository
     /// <summary>TicketDesk's security settings as stored (the JSON of <c>dbo.ApplicationSettings</c>), or null when there are none.</summary>
     Task<string?> SecuritySettingsJsonAsync(CancellationToken cancellationToken);
 
+    /// <summary>True when an e-mail destination has this address, whoever's it is.</summary>
+    Task<bool> EmailDestinationExistsAsync(string address, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Removes every user but <paramref name="userId"/> (with their roles, logins, claims and sessions, the schema's cascades), every role
+    /// but the four stock roles, and that user's other roles than TdAdministrators, at once: what the original's
+    /// <c>DemoIdentityDataManager.RemoveIdentity</c> leaves (<c>DemoIdentityDataManager.cs:25-50</c>), which removes every role and makes the
+    /// stock roles again, with the same names.
+    /// </summary>
+    Task RemoveOtherUsersAndRolesAsync(string userId, CancellationToken cancellationToken);
+
     void Add(TicketDeskRole role);
 
     void Add(TicketDeskUser user);

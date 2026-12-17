@@ -43,6 +43,20 @@ public sealed class UserRepository(DataStore store) : IUserRepository
             .SqlQuery<string?>($"SELECT SecuritySettingsJson AS [Value] FROM dbo.ApplicationSettings WHERE ApplicationName = N'TicketDesk'")
             .SingleOrDefaultAsync(cancellationToken);
 
+    public Task<bool> EmailDestinationExistsAsync(string address, CancellationToken cancellationToken) =>
+        store.Set<NotificationDestination>().AnyAsync(
+            destination => destination.DestinationAddress == address && destination.DestinationType == SubscriberNotificationSetting.EmailDestination, cancellationToken);
+
+    public async Task RemoveOtherUsersAndRolesAsync(string userId, CancellationToken cancellationToken) =>
+        await store.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            DELETE FROM dbo.IdentityUsers WHERE Id <> {userId};
+            DELETE FROM dbo.IdentityRoles WHERE Name NOT IN (N'TdAdministrators', N'TdHelpDeskUsers', N'TdInternalUsers', N'TdPendingUsers');
+            DELETE userRole FROM dbo.IdentityUserRoles userRole JOIN dbo.IdentityRoles role ON role.Id = userRole.RoleId
+                WHERE userRole.UserId = {userId} AND role.Name <> N'TdAdministrators';
+            """,
+            cancellationToken);
+
     public void Add(TicketDeskRole role) => store.Add(role);
 
     public void Add(TicketDeskUser user) => store.Add(user);

@@ -64,6 +64,9 @@ public static class ClientRegistration
         services.AddRefitGeneratedClient<ISearchManagerApi>(ApiJsonContext.Default).ConfigureHttpClient(client => client.BaseAddress = api)
             .AddHttpMessageHandler<CookieHandler>().AddHttpMessageHandler<CultureHandler>();
 
+        services.AddRefitGeneratedClient<IDataManagementApi>(ApiJsonContext.Default).ConfigureHttpClient(client => client.BaseAddress = api)
+            .AddHttpMessageHandler<CookieHandler>().AddHttpMessageHandler<CultureHandler>();
+
         services.AddRefitGeneratedClient<IProjectSettingsApi>(ApiJsonContext.Default).ConfigureHttpClient(client => client.BaseAddress = api)
             .AddHttpMessageHandler<CookieHandler>().AddHttpMessageHandler<CultureHandler>();
 
@@ -91,6 +94,7 @@ public static class ClientRegistration
         services.AddScoped<ITicketServiceDelegate, TicketServiceDelegate>();
         services.AddScoped<ISearchServiceDelegate, SearchServiceDelegate>();
         services.AddScoped<ISearchManagerServiceDelegate, SearchManagerServiceDelegate>();
+        services.AddScoped<IDataManagementServiceDelegate, DataManagementServiceDelegate>();
         services.AddScoped<IProjectSettingsServiceDelegate, ProjectSettingsServiceDelegate>();
         services.AddScoped<IAttachmentServiceDelegate>(provider => new AttachmentServiceDelegate(provider.GetRequiredService<IFileApi>(), api));
 
@@ -111,6 +115,7 @@ public static class ClientRegistration
         services.AddScoped<INewTicketViewModel, NewTicketViewModel>();
         services.AddScoped<ISearchViewModel, SearchViewModel>();
         services.AddScoped<ISearchManagerViewModel, SearchManagerViewModel>();
+        services.AddScoped<IDataManagementViewModel, DataManagementViewModel>();
         services.AddScoped<IProjectListViewModel, ProjectListViewModel>();
         services.AddScoped<INewProjectViewModel, NewProjectViewModel>();
         services.AddScoped<IEditProjectViewModel, EditProjectViewModel>();

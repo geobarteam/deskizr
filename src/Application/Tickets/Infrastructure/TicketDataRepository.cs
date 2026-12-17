@@ -26,6 +26,19 @@ public sealed class TicketDataRepository(DataStore store) : ITicketDataRepositor
             cancellationToken);
     }
 
+    public async Task RemoveAllPushNotificationDataAsync(CancellationToken cancellationToken)
+    {
+        // The queue's items go with their destinations (the schema's cascade), the ticket items before them.
+        await store.Database.ExecuteSqlRawAsync(
+            """
+            DELETE FROM notifications.TicketPushNotificationItems;
+            DELETE FROM notifications.PushNotificationDestinations;
+            DELETE FROM notifications.SubscriberPushNotificationSettings;
+            DELETE FROM notifications.ApplicationPushNotificationSettings;
+            """,
+            cancellationToken);
+    }
+
     public Task<Project> FirstProjectAsync(CancellationToken cancellationToken) =>
         store.Set<Project>().OrderBy(project => project.ProjectId).FirstAsync(cancellationToken);
 

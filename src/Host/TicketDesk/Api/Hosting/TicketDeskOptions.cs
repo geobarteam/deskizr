@@ -13,4 +13,10 @@ public sealed class TicketDeskOptions
 
     /// <summary><c>TicketDesk:RegisterEnabled</c>: self-registration (roadmap item P-006).</summary>
     public bool RegisterEnabled { get; set; }
+
+    /// <summary>
+    /// <c>TicketDesk:ResetDemoDataOnStartup</c>: the demo data set up again at every start, and after the demo data management's actions
+    /// (roadmap item P-025, DEV-21).
+    /// </summary>
+    public bool ResetDemoDataOnStartup { get; set; }
 }

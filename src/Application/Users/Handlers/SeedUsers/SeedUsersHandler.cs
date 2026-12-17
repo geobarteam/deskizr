@@ -26,7 +26,8 @@ public sealed class SeedUsersHandler(IUserRepository users, IPasswordHashGateway
         if (command.DemoMode)
         {
             var demoUsers = DemoUser.Recreated.ToList();
-            if (!await users.UserNameExistsAsync(DemoUser.AdminUserName, cancellationToken))
+            // "Create Demo Data" (P-025) passes the signed-in administrator: the original then never adds the demo administrator.
+            if (command.CurrentUserId is null && !await users.UserNameExistsAsync(DemoUser.AdminUserName, cancellationToken))
             {
                 demoUsers.Add(DemoUser.Admin);
             }
