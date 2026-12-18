@@ -5,10 +5,10 @@ using Microsoft.AspNetCore.Mvc;
 namespace Deskizr.Host.TicketDesk.Api.Controllers;
 
 /// <summary>
-/// The API of the home page (the original's <c>HomeController.Index</c>, anonymous). The API has no sign-in yet (P-004 adds it and
-/// with it the controller's [Authorize]); this action is public in the original and stays public.
+/// The API of the home page (the original's <c>HomeController.Index</c>, anonymous): this action is public in the original and stays public.
 /// </summary>
 [ApiController]
+[Authorize]
 [Route("api/home")]
 public sealed class HomeController(IGetHostingQuery hosting) : ControllerBase
 {

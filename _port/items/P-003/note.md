@@ -30,15 +30,15 @@ The original as it runs, on 2026-12-10: its database after the reference run's R
 
 `src/Migrations/Scripts/2026121001_TicketDeskSchema.sql` (every table of the schemas `dbo` and `notifications`, each created only when missing)
 
-`src/Application/Tickets/Domain/TicketsDomain.cs`, `src/Application/Tickets/Handlers/SeedTicketData/SeedTicketDataHandler.cs`, `src/Application/Tickets/Infrastructure/TicketsInfrastructure.cs`, `src/Contracts/Tickets/TicketsContracts.cs`
+`src/Application/Tickets/Domain/` (TicketsDomain.cs until it was split one type per file, 2026-12-17), `src/Application/Tickets/Handlers/SeedTicketData/SeedTicketDataHandler.cs`, `src/Application/Tickets/Infrastructure/` (TicketsInfrastructure.cs until it was split one type per file, 2026-12-17), `src/Contracts/Tickets/` (TicketsContracts.cs until it was split one type per file, 2026-12-17)
 
-`src/Application/Users/Domain/UsersDomain.cs`, `src/Application/Users/Handlers/SeedUsers/SeedUsersHandler.cs`, `src/Application/Users/Infrastructure/UsersInfrastructure.cs`, `src/Contracts/Users/UsersContracts.cs`
+`src/Application/Users/Domain/` (UsersDomain.cs until it was split one type per file, 2026-12-17), `src/Application/Users/Handlers/SeedUsers/SeedUsersHandler.cs`, `src/Application/Users/Infrastructure/` (UsersInfrastructure.cs until it was split one type per file, 2026-12-17), `src/Contracts/Users/` (UsersContracts.cs until it was split one type per file, 2026-12-17)
 
 `src/Host/TicketDesk/Api/Hosting/DatabaseSeeding.cs`, `src/Host/TicketDesk/Api/Program.cs`, `src/Application/Deskizr.Application.csproj`, `Directory.Packages.props` (Microsoft.Extensions.Identity.Core 10.0.16, Microsoft.Bcl.Cryptography 10.0.16 pinned over the vulnerable 10.0.15 it brings)
 
 `_tools/port.mjs` (`start --demo`: the API in demo mode), `src/Test/Integration/Parity/ParityFixture.cs` (the database of the application under test; the port started with `--demo`)
 
-`src/Application/Shared/Domain/SharedDomain.cs` (`Outcome.OrThrow`: a seed that fails ends the start)
+`src/Application/Shared/Domain/` (SharedDomain.cs until it was split one type per file, 2026-12-17) (`Outcome.OrThrow`: a seed that fails ends the start)
 
 `src/Test/Integration/Parity/DatabaseParityTests.cs`; in process: `src/Test/Integration/Tickets/TicketDeskDatabaseSeedTests.cs`, `src/Test/Integration/Notifications/NotificationsSchemaTests.cs`, `src/Test/Unit/Shared/OutcomeTests.cs`
 

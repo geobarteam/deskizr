@@ -31,6 +31,13 @@ A question is decided when it has an answer. The recommended answer comes first.
 |---|---|---|---|---|
 | Q-1 | <the question> | <the recommended answer> | | |
 
+## Class rulings
+
+The owner's rulings for a whole class of cases in this port (BR-33), one row each, so that a case a ruling covers is never asked again per item. The rulings of the porting rule's BR-33 hold for every port and need no row here.
+
+| Class | Ruling | Date |
+|---|---|---|
+
 ## Status
 
 At the close, when an item is ⚠️, the one security review of the ⚠️ items writes its outcome here as one line (BR-22): `- **Security review**: YYYY-MM-DD, the outcome or the report's path`.

@@ -578,6 +578,8 @@ const ROADMAP = [
   { name: 'Items', columns: ITEM_COLUMNS, values: { template: ROADMAP_TEMPLATE, section: 'Items' } },
   { name: 'Costs', columns: ['Phase', 'Start', 'End', 'Agent cost', 'Elapsed', 'Owner time'] },
   { name: 'Questions for the owner', columns: ['Id', 'Question', 'Recommended answer', 'Answer', 'Date'] },
+  // PortLessons BR-33 (kit 3.30.0): the owner's rulings by class for this port, optional.
+  { name: 'Class rulings', columns: ['Class', 'Ruling', 'Date'], optional: true },
   { name: 'Status' },
 ];
 const ITEM_ID = /^P-\d{3}$/;
@@ -819,6 +821,8 @@ const NOTE = [
   // Kit 3.28.0 (PortLessons BR-48): the item's tests; optional, a note from before 3.28.0 has none.
   { name: 'Tests', columns: ['Parity test', 'In-process twin', 'Behaviour'], optional: true },
   { name: 'Flows' },
+  // Kit 3.31.0 (PortLessons BR-57): each fault only the walk found, with the test that now covers it or why none can.
+  { name: 'Walk findings', columns: ['Finding', 'Flow', 'Covered by'], optional: true },
   { name: 'Deviations' },
   { name: 'Proof' },
   { name: 'Review' },
@@ -1071,6 +1075,11 @@ function checkNote(text, state, original, deviations) {
   if (REVIEWED.includes(state)) {
     const flowCount = flows ? (table(flows.lines)?.rows ?? []).filter((row) => /^W-\d+$/.test(row[0] ?? '')).length : 0;
     faults.push(...reviewFaults(found.find((s) => s.name === 'Review')?.lines ?? [], state, flowCount));
+    // Kit 3.31.0 (PortLessons BR-57): no `reviewed` while a walk finding has neither a test nor why none can.
+    (tables.get('Walk findings')?.rows ?? []).forEach((row, i) => {
+      const covered = (row[2] ?? '').trim();
+      if (!/^`[^`]+`/.test(covered) && !/^none: *\S/.test(covered)) faults.push(`Walk findings: row ${i + 1} has neither a test that covers it nor why none can`);
+    });
   }
   // Kit 3.6.0: deviations is null when the deviation table cannot be read: nothing to judge the note's ids on.
   for (const dev of deviations === null ? [] : new Set(body('Deviations').match(/DEV-\d+/g) ?? [])) {
@@ -1094,6 +1103,11 @@ function checkNote(text, state, original, deviations) {
       if (value === undefined || (strict ? !/\S/.test(value) : !pattern.test(value)) || templateText.some((placeholder) => value.includes(placeholder))) {
         faults.push(`state ${state} without the Proof line ${label}`);
       }
+    }
+    // Kit 3.31.0 (PortLessons BR-60): a gate that failed and passed on an immediate re-run names its tests.
+    const flaky = lines.get('Flaky');
+    if (flaky !== undefined && !/^none$/i.test(flaky) && !templateText.some((placeholder) => flaky.includes(placeholder)) && !/`[^`]+`/.test(flaky)) {
+      faults.push('Proof line Flaky names no test: write each test in backticks');
     }
     const seenRed = lines.get('Seen red on the port') ?? '';
     let devs;
@@ -1428,6 +1442,8 @@ function closeFaults(roadmap, deviations, analysis = new Map()) {
   ];
   for (const { key, row, columns } of rows) {
     for (const name of FIGURES) {
+      // PortLessons BR-9 (kit 3.30.0): an item's owner time is the owner's to write; a missing one does not hold the close.
+      if (columns === ITEM_COLUMNS && name === 'Owner time') continue;
       const figure = phaseFigure(key, name, row[columns.indexOf(name)] ?? '', analysis);
       if (figure === '' || figure === 'pending') faults.push(`${key} ${name} is ${figure || 'empty'}`);
     }
@@ -1587,6 +1603,8 @@ function check(...options) {
   }
   const itemsDir = join(ROOT, `${folder}items`);
   const olderNotes = [];
+  // Kit 3.31.0 (PortLessons BR-60): the notes whose Flaky line names tests, shown as notices.
+  const flakyNotes = [];
   if (existsSync(itemsDir)) {
     const states = roadmap === null ? new Map() : itemStates(roadmap);
     for (const id of readdirSync(itemsDir).sort()) {
@@ -1595,6 +1613,9 @@ function check(...options) {
       if (note === null) continue;
       faults.push(...checkNote(note, states.get(id), original, deviationTable).map((text) => ({ file: noteRel, fault: text })));
       if (olderNote(note, states.get(id))) olderNotes.push(noteRel);
+      // Kit 3.31.0 (PortLessons BR-60): a recorded flaky gate is shown as a notice, never a fault.
+      const flaky = /^- \*\*Flaky\*\*:[ \t]*(.*?)\s*$/m.exec(note)?.[1];
+      if (flaky && /`[^`]+`/.test(flaky)) flakyNotes.push(`port check: notice: ${noteRel}: flaky gate: ${flaky}`);
       // Kit 3.5.0: a note's questions are its own or the roadmap's; its Deviations section has its own rule.
       // Kit 3.6.0: an id in code (the template's own example) or of another artefact (`inventory Q-12`) is none of the note's.
       const own = ownQuestionIds(withoutCode((sections(note).find((s) => s.name === 'Questions')?.lines ?? []).join('\n')));
@@ -1618,6 +1639,8 @@ function check(...options) {
   const ownerWaits = roadmap === null || deviationTable === null ? [] : waitingOnOwner(roadmap, deviationTable);
   const reportWaits = () => {
     for (const { id, devs } of ownerWaits) console.log(`port check: ${id} is in progress, waiting for the owner on ${devs.join(', ')}`);
+    // Kit 3.31.0 (PortLessons BR-60): the notices of the recorded flaky gates.
+    for (const line of flakyNotes) console.log(line);
     // Kit 3.28.0 (PortLessons BR-48): a note without a Tests section is read in the older Seen red forms, and named.
     for (const rel of olderNotes) console.log(`port check: ${rel}: no ## Tests section (a note from before kit 3.28.0): its Seen red line is read in the older forms`);
   };
@@ -1847,11 +1870,73 @@ function cost() {
   return 0;
 }
 
+/**
+ * preflight (PortLessons BR-32, kit 3.30.0): for the next <n> `todo` rows in roadmap order (3 by default), everything
+ * the owner can decide in one sitting before they are built: each open deviation that concerns them with its
+ * recommendation, each undecided question of the roadmap with its recommended answer, each dependency not yet ended,
+ * and each item of size L, to split. It only reads; exit 0, 1 without a roadmap, 2 on a count that is no whole number.
+ */
+function preflight(count = '3') {
+  if (!/^[1-9]\d*$/.test(count)) return usage();
+  const folder = portFolder(readOrNull(CLAUDE_MD));
+  const roadmap = readOrNull(`${folder}roadmap.md`);
+  if (roadmap === null) {
+    console.log(`port preflight: no roadmap at ${folder}roadmap.md: plan-roadmap writes it`);
+    return 1;
+  }
+  if (refuseUnreadable('preflight', unreadableTables(folder, roadmap, ['Items', 'Questions for the owner'], { deviations: true }))) return 1;
+  const deviationsText = readOrNull(`${folder}deviations.md`);
+  const deviations = deviationsText === null ? new Map() : deviationRows(deviationsText);
+  const recommendations = new Map((deviationsText === null ? [] : headed(deviationsText.split(/\r?\n/), DEVIATION_COLUMNS)?.rows ?? [])
+    .map((row) => [row[0], column(row, 'Recommendation')]));
+  const { tables } = sectionTables(roadmap, ROADMAP);
+  const at = (row, name) => row[ITEM_COLUMNS.indexOf(name)] ?? '';
+  const items = (tables.get('Items')?.rows ?? []).filter((row) => ITEM_ID.test(row[0] ?? ''));
+  const states = new Map(items.map((row) => [row[0], at(row, 'State')]));
+  const batch = items.filter((row) => at(row, 'State') === 'todo').slice(0, Number(count));
+  console.log(`preflight: ${batch.map((row) => row[0]).join(', ') || 'no item todo'}`);
+  const lines = [];
+  const held = new Map();
+  for (const row of batch) {
+    for (const dev of itemDeviations(row[0], at(row, 'Deviations'), deviations).all) {
+      if (deviations.get(dev)?.decision === 'approved') continue;
+      if (!held.has(dev)) held.set(dev, []);
+      held.get(dev).push(row[0]);
+    }
+  }
+  for (const [dev, ids] of [...held].sort(([a], [b]) => idNumber(a) - idNumber(b))) {
+    const decision = deviations.get(dev)?.decision || 'not in the deviation list';
+    lines.push(`- ${dev}: ${decision}, holds back ${ids.join(', ')}; recommended: ${recommendations.get(dev) || 'none written'}`);
+  }
+  for (const row of tables.get('Questions for the owner')?.rows ?? []) {
+    if (/^Q-\d+$/.test(row[0] ?? '') && !(row[3] ?? '')) lines.push(`- ${row[0]}: undecided; recommended: ${row[2] || 'none written'}`);
+  }
+  for (const row of batch) {
+    for (const dependency of idList(at(row, 'Depends on'))) {
+      const state = states.get(dependency);
+      if (!ENDED.includes(state) && !batch.some((other) => other[0] === dependency)) lines.push(`- ${row[0]}: dependency ${dependency} is ${state ?? 'no item'}`);
+    }
+    if (at(row, 'Size') === 'L') lines.push(`- ${row[0]}: size L: split it before it is built`);
+    // Kit 3.31.0 (PortLessons BR-56): scope against the later rows, and a count the row's own list does not reach.
+    const covers = idList(at(row, 'Covers'));
+    const later = items.slice(items.indexOf(row) + 1);
+    for (const id of covers) {
+      const claims = later.filter((other) => idList(at(other, 'Covers')).includes(id)).map((other) => other[0]);
+      if (claims.length) lines.push(`- ${row[0]}: covers ${id}, which the later row${claims.length > 1 ? 's' : ''} ${claims.join(', ')} also claim${claims.length > 1 ? '' : 's'}: decide which row owns it`);
+    }
+    const named = /\b(\d+)\s+([A-Za-z][\w-]*)/.exec(at(row, 'Item'));
+    if (named && Number(named[1]) > 1 && Number(named[1]) > covers.length) lines.push(`- ${row[0]}: names ${named[1]} ${named[2]}, its Covers lists ${covers.length}: decide the scope before the build`);
+  }
+  console.log(lines.length ? 'to decide by the owner before the build:' : 'nothing to decide before the build');
+  for (const line of lines) console.log(line);
+  return 0;
+}
+
 function usage() {
-  console.error('usage: node scripts/port.mjs check [--close]|next|cost');
+  console.error('usage: node scripts/port.mjs check [--close]|next|cost|preflight [<n>]');
   return 2;
 }
 
-const COMMANDS = { check, next, cost };
+const COMMANDS = { check, next, cost, preflight };
 const command = COMMANDS[process.argv[2]];
 process.exit(command ? command(...process.argv.slice(3)) : usage());

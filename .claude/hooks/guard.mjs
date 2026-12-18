@@ -13,6 +13,11 @@
 //      artifacts/P-<nnn>-parity-report.md only).
 //   4. git commit and git push: refused on a protected branch (the project's list, and always
 //      main, master, dev and release/*); a force-push and a tag deletion are refused always;
+//      the working branch (workingBranch, dev when absent; kit 3.29.0) is the exception: commit and push there, and a
+//      push that names it, pass without a prompt, attended or in a job; its history is never rewritten (commit --amend,
+//      rebase, reset to a revision, filter-branch, filter-repo) and it is never deleted, renamed or force-moved. It is no
+//      working branch, and stays protected, when it is the baseBranch, when the project lists it in protectedBranches,
+//      or when no main line (baseBranch, main or master) exists locally or on origin: then it is the main line itself;
 //      otherwise the user is asked in an attended session, and an unattended job (ZYGGY_JOB set,
 //      nobody there to answer) passes them on to the job's own permissions. The owner's standing grants
 //      (ownerGrants in .claude/spec-driven.json, a grant only when it is the literal true) pass a commit or a
@@ -92,6 +97,28 @@ const GRANTS = ['commit', 'push', 'mergeByPullRequest'];
 export function grantsOf(config) {
   const recorded = config && typeof config === 'object' ? config.ownerGrants : null;
   return Object.fromEntries(GRANTS.map((grant) => [grant, Boolean(recorded && typeof recorded === 'object' && recorded[grant] === true)]));
+}
+
+/** The working branch a config names (DevBranchFlow BR-1): workingBranch when it is a name, dev otherwise. */
+export function workingBranchOf(config) {
+  return typeof config?.workingBranch === 'string' && config.workingBranch.trim() ? config.workingBranch.trim() : 'dev';
+}
+
+/**
+ * The working branch of a project as { name, active, why } (DevBranchFlow BR-4): active unless it is the base branch,
+ * the project lists it as protected, or no main line exists; why says which, for the refusal. refs: the project's local
+ * and origin branch names (null when they cannot be read: then no main line is known and it stays protected).
+ */
+export function workingBranchFor(config, refs) {
+  const name = workingBranchOf(config);
+  const base = baseBranchOf(config);
+  if (name === base) return { name, active: false, why: "it is the project's base branch (baseBranch), its main line" };
+  if (matchesBranch(name, config?.protectedBranches ?? [])) return { name, active: false, why: 'the project lists it in protectedBranches' };
+  const lines = [...new Set([base, 'main', 'master'])].filter((line) => line !== name);
+  if (!refs || !lines.some((line) => refs.has(line) || refs.has(`origin/${line}`))) {
+    return { name, active: false, why: `no main line exists (${lines.join(', ')}, neither locally nor on origin), so "${name}" is the project's main line` };
+  }
+  return { name, active: true, why: null };
 }
 
 /** The base branch of a config (BR-2): baseBranch when it is a name, main otherwise. */
@@ -216,6 +243,67 @@ export function matchesBranch(branch, patterns) {
     const parts = pattern.split('*').map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
     return new RegExp(`^${parts.join('.*')}$`).test(branch);
   });
+}
+
+/** The project's local branches and origin's, as names (main, origin/main), or null when git cannot say. */
+function branchRefs(root) {
+  try {
+    const out = execFileSync('git', ['for-each-ref', '--format=%(refname)', 'refs/heads', 'refs/remotes/origin'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    return new Set(out.split(/\r?\n/).filter(Boolean).map((ref) => ref.replace(/^refs\/heads\//, '').replace(/^refs\/remotes\//, '')));
+  } catch {
+    return null;
+  }
+}
+
+/** Whether a word names a commit in the project's repository (git rev-parse --verify). */
+function revisionIn(root) {
+  return (word) => {
+    try {
+      execFileSync('git', ['rev-parse', '--verify', '--quiet', `${word}^{commit}`], { cwd: root, stdio: 'ignore' });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+}
+
+/** A word that reads as a revision without asking git: ~ or ^, @{...}, a hash, ORIG_HEAD and its kind (HEAD alone is no rewrite). */
+const REVISION_FORM = /[~^]|@\{|^[0-9a-f]{7,40}$|^[A-Z_]+_HEAD$/;
+
+/**
+ * The rewrite of the working branch's history, or its deletion, a git command makes, as a reason, or null (DevBranchFlow
+ * BR-2). onIt: the session is on the working branch; isRevision: whether a word names a commit.
+ */
+function rewritesWorkingBranch(subcommand, args, name, onIt, isRevision) {
+  const options = args.filter((arg) => arg.startsWith('-'));
+  const operands = args.filter((arg) => !arg.startsWith('-'));
+  const has = (...flags) => options.some((arg) => flags.includes(arg));
+  if (subcommand === 'branch') {
+    const deletes = has('--delete') || options.some((arg) => SHORT_FLAG('[dD]').test(arg));
+    const moves = has('--move') || options.some((arg) => SHORT_FLAG('[mM]').test(arg));
+    const forces = has('--force') || options.some((arg) => SHORT_FLAG('f').test(arg));
+    if ((deletes || forces) && operands[0] === name) return `the working branch "${name}" is never deleted or force-moved`;
+    if (moves && (operands[0] === name || (onIt && operands.length === 1))) return `the working branch "${name}" is never renamed`;
+    return null;
+  }
+  if (subcommand === 'switch' || subcommand === 'checkout') {
+    const flag = subcommand === 'switch' ? /^(-C|--force-create)$/ : /^-B$/;
+    for (let i = 0; i < args.length; i++) {
+      if ((flag.test(args[i]) && args[i + 1] === name) || args[i] === `--force-create=${name}`) return `the working branch "${name}" is never reset by ${args[i]}`;
+    }
+    return null;
+  }
+  if (!onIt) return null;
+  if (subcommand === 'commit' && has('--amend')) return `git commit --amend rewrites the history of the working branch "${name}"`;
+  if (subcommand === 'rebase' && !has('--abort', '--quit')) return `git rebase rewrites the history of the working branch "${name}"`;
+  if (subcommand === 'filter-branch' || subcommand === 'filter-repo') return `git ${subcommand} rewrites the history of the working branch "${name}"`;
+  if (subcommand === 'reset') {
+    if (has('--hard', '--soft', '--mixed', '--keep', '--merge')) return `git reset ${options.join(' ')} rewrites the history of the working branch "${name}"`;
+    const end = args.indexOf('--');
+    const first = (end < 0 ? args : args.slice(0, end)).find((arg) => !arg.startsWith('-'));
+    if (first && first !== 'HEAD' && (REVISION_FORM.test(first) || isRevision(first))) return `git reset ${first} rewrites the history of the working branch "${name}"`;
+  }
+  return null;
 }
 
 function currentBranch(root) {
@@ -382,13 +470,22 @@ function pushTarget(refspec) {
 
 /**
  * What the guard does with a shell command, as { action: 'block' | 'ask' | 'pass', reason }.
- * context: { branch, protectedBranches, baseBranch, grants, unattended, wording, shell } (wording from wordingFor, today's
- * texts without it; shell 'powershell' for the PowerShell tool, Bash's rules otherwise; grants from grantsOf, none without them).
+ * context: { branch, protectedBranches, baseBranch, grants, unattended, wording, shell, working, isRevision } (wording from
+ * wordingFor, today's texts without it; shell 'powershell' for the PowerShell tool, Bash's rules otherwise; grants from
+ * grantsOf, none without them; working from workingBranchFor, no working branch without it; isRevision whether a word
+ * names a commit, by its form only without it).
  * A commit or push that would be asked passes when its grant holds; a command of several is asked once, with the first
- * reason not granted (BR-3, BR-4).
+ * reason not granted (BR-3, BR-4). On the working branch, and for a push that names only it, nothing is asked
+ * (DevBranchFlow BR-1); its rewrite and its deletion are refused (BR-2).
  */
 export function judgeGitCommand(command, context) {
-  const protectedBranches = [...new Set([...ALWAYS_PROTECTED, ...(context.protectedBranches ?? []), ...(context.baseBranch ? [context.baseBranch] : [])])];
+  const working = context.working ?? null;
+  const protectedBranches = [...new Set([...ALWAYS_PROTECTED, ...(context.protectedBranches ?? []), ...(context.baseBranch ? [context.baseBranch] : [])])]
+    .filter((pattern) => !(working?.active && pattern === working.name));
+  const isRevision = context.isRevision ?? (() => false);
+  const onWorking = Boolean(working && context.branch === working.name);
+  /** Why the working branch is protected here, for a refusal that names it (DevBranchFlow BR-4). */
+  const heldBack = (branch) => (working && !working.active && branch === working.name ? ` "${branch}" is not the working branch here: ${working.why}.` : '');
   const wording = context.wording ?? SPEC_DRIVEN_WORDING;
   const grants = context.grants ?? {};
   let judged = false;
@@ -401,7 +498,12 @@ export function judgeGitCommand(command, context) {
       if (subcommand === 'tag' && args.some((arg) => arg === '--delete' || SHORT_FLAG('d').test(arg))) {
         return { action: 'block', reason: 'a tag is never deleted by Claude (git tag -d). Leave the tag and report it.' };
       }
+      if (working) {
+        const rewrite = rewritesWorkingBranch(subcommand, args, working.name, onWorking, isRevision);
+        if (rewrite) return { action: 'block', reason: `${rewrite}: it is shared, and its pushed history stays as it is. Add a commit that undoes the change instead, or leave it to the user.` };
+      }
       if (subcommand !== 'commit' && subcommand !== 'push') continue;
+      let toWorking = Boolean(working?.active && onWorking);
       if (subcommand === 'push') {
         const options = args.filter((arg) => arg.startsWith('-'));
         const operands = args.filter((arg) => !arg.startsWith('-'));
@@ -413,20 +515,23 @@ export function judgeGitCommand(command, context) {
           return { action: 'block', reason: 'a remote branch or tag is never deleted by Claude (git push --delete, git push <remote> :<ref>). Leave it and report it.' };
         }
         const named = operands.slice(1).map(pushTarget).find((target) => target !== 'HEAD' && matchesBranch(target, protectedBranches));
-        if (named) return { action: 'block', reason: `"${named}" is a protected branch and is never pushed to by Claude; it changes through a pull request.` };
+        if (named) return { action: 'block', reason: `"${named}" is a protected branch and is never pushed to by Claude; it changes through a pull request.${heldBack(named)}` };
+        const targets = operands.slice(1).map(pushTarget);
+        if (working?.active && targets.length && targets.every((target) => target === working.name)) toWorking = true;
       }
       if (context.branch && matchesBranch(context.branch, protectedBranches)) {
         return {
           action: 'block',
-          reason: `"${context.branch}" is a protected branch: no git ${subcommand} there. ${wording.protectedGit(subcommand)}`,
+          reason: `"${context.branch}" is a protected branch: no git ${subcommand} there.${heldBack(context.branch)} ${wording.protectedGit(subcommand)}`,
         };
       }
       judged = true;
+      if (toWorking) continue; // the working branch: no prompt, attended or in a job (DevBranchFlow BR-1)
       if (!grants[subcommand]) confirm ??= subcommand === 'push' ? wording.push : wording.commit;
     }
   }
   if (!judged) return { action: 'pass', reason: null };
-  if (confirm === null) return { action: 'pass', reason: "the owner's standing grant in .claude/spec-driven.json" };
+  if (confirm === null) return { action: 'pass', reason: "the working branch, or the owner's standing grant in .claude/spec-driven.json" };
   if (context.unattended) return { action: 'pass', reason: 'unattended job: the job\'s own permissions decide' };
   return { action: 'ask', reason: confirm };
 }
@@ -493,6 +598,8 @@ function main() {
     }
     const verdict = judgeGitCommand(command, {
       branch: currentBranch(root),
+      working: /\bgit(\.exe)?\b/i.test(command) ? workingBranchFor(config, branchRefs(root)) : null,
+      isRevision: revisionIn(root),
       protectedBranches: config.protectedBranches ?? [],
       baseBranch: baseBranchOf(config),
       grants: grantsOf(config),

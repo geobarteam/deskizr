@@ -4,6 +4,12 @@
 //
 //   node scripts/mutation-check.mjs --slice <name> --base <commit> [--feature <FeatureName> | --evidence <folder>] [--files <path>...]
 //          [--test-project <csproj>...] [--test-filter <expression>] [--runner vstest|mtp] [--parallel <n>]
+//          [--verify]
+//
+// Kit 3.31.0 (PortLessons BR-60): --verify, for an independent verify of committed evidence: the check runs as usual but
+//   leaves the evidence as written, and each survivor the evidence classifies 'equivalent' that this run kills is printed
+//   as "misclassified: `<mutant>` is classified equivalent, but this run killed it" and makes the check red (exit 1).
+//   Without --verify the line is printed too, and the evidence is rewritten as before.
 //
 // Kit 3.27.0 (PortLessons BR-43, from Deskizr's fast gates):
 // --parallel <n>: the Stryker.NET runs, one per production project, run n at a time; without it one per project, at most
@@ -288,7 +294,21 @@ export function evidence({ slice, base, threshold, files, line, mutants, previou
   ].join('\n');
 }
 
+/**
+ * Kit 3.31.0 (PortLessons BR-60): the survivors the evidence classifies 'equivalent' that this run kills (Killed or
+ * Timeout): no test could observe an equivalent mutant, so a killed one was misclassified. Their keys, in the run's order.
+ */
+export function misclassified(previous, mutants) {
+  const kept = classifications(previous);
+  return mutants.filter((m) => (m.status === 'Killed' || m.status === 'Timeout') && /^equivalent$/i.test(kept.get(key(m))?.classification ?? '')).map(key);
+}
+
 export const RUNNERS = ['vstest', 'mtp'];
+
+/** Where verify mode writes its evidence, relative to the project root: under artifacts/, never the committed file. */
+export function verifyEvidencePath(slice) {
+  return `artifacts/mutation/${slice}/mutation-${slice}.md`;
+}
 
 export function parseArgs(argv) {
   const options = { files: null, testProjects: null };
@@ -300,6 +320,7 @@ export function parseArgs(argv) {
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--slice' || arg === '--base' || arg === '--feature' || arg === '--runner') options[arg.slice(2)] = argv[++i];
+    else if (arg === '--verify') options.verify = true;
     else if (arg === '--evidence') {
       options.evidence = argv[++i];
       if (!options.evidence || options.evidence.startsWith('--')) throw new Error('--evidence takes the folder the evidence goes to, relative to the project root');
@@ -533,7 +554,7 @@ async function main() {
   try {
     options = parseArgs(process.argv.slice(2));
   } catch (error) {
-    fail(EXIT.usage, `mutation-check: ${error.message}\nUsage: node scripts/mutation-check.mjs --slice <name> --base <commit> [--feature <FeatureName> | --evidence <folder>] [--files <path>...] [--test-project <csproj>...] [--test-filter <expression>] [--runner vstest|mtp] [--parallel <n>]`);
+    fail(EXIT.usage, `mutation-check: ${error.message}\nUsage: node scripts/mutation-check.mjs --slice <name> --base <commit> [--feature <FeatureName> | --evidence <folder>] [--files <path>...] [--test-project <csproj>...] [--test-filter <expression>] [--runner vstest|mtp] [--parallel <n>] [--verify]`);
   }
   const claude = join(root, 'CLAUDE.md');
   const settings = readSettings(existsSync(claude) ? readFileSync(claude, 'utf8') : '');
@@ -550,16 +571,21 @@ async function main() {
   if (!location) {
     fail(EXIT.usage, `mutation-check: name the feature whose spec the slice builds: --feature <FeatureName> (${settings.specsDir}/<FeatureName>/spec.md or ${settings.specsDir}/<FeatureName>.md must exist)`);
   }
-  mkdirSync(join(root, location.evidenceDir), { recursive: true });
-  const evidenceFile = join(root, location.evidenceDir, `mutation-${options.slice}.md`);
-  const previous = existsSync(evidenceFile) ? readFileSync(evidenceFile, 'utf8') : '';
+  // Verify mode (Deskizr, the owner's ruling of 2026-12-12, porting BR-40): the committed evidence is read for its
+  // classifications but never written; the result goes to artifacts/mutation/<slice>/ only.
+  const committedFile = join(root, location.evidenceDir, `mutation-${options.slice}.md`);
+  const evidenceFile = options.verify ? join(root, verifyEvidencePath(options.slice)) : committedFile;
+  mkdirSync(dirname(evidenceFile), { recursive: true });
+  const previous = existsSync(committedFile) ? readFileSync(committedFile, 'utf8') : '';
   const read = (path) => readFileSync(join(root, path), 'utf8');
   const candidates = productionFiles(options.files ?? changedPaths(root, options.base), read);
   const ranges = lineRanges(root, options.base, candidates);
   const files = candidates.filter((f) => ranges.has(f));
   const write = (line, mutants, outside = 0) => {
     writeFileSync(evidenceFile, evidence({ slice: options.slice, base: options.base, threshold: settings.threshold, files, line, mutants, previous, ranges, outside }));
-    console.log(`Evidence: ${slash(relative(root, evidenceFile))} (commit it with the slice; classify each survivor there).`);
+    console.log(options.verify
+      ? `Evidence (verify mode, not committed; the committed evidence is unchanged): ${slash(relative(root, evidenceFile))}`
+      : `Evidence: ${slash(relative(root, evidenceFile))} (commit it with the slice; classify each survivor there).`);
   };
 
   if (files.length === 0) {
@@ -666,8 +692,12 @@ async function main() {
   console.log(outsideLine(outside.length));
   for (const m of mutants.filter((x) => x.status in STATUS)) console.log(`  ${key(m)} (${STATUS[m.status]})`);
   console.log(`Report: ${slash(relative(root, out))}/ (JSON and HTML)`);
+  // BR-60: --verify judges the committed evidence and leaves it as written; an equivalent survivor killed is misclassified.
+  const wrong = misclassified(previous, mutants);
+  for (const k of wrong) console.log(`misclassified: \`${k}\` is classified equivalent, but this run killed it`);
   write(line, mutants, outside.length);
   const reasons = [];
+  if (options.verify && wrong.length) reasons.push(`${wrong.length} survivor${wrong.length === 1 ? ' is' : 's are'} misclassified as equivalent`);
   if (s.value !== null && s.value < settings.threshold) reasons.push(`the score is below the threshold ${settings.threshold}%`);
   if (s.noCoverage > 0) reasons.push(`${s.noCoverage} mutant${s.noCoverage === 1 ? ' has' : 's have'} no coverage`);
   if (reasons.length) {

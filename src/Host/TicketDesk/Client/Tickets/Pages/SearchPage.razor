@@ -1,0 +1,93 @@
+@page "/search"
+@page "/search/{PathTerm}"
+@using System.Globalization
+@using Texts = Deskizr.Contracts.Localization.Views.Search.Index
+
+@* The original's search page (TicketDesk.Web.Client/Views/Search/Index.cshtml): the legend, the project line, and each ticket found as a
+   panel whose title links to the ticket; a click anywhere on the panel opens the ticket, as the original's script makes it clickable to its
+   link (Scripts/ticketdesk/search.js, jquery.clickable). *@
+
+<PageTitle>@Texts.Title</PageTitle>
+<main>
+    <div class="container">
+        <fieldset>
+            <legend class="col-lg-8 col-lg-offset-2 col-md-9 col-md-offset-1 col-sm-12">
+                @Texts.Legend
+            </legend>
+            <div class="col-lg-7 col-lg-offset-3 col-md-8 col-md-offset-2 col-sm-12">
+                @if (ViewModel.Results is { } results)
+                {
+                    @if (results.ProjectLine is not null)
+                    {
+                        <div class="alert alert-info ">@results.ProjectLine</div>
+                    }
+                    @foreach (var item in results.Tickets)
+                    {
+                        <div id="ticketDetailPanel" class="panel panel-info clickable" style="cursor: pointer;" @onclick="() => ViewModel.OpenTicket(item.TicketId)">
+                            <div class="panel-heading" style="padding: 3px 5px;">
+                                <div class="row ">
+                                    <div class="row-same-height row-full-height">
+                                        <div class="col-xs-2 col-sm-2 col-xs-height col-full-height text-center panel-title" style="border-right: 1px solid #dcdcdc;">
+                                            @item.TicketStatusName
+                                        </div>
+                                        <div class="col-xs-2 col-sm-1 col-xs-height col-full-height text-center panel-title" style="border-right: 1px solid #dcdcdc;">
+                                            #@item.TicketId
+                                        </div>
+                                        <div class="col-xs-8 col-sm-9 col-xs-height col-full-height panel-title">
+                                            <a href="@($"/ticket/{item.TicketId}")">
+                                                @item.Title
+                                            </a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="panel-body" style="padding-top: 0; padding-bottom: 0;">
+                                <div class="row row-no-padding row-same-height row-full-height">
+                                    <div class="col-sm-12 col-xs-height col-full-height ">
+                                        <div class="" style="border-bottom: 1px solid #B3CBDF; padding: 3px; background-color: #F7F7F7;">
+                                            <div class="pull-right">
+                                                @if (results.ProjectLine is not null)
+                                                {
+                                                    <div class="text-primary">
+                                                        <i class="fa fa-book"></i>
+                                                        @item.ProjectName
+                                                    </div>
+                                                }
+                                                @if (item.Tags.Length > 0)
+                                                {
+                                                    <div class="text-muted text-default">
+                                                        @foreach (var tag in item.Tags)
+                                                        {
+                                                            <div><i class="fa fa-tag"></i> @tag</div>
+                                                        }
+                                                    </div>
+                                                }
+                                            </div>
+                                            <div>
+                                                <div>@(string.IsNullOrEmpty(item.Priority) ? string.Empty : string.Format(CultureInfo.CurrentCulture, Texts.Priority, item.Priority)) @item.Category @item.TicketType</div>
+                                                <div>
+                                                    @TicketViewModel.AssignedLine(Texts.AssignedTo, Texts.Unassigned, item.AssignedToName)
+                                                </div>
+                                                <div>
+                                                    @TicketViewModel.Line(Texts.OwnedBy, item.OwnerName)
+                                                </div>
+                                                <div class="hidden-sm">
+                                                    @TicketViewModel.Line(Texts.UpdatedBy, item.LastUpdateByName, item.LastUpdateDate.DateTime.ToString("d", CultureInfo.CurrentCulture), item.LastUpdateDate.DateTime.ToString("t", CultureInfo.CurrentCulture))
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="" style="margin: 0; padding: 0;">
+                                            <div class="" id="detailsText" style="padding: 5px;">
+                                                @item.DetailsText
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                }
+            </div>
+        </fieldset>
+    </div>
+</main>

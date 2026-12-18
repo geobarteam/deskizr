@@ -1,0 +1,65 @@
+@page "/user/register"
+@using RegisterStrings = Deskizr.Contracts.Localization.Views.User.Register
+@using ModelStrings = Deskizr.Contracts.Localization.Models.Strings
+
+@* The original's register page (TicketDesk.Web.Client/Controllers/UserController.cs:54-112, Views/User/Register.cshtml): home while
+   registration is off; the validation summary lists the form's messages and the API's refusal. *@
+
+<PageTitle>@RegisterStrings.Title</PageTitle>
+@if (ViewModel.Shown)
+{
+    <main>
+        <div class="container">
+            <fieldset>
+                <legend class="col-lg-8 col-lg-offset-2 col-md-9 col-md-offset-1 col-sm-12">@RegisterStrings.Legend</legend>
+                <div class="col-lg-7 col-lg-offset-3 col-md-8 col-md-offset-2 col-sm-12">
+                    <EditForm Model="ViewModel.Model" OnValidSubmit="SubmitAsync" OnInvalidSubmit="ViewModel.Refused" Context="form" class="form-horizontal" role="form">
+                        <DataAnnotationsValidator />
+                        <div class="panel panel-info">
+                            <div class="panel-heading">
+                                <h2 class="panel-title">@RegisterStrings.Header</h2>
+                            </div>
+                            <div class="panel-body">
+                                <AccountValidationSummary Form="form" Errors="ViewModel.Errors" />
+                                <div class="form-group">
+                                    <label class="col-sm-3 control-label" for="UserName">@ModelStrings.UserName</label>
+                                    <div class="col-sm-9">
+                                        <AccountInputText id="UserName" class="form-control" @bind-Value="ViewModel.Model.UserName" />
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="col-sm-3 control-label" for="Email">@ModelStrings.Email</label>
+                                    <div class="col-sm-9">
+                                        <AccountInputText id="Email" class="form-control" @bind-Value="ViewModel.Model.Email" />
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="col-sm-3 control-label" for="Password">@ModelStrings.Password</label>
+                                    <div class="col-sm-9">
+                                        <AccountInputText id="Password" type="password" class="form-control" @bind-Value="ViewModel.Model.Password" />
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="col-sm-3 control-label" for="ConfirmPassword">@ModelStrings.ConfirmPassword</label>
+                                    <div class="col-sm-9">
+                                        <AccountInputText id="ConfirmPassword" type="password" class="form-control" @bind-Value="ViewModel.Model.ConfirmPassword" />
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="col-sm-3 control-label" for="DisplayName">@ModelStrings.DisplayName</label>
+                                    <div class="col-sm-9">
+                                        <AccountInputText id="DisplayName" class="form-control" @bind-Value="ViewModel.Model.DisplayName" />
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="panel-footer">
+                                <button type="submit" class="btn btn-success" tabindex="10">@RegisterStrings.SaveOption</button>&nbsp;&nbsp;
+                                <a href="/user/sign-in">@RegisterStrings.BackOption</a>
+                            </div>
+                        </div>
+                    </EditForm>
+                </div>
+            </fieldset>
+        </div>
+    </main>
+}

@@ -1,0 +1,25 @@
+@page "/admin/data-management/demo"
+@using Texts = Deskizr.Contracts.Localization.Views.DataManagement.Demo
+
+@* The original's demo data page (TicketDesk.Web.Client/Views/DataManagement/Demo.cshtml): the header, the two actions, and "Removed" or
+   "Created" after one. The actions were GET links; they are buttons with the same labels that post to the API (DEV-7). *@
+
+<PageTitle>@Texts.Title</PageTitle>
+<div class="contentContainer">
+    <h2>@Texts.Header</h2>
+
+    <div><button type="button" class="btn btn-link" style="padding: 0;" @onclick="ViewModel.RemoveDemoDataAsync">@Texts.RemoveDemoData</button></div>
+    <p>
+        @if (ViewModel.DemoDataRemoved)
+        {
+            <span>@Texts.Removed</span>
+        }
+    </p>
+    <div><button type="button" class="btn btn-link" style="padding: 0;" @onclick="ViewModel.CreateDemoDataAsync">@Texts.CreateDemoData</button></div>
+    @if (ViewModel.DemoDataCreated)
+    {
+        <span>@Texts.Created</span>
+    }
+    <p>
+    </p>
+</div>

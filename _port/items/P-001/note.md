@@ -28,7 +28,7 @@ The original as it runs: the reference run's Reset with demo data and its Start,
 
 `src/Contracts/Localization/`: the 38 neutral resources and their strongly typed classes, their namespace renamed to the Contracts project's (Deskizr.Contracts.Localization); `src/Contracts/Localization/CultureHelper.cs` (the cultures only); `src/Contracts/Deskizr.Contracts.csproj` (the neutral language en-US, analyzer CA1824)
 
-`src/Contracts/Home/HomeContracts.cs`, `src/Application/Home/Domain/HostingDomain.cs`, `src/Application/Home/Queries/GetHosting/GetHostingQuery.cs`, `src/Host/TicketDesk/Api/Controllers/HomeController.cs`, `src/Host/TicketDesk/Api/Hosting/AppServicePlatform.cs`, `src/Host/TicketDesk/Api/Program.cs`: GET /api/home/hosting, where the API runs, for the home page's Azure greeting
+`src/Contracts/Home/` (HomeContracts.cs until it was split one type per file, 2026-12-17), `src/Application/Home/Domain/` (HostingDomain.cs until it was split one type per file, 2026-12-17), `src/Application/Home/Queries/GetHosting/GetHostingQuery.cs`, `src/Host/TicketDesk/Api/Controllers/HomeController.cs`, `src/Host/TicketDesk/Api/Hosting/AppServicePlatform.cs`, `src/Host/TicketDesk/Api/Program.cs`: GET /api/home/hosting, where the API runs, for the home page's Azure greeting
 
 `src/Host/TicketDesk/Client/Layout/MainLayout.razor`, `src/Host/TicketDesk/Client/Shared/LayoutViewModel.cs`, `src/Host/TicketDesk/Client/Shared/QuickSearch.razor`, `src/Host/TicketDesk/Client/Shared/ErrorView.razor`, `src/Host/TicketDesk/Client/Shared/TicketDeskSettings.cs`
 

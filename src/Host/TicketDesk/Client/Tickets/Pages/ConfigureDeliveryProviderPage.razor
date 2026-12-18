@@ -1,0 +1,69 @@
+@page "/admin/push-notification-settings/configure-provider"
+@using Texts = Deskizr.Contracts.Localization.Views.PushNotificationSettings.ConfigureDeliveryProvider
+@using Strings = Deskizr.Contracts.Localization.PushNotifications.Strings
+
+@* The original's delivery provider page (TicketDesk.Web.Client/Views/PushNotificationSettings/ConfigureDeliveryProvider.cshtml): the provider
+   on or off and each property of its configuration, saved as JSON (DEV-7); a stored password is never written into its field (DEV-19). *@
+
+<main>
+    <div class="container">
+        <div class="col-lg-8 col-lg-offset-2  col-sm-12">
+            @if (ViewModel.Page is { } provider)
+            {
+                <form class="form-horizontal" novalidate @onsubmit="ViewModel.SubmitAsync">
+                    <fieldset>
+                        <legend>@Texts.Legend</legend>
+                        <div class="panel panel-info">
+                            <div class="panel-heading">
+                                <h2 class="panel-title"><div>@provider.Name</div></h2>
+                            </div>
+                            <div class="panel-body ">
+                                <div class="form-group">
+                                    <label for="IsEnabled" class="col-md-4 col-sm-4 control-label">@Strings.Provider</label>
+                                    <div class="col-md-8 col-sm-8">
+                                        <label class="checkbox-inline">
+                                            <input id="IsEnabled" type="checkbox" checked="@ViewModel.IsEnabled" @onchange="args => ViewModel.IsEnabled = (bool)args.Value!" />
+                                            @Strings.Provider_Prompt
+                                        </label>
+                                    </div>
+                                </div>
+                                @foreach (var field in provider.Fields)
+                                {
+                                    var name = field.Name;
+                                    <div class="form-group">
+                                        <label for="@name" class="col-md-4 col-sm-4 control-label">@field.Label</label>
+                                        <div class="col-md-8 col-sm-8">
+                                            @if (field.Type == "checkbox")
+                                            {
+                                                <label class="checkbox-inline">
+                                                    <input id="@name" name="@name" type="checkbox" checked="@IsChecked(name)" @onchange="args => SetChecked(name, args)" />
+                                                    @field.Prompt
+                                                </label>
+                                            }
+                                            else
+                                            {
+                                                <input id="@name" name="@name" class="form-control input-sm" type="@field.Type" @bind="ViewModel.Values[name]" />
+                                                @if (ViewModel.Errors.TryGetValue(name, out var error))
+                                                {
+                                                    <span class="field-validation-error">@error</span>
+                                                }
+                                            }
+                                            @if (field.Description is { } description)
+                                            {
+                                                <span class="help-block">@((MarkupString)description)</span>
+                                            }
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                            <div class="panel-footer">
+                                <button type="submit" class="btn btn-success" tabindex="10"><i class="fa fa-save"></i>&nbsp;&nbsp;@Texts.SaveOption</button>&nbsp;&nbsp;
+                                <a href="/admin/push-notification-settings">@Texts.BackOption</a>
+                            </div>
+                        </div>
+                    </fieldset>
+                </form>
+            }
+        </div>
+    </div>
+</main>

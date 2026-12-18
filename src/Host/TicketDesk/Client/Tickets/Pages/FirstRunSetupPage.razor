@@ -1,0 +1,165 @@
+@page "/first-run-setup"
+@page "/first-run-setup/index"
+@layout Deskizr.Host.TicketDesk.Client.Layout.SetupLayout
+
+@* The original's first-run setup (TicketDesk.Web.Client/Views/FirstRunSetup/Index.cshtml with _AzureInfo, _DatabaseInfo, _NewDatabase and
+   _SetupCompleteInfo), without the layout. The legacy database's panels and actions are the Drop's. Create Database posts the form to the
+   API as a JSON request (DEV-7), then the page shows the state again, as the original's redirect to the index does. *@
+
+<PageTitle>First Run Setup</PageTitle>
+@if (ViewModel.State is { } state)
+{
+    <div>
+        <h1 class="text-center">TicketDesk - First-Run Setup</h1>
+
+        <div class="row">
+            <div class="col-sm-10 col-sm-offset-1">
+                <div class="panel panel-default">
+                    <div class="panel-heading">Application Insights Info</div>
+                    <div class="panel-body">
+                        <div class="row">
+                            <div class="col-sm-3">Application Insights </div>
+                            <div class="col-sm-8">Disabled</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @if (state.AzureWebSiteName is not null || state.AzureSqlService is not null)
+        {
+            <div class="row">
+                <div class="col-sm-10 col-sm-offset-1">
+                    <div class="panel panel-default">
+                        <div class="panel-heading">Azure Info</div>
+                        <div class="panel-body">
+                            <div class="row">
+                                <div class="col-sm-3">Azure WebSite</div>
+                                <div class="col-sm-8">@state.AzureWebSiteName</div>
+                            </div>
+                            <div class="row">
+                                <div class="col-sm-3">Azure Search</div>
+                                <div class="col-sm-8"></div>
+                            </div>
+                            <div class="row">
+                                <div class="col-sm-3">Azure Storage</div>
+                                <div class="col-sm-8"></div>
+                            </div>
+                            <div class="row">
+                                <div class="col-sm-3">Azure SQL</div>
+                                <div class="col-sm-8">@state.AzureSqlService</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+
+        <div class="row">
+            <div class="col-sm-10 col-sm-offset-1">
+                <div class="panel panel-default">
+                    <div class="panel-heading">Database Configuration</div>
+                    <div class="panel-body">
+                        <div class="row">
+                            <div class="col-sm-3">Server Type</div>
+                            <div class="col-sm-8">@ViewModel.ServerType</div>
+                        </div>
+                        <div class="row">
+                            <div class="col-sm-3">Server Name</div>
+                            <div class="col-sm-8">@state.ServerName</div>
+                        </div>
+                        @if (!string.IsNullOrEmpty(state.SqlInstance))
+                        {
+                            <div class="row">
+                                <div class="col-sm-3">Instance Name</div>
+                                <div class="col-sm-8">@state.SqlInstance</div>
+                            </div>
+                        }
+                        <div class="row">
+                            <div class="col-sm-3">Database @(state.IsFileDatabase ? "Location" : "Name")</div>
+                            <div class="col-sm-8">@state.DatabaseName</div>
+                        </div>
+                        <div class="row">
+                            <div class="col-sm-3">Database Type</div>
+                            <div class="col-sm-8">@(state.IsFileDatabase ? "File Database" : "SQL Catalog")</div>
+                        </div>
+                    </div>
+                    @if (state.IsDatabaseReady)
+                    {
+                        <div class="panel-footer text-center text-success">Your database is configured and ready to use!</div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        @if (!state.IsDatabaseReady)
+        {
+            <div class="row">
+                <div class="col-sm-10 col-sm-offset-1">
+                    <form class="form-horizontal" role="form" @onsubmit="ViewModel.CreateDatabaseAsync">
+                        <div class="panel panel-default">
+                            <div class="panel-heading">Create Database</div>
+                            <div class="panel-body">
+                                <div class="col-lg-7 col-md-8 col-sm-12">
+                                    <p class="alert alert-warning">Enter credentials for the initial administrator user account.</p>
+                                    @if (ViewModel.Refusals.Count > 0)
+                                    {
+                                        <div class="validation-summary-errors text-danger">
+                                            <ul>
+                                                @foreach (var refusal in ViewModel.Refusals)
+                                                {
+                                                    <li>@refusal</li>
+                                                }
+                                            </ul>
+                                        </div>
+                                    }
+                                    <div class="form-group">
+                                        <label class="col-sm-3 control-label">Email</label>
+                                        <div class="col-sm-9">
+                                            <input id="Email" name="Email" type="email" class="form-control" required @bind="ViewModel.Email" />
+                                        </div>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="col-sm-3 control-label">Password</label>
+                                        <div class="col-sm-9">
+                                            <input id="Password" name="Password" type="password" class="form-control" required @bind="ViewModel.Password" />
+                                        </div>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="col-sm-3 control-label">Display Name</label>
+                                        <div class="col-sm-9">
+                                            <input id="DisplayName" name="DisplayName" class="form-control" required @bind="ViewModel.DisplayName" />
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="panel-footer">
+                                <button type="submit" class="btn btn-success" tabindex="10">Create Database</button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="row">
+                <div class="col-sm-10 col-sm-offset-1">
+                    <div class="panel panel-success">
+                        <div class="panel-heading">Setup Complete</div>
+                        <div class="panel-body">
+                            <p>Your TicketDesk instance appears to be all setup and ready to use.</p>
+                            <p class="alert alert-danger">
+                                For your security, please disable this first-run-setup utility.<br /><br />
+                                <span class="text-info">
+                                    Open web.config from the root of the application in a text editor. Locate the &lt;appSettings&gt; section, then change the value of ticketdesk:SetupEnabled to false. If runing as an Azure WebSite, you can also set this value in your website settings with the online Azure Management Portal.
+                                </span>
+                            </p>
+                            <a href="/" class="btn btn-success">Go to TicketDesk</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
