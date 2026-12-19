@@ -31,12 +31,26 @@ A question is decided when it has an answer. The recommended answer comes first.
 |---|---|---|---|---|
 | Q-1 | <the question> | <the recommended answer> | | |
 
+## Edge behaviour
+
+The original's edge behaviour per item, read by the pre-flight of a batch (`plan-roadmap` § Pre-flight of a batch) before the item is built: Kind is one of crash (what the original does when one of its entry points fails), leftover state (what an aborted or failed action leaves behind), restart (what survives a restart, and what is lost), validation gap (the input it accepts unchecked). One row per case; an item of the batch has at least one row for each kind, `nothing of this kind` in The original does when it has none. The Ruling is `follows the original` when the port does the same, or the owner's ruling; while the owner has not ruled it holds the recommended ruling as `recommended: <ruling>`, and `node scripts/port.mjs next` holds the item until the Ruling holds a ruling. A ruling that makes the port behave otherwise is a deviation (kind Change) in `_port/deviations.md`, named in the Ruling.
+
+| Item | Kind | The original does | Ruling |
+|---|---|---|---|
+
 ## Class rulings
 
 The owner's rulings for a whole class of cases in this port (BR-33), one row each, so that a case a ruling covers is never asked again per item. The rulings of the porting rule's BR-33 hold for every port and need no row here.
 
 | Class | Ruling | Date |
 |---|---|---|
+
+## Package upgrades
+
+The costly upgrades (BR-30), one row per package, written by `node scripts/port.mjs upgrade` when a package's upgrade to its latest stable version for the target turns the build, the feature gate or the port check red: it is undone, and waits here for the owner. Tried holds the date and the commit of the trial; Estimated rework its build errors, the files they are in and its failing tests. The Ruling is the owner's: `upgrade now` (an item is added to the roadmap with the estimated rework), the package held back by an approved deviation in BR-30's form (`Microsoft.EntityFrameworkCore 9.0.11 held back by DEV-31`), or `later 2027-03-01` with a date. An empty Ruling is a question for the owner: `node scripts/port.mjs check` warns, never fails, and `check --close` is red until it is ruled. A cheap upgrade is simply done and writes no row.
+
+| Package | From | To | Tried | Estimated rework | Ruling |
+|---|---|---|---|---|---|
 
 ## Status
 

@@ -1,8 +1,9 @@
 // Goes to: src/Test/Architecture/ArchitectureTests.cs (drop the .txt), written by scripts/scaffold.mjs. Replace: <Solution>, <Application.Namespace>.
 // The enforced rules of BR-4 (the onion), BR-5 (a module is a vertical slice), BR-6 (handlers and queries) and BR-8 (what a
-// service is, the suffixes, the controllers' dependencies) of the architecture guideline, one test per statement, each
-// carrying its rule's number. The dependencies between layers are read from the compiled code with ArchUnitNET; the names,
-// folders and signatures with reflection; the clock from the sources. A rule that applies to no type yet passes: it fails
+// service is, the suffixes, the controllers' dependencies) and BR-13 (a test waits for a condition, never a fixed time) of
+// the architecture guideline, one test per statement, each carrying its rule's number. The dependencies between layers are
+// read from the compiled code with ArchUnitNET; the names, folders and signatures with reflection; the clock and the waits
+// of the tests from the sources. A rule that applies to no type yet passes: it fails
 // the day a type breaks it.
 
 using System.Reflection;
@@ -260,6 +261,24 @@ public sealed partial class ArchitectureTests
             .Select(pair => $"{pair.service.FullName} takes {pair.ParameterType.Name}")
             .ShouldBeEmpty("BR-8: a service saves on its own; the handler saves once");
     }
+
+    // ---- BR-13: a test waits for the condition it needs, never for a fixed time ----
+
+    [Fact]
+    [Trait("Rule", "BR-13")]
+    public void BR13_A_test_waits_for_a_condition_with_a_time_limit_never_for_a_fixed_time()
+    {
+        var offenders = Directory.EnumerateFiles(Path.Combine(SolutionRoot(), "src", "Test"), "*.cs", SearchOption.AllDirectories)
+            .Where(path => !path.Split(Path.DirectorySeparatorChar).Any(part => part is "obj" or "bin"))
+            .SelectMany(path => File.ReadLines(path).Select((text, index) => (Source: path, Text: text, Number: index + 1)))
+            .Where(found => !found.Text.TrimStart().StartsWith("//", StringComparison.Ordinal) && FixedWait().IsMatch(found.Text))
+            .Select(found => $"BR-13: `{Path.GetRelativePath(SolutionRoot(), found.Source).Replace('\\', '/')}:{found.Number}` waits a fixed time: wait for the condition");
+        offenders.ShouldBeEmpty("BR-13: a test waits a fixed time; wait for the condition it needs, with a time limit");
+    }
+
+    /// <summary>A fixed wait: a thread sleep, a task delay with a constant, or a browser's wait for a timeout.</summary>
+    [GeneratedRegex(@"\b(?:Thread\.Sleep\s*\(|Task\.Delay\s*\(\s*(?:[\d_]+|TimeSpan\.From(?:Milliseconds|Seconds|Minutes)\s*\(\s*[\d_.]+\s*\))\s*[,)]|WaitForTimeoutAsync\s*\()")]
+    private static partial Regex FixedWait();
 
     // ---- helpers ----
 
