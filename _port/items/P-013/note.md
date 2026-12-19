@@ -97,6 +97,7 @@ No parity test carries a deviation.
 - **Item gate**: Verification green: roadmap item gate (integration tests: TicketEditParityTests, TicketDeskTicketEditApiTests, TicketDeskTicketEditPageTests, TicketDeskTicketEditClientTests, TicketDeskTicketActivityApiTests, TicketDeskTicketActivityPageTests, TicketDeskTicketActivityClientTests, TicketWorkflowParityTests).
 - **Mutation**: mutation: score 100% (killed 194, survived 0, no coverage 0, timeout 0)
 - **Flaky**: feature gate failed and passed on an immediate re-run: `SignInParityTests.A_protected_page_opened_anonymously_goes_to_sign_in_with_its_return_url`
+- **Flaky fixed**: `SignInParityTests.A_protected_page_opened_anonymously_goes_to_sign_in_with_its_return_url` fixed in 1405b05
 
 The run, 2026-12-13, from the item's base `ba38759`. The reference gate was green on the original on its first run (6 of 6). On the port, before its code, the five parity tests were red on the missing form (the Edit button opened no form), and the twins were red on stubs (the contracts, a domain `Edit` that refuses everything and a `ShortDate` that shows nothing, a service delegate that answers no error), each on an assertion as the Seen red line says.
 
