@@ -13,6 +13,11 @@
 //                                with --register self-registration is on (roadmap item P-006); the API's attached
 //                                files stand in artifacts/port-run/filestore (P-010), which reset empties
 //   node _tools/port.mjs stop    ends both
+//   node _tools/port.mjs check-free   starts nothing: tests every address of the original and the port; exit 1 on a busy one
+//
+// The walk's first check (LessonsLearnedDeskizr BR-12): check-free tests every address the original and the port use
+// before a walk starts anything, and for each busy one names the process that holds it and the exact command to end it;
+// exit 0 when all are free, 1 when one is busy. It writes nothing.
 //
 // The SQL Server is the one TEST_SQLSERVER names, else the local instance `.` with Windows sign-in, as the integration
 // tests take it. Logs and process ids stand in artifacts/port-run/ (not committed). No secret stands here.
@@ -39,6 +44,8 @@ const apps = [
   { name: 'api', project: 'src/Host/TicketDesk/Api', probe: new URL(API_PROBE), addresses: [API_URL, API_PROBE] },
   { name: 'client', project: 'src/Host/TicketDesk/Client', probe: new URL(CLIENT_PROBE), addresses: [CLIENT_URL, CLIENT_PROBE] },
 ];
+/** The original's address, as the reference run's Start serves it: check-free tests it with the port's (BR-12). */
+const ORIGINAL = { name: 'original', addresses: ['http://localhost:44771/'] };
 
 /** True when the application answers an HTTP request below 500; a redirect to https is not followed and counts. */
 async function answers(url) {
@@ -173,12 +180,30 @@ function holderOf(address) {
     pid = Number(String(result.stdout ?? '').trim().split(/\s+/)[0]) || 0;
   }
   const find = process.platform === 'win32' ? `netstat -ano | findstr :${port}` : `lsof -nP -iTCP:${port} -sTCP:LISTEN`;
-  if (!pid) return `the process that holds port ${port} could not be found here; find it with: ${find}`;
-  if (pid === 4) return `port ${port} is held through http.sys (pid 4, System): find the program by its name and command line, never end pid 4`;
+  if (!pid) return `held by a process that could not be found here (port ${port}); find it with: ${find}`;
+  if (pid === 4) return `held through http.sys (pid 4, System, port ${port}): find the program by its name and command line, never end pid 4`;
   const found = processOf(pid);
   const what = found.name ? `${found.name}: ${found.commandLine || 'no command line readable'}` : 'its name and command line not readable';
   const end = process.platform === 'win32' ? `taskkill /PID ${pid} /T /F` : `kill ${pid}`;
   return `held by pid ${pid} (${what}); end it with: ${end}`;
+}
+
+/**
+ * LessonsLearnedDeskizr BR-12: every address of the original and the port tested before a walk starts anything; each busy
+ * one named with its holder and the command to end it. Starts nothing, writes nothing. Returns true when all are free.
+ */
+async function checkFree() {
+  let free = true;
+  for (const app of [ORIGINAL, ...apps]) {
+    for (const address of app.addresses) {
+      if (await listening(address)) {
+        console.error(`port: address ${address} is ${holderOf(address)} (the ${app.name}'s address)`);
+        free = false;
+      } else console.log(`port: address ${address} (${app.name}) is free`);
+    }
+  }
+  if (free) console.log('port: every address of the original and the port is free');
+  return free;
 }
 
 async function start(demo, register) {
@@ -291,7 +316,8 @@ const command = process.argv[2];
 if (command === 'reset') reset(process.argv.includes('--empty'));
 else if (command === 'start') await start(process.argv.includes('--demo'), process.argv.includes('--register'));
 else if (command === 'stop') { if (!stop()) process.exit(1); }
+else if (command === 'check-free') { if (!(await checkFree())) process.exit(1); }
 else {
-  console.error('Usage: node _tools/port.mjs reset|start|stop');
+  console.error('Usage: node _tools/port.mjs reset|start|stop|check-free');
   process.exit(2);
 }
