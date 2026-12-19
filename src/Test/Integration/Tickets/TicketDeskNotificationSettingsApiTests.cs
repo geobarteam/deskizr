@@ -221,11 +221,12 @@ public sealed class TicketDeskNotificationSettingsApiTests(ApiFixture<Deskizr.Ho
             using var client = host.CreateClient();
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", (await signIn.Content.ReadFromJsonAsync<SessionDto>())!.Token);
             var id = (await SeedDatabase.LinesAsync(api, "SELECT CONVERT(nvarchar(10), TicketId) FROM dbo.Tickets WHERE Title = N'Test Ticket A';")).Single();
+            const string ItemsOfTicketA = "SELECT CONVERT(nvarchar(10), COUNT(*)) FROM notifications.PushNotificationItems i JOIN dbo.Tickets t ON t.TicketId = i.ContentSourceId WHERE t.Title = N'Test Ticket A';";
             using var response = await client.PostAsJsonAsync($"/api/ticket/{id}/activity/AddComment", new TicketActivityValues("<p>Checked.</p>", null, null, false));
             response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
-            // the background queueing: an item queued, or ten seconds when none is to come
+            // the background queueing: an item of the commented ticket queued, or ten seconds when none is to come
             await Eventually.UntilAsync(
-                async () => (await SeedDatabase.LinesAsync(api, "SELECT CONVERT(nvarchar(10), COUNT(*)) FROM notifications.PushNotificationItems;")).Single() != "0",
+                async () => (await SeedDatabase.LinesAsync(api, ItemsOfTicketA)).Single() != "0",
                 TimeSpan.FromSeconds(10),
                 TimeSpan.FromMilliseconds(200));
         }

@@ -291,17 +291,11 @@ public sealed class NewTicketParityTests(ParityFixture fixture) : IAsyncLifetime
             await page.GotoAsync("ticket/new");
             await Assertions.Expect(page.Locator(S.NewTicketMarkdownEditor)).ToBeVisibleAsync();
 
-            // the editor's script may attach after the text area shows: the text and the tab again until the preview has the text
-            await Eventually.UntilAsync(
-                async () =>
-                {
-                    await page.Locator("a[href='#tab1']").ClickAsync();
-                    await page.Locator(S.NewTicketMarkdownEditor).FillAsync("Some **bold** text");
-                    await page.Locator("a[href='#tab2']").ClickAsync();
-                    return await page.Locator("#wmd-preview-ticketDetails strong").CountAsync() > 0;
-                },
-                TimeSpan.FromSeconds(30),
-                TimeSpan.FromMilliseconds(500));
+            // the editor's script may start after the text area shows: PageDown's run writes its button row, on both
+            await Assertions.Expect(page.Locator("#wmd-button-row-ticketDetails")).ToHaveCountAsync(1);
+            await page.Locator(S.NewTicketMarkdownEditor).FillAsync("Some **bold** text");
+
+            await page.Locator("a[href='#tab2']").ClickAsync();
 
             await Assertions.Expect(page.Locator("#wmd-preview-ticketDetails strong")).ToHaveTextAsync("bold");
             await Assertions.Expect(page.Locator("#wmd-preview-ticketDetails")).ToBeVisibleAsync();
