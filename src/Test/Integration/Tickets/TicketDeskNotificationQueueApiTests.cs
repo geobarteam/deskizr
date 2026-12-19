@@ -114,7 +114,20 @@ public sealed class TicketDeskNotificationQueueApiTests(ApiFixture<Deskizr.Host.
     private async Task QueueShouldBeAsync(int ticketId, string[] expected)
     {
         var queue = await QueueAsync(ticketId);
-        await Eventually.UntilAsync(async () => (queue = await QueueAsync(ticketId)).SequenceEqual(expected), TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(200));
+        await Eventually.UntilAsync(
+            async () =>
+            {
+                try
+                {
+                    return (queue = await QueueAsync(ticketId)).SequenceEqual(expected);
+                }
+                catch (SqlException deadlock) when (deadlock.Number == 1205)
+                {
+                    return false; // the read was the victim of the application's own write: read again
+                }
+            },
+            TimeSpan.FromSeconds(20),
+            TimeSpan.FromMilliseconds(200));
         queue.ShouldBe(expected);
     }
 
