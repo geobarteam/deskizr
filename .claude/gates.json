@@ -1,0 +1,11 @@
+{
+  "gates": [
+    {
+      "gate": "feature",
+      "args": [],
+      "tree": "0b83d59b8d4fd4d674fb1bc52cee35475f4538cc",
+      "commit": "b10e4cc7dddec3d3e1711b8ca9bd658408da754c",
+      "date": "2026-12-19T22:31:34.082Z"
+    }
+  ]
+}
