@@ -137,39 +137,26 @@ public sealed class TicketDeskNotificationDeliveryApiTests(ApiFixture<Deskizr.Ho
     /// </summary>
     private async Task RoundNowAsync(int ticketId)
     {
-        var deadline = DateTime.UtcNow.AddSeconds(60);
-        while ((await QueueAsync(ticketId)).Count < 6 && DateTime.UtcNow < deadline)
-        {
-            await Task.Delay(200);
-        }
-
+        await Eventually.UntilAsync(async () => (await QueueAsync(ticketId)).Count >= 6, TimeSpan.FromSeconds(60), TimeSpan.FromMilliseconds(200));
         _host!.Services.GetRequiredService<NotificationSettingsSignal>().Raise();
     }
 
     /// <summary>The ticket's queue once no item of it is still scheduled (each mail sent is marked a moment after the sink has it), or after 30 seconds.</summary>
     private async Task<List<string>> DeliveredQueueAsync(int ticketId)
     {
-        var deadline = DateTime.UtcNow.AddSeconds(30);
         var queue = await QueueAsync(ticketId);
-        while (queue.Exists(line => line.Contains(" Scheduled ", StringComparison.Ordinal)) && DateTime.UtcNow < deadline)
-        {
-            await Task.Delay(200);
-            queue = await QueueAsync(ticketId);
-        }
-
+        await Eventually.UntilAsync(
+            async () => !(queue = await QueueAsync(ticketId)).Exists(line => line.Contains(" Scheduled ", StringComparison.Ordinal)),
+            TimeSpan.FromSeconds(30),
+            TimeSpan.FromMilliseconds(200));
         return queue;
     }
 
     /// <summary>The mail of the round: waited for until the count is there, or for 150 seconds.</summary>
     private async Task<List<MimeMessage>> MailsAsync(int count)
     {
-        var deadline = DateTime.UtcNow.AddSeconds(150);
-        while (_sink.Messages.Count < count && DateTime.UtcNow < deadline)
-        {
-            await Task.Delay(500);
-        }
-
-        await Task.Delay(2000); // none more than expected
+        await Eventually.UntilAsync(() => _sink.Messages.Count >= count, TimeSpan.FromSeconds(150), TimeSpan.FromMilliseconds(500));
+        await Eventually.UntilAsync(() => _sink.Messages.Count > count, TimeSpan.FromSeconds(2)); // a mail more than expected, if one comes
         return [.. _sink.Messages];
     }
 

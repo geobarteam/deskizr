@@ -75,7 +75,7 @@ public sealed class TicketDeskNotificationDeliveryRoundApiTests(ApiFixture<Deski
 
         await using (await StartAsync())
         {
-            await Task.Delay(TimeSpan.FromSeconds(5));
+            await Eventually.UntilAsync(() => _logs.Errors.Contains("A round of the notification delivery failed."), TimeSpan.FromSeconds(30));
         }
 
         (await ItemsAsync()).ShouldBe(["admin@example.com Scheduled retries 0 send set", "staff@example.com Scheduled retries 0 send set"]);
@@ -145,7 +145,11 @@ public sealed class TicketDeskNotificationDeliveryRoundApiTests(ApiFixture<Deski
 
         await using (await StartAsync(("TicketDesk:DemoModeEnabled", "true")))
         {
-            await Task.Delay(TimeSpan.FromSeconds(5));
+            // a send or a change of the item, if one comes
+            await Eventually.UntilAsync(
+                async () => !_sink.Messages.IsEmpty || !(await ItemsAsync()).SequenceEqual(["admin@example.com Scheduled retries 0 send set"]),
+                TimeSpan.FromSeconds(5),
+                TimeSpan.FromMilliseconds(250));
         }
 
         (await ItemsAsync()).ShouldBe(["admin@example.com Scheduled retries 0 send set"]);
@@ -196,7 +200,7 @@ public sealed class TicketDeskNotificationDeliveryRoundApiTests(ApiFixture<Deski
         var time = new Microsoft.Extensions.Time.Testing.FakeTimeProvider(DateTimeOffset.UtcNow);
         await using var host = api.WithWebHostBuilder(builder => builder.ConfigureServices(services => services.AddSingleton<TimeProvider>(time)));
         _ = host.Server;
-        await Task.Delay(TimeSpan.FromSeconds(3)); // the round at start, with nothing due
+        await Eventually.UntilAsync(() => !_sink.Messages.IsEmpty, TimeSpan.FromSeconds(3)); // the round at start, with nothing due: a send, if one comes
         await QueueAsync(Smtp(), ("admin@example.com", "11:00"));
 
         time.Advance(TimeSpan.FromMinutes(600));
@@ -250,7 +254,7 @@ public sealed class TicketDeskNotificationDeliveryRoundApiTests(ApiFixture<Deski
 
         await using (var host = await StartAsync())
         {
-            await Task.Delay(TimeSpan.FromSeconds(5));
+            await Eventually.UntilAsync(() => _logs.Errors.Contains("The notification delivery could not start."), TimeSpan.FromSeconds(30));
             using var client = host.CreateClient();
             (await client.GetAsync("/health/live")).StatusCode.ShouldBe(HttpStatusCode.OK);
         }
@@ -335,14 +339,7 @@ public sealed class TicketDeskNotificationDeliveryRoundApiTests(ApiFixture<Deski
 
     private Task<List<string>> LinesAsync(string sql) => SeedDatabase.LinesAsync(api, sql);
 
-    private static async Task UntilAsync(Func<Task<bool>> condition)
-    {
-        var deadline = DateTime.UtcNow.AddSeconds(30);
-        while (!await condition() && DateTime.UtcNow < deadline)
-        {
-            await Task.Delay(200);
-        }
-    }
+    private static Task<bool> UntilAsync(Func<Task<bool>> condition) => Eventually.UntilAsync(condition, TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(200));
 
     /// <summary>The stand-in of SendGrid's API: one request kept (its path, its authorization and its body) and answered 202.</summary>
     private static async Task<(string Path, string? Authorization, string Body)> AnswerOnceAsync(HttpListener listener)

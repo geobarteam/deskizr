@@ -132,11 +132,7 @@ public sealed class ApplicationSettingsParityTests(ParityFixture fixture) : IAsy
     private async Task SavedAsync()
     {
         const string Editor = "SELECT COALESCE(JSON_VALUE(ClientSettingsJson, '$.Settings.DefaultTextEditorType'), N'') FROM dbo.ApplicationSettings WHERE ApplicationName = N'TicketDesk';";
-        var deadline = DateTime.UtcNow.AddSeconds(30);
-        while ((await LinesAsync(Editor)).SequenceEqual([string.Empty]) && DateTime.UtcNow < deadline)
-        {
-            await Task.Delay(200);
-        }
+        await Eventually.UntilAsync(async () => !(await LinesAsync(Editor)).SequenceEqual([string.Empty]), TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(200));
     }
 
     private string Choices(string id) => string.Format(CultureInfo.InvariantCulture, S.SettingsChoiceTexts, id);

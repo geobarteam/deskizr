@@ -127,12 +127,7 @@ public sealed class AttachmentUploadParityTests(UploadParityFixture fixture) : I
     /// <summary>The pending files' names once their count is <paramref name="count"/>, or after ten seconds: the delete is the browser's own request, answered after the preview goes.</summary>
     private async Task<List<string>> PendingNamesOnceSettledAsync(int count)
     {
-        var deadline = DateTime.UtcNow.AddSeconds(10);
-        while (PendingNames().Count != count && DateTime.UtcNow < deadline)
-        {
-            await Task.Delay(100);
-        }
-
+        await Eventually.UntilAsync(() => PendingNames().Count == count, TimeSpan.FromSeconds(10));
         return PendingNames();
     }
 

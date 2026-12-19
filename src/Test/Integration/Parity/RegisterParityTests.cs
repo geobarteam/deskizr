@@ -160,14 +160,8 @@ public sealed class RegisterParityTests(RegistrationParityFixture fixture) : IAs
     private async Task<string?> EventuallyAsync(string sql)
     {
         var guarded = $"IF OBJECT_ID(N'notifications.SubscriberPushNotificationSettings', N'U') IS NOT NULL {sql}";
-        var deadline = DateTime.UtcNow.AddSeconds(30);
-        var value = await ScalarAsync(guarded);
-        while (value is null && DateTime.UtcNow < deadline)
-        {
-            await Task.Delay(500);
-            value = await ScalarAsync(guarded);
-        }
-
+        string? value = null;
+        await Eventually.UntilAsync(async () => (value = await ScalarAsync(guarded)) is not null, TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(500));
         return value;
     }
 

@@ -172,13 +172,8 @@ public sealed class NotificationDeliveryParityTests(NotificationDeliveryParityFi
     /// <summary>The mail sent at the scheduler's next round, which comes within a minute: waited for until the count is there, or for 150 seconds.</summary>
     private async Task<List<MimeMessage>> MailsAsync(int count)
     {
-        var deadline = DateTime.UtcNow.AddSeconds(150);
-        while (fixture.Sink.Messages.Count < count && DateTime.UtcNow < deadline)
-        {
-            await Task.Delay(1000);
-        }
-
-        await Task.Delay(2000); // none more than expected
+        await Eventually.UntilAsync(() => fixture.Sink.Messages.Count >= count, TimeSpan.FromSeconds(150), TimeSpan.FromSeconds(1));
+        await Eventually.UntilAsync(() => fixture.Sink.Messages.Count > count, TimeSpan.FromSeconds(2)); // a mail more than expected, if one comes
         return [.. fixture.Sink.Messages];
     }
 
@@ -214,22 +209,21 @@ public sealed class NotificationDeliveryParityTests(NotificationDeliveryParityFi
 
     private async Task<int> TicketIdAsync(string title)
     {
-        for (var attempt = 0; attempt <= 20; attempt++)
-        {
-            await using var connection = new SqlConnection(fixture.DatabaseConnectionString);
-            await connection.OpenAsync();
-            await using var command = connection.CreateCommand();
-            command.CommandText = "SELECT TicketId FROM dbo.Tickets WHERE Title = @title;";
-            command.Parameters.AddWithValue("@title", title);
-            if (await command.ExecuteScalarAsync() is int id)
+        int? id = null;
+        await Eventually.UntilAsync(
+            async () =>
             {
-                return id;
-            }
-
-            await Task.Delay(250);
-        }
-
-        throw new InvalidOperationException($"No ticket {title}.");
+                await using var connection = new SqlConnection(fixture.DatabaseConnectionString);
+                await connection.OpenAsync();
+                await using var command = connection.CreateCommand();
+                command.CommandText = "SELECT TicketId FROM dbo.Tickets WHERE Title = @title;";
+                command.Parameters.AddWithValue("@title", title);
+                id = await command.ExecuteScalarAsync() as int?;
+                return id is not null;
+            },
+            TimeSpan.FromSeconds(5),
+            TimeSpan.FromMilliseconds(250));
+        return id ?? throw new InvalidOperationException($"No ticket {title}.");
     }
 
     /// <summary>The ticket's queued items: the content source, the destination, the status, the retries and whether a send date is left.</summary>

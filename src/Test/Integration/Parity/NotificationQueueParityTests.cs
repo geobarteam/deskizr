@@ -184,36 +184,28 @@ public sealed class NotificationQueueParityTests(NotificationQueueParityFixture 
 
     private async Task<int> TicketIdAsync(string title)
     {
-        for (var attempt = 0; attempt <= 20; attempt++)
-        {
-            await using var connection = new SqlConnection(fixture.DatabaseConnectionString);
-            await connection.OpenAsync();
-            await using var command = connection.CreateCommand();
-            command.CommandText = "SELECT TicketId FROM dbo.Tickets WHERE Title = @title;";
-            command.Parameters.AddWithValue("@title", title);
-            var found = await command.ExecuteScalarAsync();
-            if (found is int id)
+        int? id = null;
+        await Eventually.UntilAsync(
+            async () =>
             {
-                return id;
-            }
-
-            await Task.Delay(250);
-        }
-
-        throw new InvalidOperationException($"No ticket {title}.");
+                await using var connection = new SqlConnection(fixture.DatabaseConnectionString);
+                await connection.OpenAsync();
+                await using var command = connection.CreateCommand();
+                command.CommandText = "SELECT TicketId FROM dbo.Tickets WHERE Title = @title;";
+                command.Parameters.AddWithValue("@title", title);
+                id = await command.ExecuteScalarAsync() as int?;
+                return id is not null;
+            },
+            TimeSpan.FromSeconds(5),
+            TimeSpan.FromMilliseconds(250));
+        return id ?? throw new InvalidOperationException($"No ticket {title}.");
     }
 
     /// <summary>The queue is filled in the background after the save: read until it holds what is expected, or for 20 seconds.</summary>
     private async Task QueueShouldBeAsync(int ticketId, string[] expected)
     {
-        var deadline = DateTime.UtcNow.AddSeconds(20);
         var queue = await QueueAsync(ticketId);
-        while (!queue.SequenceEqual(expected) && DateTime.UtcNow < deadline)
-        {
-            await Task.Delay(500);
-            queue = await QueueAsync(ticketId);
-        }
-
+        await Eventually.UntilAsync(async () => (queue = await QueueAsync(ticketId)).SequenceEqual(expected), TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(500));
         queue.ShouldBe(expected);
     }
 

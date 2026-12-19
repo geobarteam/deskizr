@@ -167,12 +167,17 @@ public sealed class TicketCenterParityTests(ParityFixture fixture) : IAsyncLifet
 
         await page.Locator(S.TicketListOwnerFilter).SelectOptionAsync("anyone");
         await Assertions.Expect(page.Locator(S.TicketListTotal)).ToHaveTextAsync("of 1");
+        // the total stays the same, so the owner filter's request is waited for by the network going quiet before the next change
+        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
         await page.Locator(S.TicketListAssignedFilter).SelectOptionAsync("anyone");
         await Assertions.Expect(page.Locator(S.TicketListTotal)).ToHaveTextAsync("of 36");
+        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
         await page.Locator(S.TicketListPageSize).SelectOptionAsync("10");
 
         await Assertions.Expect(page.Locator(S.TicketListPager)).ToHaveTextAsync(["1", "2", "3", "4", "»"]);
-        (await TicketIdsAsync(page)).ShouldBe([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+        var ids = await TicketIdsAsync(page);
+        await Eventually.UntilAsync(async () => (ids = await TicketIdsAsync(page)).SequenceEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]), TimeSpan.FromSeconds(30));
+        ids.ShouldBe([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
 
         await page.GotoAsync("tickets/opentickets");
 

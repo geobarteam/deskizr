@@ -311,6 +311,24 @@ public sealed partial class ArchitectureTests
 
     private static bool IsLogger(Type type) => type.FullName is { } name && name.StartsWith("Microsoft.Extensions.Logging.ILogger", StringComparison.Ordinal);
 
+    // ---- BR-13: a test waits for the condition it needs, never for a fixed time ----
+
+    [Fact]
+    [Trait("Rule", "BR-13")]
+    public void BR13_A_test_waits_for_a_condition_with_a_time_limit_never_for_a_fixed_time()
+    {
+        var offenders = Directory.EnumerateFiles(Path.Combine(SolutionRoot(), "src", "Test"), "*.cs", SearchOption.AllDirectories)
+            .Where(path => !path.Split(Path.DirectorySeparatorChar).Any(part => part is "obj" or "bin"))
+            .SelectMany(path => File.ReadLines(path).Select((text, index) => (Source: path, Text: text, Number: index + 1)))
+            .Where(found => !found.Text.TrimStart().StartsWith("//", StringComparison.Ordinal) && FixedWait().IsMatch(found.Text))
+            .Select(found => $"BR-13: `{Path.GetRelativePath(SolutionRoot(), found.Source).Replace('\\', '/')}:{found.Number}` waits a fixed time: wait for the condition");
+        offenders.ShouldBeEmpty("BR-13: a test waits a fixed time; wait for the condition it needs, with a time limit");
+    }
+
+    /// <summary>A fixed wait: a thread sleep, a task delay with a constant, or a browser's wait for a timeout.</summary>
+    [GeneratedRegex(@"\b(?:Thread\.Sleep\s*\(|Task\.Delay\s*\(\s*(?:[\d_]+|TimeSpan\.From(?:Milliseconds|Seconds|Minutes)\s*\(\s*[\d_.]+\s*\))\s*[,)]|WaitForTimeoutAsync\s*\()")]
+    private static partial Regex FixedWait();
+
     /// <summary>The folder that holds the solution file, found upwards from the test's output folder.</summary>
     private static string SolutionRoot()
     {

@@ -118,7 +118,7 @@ public sealed class NotificationParityTests(ParityFixture fixture) : IAsyncLifet
         await page.GotoAsync($"ticket/{id}");
         await Assertions.Expect(page.Locator(S.TicketWatchButton)).ToHaveTextAsync("Unwatch");
         await page.Locator(S.TicketWatchButton).ClickAsync();
-        await page.WaitForTimeoutAsync(2000);
+        await Assertions.Expect(page.Locator(S.TicketWatchButton)).ToHaveTextAsync("Watch");
         await page.GotoAsync($"ticket/{id}");
 
         await Assertions.Expect(page.Locator(S.TicketWatchButton)).ToHaveTextAsync("Watch");
@@ -139,22 +139,21 @@ public sealed class NotificationParityTests(ParityFixture fixture) : IAsyncLifet
 
     private async Task<int> TicketIdAsync(string title)
     {
-        for (var attempt = 0; attempt <= 20; attempt++)
-        {
-            await using var connection = new SqlConnection(fixture.DatabaseConnectionString);
-            await connection.OpenAsync();
-            await using var command = connection.CreateCommand();
-            command.CommandText = "SELECT TicketId FROM dbo.Tickets WHERE Title = @title;";
-            command.Parameters.AddWithValue("@title", title);
-            var found = await command.ExecuteScalarAsync();
-            if (found is int id)
+        int? id = null;
+        await Eventually.UntilAsync(
+            async () =>
             {
-                return id;
-            }
-            await Task.Delay(250);
-        }
-
-        throw new InvalidOperationException($"No ticket {title}.");
+                await using var connection = new SqlConnection(fixture.DatabaseConnectionString);
+                await connection.OpenAsync();
+                await using var command = connection.CreateCommand();
+                command.CommandText = "SELECT TicketId FROM dbo.Tickets WHERE Title = @title;";
+                command.Parameters.AddWithValue("@title", title);
+                id = await command.ExecuteScalarAsync() as int?;
+                return id is not null;
+            },
+            TimeSpan.FromSeconds(5),
+            TimeSpan.FromMilliseconds(250));
+        return id ?? throw new InvalidOperationException($"No ticket {title}.");
     }
 
     /// <summary>The ticket's notifications, by subscriber: the events' count since the demo data, the user, the new and read markers.</summary>

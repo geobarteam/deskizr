@@ -71,14 +71,8 @@ internal static class UserAdministrationPages
     /// </summary>
     public static async Task<List<string>> WaitForLinesAsync(ParityFixture fixture, string sql)
     {
-        var deadline = DateTime.UtcNow.AddSeconds(30);
-        var lines = await LinesOrNoneAsync(fixture, sql);
-        while (lines.Count == 0 && DateTime.UtcNow < deadline)
-        {
-            await Task.Delay(200);
-            lines = await LinesOrNoneAsync(fixture, sql);
-        }
-
+        List<string> lines = [];
+        await Eventually.UntilAsync(async () => (lines = await LinesOrNoneAsync(fixture, sql)).Count > 0, TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(200));
         return lines;
     }
 

@@ -149,16 +149,15 @@ public sealed class SearchParityTests(ParityFixture fixture) : IAsyncLifetime
     /// </summary>
     private async Task FoundAsync(IPage page, string path, int count)
     {
-        var until = DateTime.UtcNow.AddSeconds(30);
-        await page.GotoAsync(path);
-        await Assertions.Expect(page.Locator(S.SearchLegend)).ToBeVisibleAsync();
-        while (await page.Locator(S.SearchResults).CountAsync() < count && DateTime.UtcNow < until)
-        {
-            await Task.Delay(500);
-            await page.GotoAsync(path);
-            await Assertions.Expect(page.Locator(S.SearchLegend)).ToBeVisibleAsync();
-        }
-
+        await Eventually.UntilAsync(
+            async () =>
+            {
+                await page.GotoAsync(path);
+                await Assertions.Expect(page.Locator(S.SearchLegend)).ToBeVisibleAsync();
+                return await page.Locator(S.SearchResults).CountAsync() >= count;
+            },
+            TimeSpan.FromSeconds(30),
+            TimeSpan.FromMilliseconds(500));
         await Assertions.Expect(page.Locator(S.SearchResults)).ToHaveCountAsync(count);
     }
 
