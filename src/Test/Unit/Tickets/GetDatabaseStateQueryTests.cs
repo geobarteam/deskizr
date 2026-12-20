@@ -29,11 +29,12 @@ public sealed class GetDatabaseStateQueryTests
     [Trait("Item", "P-024")]
     public async Task An_azure_sql_edition_names_the_database_as_the_azure_sql_service()
     {
-        _database.ReadStateAsync(Arg.Any<CancellationToken>()).Returns(new DatabaseState("SQL Azure", false, "deskizr.database.windows.net", null, false, "Deskizr", true, 40));
+        _database.ReadStateAsync(Arg.Any<CancellationToken>()).Returns(new DatabaseState("SQL Azure", false, "deskizr.database.windows.net", null, false, "Deskizr", true, 0));
 
         var state = await Execute();
 
-        (state.IsDatabaseReady, state.AzureSqlService).ShouldBe((true, "Deskizr"));
+        // A database not ready yet: once it is, the state names nothing of the server (DEV-48).
+        (state.IsDatabaseReady, state.AzureSqlService).ShouldBe((false, "Deskizr"));
     }
 
     private async Task<DatabaseStateDto> Execute()
