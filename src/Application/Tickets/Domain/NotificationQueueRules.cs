@@ -67,4 +67,8 @@ public static class NotificationQueueRules
     /// </summary>
     public static string Message(string subject, int ticketId, bool forNewTicket, bool isMultiProject) =>
         new QueuedMail(subject, ticketId, forNewTicket, isMultiProject).ToJson();
+
+    /// <summary>A mail's subject on one line (DEV-47): each run of line breaks becomes one space, so a title cannot add a header.</summary>
+    public static string OneLine(string? subject) =>
+        string.Join(' ', (subject ?? string.Empty).Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries));
 }

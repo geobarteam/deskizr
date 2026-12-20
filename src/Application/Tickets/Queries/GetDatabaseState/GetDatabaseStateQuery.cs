@@ -14,6 +14,13 @@ public sealed class GetDatabaseStateQuery(IDatabaseSetupGateway database, SetupS
     public async Task<Either<Error, DatabaseStateDto>> Execute(Contracts.Tickets.GetDatabaseState query, CancellationToken cancellationToken)
     {
         var state = await database.ReadStateAsync(cancellationToken);
+        // Anonymous callers learn nothing of the server once there is nothing to set up (security review of 2026-12-20, F-4; DEV-48 for
+        // the ready database): the two flags only, and the database exists when it is ready.
+        if (!setting.Enabled || state.IsReady)
+        {
+            return new DatabaseStateDto(setting.Enabled, state.IsReady, state.IsReady, null, false, null, null, false, null, null, null);
+        }
+
         return new DatabaseStateDto(
             setting.Enabled,
             state.DatabaseExists,

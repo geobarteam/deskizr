@@ -29,16 +29,30 @@ public sealed class GetDatabaseStateQueryTests
     [Trait("Item", "P-024")]
     public async Task An_azure_sql_edition_names_the_database_as_the_azure_sql_service()
     {
-        _database.ReadStateAsync(Arg.Any<CancellationToken>()).Returns(new DatabaseState("SQL Azure", false, "deskizr.database.windows.net", null, false, "Deskizr", true, 40));
+        _database.ReadStateAsync(Arg.Any<CancellationToken>()).Returns(new DatabaseState("SQL Azure", false, "deskizr.database.windows.net", null, false, "Deskizr", true, 0));
 
         var state = await Execute();
 
-        (state.IsDatabaseReady, state.AzureSqlService).ShouldBe((true, "Deskizr"));
+        // A database not ready yet: once it is, the state names nothing of the server (DEV-48).
+        (state.IsDatabaseReady, state.AzureSqlService).ShouldBe((false, "Deskizr"));
     }
 
-    private async Task<DatabaseStateDto> Execute()
+    [Fact]
+    [Trait("Item", "P-024")]
+    public async Task With_the_setup_off_a_database_not_ready_answers_only_the_two_flags()
     {
-        var result = await new GetDatabaseStateQuery(_database, new SetupSetting(true, false, false)).Execute(new GetDatabaseState(), CancellationToken.None);
+        const bool SetupOff = false;
+        _database.ReadStateAsync(Arg.Any<CancellationToken>()).Returns(new DatabaseState("SQL Azure", false, "deskizr.database.windows.net", "SQLEXPRESS", false, "Deskizr", true, 0));
+        _database.AzureWebSiteName.Returns("deskizr-api");
+
+        var state = await Execute(SetupOff);
+
+        state.ShouldBe(new DatabaseStateDto(false, false, false, null, false, null, null, false, null, null, null));
+    }
+
+    private async Task<DatabaseStateDto> Execute(bool setupEnabled = true)
+    {
+        var result = await new GetDatabaseStateQuery(_database, new SetupSetting(setupEnabled, false, false)).Execute(new GetDatabaseState(), CancellationToken.None);
         return result.Match(Right: state => state, Left: error => throw new InvalidOperationException(error.ToString()));
     }
 }

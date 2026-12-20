@@ -126,4 +126,14 @@ public sealed class NotificationQueueTests
         var canceled = item.CanceledEvents.Count == 0 ? "-" : string.Join(',', item.CanceledEvents);
         return $"{item.PushNotificationItem.DeliveryStatus} {send} {events} {canceled}";
     }
+
+    /// <summary>DEV-47: a subject on one line; a mail queued without a subject is sent with an empty one.</summary>
+    [Theory]
+    [Trait("Item", "P-022")]
+    [Trait("Deviation", "DEV-47")]
+    [InlineData(null, "")]
+    [InlineData("Ticket #7 : Printer jams", "Ticket #7 : Printer jams")]
+    [InlineData("\r\nTicket #7\n", "Ticket #7")]
+    public void A_subject_is_put_on_one_line(string? subject, string expected) =>
+        NotificationQueueRules.OneLine(subject).ShouldBe(expected);
 }

@@ -2,6 +2,7 @@ using Deskizr.Application.Shared.Domain;
 using Deskizr.Application.Users.Domain;
 using Deskizr.Contracts.Users;
 using LanguageExt;
+using ControllerStrings = Deskizr.Contracts.Localization.Controllers.Strings;
 
 namespace Deskizr.Application.Users.Handlers.DeleteUser;
 
@@ -25,6 +26,12 @@ public sealed class DeleteUserHandler(IUserRepository users, IUnitOfWork unitOfW
         if (user.Id == command.CurrentUserId)
         {
             return new UserDeletedDto(BackToList: false);
+        }
+
+        // A demo account is left alone in demo mode (DEV-46).
+        if (command.DemoMode && DemoUser.IsDemoAccount(user.UserName))
+        {
+            return Error.Invalid(ControllerStrings.UnableToChangeDemoUser);
         }
 
         users.Remove(user);

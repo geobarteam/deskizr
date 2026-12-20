@@ -7,6 +7,15 @@ namespace Deskizr.Host.TicketDesk.Client.Tickets;
 /// </summary>
 public interface IDataManagementViewModel
 {
+    /// <summary>The API runs in demo mode: only then is "Create Demo Data" offered (DEV-45).</summary>
+    bool DemoMode { get; }
+
+    /// <summary>The message shown when the API refused "Create Demo Data" out of demo mode (403, DEV-45), or null.</summary>
+    string? Refusal { get; }
+
+    /// <summary>Asks the API whether it runs in demo mode.</summary>
+    Task LoadAsync(CancellationToken cancellationToken);
+
     /// <summary>All data was removed by the last action: "Removed".</summary>
     bool DemoDataRemoved { get; }
 

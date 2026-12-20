@@ -6,4 +6,6 @@ public sealed partial class DataManagementPage
 {
     [Inject]
     private IDataManagementViewModel ViewModel { get; set; } = default!;
+
+    protected override Task OnInitializedAsync() => ViewModel.LoadAsync(CancellationToken.None);
 }

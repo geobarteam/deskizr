@@ -47,8 +47,8 @@ public sealed class FileController(IOptions<TicketDeskOptions> options) : Contro
             s_contentTypes.TryGetContentType(file.Name, out var type) ? type : "application/octet-stream",
             $"/api/file/{id}/{Uri.EscapeDataString(file.Name)}"))));
 
-    /// <summary>The file as bytes, never shown in the browser (<c>FileController.cs:107</c>).</summary>
+    /// <summary>The file as bytes, never shown in the browser (<c>FileController.cs:107</c>): a download under its name (DEV-49).</summary>
     [HttpGet("{ticketId:int}/{fileName}")]
     public async Task<IActionResult> GetFile(int ticketId, string fileName, [FromServices] IGetAttachedFileQuery query, CancellationToken cancellationToken) =>
-        (await query.Execute(new GetAttachedFile(ticketId, fileName), cancellationToken)).ToActionResult(this, file => File(file, "application/octet-stream"));
+        (await query.Execute(new GetAttachedFile(ticketId, fileName), cancellationToken)).ToActionResult(this, file => File(file, "application/octet-stream", fileName));
 }

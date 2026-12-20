@@ -24,7 +24,8 @@ public sealed class TicketDeskFirstRunSetupPageTests : BunitContext
 {
     private static readonly DatabaseStateDto s_empty = new(true, false, false, "Developer Edition (64-bit)", true, "localhost", null, false, "Deskizr", null, null);
 
-    private static readonly DatabaseStateDto s_ready = s_empty with { DatabaseExists = true, IsDatabaseReady = true };
+    /// <summary>Once the database is ready the API answers only the two flags (DEV-48).</summary>
+    private static readonly DatabaseStateDto s_ready = new(true, true, true, null, false, null, null, false, null, null, null);
 
     private readonly IFirstRunSetupApi _api = Substitute.For<IFirstRunSetupApi>();
 
@@ -76,6 +77,7 @@ public sealed class TicketDeskFirstRunSetupPageTests : BunitContext
         cut.WaitForAssertion(() => cut.Find(".panel-footer.text-success").TextContent.Trim().ShouldBe("Your database is configured and ready to use!"));
         await _api.Received(1).CreateDatabaseAsync(new CreateDatabase { Email = "owner@example.com", Password = "Setup-Pass1", DisplayName = "Site Owner" }, Arg.Any<CancellationToken>());
         cut.FindAll(".panel > .panel-heading").Select(Text).ShouldBe(["Application Insights Info", "Database Configuration", "Setup Complete"]);
+        cut.FindAll(".panel-body > .row > .col-sm-3").Select(Text).ShouldBe(["Application Insights"]);
         cut.FindAll("#Email").ShouldBeEmpty();
         cut.Find(".panel-success a").GetAttribute("href").ShouldBe("/");
         cut.Find(".panel-success a").TextContent.Trim().ShouldBe("Go to TicketDesk");

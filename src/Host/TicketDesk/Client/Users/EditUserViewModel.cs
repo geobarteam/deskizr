@@ -70,7 +70,15 @@ public sealed class EditUserViewModel(IUserAdministrationServiceDelegate users, 
 
     public async Task DeleteAsync()
     {
-        var deleted = UserPages.Done(await users.DeleteAsync(_id!, CancellationToken.None));
+        var outcome = await users.DeleteAsync(_id!, CancellationToken.None);
+        if (outcome.Deleted is not { } deleted)
+        {
+            // Refused, as a refused save is (DEV-46): the messages on the page, the dialog closed.
+            DeleteDialogOpen = false;
+            Errors = outcome.Refusal;
+            return;
+        }
+
         if (deleted.BackToList)
         {
             navigation.NavigateTo(UserPages.List);

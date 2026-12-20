@@ -374,16 +374,79 @@ public sealed class TicketDeskUserAdministrationApiTests(ApiFixture<Deskizr.Host
             .ShouldBe(["HelpDesk User|none"]);
     }
 
+    /// <summary>
+    /// DEV-46 (security review of 2026-12-20): in demo mode a demo account is not changed, also to an address outside the demo domain, where
+    /// the original refuses only a new address that ends in <c>@example.com</c> (<c>UserAdministrationController.cs:104-172</c>).
+    /// </summary>
     [Fact]
     [Trait("Item", "P-020")]
-    public async Task In_demo_mode_an_account_whose_new_address_is_no_demo_address_is_saved()
+    [Trait("Deviation", "DEV-46")]
+    public async Task In_demo_mode_a_demo_account_moved_to_another_address_is_refused()
     {
         using var client = await SignedInClientAsync(_demoHost!, Admin);
 
         using var response = await client.PostAsJsonAsync($"/api/admin/users/{StaffId}", Account(StaffId, "staff@example.com", "Changed", ["TdHelpDeskUsers"]) with { Email = "staff@example.org" });
 
+        (await RefusalAsync(response)).ShouldBe(["Unable to change profile details for demo user."]);
+        (await SeedDatabase.LinesAsync(api, $"SELECT DisplayName + N'|' + Email FROM dbo.IdentityUsers WHERE Id = N'{StaffId}';")).ShouldBe(["HelpDesk User|staff@example.com"]);
+    }
+
+    /// <summary>In demo mode another user than a demo account is still saved under the original's rules.</summary>
+    [Fact]
+    [Trait("Item", "P-020")]
+    [Trait("Deviation", "DEV-46")]
+    public async Task In_demo_mode_an_account_that_is_no_demo_account_is_saved()
+    {
+        using var client = await SignedInClientAsync(_demoHost!, Admin);
+        await SeedDatabase.ExecuteAsync(api, """
+            INSERT INTO dbo.IdentityUsers (Id, UserName, Email, DisplayName, EmailConfirmed, PhoneNumberConfirmed, TwoFactorEnabled, LockoutEnabled, AccessFailedCount)
+            VALUES (N'not-demo', N'morgan.diaz', N'morgan.diaz@example.org', N'Morgan Diaz', 0, 0, 0, 1, 0);
+            """);
+
+        using var response = await client.PostAsJsonAsync("/api/admin/users/not-demo", Account("not-demo", "morgan.diaz", "Morgan D.", ["TdInternalUsers"]) with { Email = "morgan.diaz@example.org" });
+
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
-        (await SeedDatabase.LinesAsync(api, $"SELECT DisplayName + N'|' + Email FROM dbo.IdentityUsers WHERE Id = N'{StaffId}';")).ShouldBe(["Changed|staff@example.org"]);
+        (await SeedDatabase.LinesAsync(api, "SELECT DisplayName FROM dbo.IdentityUsers WHERE Id = N'not-demo';")).ShouldBe(["Morgan D."]);
+    }
+
+    /// <summary>DEV-46 holds in demo mode only: out of it a demo account is deleted, as on the original.</summary>
+    [Fact]
+    [Trait("Item", "P-020")]
+    [Trait("Deviation", "DEV-46")]
+    public async Task Out_of_demo_mode_a_demo_account_is_deleted()
+    {
+        using var client = await SignedInClientAsync(_host!, Admin);
+        try
+        {
+            using var response = await client.PostAsync($"/api/admin/users/{StaffId}/delete", null);
+
+            response.StatusCode.ShouldBe(HttpStatusCode.OK);
+            (await SeedDatabase.LinesAsync(api, $"SELECT UserName FROM dbo.IdentityUsers WHERE Id = N'{StaffId}';")).ShouldBeEmpty();
+        }
+        finally
+        {
+            // The demo user back for the next test, also when an assertion failed (the class's restore resets rows, it does not add them).
+            await SeedDatabase.ExecuteAsync(api, $"""
+                IF NOT EXISTS (SELECT 1 FROM dbo.IdentityUsers WHERE Id = N'{StaffId}')
+                    INSERT INTO dbo.IdentityUsers (Id, UserName, Email, DisplayName, EmailConfirmed, PhoneNumberConfirmed, TwoFactorEnabled, LockoutEnabled, AccessFailedCount)
+                    VALUES (N'{StaffId}', N'staff@example.com', N'staff@example.com', N'HelpDesk User', 0, 0, 0, 1, 0);
+                """);
+        }
+    }
+
+    /// <summary>DEV-46: in demo mode a demo account is not deleted (the original deletes it, <c>UserAdministrationController.cs:57-86</c>).</summary>
+    [Fact]
+    [Trait("Item", "P-020")]
+    [Trait("Deviation", "DEV-46")]
+    public async Task In_demo_mode_a_demo_account_is_not_deleted()
+    {
+        using var client = await SignedInClientAsync(_demoHost!, Admin);
+
+        using var response = await client.PostAsync($"/api/admin/users/{StaffId}/delete", null);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await response.Content.ReadAsStringAsync()).ShouldContain("Unable to change profile details for demo user.");
+        (await SeedDatabase.LinesAsync(api, $"SELECT UserName FROM dbo.IdentityUsers WHERE Id = N'{StaffId}';")).ShouldBe(["staff@example.com"]);
     }
 
     [Fact]

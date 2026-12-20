@@ -53,7 +53,8 @@ public sealed partial class NotificationDeliveryService(
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            LogStartFailed(logger, exception);
+            // The exception's type only: its message may name a recipient (security review of 2026-12-20, F-13).
+            LogStartFailed(logger, exception.GetType().Name);
             await Task.Delay(Timeout.Infinite, until);
             return;
         }
@@ -82,13 +83,14 @@ public sealed partial class NotificationDeliveryService(
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            LogRoundFailed(logger, exception);
+            // The exception's type only: its message may name a recipient (security review of 2026-12-20, F-13).
+            LogRoundFailed(logger, exception.GetType().Name);
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "The notification delivery could not start.")]
-    private static partial void LogStartFailed(ILogger logger, Exception exception);
+    [LoggerMessage(Level = LogLevel.Error, Message = "The notification delivery could not start with {ExceptionType}.")]
+    private static partial void LogStartFailed(ILogger logger, string exceptionType);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "A round of the notification delivery failed.")]
-    private static partial void LogRoundFailed(ILogger logger, Exception exception);
+    [LoggerMessage(Level = LogLevel.Error, Message = "A round of the notification delivery failed with {ExceptionType}.")]
+    private static partial void LogRoundFailed(ILogger logger, string exceptionType);
 }

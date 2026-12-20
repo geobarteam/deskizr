@@ -22,7 +22,7 @@ namespace Deskizr.Host.TicketDesk.Api.Controllers;
 /// the signed-in administrator, or the demo data set up again; POSTs in place of the original's GET links (DEV-7). Each use case runs in its
 /// order, as the original's action calls them, each in a scope of its own (one unit of work per use case, as the API's start runs its seeds,
 /// <c>Hosting/DatabaseSeeding.cs</c>); then what the original's restart did happens in place (DEV-21): the start's seeds again, the memory
-/// cache emptied and the search index rebuilt from the tickets left. Demo mode refuses neither action, as on the original.
+/// cache emptied and the search index rebuilt from the tickets left. Out of demo mode "Create Demo Data" is refused (DEV-45).
 /// </summary>
 [ApiController]
 [Authorize(Policy = TicketDeskPolicies.Administrators)]
@@ -50,11 +50,17 @@ public sealed class DataManagementController(IOptions<TicketDeskOptions> options
     /// <summary>
     /// The original's <c>CreateDemoData</c> (<c>DataManagementController.cs:64-76</c>): the domain's demo data, the staff and regular demo
     /// users (the signed-in administrator passed, so no demo administrator is added), the demo users' notification settings.
+    /// Out of demo mode it is refused with 403 and sets up nothing (DEV-45), where the original sets the demo users up whatever the setting.
     /// </summary>
     [HttpPost("create-demo-data")]
     public async Task<IActionResult> CreateDemoData([FromServices] IServiceScopeFactory scopes, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(scopes);
+        if (!DemoMode)
+        {
+            return Problem(detail: "The demo data is set up only in demo mode.", statusCode: StatusCodes.Status403Forbidden);
+        }
+
         await StepAsync<ISeedTicketDataHandler>(scopes, handler => handler.Handle(new SeedTicketData(DemoMode: false, ResetDemoData: true), cancellationToken), "The demo data could not be set up");
         var currentUserId = CurrentUserId;
         await StepAsync<ISeedUsersHandler>(scopes, handler => handler.Handle(new SeedUsers(DemoMode: true, currentUserId), cancellationToken), "The demo users could not be set up");

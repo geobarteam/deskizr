@@ -65,6 +65,8 @@ public sealed class Program
         builder.Services.AddApiLocalization();
 
         var app = builder.Build();
+        app.CheckDemoMode();
+        app.UseSecurityHeaders();
         app.UseExceptionHandler();
         app.UseApiCrossSite();
         app.UseRequestLocalization();

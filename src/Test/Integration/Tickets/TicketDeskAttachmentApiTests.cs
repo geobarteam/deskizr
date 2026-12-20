@@ -167,7 +167,8 @@ public sealed class TicketDeskAttachmentApiTests(ApiFixture<Deskizr.Host.TicketD
 
         download.StatusCode.ShouldBe(HttpStatusCode.OK);
         download.Content.Headers.ContentType!.MediaType.ShouldBe("application/octet-stream");
-        download.Content.Headers.ContentDisposition.ShouldBeNull();
+        // DEV-49 (security review of 2026-12-20, F-8): a download, never shown in the browser, with the file's name.
+        (download.Content.Headers.ContentDisposition?.DispositionType, download.Content.Headers.ContentDisposition?.FileName).ShouldBe(("attachment", "notes.txt"));
         (await download.Content.ReadAsStringAsync()).ShouldBe("Some notes.");
         missing.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await missing.Content.ReadAsStringAsync()).ShouldContain("\"title\":\"No file missing.txt.\"");
@@ -177,6 +178,27 @@ public sealed class TicketDeskAttachmentApiTests(ApiFixture<Deskizr.Host.TicketD
             new AttachmentInfoDto("photo.png", 4, true, "image/png", $"/api/file/{id}/photo.png"),
         ]);
         none.ShouldBeEmpty();
+    }
+
+    /// <summary>DEV-49: a file name with a space and a letter outside ASCII keeps its name in the download's header (RFC 6266 <c>filename*</c>).</summary>
+    [Fact]
+    [Trait("Item", "P-015")]
+    [Trait("Deviation", "DEV-49")]
+    public async Task A_file_name_with_a_space_and_an_accented_letter_downloads_under_its_own_name()
+    {
+        const string FileName = "rapport été.txt";
+        using var client = await SignedInClientAsync(Host, Staff);
+        var id = await TicketIdAsync("Test Ticket D");
+        var folder = AttachmentFolder(id);
+        Directory.CreateDirectory(folder);
+        await File.WriteAllTextAsync(Path.Combine(folder, FileName), "Rapport.");
+
+        using var download = await client.GetAsync($"/api/file/{id}/{Uri.EscapeDataString(FileName)}");
+
+        download.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var disposition = download.Content.Headers.ContentDisposition.ShouldNotBeNull();
+        (disposition.DispositionType, disposition.FileNameStar).ShouldBe(("attachment", FileName));
+        (await download.Content.ReadAsStringAsync()).ShouldBe("Rapport.");
     }
 
     [Fact]

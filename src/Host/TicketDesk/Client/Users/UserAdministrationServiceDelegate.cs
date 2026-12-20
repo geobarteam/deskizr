@@ -14,8 +14,12 @@ public sealed class UserAdministrationServiceDelegate(IUserAdministrationApi api
     public Task<IReadOnlyList<string>> UpdateAsync(string id, UserAccountForm account, CancellationToken cancellationToken) =>
         ServiceCalls.RefusalAsync(() => api.UpdateAsync(id, account, cancellationToken));
 
-    public Task<ServiceResult<UserDeletedDto>> DeleteAsync(string id, CancellationToken cancellationToken) =>
-        ServiceCalls.CallAsync(() => api.DeleteAsync(id, cancellationToken));
+    public async Task<UserDeleteOutcome> DeleteAsync(string id, CancellationToken cancellationToken)
+    {
+        UserDeletedDto? deleted = null;
+        var refusal = await ServiceCalls.RefusalAsync(async () => deleted = await api.DeleteAsync(id, cancellationToken));
+        return new UserDeleteOutcome(deleted, refusal);
+    }
 
     public Task<IReadOnlyList<string>> CreateAsync(Register user, CancellationToken cancellationToken) =>
         ServiceCalls.RefusalAsync(() => api.CreateAsync(user, cancellationToken));
