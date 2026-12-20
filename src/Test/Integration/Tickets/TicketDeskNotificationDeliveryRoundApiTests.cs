@@ -342,23 +342,28 @@ public sealed class TicketDeskNotificationDeliveryRoundApiTests(ApiFixture<Deski
         }
     }
 
-    /// <summary>Settings that cannot be read stop the delivery at start (the failure logged), and the API goes on: nothing is sent.</summary>
+    /// <summary>
+    /// Settings that cannot be read stop the delivery at start (the failure logged), and the API goes on: nothing is sent (DEV-15). The log
+    /// names the exception's type only, never the exception itself, whose message may name a recipient (F-13).
+    /// </summary>
     [Fact]
     [Trait("Item", "P-022")]
     public async Task Unreadable_settings_stop_the_delivery_and_the_api_goes_on()
     {
+        const string StartFailed = "Error: The notification delivery could not start with ";
         await QueueAsync(Smtp(), ("admin@example.com", "11:00"));
         await SeedDatabase.ExecuteAsync(api, "UPDATE notifications.ApplicationPushNotificationSettings SET PushNotificationSettingsJson = N'not json';");
+        using var log = new CollectingLog(LogLevel.Error);
 
-        await using (var host = await StartAsync())
+        await using (var host = await StartAsync(log))
         {
-            await Eventually.UntilAsync(() => _logs.Errors.Contains("The notification delivery could not start."), TimeSpan.FromSeconds(30));
+            await Eventually.UntilAsync(() => log.Lines.Any(line => line.StartsWith("Error: The notification delivery could not start", StringComparison.Ordinal)), TimeSpan.FromSeconds(30));
             using var client = host.CreateClient();
             (await client.GetAsync("/health/live")).StatusCode.ShouldBe(HttpStatusCode.OK);
         }
 
         (await ItemsAsync()).ShouldBe(["admin@example.com Scheduled retries 0 send set"]);
-        _logs.Errors.ShouldContain("The notification delivery could not start."); // DEV-15
+        log.Lines.Where(line => line.Contains("delivery", StringComparison.Ordinal)).ShouldBe([StartFailed + "JsonReaderException."]);
     }
 
     /// <summary>The reads the delivery and the rendering need: a destination by its id, not found for an unknown one; the site root of the client settings.</summary>
