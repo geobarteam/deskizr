@@ -88,6 +88,34 @@ public sealed class TicketDeskNotificationDeliveryRoundApiTests(ApiFixture<Deski
     }
 
     /// <summary>
+    /// DEV-47: an address the platform's <c>MailAddress</c> refuses fails its item's send before any SMTP exchange; that is a failed attempt
+    /// of the item under the retry rules too, and the next item is sent. The log names the exception's type and the item, never the address.
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-022")]
+    [Trait("Deviation", "DEV-47")]
+    public async Task An_address_mailaddress_refuses_is_a_failed_attempt_and_the_next_item_is_sent()
+    {
+        await SeedDatabase.ExecuteAsync(api,
+            """
+            INSERT INTO notifications.PushNotificationDestinations (SubscriberName, DestinationAddress, DestinationType, SubscriberId)
+            VALUES (N'Admin User', N'not an address', N'email', N'64165817-9cb5-472f-8bfb-6a35ca54be6a');
+            """);
+        await QueueAsync(Smtp(), ("not an address", "11:00"), ("admin@example.com", "11:30"));
+        using var log = new CollectingLog(LogLevel.Warning);
+
+        await using (await StartAsync(log))
+        {
+            await UntilAsync(async () => (await ItemsAsync()).Contains("admin@example.com Sent retries 0 send none"));
+        }
+
+        (await ItemsAsync()).ShouldBe(["admin@example.com Sent retries 0 send none", "not an address Failed retries 6 send none"]);
+        _sink.Messages.ShouldHaveSingleItem().To.Single().ToString().ShouldContain("admin@example.com");
+        log.Lines.ShouldContain(line => line.StartsWith("Warning: A notification send failed with FormatException for item ", StringComparison.Ordinal));
+        log.Lines.ShouldNotContain(line => line.Contains("not an address"));
+    }
+
+    /// <summary>
     /// DEV-47 and F-13 on the gateway itself, in the test's own thread: a refused SMTP send answers not sent and logs the exception's type and
     /// the item's id; a subject with line breaks goes out on one line.
     /// </summary>

@@ -27,9 +27,11 @@ public sealed partial class NotificationDeliveryGateway(SendGridSetting sendGrid
         {
             return await SmtpAsync(provider.Smtp(), oneLine, destination, cancellationToken);
         }
-        catch (SmtpException exception)
+        catch (Exception exception) when (!(exception is OperationCanceledException && cancellationToken.IsCancellationRequested))
         {
-            // A failed attempt of the item (DEV-47); the log names the item and the failure's type, never the recipient (F-13).
+            // Any failure of this item's send (refused, unreachable, an address MailAddress refuses, no sender, no server) is a failed attempt
+            // of the item (DEV-47), so one bad item never stops the mail behind it; only the round's cancellation ends the round. The log names
+            // the item and the failure's type, never its message or an address (F-13).
             LogSendFailed(logger, exception.GetType().Name, itemId);
             return false;
         }
