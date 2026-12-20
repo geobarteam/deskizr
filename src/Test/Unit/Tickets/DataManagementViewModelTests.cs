@@ -25,4 +25,21 @@ public sealed class DataManagementViewModelTests
         failure.Message.ShouldBe("The API answered Forbidden.");
         (viewModel.DemoDataRemoved, viewModel.DemoDataCreated).ShouldBe((false, false));
     }
+
+    /// <summary>DEV-45: "Created" and no refusal when the API sets the demo data up; the refusal's message and no "Created" when it refuses.</summary>
+    [Theory]
+    [Trait("Item", "P-025")]
+    [Trait("Deviation", "DEV-45")]
+    [InlineData(true, true, null)]
+    [InlineData(false, false, DataManagementViewModel.NotInDemoMode)]
+    public async Task Create_shows_created_or_the_refusal(bool answered, bool created, string? refusal)
+    {
+        var manager = Substitute.For<IDataManagementServiceDelegate>();
+        manager.CreateDemoDataAsync(Arg.Any<CancellationToken>()).Returns(ServiceResult.Ok(answered));
+        var viewModel = new DataManagementViewModel(manager, Substitute.For<IAuthServiceDelegate>());
+
+        await viewModel.CreateDemoDataAsync();
+
+        (viewModel.DemoDataCreated, viewModel.Refusal).ShouldBe((created, refusal));
+    }
 }
