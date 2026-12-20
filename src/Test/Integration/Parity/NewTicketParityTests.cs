@@ -290,6 +290,9 @@ public sealed class NewTicketParityTests(ParityFixture fixture) : IAsyncLifetime
             var page = await SignedInPageAsync(Staff);
             await page.GotoAsync("ticket/new");
             await Assertions.Expect(page.Locator(S.NewTicketMarkdownEditor)).ToBeVisibleAsync();
+
+            // the editor's script may start after the text area shows: PageDown's run writes its button row, on both
+            await Assertions.Expect(page.Locator("#wmd-button-row-ticketDetails")).ToHaveCountAsync(1);
             await page.Locator(S.NewTicketMarkdownEditor).FillAsync("Some **bold** text");
 
             await page.Locator("a[href='#tab2']").ClickAsync();
@@ -327,17 +330,12 @@ public sealed class NewTicketParityTests(ParityFixture fixture) : IAsyncLifetime
     /// <summary>The id of the ticket with this title, once the save has written it.</summary>
     private async Task<int> WaitForTicketIdAsync(string title)
     {
-        for (var attempt = 0; attempt < 60; attempt++)
-        {
-            if (await ScalarAsync("SELECT TicketId FROM dbo.Tickets WHERE Title = @value;", title) is int id)
-            {
-                return id;
-            }
-
-            await Task.Delay(500);
-        }
-
-        throw new TimeoutException($"No ticket {title} was saved.");
+        int? id = null;
+        var saved = await Eventually.UntilAsync(
+            async () => (id = await ScalarAsync("SELECT TicketId FROM dbo.Tickets WHERE Title = @value;", title) as int?) is not null,
+            TimeSpan.FromSeconds(30),
+            TimeSpan.FromMilliseconds(500));
+        return saved && id is { } found ? found : throw new TimeoutException($"No ticket {title} was saved.");
     }
 
     private async Task<int> TicketCountAsync() => (int)(await ScalarAsync("SELECT COUNT(*) FROM dbo.Tickets WHERE @value = @value;", "x"))!;

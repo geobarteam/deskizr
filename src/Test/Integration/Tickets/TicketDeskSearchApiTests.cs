@@ -249,14 +249,8 @@ public sealed class TicketDeskSearchApiTests(ApiFixture<Deskizr.Host.TicketDesk.
     /// <summary>Searches until <paramref name="count"/> tickets are found: the index takes a save in the background. Gives up after 30 seconds.</summary>
     private static async Task<SearchResultsDto> FoundAsync(HttpClient client, string term, int count)
     {
-        var until = DateTime.UtcNow.AddSeconds(30);
         var results = await SearchAsync(client, term);
-        while (results.Tickets.Length < count && DateTime.UtcNow < until)
-        {
-            await Task.Delay(200);
-            results = await SearchAsync(client, term);
-        }
-
+        await Eventually.UntilAsync(async () => (results = await SearchAsync(client, term)).Tickets.Length >= count, TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(200));
         return results;
     }
 

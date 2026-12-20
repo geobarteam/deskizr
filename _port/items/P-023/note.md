@@ -128,6 +128,7 @@ DEV-7, DEV-19, DEV-38, DEV-39, DEV-40
 - **Item gate**: Verification green: roadmap item gate (integration tests: NotificationSettingsParityTests, NotificationSettingsDemoParityTests, TicketDeskPushNotificationSettings, TicketDeskNotificationSettingsApiTests, TicketDeskNotificationQueueServiceTests, TicketDeskNotificationDeliveryServiceTests, TicketDeskNotificationDeliveryApiTests), run again 2026-12-15 after the DEV-40 test was added: 488 unit, 20 architecture and 76 integration tests green.
 - **Mutation**: mutation: score 94.1% (killed 270, survived 17, no coverage 0, timeout 0)
 - **Flaky**: feature gate failed and passed on an immediate re-run: `TicketCenterParityTests.The_filters_and_the_page_size_change_the_list_and_are_kept`, `TicketDeskNotificationSettingsApiTests.A_save_to_all_staff_then_to_a_custom_address_broadcasts_a_new_ticket_to_the_custom_address_only`
+- **Flaky fixed**: `TicketCenterParityTests.The_filters_and_the_page_size_change_the_list_and_are_kept` fixed in 1405b05, `TicketDeskNotificationSettingsApiTests.A_save_to_all_staff_then_to_a_custom_address_broadcasts_a_new_ticket_to_the_custom_address_only` fixed in 1405b05
 
 The feature gate of 2026-12-15 (1,058 of 1,059 integration tests green, 488 unit and 20 architecture tests green) failed on that test of P-008 alone, which passed when run again on its own at once; its format check, which the gate did not reach, ran on its own after `dotnet format Deskizr.slnx` (whitespace and the order of the usings in two P-023 files only) and is clean.
 

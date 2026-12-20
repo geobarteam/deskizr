@@ -160,7 +160,7 @@ public sealed class NotificationSettingsParityTests(UploadParityFixture fixture)
         await page.Locator("#DeliveryIntervalMinutes").FillAsync("7");
         await page.Locator("#BroadcastSettings_SendToCustomEmailAddress").FillAsync("not an address");
         await page.Locator(Save).ClickAsync();
-        await page.WaitForTimeoutAsync(3000);
+        await Eventually.UntilAsync(async () => await page.Locator("main .alert-success").CountAsync() > 0, TimeSpan.FromSeconds(3)); // a success, if one comes
 
         await Assertions.Expect(page.Locator("main .alert-success")).ToHaveCountAsync(0);
         (await LinesAsync("SELECT JSON_VALUE(PushNotificationSettingsJson, '$.DeliveryIntervalMinutes') FROM notifications.ApplicationPushNotificationSettings;")).ShouldBe(["2"]);

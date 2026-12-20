@@ -72,6 +72,8 @@ How the port differs inside, with nothing to observe: the schema is one DbUp scr
 
 DEV-5 (approved): EF Core on .NET 10 in place of EF6, the schema created for a new database by the port's migration scripts; the EF6 history table is not carried over. Pinned port only by `NotificationsSchemaTests.The_notification_tables_are_those_the_original_s_automatic_migrations_leave` (trait `Deviation` DEV-5); the `dbo` parity tests leave `__MigrationHistory` and `SchemaVersions` out on both.
 
+DEV-42 (approved, 2026-12-18, by Central for the owner): the original's migration inserts the TicketDesk settings row when it creates `dbo.ApplicationSettings`; the port's migration script inserts none, the settings being created with their defaults on first read (Q-2). No code change. Recorded 2026-12-19 (review flag 11); DEV-5's wording now names the DbUp script `src/Migrations/Scripts/2026121001_TicketDeskSchema.sql`.
+
 ## Proof
 
 - **Reference gate**: Verification green: reference gate (against the original; tests: DatabaseParityTests).

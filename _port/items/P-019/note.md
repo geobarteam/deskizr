@@ -85,7 +85,9 @@ DEV-7, DEV-8, DEV-37
 - **Reference gate**: Verification green: reference gate (against the original; tests: ApplicationSettingsParityTests).
 - **Seen red on the port**: `ApplicationSettingsParityTests.The_page_shows_the_stored_settings` red because the page is missing: Expect(page).ToHaveTitleAsync(expected) failed, Expected pattern: /Application Settings/, Received string: "TicketDesk"; `ApplicationSettingsParityTests.A_save_stores_the_settings_and_shows_the_page_again` red because the page is missing: Expect(locator).ToHaveTextAsync(expected) failed, Locator("#categories + .select2-container li.select2-selection__choice .select2-selection__choice__display"), Expected: ["Software", "Hardware", "Network"], Received: []; `TicketDeskApplicationSettingsPageTests.The_page_shows_the_stored_settings_and_starts_the_lists_on_them` assertion failed: The assertion did not pass within the timeout period, No elements were found that matches the selector '#Permissions_AllowInternalUsersToEditTags'; `TicketDeskApplicationSettingsApiTests.A_save_stores_each_part_and_answers_the_page_again` assertion failed: page.Settings.DefaultRoles should be ["TdInternalUsers", "TdPendingUsers"] but was ["TdInternalUsers"]
 - **Item gate**: Verification green: roadmap item gate (integration tests: ApplicationSettingsParityTests, TicketDeskApplicationSettingsApiTests, TicketDeskApplicationSettingsPageTests, TicketDeskApplicationSettingsClientTests).
-- **Mutation**: mutation: score 95.6% (killed 43, survived 2, no coverage 0, timeout 0)- **Flaky**: feature gate failed and passed on an immediate re-run: `NewTicketParityTests.The_markdown_editors_preview_and_edit_tabs_stay_on_the_page`
+- **Mutation**: mutation: score 95.6% (killed 43, survived 2, no coverage 0, timeout 0)
+- **Flaky**: feature gate failed and passed on an immediate re-run: `NewTicketParityTests.The_markdown_editors_preview_and_edit_tabs_stay_on_the_page`
+- **Flaky fixed**: `NewTicketParityTests.The_markdown_editors_preview_and_edit_tabs_stay_on_the_page` fixed in 7e101f6
 
 ## Review
 

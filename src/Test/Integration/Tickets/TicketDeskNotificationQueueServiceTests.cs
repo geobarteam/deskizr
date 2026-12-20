@@ -69,7 +69,11 @@ public sealed class TicketDeskNotificationQueueServiceTests
 
         await service.StartAsync(CancellationToken.None);
         channel.Add(new QueueTicketNotifications([1], [], "en-US"));
-        await Task.Delay(500);
+        // what is logged, or a queueing that should not come; with nothing to log, half a second for a queueing, if one comes
+        await Eventually.UntilAsync(
+            () => handlers.Queue.ReceivedCalls().Any() || (logged.Length > 0 && string.Join(';', logger.Entries.Select(entry => $"{entry.Message} {entry.Exception}".Trim())) == logged),
+            logged.Length > 0 ? TimeSpan.FromSeconds(10) : TimeSpan.FromMilliseconds(500),
+            TimeSpan.FromMilliseconds(20));
 
         await handlers.Queue.DidNotReceive().Handle(Arg.Any<QueueTicketNotifications>(), Arg.Any<CancellationToken>());
         string.Join(';', logger.Entries.Select(entry => $"{entry.Message} {entry.Exception}".Trim())).ShouldBe(logged);
@@ -86,11 +90,7 @@ public sealed class TicketDeskNotificationQueueServiceTests
         using var signal = new NotificationSettingsSignal();
         using var service = Service(handlers, channel, new RecordingLogger(), demoMode: false, signal);
         await service.StartAsync(CancellationToken.None);
-        var deadline = DateTime.UtcNow.AddSeconds(10);
-        while (!handlers.Settings.ReceivedCalls().Any() && DateTime.UtcNow < deadline)
-        {
-            await Task.Delay(20);
-        }
+        await Eventually.UntilAsync(() => handlers.Settings.ReceivedCalls().Any(), TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(20));
 
         handlers.Settings.Handle(Arg.Any<EnsurePushNotificationSettings>(), Arg.Any<CancellationToken>()).Returns(s_on);
         signal.Raise();

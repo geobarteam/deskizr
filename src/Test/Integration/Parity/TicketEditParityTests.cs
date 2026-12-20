@@ -184,7 +184,7 @@ public sealed class TicketEditParityTests(ParityFixture fixture) : IAsyncLifetim
 
         await page.Locator($"#activityPanel #{field}").FillAsync(value);
         await page.Locator(S.ActivitySubmit).ClickAsync();
-        await page.WaitForTimeoutAsync(3000);
+        await Eventually.UntilAsync(async () => await page.Locator(S.ActivitySubmit).CountAsync() == 0, TimeSpan.FromSeconds(3)); // the form closing, if the save took it
 
         await Assertions.Expect(page.Locator(S.ActivitySubmit)).ToHaveCountAsync(1);
         await Assertions.Expect(page.Locator($"#activityPanel #{field}")).ToHaveValueAsync(value);

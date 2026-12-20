@@ -38,20 +38,16 @@ public sealed class TicketDeskNotificationDeliveryServiceTests
         using var service = new NotificationDeliveryService(
             services.GetRequiredService<IServiceScopeFactory>(), signal, configuration, TimeProvider.System, NullLogger<NotificationDeliveryService>.Instance);
         await service.StartAsync(CancellationToken.None);
-        var deadline = DateTime.UtcNow.AddSeconds(10);
-        while (!schedule.ReceivedCalls().Any() && DateTime.UtcNow < deadline)
-        {
-            await Task.Delay(20);
-        }
+        await Eventually.UntilAsync(() => schedule.ReceivedCalls().Any(), TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(20));
 
-        await Task.Delay(200);
+        await Eventually.UntilAsync(() => rounds.Task.IsCompleted || schedule.ReceivedCalls().Count() > 1, TimeSpan.FromMilliseconds(200), TimeSpan.FromMilliseconds(20)); // a round or a read more, if one comes
         rounds.Task.IsCompleted.ShouldBeFalse();
         schedule.ReceivedCalls().Count().ShouldBe(1); // off, it waits for the next change: it does not read the schedule again and again
         schedule.Execute(Arg.Any<GetDeliverySchedule>(), Arg.Any<CancellationToken>()).Returns(new DeliveryScheduleDto(true, 1));
         signal.Raise();
 
         await rounds.Task.WaitAsync(TimeSpan.FromSeconds(10));
-        await Task.Delay(300);
+        await Eventually.UntilAsync(() => deliver.ReceivedCalls().Count() > 1 || schedule.ReceivedCalls().Count() > 2, TimeSpan.FromMilliseconds(300), TimeSpan.FromMilliseconds(20)); // a round or a read more, if one comes
         deliver.ReceivedCalls().Count().ShouldBe(1); // the next round waits for the interval, a minute
         schedule.ReceivedCalls().Count().ShouldBe(2);
         await service.StopAsync(CancellationToken.None);
@@ -70,7 +66,7 @@ public sealed class TicketDeskNotificationDeliveryServiceTests
         await service.StartAsync(CancellationToken.None);
         await CallsAsync(schedule, 1);
 
-        await Task.Delay(200);
+        await Eventually.UntilAsync(() => schedule.ReceivedCalls().Count() > 1, TimeSpan.FromMilliseconds(200), TimeSpan.FromMilliseconds(20)); // a read more, if one comes
         schedule.ReceivedCalls().Count().ShouldBe(1);
         schedule.Execute(Arg.Any<GetDeliverySchedule>(), Arg.Any<CancellationToken>()).Returns(new DeliveryScheduleDto(true, 1));
         signal.Raise();
@@ -124,13 +120,8 @@ public sealed class TicketDeskNotificationDeliveryServiceTests
     /// <summary>Waits until the fake received the count of calls, for 10 seconds at most, and then for none more.</summary>
     private static async Task CallsAsync(object fake, int count)
     {
-        var deadline = DateTime.UtcNow.AddSeconds(10);
-        while (fake.ReceivedCalls().Count() < count && DateTime.UtcNow < deadline)
-        {
-            await Task.Delay(20);
-        }
-
-        await Task.Delay(100);
+        await Eventually.UntilAsync(() => fake.ReceivedCalls().Count() >= count, TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(20));
+        await Eventually.UntilAsync(() => fake.ReceivedCalls().Count() > count, TimeSpan.FromMilliseconds(100), TimeSpan.FromMilliseconds(20)); // a call more, if one comes
         fake.ReceivedCalls().Count().ShouldBe(count);
     }
 }

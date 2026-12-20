@@ -108,16 +108,16 @@ public sealed class DemoDataParityTests(DemoDataParityFixture fixture)
     /// </summary>
     private async Task<List<string>> UsersAfterTheRestartAsync(IPage page)
     {
-        var until = DateTime.UtcNow.AddSeconds(30);
-        await page.GotoAsync("tickets");
-        var users = await LinesAsync(UsersAndRoles);
-        while (users.Count < s_demoUsersAndRoles.Length && DateTime.UtcNow < until)
-        {
-            await Task.Delay(1000);
-            await page.GotoAsync("tickets");
-            users = await LinesAsync(UsersAndRoles);
-        }
-
+        List<string> users = [];
+        await Eventually.UntilAsync(
+            async () =>
+            {
+                await page.GotoAsync("tickets");
+                users = await LinesAsync(UsersAndRoles);
+                return users.Count >= s_demoUsersAndRoles.Length;
+            },
+            TimeSpan.FromSeconds(30),
+            TimeSpan.FromSeconds(1));
         return users;
     }
 

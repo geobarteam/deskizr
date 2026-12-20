@@ -180,8 +180,9 @@ The references between the projects, and no other:
 - Faked in integration tests: the mail sender (it keeps what was sent), the clock, and nothing else of Application.
 - Every test that proves an acceptance criterion carries the criterion's id as a trait.
 - A test is named and shaped as the coding guideline's C-11 says: for the behavior and the outcome it proves, in three parts, arrange, act, assert, with no logic.
+- A test waits for the condition it needs, with a time limit, never for a fixed time: no `Thread.Sleep`, no `Task.Delay` with a constant, no browser `WaitForTimeoutAsync` (the testing guideline's T-15).
 
-**Enforced by**: the project layout; a test's name and shape by the reviewers.
+**Enforced by**: the project layout; a fixed wait by the architecture test over the test sources under `src/Test/`, which names the file and the line; a test's name and shape by the reviewers.
 
 ## Sign-in by e-mail and code ⚠️
 

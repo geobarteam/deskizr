@@ -84,14 +84,8 @@ public sealed class TicketDeskSearchManagerApiTests(ApiFixture<Deskizr.Host.Tick
     /// <summary>Searches until the term finds a ticket: the index is rebuilt in the background at start. Gives up after 30 seconds.</summary>
     private static async Task<int> FoundAsync(HttpClient client, string term)
     {
-        var until = DateTime.UtcNow.AddSeconds(30);
-        var count = await CountAsync(client, term);
-        while (count == 0 && DateTime.UtcNow < until)
-        {
-            await Task.Delay(200);
-            count = await CountAsync(client, term);
-        }
-
+        var count = 0;
+        await Eventually.UntilAsync(async () => (count = await CountAsync(client, term)) > 0, TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(200));
         return count;
     }
 

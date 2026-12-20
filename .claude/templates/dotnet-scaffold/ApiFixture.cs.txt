@@ -6,7 +6,9 @@
 // instance is ever touched. Faked: the mail sender (it keeps what was sent) and the clock, and nothing else of Application.
 // A test class takes it as IClassFixture<ApiFixture<<Api namespace>.Program, TheTestClass>>.
 // TEST_DATABASE_LANE (kit 3.27.0): the mutation check's runs side by side (--parallel) each set it to their lane; its letters
-// and digits end the database's name, <Solution>_Test_<TestClass>_<lane>, so two lanes never share, nor drop, one database.
+// and digits follow the class in the database's name, <Solution>_Test_<TestClass>_<lane>, so two lanes never share, nor drop, one database.
+// The test process's id (LessonsLearnedDeskizr BR-5) ends every name, <Solution>_Test_<TestClass>[_<lane>]_<process id>:
+// two test processes of the same class at once, with or without a lane, each work on, and drop, a database of their own.
 
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -30,7 +32,7 @@ public sealed class ApiFixture<TEntryPoint, TTestClass> : WebApplicationFactory<
     private const string LaneVariable = "TEST_DATABASE_LANE";
 
     private static readonly string s_databaseName =
-        $"<Solution>_Test_{Clean(typeof(TTestClass).Name)}{(Environment.GetEnvironmentVariable(LaneVariable) is { Length: > 0 } lane ? $"_{Clean(lane)}" : string.Empty)}";
+        $"<Solution>_Test_{Clean(typeof(TTestClass).Name)}{(Environment.GetEnvironmentVariable(LaneVariable) is { Length: > 0 } lane ? $"_{Clean(lane)}" : string.Empty)}_{Environment.ProcessId}";
 
     public FakeClock Clock { get; } = new();
 

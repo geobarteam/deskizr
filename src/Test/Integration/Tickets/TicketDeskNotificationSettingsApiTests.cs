@@ -171,10 +171,11 @@ public sealed class TicketDeskNotificationSettingsApiTests(ApiFixture<Deskizr.Ho
             IsHtml = true,
         });
         created.StatusCode.ShouldBe(HttpStatusCode.OK);
-        await Task.Delay(TimeSpan.FromSeconds(3));
+        const string Broadcast = "SELECT d.DestinationAddress FROM notifications.PushNotificationItems i JOIN notifications.PushNotificationDestinations d ON d.DestinationId = i.DestinationId WHERE i.ContentSourceType = N'new ticket';";
+        await Eventually.UntilAsync(async () => (await SeedDatabase.LinesAsync(api, Broadcast)).Count > 0, TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(200));
+        await Eventually.UntilAsync(async () => (await SeedDatabase.LinesAsync(api, Broadcast)).Count > 1, TimeSpan.FromSeconds(2), TimeSpan.FromMilliseconds(200)); // a broadcast more, if one comes
 
-        (await SeedDatabase.LinesAsync(api, "SELECT d.DestinationAddress FROM notifications.PushNotificationItems i JOIN notifications.PushNotificationDestinations d ON d.DestinationId = i.DestinationId WHERE i.ContentSourceType = N'new ticket';"))
-            .ShouldBe(["helpdesk@example.com"]);
+        (await SeedDatabase.LinesAsync(api, Broadcast)).ShouldBe(["helpdesk@example.com"]);
     }
 
     private static async Task SaveAsync(HttpClient client, int broadcastMode, string? address, string? displayName)
@@ -220,9 +221,14 @@ public sealed class TicketDeskNotificationSettingsApiTests(ApiFixture<Deskizr.Ho
             using var client = host.CreateClient();
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", (await signIn.Content.ReadFromJsonAsync<SessionDto>())!.Token);
             var id = (await SeedDatabase.LinesAsync(api, "SELECT CONVERT(nvarchar(10), TicketId) FROM dbo.Tickets WHERE Title = N'Test Ticket A';")).Single();
+            const string ItemsOfTicketA = "SELECT CONVERT(nvarchar(10), COUNT(*)) FROM notifications.PushNotificationItems i JOIN dbo.Tickets t ON t.TicketId = i.ContentSourceId WHERE t.Title = N'Test Ticket A';";
             using var response = await client.PostAsJsonAsync($"/api/ticket/{id}/activity/AddComment", new TicketActivityValues("<p>Checked.</p>", null, null, false));
             response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
-            await Task.Delay(TimeSpan.FromSeconds(3));
+            // the background queueing: an item of the commented ticket queued, or ten seconds when none is to come
+            await Eventually.UntilAsync(
+                async () => (await SeedDatabase.LinesAsync(api, ItemsOfTicketA)).Single() != "0",
+                TimeSpan.FromSeconds(10),
+                TimeSpan.FromMilliseconds(200));
         }
     }
 }

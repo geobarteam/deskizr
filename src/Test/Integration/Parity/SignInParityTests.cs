@@ -253,7 +253,9 @@ public sealed class SignInParityTests(ParityFixture fixture) : IAsyncLifetime
     {
         var page = await fixture.NewPageAsync();
 
-        await page.GotoAsync(route);
+        // the redirect may come while the page still loads, which a wait for the load event takes as an interrupted navigation:
+        // the navigation is waited for only until it commits, and the address the redirect leads to by the expectation below
+        await page.GotoAsync(route, new PageGotoOptions { WaitUntil = WaitUntilState.Commit });
 
         await Assertions.Expect(page).ToHaveURLAsync(SignInWithReturnUrl(route));
         await Assertions.Expect(page.Locator(fixture.Selectors.SignInLegend)).ToHaveTextAsync("Sign In");
