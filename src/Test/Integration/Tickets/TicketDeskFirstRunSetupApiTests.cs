@@ -90,6 +90,35 @@ public sealed class TicketDeskFirstRunSetupApiTests(ApiFixture<Deskizr.Host.Tick
         refused.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
+    /// <summary>
+    /// Security review of 2026-12-20 (F-4): with the setup off the anonymous state answers the two flags and nothing of the server, as the
+    /// original's <c>WhenSetupEnabled</c> shows no setup page then (<c>FirstRunSetupController.cs:26-28</c>).
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-024")]
+    public async Task With_setup_disabled_the_state_names_nothing_of_the_server()
+    {
+        await using var disabled = api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:DemoModeEnabled", "true").UseSetting("TicketDesk:SetupEnabled", "false"));
+        using var client = disabled.CreateClient();
+
+        var state = await client.GetFromJsonAsync<DatabaseStateDto>("/api/first-run-setup");
+
+        state.ShouldBe(new DatabaseStateDto(false, true, true, null, false, null, null, false, null, null, null));
+    }
+
+    /// <summary>DEV-48 (security review of 2026-12-20, F-4): with the setup on and the database ready the state answers the two flags only.</summary>
+    [Fact]
+    [Trait("Item", "P-024")]
+    [Trait("Deviation", "DEV-48")]
+    public async Task Once_the_database_is_ready_the_state_names_nothing_of_the_server()
+    {
+        using var client = Host.CreateClient();
+
+        var state = await client.GetFromJsonAsync<DatabaseStateDto>("/api/first-run-setup");
+
+        state.ShouldBe(new DatabaseStateDto(true, true, true, null, false, null, null, false, null, null, null));
+    }
+
     private const string UsersSql = """
         SELECT u.UserName + '|' + u.DisplayName + '|' + COALESCE(u.PasswordHash, '') + '|' + COALESCE(u.SecurityStamp, '') + '|'
           + COALESCE((SELECT STRING_AGG(r.Name, ',') FROM dbo.IdentityUserRoles ur JOIN dbo.IdentityRoles r ON r.Id = ur.RoleId WHERE ur.UserId = u.Id), '')
