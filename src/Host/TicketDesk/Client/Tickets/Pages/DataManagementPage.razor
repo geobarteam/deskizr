@@ -15,10 +15,18 @@
             <span>@Texts.Removed</span>
         }
     </p>
-    <div><button type="button" class="btn btn-link" style="padding: 0;" @onclick="ViewModel.CreateDemoDataAsync">@Texts.CreateDemoData</button></div>
+    @* Out of demo mode the API refuses "Create Demo Data" (DEV-45): the page does not offer it, and says so if the API refuses it anyway. *@
+    @if (ViewModel.DemoMode)
+    {
+        <div><button type="button" class="btn btn-link" style="padding: 0;" @onclick="ViewModel.CreateDemoDataAsync">@Texts.CreateDemoData</button></div>
+    }
     @if (ViewModel.DemoDataCreated)
     {
         <span>@Texts.Created</span>
+    }
+    @if (ViewModel.Refusal is not null)
+    {
+        <p class="text-danger">@ViewModel.Refusal</p>
     }
     <p>
     </p>

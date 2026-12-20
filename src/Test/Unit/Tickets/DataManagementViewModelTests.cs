@@ -1,5 +1,6 @@
 using Deskizr.Host.TicketDesk.Client.Shared.Services;
 using Deskizr.Host.TicketDesk.Client.Tickets;
+using Deskizr.Host.TicketDesk.Client.Users;
 using NSubstitute;
 using Shouldly;
 
@@ -17,7 +18,7 @@ public sealed class DataManagementViewModelTests
         var manager = Substitute.For<IDataManagementServiceDelegate>();
         manager.RemoveDemoDataAsync(Arg.Any<CancellationToken>()).Returns(ServiceResult.Failed<bool>("The API answered Forbidden."));
         manager.CreateDemoDataAsync(Arg.Any<CancellationToken>()).Returns(ServiceResult.Failed<bool>("The API answered Forbidden."));
-        var viewModel = new DataManagementViewModel(manager);
+        var viewModel = new DataManagementViewModel(manager, Substitute.For<IAuthServiceDelegate>());
 
         var failure = await Should.ThrowAsync<InvalidOperationException>(() => remove ? viewModel.RemoveDemoDataAsync() : viewModel.CreateDemoDataAsync());
 

@@ -8,6 +8,6 @@ public interface IDataManagementServiceDelegate
     /// <summary>All data removed but the signed-in administrator.</summary>
     Task<ServiceResult<bool>> RemoveDemoDataAsync(CancellationToken cancellationToken);
 
-    /// <summary>The demo data set up again.</summary>
+    /// <summary>The demo data set up again: true, or false when the API refuses it out of demo mode (403, DEV-45).</summary>
     Task<ServiceResult<bool>> CreateDemoDataAsync(CancellationToken cancellationToken);
 }
