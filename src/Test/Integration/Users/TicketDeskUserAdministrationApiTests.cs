@@ -416,16 +416,22 @@ public sealed class TicketDeskUserAdministrationApiTests(ApiFixture<Deskizr.Host
     public async Task Out_of_demo_mode_a_demo_account_is_deleted()
     {
         using var client = await SignedInClientAsync(_host!, Admin);
+        try
+        {
+            using var response = await client.PostAsync($"/api/admin/users/{StaffId}/delete", null);
 
-        using var response = await client.PostAsync($"/api/admin/users/{StaffId}/delete", null);
-
-        response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        (await SeedDatabase.LinesAsync(api, $"SELECT UserName FROM dbo.IdentityUsers WHERE Id = N'{StaffId}';")).ShouldBeEmpty();
-        // The demo user back for the next test (the class's restore resets rows, it does not add them).
-        await SeedDatabase.ExecuteAsync(api, $"""
-            INSERT INTO dbo.IdentityUsers (Id, UserName, Email, DisplayName, EmailConfirmed, PhoneNumberConfirmed, TwoFactorEnabled, LockoutEnabled, AccessFailedCount)
-            VALUES (N'{StaffId}', N'staff@example.com', N'staff@example.com', N'HelpDesk User', 0, 0, 0, 1, 0);
-            """);
+            response.StatusCode.ShouldBe(HttpStatusCode.OK);
+            (await SeedDatabase.LinesAsync(api, $"SELECT UserName FROM dbo.IdentityUsers WHERE Id = N'{StaffId}';")).ShouldBeEmpty();
+        }
+        finally
+        {
+            // The demo user back for the next test, also when an assertion failed (the class's restore resets rows, it does not add them).
+            await SeedDatabase.ExecuteAsync(api, $"""
+                IF NOT EXISTS (SELECT 1 FROM dbo.IdentityUsers WHERE Id = N'{StaffId}')
+                    INSERT INTO dbo.IdentityUsers (Id, UserName, Email, DisplayName, EmailConfirmed, PhoneNumberConfirmed, TwoFactorEnabled, LockoutEnabled, AccessFailedCount)
+                    VALUES (N'{StaffId}', N'staff@example.com', N'staff@example.com', N'HelpDesk User', 0, 0, 0, 1, 0);
+                """);
+        }
     }
 
     /// <summary>DEV-46: in demo mode a demo account is not deleted (the original deletes it, <c>UserAdministrationController.cs:57-86</c>).</summary>
@@ -439,6 +445,7 @@ public sealed class TicketDeskUserAdministrationApiTests(ApiFixture<Deskizr.Host
         using var response = await client.PostAsync($"/api/admin/users/{StaffId}/delete", null);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await response.Content.ReadAsStringAsync()).ShouldContain("Unable to change profile details for demo user.");
         (await SeedDatabase.LinesAsync(api, $"SELECT UserName FROM dbo.IdentityUsers WHERE Id = N'{StaffId}';")).ShouldBe(["staff@example.com"]);
     }
 

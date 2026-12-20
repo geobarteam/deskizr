@@ -16,6 +16,8 @@ public sealed class TicketDeskDemoModeStartApiTests(ApiFixture<Deskizr.Host.Tick
 {
     private const string Production = "Production";
 
+    private const string Development = "Development";
+
     private const string Warning =
         "Warning: Demo mode is on outside the Development environment: the demo accounts admin@example.com, staff@example.com and user@example.com sign in with the published demo password.";
 
@@ -71,7 +73,7 @@ public sealed class TicketDeskDemoModeStartApiTests(ApiFixture<Deskizr.Host.Tick
     public async Task Demo_mode_in_development_starts_without_the_warning()
     {
         using var log = new CollectingLog(LogLevel.Warning);
-        await using var host = api.WithWebHostBuilder(builder => builder
+        await using var host = api.WithWebHostBuilder(builder => builder.UseEnvironment(Development)
             .UseSetting("TicketDesk:DemoModeEnabled", "true").ConfigureServices(services => services.AddSingleton<ILoggerProvider>(log)));
         using var client = host.CreateClient();
 
