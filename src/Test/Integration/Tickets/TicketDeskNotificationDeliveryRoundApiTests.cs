@@ -87,6 +87,53 @@ public sealed class TicketDeskNotificationDeliveryRoundApiTests(ApiFixture<Deski
         log.Lines.ShouldNotContain(line => line.Contains("admin@example.com"));
     }
 
+    /// <summary>
+    /// DEV-47 and F-13 on the gateway itself, in the test's own thread: a refused SMTP send answers not sent and logs the exception's type and
+    /// the item's id; a subject with line breaks goes out on one line.
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-022")]
+    [Trait("Deviation", "DEV-47")]
+    public async Task The_gateway_answers_a_refused_send_as_not_sent_and_sends_a_subject_on_one_line()
+    {
+        _sink.Refused["refused@example.com"] = true;
+        using var log = new CollectingLog(LogLevel.Warning);
+        using var factory = LoggerFactory.Create(builder => builder.AddProvider(log));
+        var gateway = new Deskizr.Application.Tickets.Infrastructure.NotificationDeliveryGateway(
+            new Deskizr.Application.Tickets.Infrastructure.SendGridSetting(null), factory.CreateLogger<Deskizr.Application.Tickets.Infrastructure.NotificationDeliveryGateway>());
+        var smtp = new Deskizr.Application.Tickets.Domain.DeliveryProviderSetting(Deskizr.Application.Tickets.Domain.DeliveryProviderKind.Smtp, true,
+            System.Text.Json.Nodes.JsonNode.Parse("""{"SmtpServer":"localhost","SmtpPort":2528,"SmtpFromAddress":"helpdesk@example.com"}""")!.AsObject());
+        var mail = new Deskizr.Application.Tickets.Domain.QueuedMail("Ticket #7 : Printer\r\njams", 7, false, false, "<p>html</p>", "text");
+
+        var refused = await gateway.SendAsync(41, smtp, mail, new Deskizr.Application.Tickets.Domain.DeliveryDestination("email", "refused@example.com", "Refused Person"), CancellationToken.None);
+        var sent = await gateway.SendAsync(42, smtp, mail, new Deskizr.Application.Tickets.Domain.DeliveryDestination("email", "staff@example.com", "HelpDesk User"), CancellationToken.None);
+
+        (refused, sent).ShouldBe((false, true));
+        log.Lines.ShouldBe(["Warning: A notification send failed with SmtpFailedRecipientException for item 41."]);
+        _sink.Messages.ShouldHaveSingleItem().Subject.ShouldBe("Ticket #7 : Printer jams");
+    }
+
+    /// <summary>F-13: a round that fails is logged with the exception's type only, never its message, which may name a recipient.</summary>
+    [Fact]
+    [Trait("Item", "P-022")]
+    public async Task A_failed_round_is_logged_with_the_exceptions_type_only()
+    {
+        await QueueAsync(Smtp(), ("admin@example.com", "11:00"));
+        await SeedDatabase.ExecuteAsync(api, """
+            ALTER TABLE notifications.PushNotificationItems NOCHECK CONSTRAINT ALL;
+            UPDATE notifications.PushNotificationItems SET DestinationId = 999999;
+            """);
+        using var log = new CollectingLog(LogLevel.Error);
+
+        await using (await StartAsync(log))
+        {
+            await Eventually.UntilAsync(() => log.Lines.Count > 0, TimeSpan.FromSeconds(30));
+        }
+
+        await SeedDatabase.ExecuteAsync(api, "DELETE FROM notifications.PushNotificationItems; ALTER TABLE notifications.PushNotificationItems WITH CHECK CHECK CONSTRAINT ALL;");
+        log.Lines.ShouldBe(["Error: A round of the notification delivery failed with InvalidOperationException."]);
+    }
+
     /// <summary>DEV-47 (F-1): a queued subject with a line break, queued before the queue made it one line, is sent with a subject of one line.</summary>
     [Fact]
     [Trait("Item", "P-022")]

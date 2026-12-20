@@ -252,6 +252,7 @@ public sealed class TicketDeskDataManagementApiTests(ApiFixture<Deskizr.Host.Tic
         using var created = await client.PostAsync(Create, null);
 
         created.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await created.Content.ReadAsStringAsync()).ShouldContain("\"detail\":\"The demo data is set up only in demo mode.\"");
         (await SeedDatabase.LinesAsync(api, UsersAndRoles)).ShouldBe(["admin@example.com TdAdministrators"]);
         (await SeedDatabase.LinesAsync(api, TicketCount)).ShouldBe(["0"]);
     }
