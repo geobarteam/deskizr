@@ -52,6 +52,43 @@ public sealed class QueueTicketNotificationsHandlerTests
     }
 
     /// <summary>
+    /// DEV-47 (security review of 2026-12-20, F-1): a title with line breaks is queued with a subject of one line, each break a space, so no
+    /// header can be added to the mail through a title.
+    /// </summary>
+    [Theory]
+    [Trait("Item", "P-022")]
+    [Trait("Deviation", "DEV-47")]
+    [InlineData("Printer\r\njams")]
+    [InlineData("Printer\njams")]
+    [InlineData("Printer\rjams")]
+    [InlineData("Printer\r\n\r\njams")]
+    public async Task A_title_with_line_breaks_is_queued_with_a_subject_of_one_line(string title)
+    {
+        var queue = Substitute.For<INotificationQueueRepository>();
+        queue.ProjectCountAsync(Arg.Any<CancellationToken>()).Returns(1);
+        queue.EventNotificationsAsync(Arg.Is<IReadOnlyCollection<int>>(ids => ids.Count == 1), Arg.Any<CancellationToken>())
+            .Returns([new QueuedEventNotification(7, 70, "user-1", false, title)]);
+        queue.EventNotificationsAsync(Arg.Is<IReadOnlyCollection<int>>(ids => ids.Count == 0), Arg.Any<CancellationToken>()).Returns([]);
+        queue.ScheduledItemsAsync(7, "user-1", Arg.Any<CancellationToken>()).Returns([]);
+        var subscribers = Substitute.For<IGetNotificationSubscriberQuery>();
+        subscribers.Execute(Arg.Any<GetNotificationSubscriber>(), Arg.Any<CancellationToken>())
+            .Returns(Either<Error, NotificationSubscriberDto>.Right(new NotificationSubscriberDto("user-1", true, [3])));
+        var added = new List<TicketPushNotificationItem>();
+        queue.Add(Arg.Do<TicketPushNotificationItem>(added.Add));
+        queue.SiteRootUrlAsync(Arg.Any<CancellationToken>()).Returns(string.Empty);
+        var tickets = Substitute.For<IGetTicketQuery>();
+        tickets.Execute(Arg.Any<GetTicket>(), Arg.Any<CancellationToken>()).Returns(Either<Error, TicketDto>.Right(s_ticket));
+        var emails = Substitute.For<ITicketEmailRenderer>();
+        emails.RenderAsync(Arg.Any<TicketEmail>(), Arg.Any<CancellationToken>()).Returns(new RenderedTicketEmail("html", "text"));
+        var handler = new QueueTicketNotificationsHandler(
+            queue, subscribers, Substitute.For<IUnitOfWork>(), Substitute.For<IClock>(), tickets, emails, new ServerCultureSetting(System.Globalization.CultureInfo.InvariantCulture));
+
+        await handler.Handle(new QueueTicketNotifications([70], [], "en-US"), CancellationToken.None);
+
+        QueuedMail.FromJson(added.Single().PushNotificationItem.MessageContent)!.Subject.ShouldBe("Ticket #7 : Printer jams");
+    }
+
+    /// <summary>
     /// Roadmap item P-022: the new ticket broadcast's mail is rendered as the new ticket's (<c>TicketEventNotificationExtensions.cs:46-56</c>),
     /// in the request's language with the server's formats, under the site root; the queue's work leaves the thread's culture as it found it.
     /// </summary>

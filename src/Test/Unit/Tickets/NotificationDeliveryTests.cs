@@ -107,7 +107,7 @@ public sealed class NotificationDeliveryTests
         var first = Item(PushNotificationItemStatus.Scheduled, 0, destination: 1);
         var second = Item(PushNotificationItemStatus.Scheduled, 0, destination: 2);
         var (handler, queue, gateway, unitOfWork) = Handler(EnabledSmtp, first, second);
-        gateway.SendAsync(Arg.Any<DeliveryProviderSetting>(), Arg.Any<QueuedMail>(), Arg.Any<DeliveryDestination>(), Arg.Any<CancellationToken>()).Returns(true);
+        gateway.SendAsync(Arg.Any<int>(), Arg.Any<DeliveryProviderSetting>(), Arg.Any<QueuedMail>(), Arg.Any<DeliveryDestination>(), Arg.Any<CancellationToken>()).Returns(true);
 
         var round = (await handler.Handle(new DeliverNotifications(), CancellationToken.None)).IfLeft(_ => throw new InvalidOperationException());
 
@@ -116,7 +116,7 @@ public sealed class NotificationDeliveryTests
         second.DeliveryStatus.ShouldBe(PushNotificationItemStatus.NotAvailable);
         await unitOfWork.Received(2).SaveAsync(Arg.Any<CancellationToken>());
         await gateway.Received(1).SendAsync(
-            Arg.Is<DeliveryProviderSetting>(provider => provider.Kind == DeliveryProviderKind.Smtp), Arg.Is<QueuedMail>(mail => mail.Subject == "Ticket #7 : Printer jams"),
+            Arg.Any<int>(), Arg.Is<DeliveryProviderSetting>(provider => provider.Kind == DeliveryProviderKind.Smtp), Arg.Is<QueuedMail>(mail => mail.Subject == "Ticket #7 : Printer jams"),
             Arg.Is<DeliveryDestination>(found => found.DestinationAddress == "admin@example.com"), Arg.Any<CancellationToken>());
         await queue.Received(3).NextDueAsync(s_due, Arg.Any<CancellationToken>());
     }
@@ -139,7 +139,7 @@ public sealed class NotificationDeliveryTests
     {
         var item = Item(PushNotificationItemStatus.Scheduled, 0);
         var (handler, _, gateway, unitOfWork) = Handler(EnabledSmtp, item);
-        gateway.SendAsync(Arg.Any<DeliveryProviderSetting>(), Arg.Any<QueuedMail>(), Arg.Any<DeliveryDestination>(), Arg.Any<CancellationToken>())
+        gateway.SendAsync(Arg.Any<int>(), Arg.Any<DeliveryProviderSetting>(), Arg.Any<QueuedMail>(), Arg.Any<DeliveryDestination>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new System.Net.Mail.SmtpException("refused"));
 
         await Should.ThrowAsync<System.Net.Mail.SmtpException>(() => handler.Handle(new DeliverNotifications(), CancellationToken.None));
@@ -160,7 +160,7 @@ public sealed class NotificationDeliveryTests
         await handler.Handle(new DeliverNotifications(), CancellationToken.None);
 
         item.DeliveryStatus.ShouldBe(PushNotificationItemStatus.Retrying);
-        await gateway.DidNotReceiveWithAnyArgs().SendAsync(default!, default!, default!, default);
+        await gateway.DidNotReceiveWithAnyArgs().SendAsync(default, default!, default!, default!, default);
     }
 
     [Theory]

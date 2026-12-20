@@ -9,8 +9,8 @@ namespace Deskizr.Application.Tickets.Handlers.DeliverNotifications;
 /// <summary>
 /// The original's scheduler round (<c>InProcessPushNotificationScheduler.cs:32-46</c>, <c>PushNotificationDeliveryManager.cs:99-155</c>):
 /// while an item is due, the next one is taken, its destination's provider sends it, and the outcome is saved before the next one; an item
-/// whose destination has no provider is not available. A provider that throws (SMTP refused or unreachable) ends the round with nothing
-/// of that item saved, as the original's exception ends its background work item. The round reads the settings first: off, it sends
+/// whose destination has no provider is not available. A send that fails (SMTP refused or unreachable) is a failed attempt of its item
+/// under the retry rules and the round goes on (DEV-47), where the original's exception ends its background work item. The round reads the settings first: off, it sends
 /// nothing and says so.
 /// </summary>
 public sealed class DeliverNotificationsHandler(
@@ -43,6 +43,7 @@ public sealed class DeliverNotificationsHandler(
             {
                 var sent = QueuedMail.FromJson(item.MessageContent) is { } mail
                     && await delivery.SendAsync(
+                        item.PushNotificationItemId,
                         provider, mail, new DeliveryDestination(destination.DestinationType, destination.DestinationAddress, destination.SubscriberName), cancellationToken);
                 NotificationDeliveryRules.Apply(item, sent, settings.RetryAttempts, settings.RetryIntervalMinutes);
             }

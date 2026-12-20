@@ -108,7 +108,8 @@ public sealed class QueueTicketNotificationsHandler(
     /// <summary>The subject of the original's e-mail view (<c>Views/Emails/Ticket.cshtml:18</c>): marked new in the broadcast.</summary>
     private static string Subject(QueuedEventNotification note, bool forNewTicket, CultureInfo culture)
     {
-        var subject = string.Format(culture, EmailStrings.ResourceManager.GetString(nameof(EmailStrings.Subject), culture)!, note.TicketId, note.TicketTitle);
+        var subject = NotificationQueueRules.OneLine(
+            string.Format(culture, EmailStrings.ResourceManager.GetString(nameof(EmailStrings.Subject), culture)!, note.TicketId, note.TicketTitle));
         return forNewTicket ? $"[{EmailStrings.ResourceManager.GetString(nameof(EmailStrings.New), culture)}] {subject}" : subject;
     }
 

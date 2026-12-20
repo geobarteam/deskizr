@@ -63,24 +63,47 @@ public sealed class TicketDeskNotificationDeliveryRoundApiTests(ApiFixture<Deski
     }
 
     /// <summary>
-    /// SMTP refused: the send throws, as the original's provider rethrows, and the round ends with nothing of the item saved: it stays
-    /// scheduled, no retry counted; the item after it is not reached.
+    /// DEV-47 (security review of 2026-12-20, F-1): a refused SMTP send counts as a failed attempt of its item, under the retry rules, and the
+    /// round goes on to the next item, where the original's exception ends the round and blocks every later mail. F-13: the failure is
+    /// logged with the exception's type and the item's id, never the recipient.
     /// </summary>
     [Fact]
     [Trait("Item", "P-022")]
-    public async Task A_refused_smtp_send_ends_the_round_with_the_items_left_as_they_were()
+    [Trait("Deviation", "DEV-47")]
+    public async Task A_refused_smtp_send_is_a_failed_attempt_and_the_next_item_is_sent()
     {
         _sink.Refused["admin@example.com"] = true;
         await QueueAsync(Smtp(), ("admin@example.com", "11:00"), ("staff@example.com", "11:30"));
+        using var log = new CollectingLog(LogLevel.Warning);
+
+        await using (await StartAsync(log))
+        {
+            await UntilAsync(async () => (await ItemsAsync()).Contains("staff@example.com Sent retries 0 send none"));
+        }
+
+        (await ItemsAsync()).ShouldBe(["admin@example.com Failed retries 6 send none", "staff@example.com Sent retries 0 send none"]);
+        _sink.Messages.ShouldHaveSingleItem().To.Single().ToString().ShouldContain("staff@example.com");
+        log.Lines.ShouldContain(line => line.StartsWith("Warning: A notification send failed with Smtp", StringComparison.Ordinal) && line.Contains(" for item "));
+        log.Lines.ShouldNotContain(line => line.Contains("admin@example.com"));
+    }
+
+    /// <summary>DEV-47 (F-1): a queued subject with a line break, queued before the queue made it one line, is sent with a subject of one line.</summary>
+    [Fact]
+    [Trait("Item", "P-022")]
+    [Trait("Deviation", "DEV-47")]
+    public async Task A_subject_with_a_line_break_is_sent_on_one_line()
+    {
+        await QueueAsync(Smtp(), ("admin@example.com", "11:00"));
+        await SeedDatabase.ExecuteAsync(api, """UPDATE notifications.PushNotificationItems SET MessageContent = N'{"Subject":"Ticket #7 : Printer\r\nBcc: someone@example.org","TicketId":7,"ForNewTicket":false,"IsMultiProject":true}';""");
 
         await using (await StartAsync())
         {
-            await Eventually.UntilAsync(() => _logs.Errors.Contains("A round of the notification delivery failed."), TimeSpan.FromSeconds(30));
+            await UntilAsync(async () => (await ItemsAsync()).Contains("admin@example.com Sent retries 0 send none"));
         }
 
-        (await ItemsAsync()).ShouldBe(["admin@example.com Scheduled retries 0 send set", "staff@example.com Scheduled retries 0 send set"]);
-        _sink.Messages.ShouldBeEmpty();
-        _logs.Errors.ShouldContain("A round of the notification delivery failed."); // DEV-15
+        var mail = _sink.Messages.ShouldHaveSingleItem();
+        mail.Subject.ShouldBe("Ticket #7 : Printer Bcc: someone@example.org");
+        mail.Bcc.ShouldBeEmpty();
     }
 
     /// <summary>
@@ -314,11 +337,13 @@ public sealed class TicketDeskNotificationDeliveryRoundApiTests(ApiFixture<Deski
             """))}
         """);
 
-    private async Task<WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>> StartAsync(params (string Key, string Value)[] settings)
+    private Task<WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>> StartAsync(params (string Key, string Value)[] settings) => StartAsync(null, settings);
+
+    private async Task<WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>> StartAsync(ILoggerProvider? log, params (string Key, string Value)[] settings)
     {
         var host = api.WithWebHostBuilder(builder =>
         {
-            builder.ConfigureServices(services => services.AddSingleton<ILoggerProvider>(_logs));
+            builder.ConfigureServices(services => services.AddSingleton<ILoggerProvider>(log ?? _logs));
             foreach (var (key, value) in settings)
             {
                 builder.UseSetting(key, value);

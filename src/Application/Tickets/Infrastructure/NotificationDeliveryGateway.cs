@@ -2,28 +2,43 @@ using System.Net;
 using System.Net.Mail;
 using System.Net.Mime;
 using Deskizr.Application.Tickets.Domain;
+using Microsoft.Extensions.Logging;
 using SendGrid;
 using SendGrid.Helpers.Mail;
 
 namespace Deskizr.Application.Tickets.Infrastructure;
 
 /// <summary>The delivery providers of the original (<c>TicketDesk.PushNotifications/Delivery/</c>) on the platform's SMTP client and the SendGrid package.</summary>
-public sealed class NotificationDeliveryGateway(SendGridSetting sendGrid) : INotificationDeliveryGateway
+public sealed partial class NotificationDeliveryGateway(SendGridSetting sendGrid, ILogger<NotificationDeliveryGateway> logger) : INotificationDeliveryGateway
 {
-    public Task<bool> SendAsync(DeliveryProviderSetting provider, QueuedMail mail, DeliveryDestination destination, CancellationToken cancellationToken)
+    public async Task<bool> SendAsync(int itemId, DeliveryProviderSetting provider, QueuedMail mail, DeliveryDestination destination, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(provider);
         ArgumentNullException.ThrowIfNull(mail);
         ArgumentNullException.ThrowIfNull(destination);
-        return provider.Kind == DeliveryProviderKind.SendGrid
-            ? SendGridAsync(provider.SendGrid(), mail, destination, cancellationToken)
-            : SmtpAsync(provider.Smtp(), mail, destination, cancellationToken);
+        // The subject on one line (DEV-47), also for a mail queued before the queue made it so.
+        var oneLine = mail with { Subject = NotificationQueueRules.OneLine(mail.Subject) };
+        if (provider.Kind == DeliveryProviderKind.SendGrid)
+        {
+            return await SendGridAsync(provider.SendGrid(), oneLine, destination, cancellationToken);
+        }
+
+        try
+        {
+            return await SmtpAsync(provider.Smtp(), oneLine, destination, cancellationToken);
+        }
+        catch (SmtpException exception)
+        {
+            // A failed attempt of the item (DEV-47); the log names the item and the failure's type, never the recipient (F-13).
+            LogSendFailed(logger, exception.GetType().Name, itemId);
+            return false;
+        }
     }
 
     /// <summary>
     /// The original's <c>SmtpDeliveryProvider.SendNotificationAsync</c> (<c>SmtpDeliveryProvider.cs:36-68</c>): the mail with its text and
     /// HTML views, to the destination with the subscriber's name, from the configured sender, through the configured server; credentials
-    /// only with a user name. A failure is thrown, as the original rethrows it.
+    /// only with a user name. A failure is thrown, and <see cref="SendAsync"/> counts it as a failed attempt (DEV-47).
     /// </summary>
     private static async Task<bool> SmtpAsync(SmtpConfiguration configuration, QueuedMail mail, DeliveryDestination destination, CancellationToken cancellationToken)
     {
@@ -84,4 +99,7 @@ public sealed class NotificationDeliveryGateway(SendGridSetting sendGrid) : INot
             return false;
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "A notification send failed with {ExceptionType} for item {ItemId}.")]
+    private static partial void LogSendFailed(ILogger logger, string exceptionType, int itemId);
 }
