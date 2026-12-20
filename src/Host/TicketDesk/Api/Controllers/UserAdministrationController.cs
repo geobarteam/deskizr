@@ -45,7 +45,7 @@ public sealed class UserAdministrationController(IOptions<TicketDeskOptions> opt
 
     [HttpPost("users/{id}/delete")]
     public async Task<IActionResult> Delete(string id, [FromServices] IDeleteUserHandler handler, CancellationToken cancellationToken) =>
-        (await handler.Handle(new DeleteUser(id, CurrentUserId), cancellationToken)).ToActionResult(this, Ok);
+        (await handler.Handle(new DeleteUser(id, CurrentUserId, DemoMode), cancellationToken)).ToActionResult(this, Ok);
 
     [HttpPost("new-user")]
     public async Task<IActionResult> Create([FromBody] Register user, [FromServices] ICreateUserHandler handler, CancellationToken cancellationToken)

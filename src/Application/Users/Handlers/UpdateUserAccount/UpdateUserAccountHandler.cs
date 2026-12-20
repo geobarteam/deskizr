@@ -31,7 +31,9 @@ public sealed class UpdateUserAccountHandler(IUserRepository users, IClock clock
             return Error.NotFound(NoSuchUser);
         }
 
-        if (command.DemoMode && account.Email is { } address && address.EndsWith("@example.com", StringComparison.OrdinalIgnoreCase))
+        // A demo account is left alone in demo mode (DEV-46), whatever its new address.
+        if (command.DemoMode && (DemoUser.IsDemoAccount(user.UserName)
+            || (account.Email is { } address && address.EndsWith("@example.com", StringComparison.OrdinalIgnoreCase))))
         {
             return Error.Invalid(ControllerStrings.UnableToChangeDemoUser);
         }

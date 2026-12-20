@@ -237,12 +237,13 @@ public sealed class TicketDeskDataManagementApiTests(ApiFixture<Deskizr.Host.Tic
     }
 
     /// <summary>
-    /// Out of demo mode "Create Demo Data" still sets up the staff and regular demo users (<c>DemoIdentityDataManager.SetupDemoIdentityData</c>
-    /// runs whatever the setting), and the restart's seed then adds none. Aimed at the mutation run's survivors (P-025 evidence).
+    /// DEV-45 (security review of 2026-12-20): out of demo mode "Create Demo Data" is refused and sets up no demo user, where the original
+    /// sets up the staff and regular demo users whatever the setting (<c>DataManagementController.cs:54-64</c>).
     /// </summary>
     [Fact]
     [Trait("Item", "P-025")]
-    public async Task Out_of_demo_mode_create_sets_up_the_staff_and_regular_users()
+    [Trait("Deviation", "DEV-45")]
+    public async Task Out_of_demo_mode_create_is_refused_and_sets_up_no_demo_user()
     {
         await using var normal = api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:DemoModeEnabled", "false").UseSetting("TicketDesk:SearchIndexPath", _indexFolder + "-normal"));
         using var client = await SignedInClientAsync(normal, Admin);
@@ -250,8 +251,9 @@ public sealed class TicketDeskDataManagementApiTests(ApiFixture<Deskizr.Host.Tic
 
         using var created = await client.PostAsync(Create, null);
 
-        created.StatusCode.ShouldBe(HttpStatusCode.NoContent);
-        (await SeedDatabase.LinesAsync(api, UsersAndRoles)).ShouldBe(s_demoUsersAndRoles);
+        created.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await SeedDatabase.LinesAsync(api, UsersAndRoles)).ShouldBe(["admin@example.com TdAdministrators"]);
+        (await SeedDatabase.LinesAsync(api, TicketCount)).ShouldBe(["0"]);
     }
 
     /// <summary>

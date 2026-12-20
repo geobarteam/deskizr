@@ -17,4 +17,9 @@ public sealed record DemoUser(string Id, string UserName, string DisplayName, st
 
     /// <summary>The demo administrator, set up only while no user has its user name.</summary>
     public static DemoUser Admin { get; } = new("64165817-9cb5-472f-8bfb-6a35ca54be6a", AdminUserName, "Admin User", "TdAdministrators");
+
+    /// <summary>Whether a user name is one of the demo accounts, which user administration leaves alone in demo mode (DEV-46).</summary>
+    public static bool IsDemoAccount(string? userName) =>
+        string.Equals(userName, AdminUserName, StringComparison.OrdinalIgnoreCase)
+        || Recreated.Any(demoUser => string.Equals(userName, demoUser.UserName, StringComparison.OrdinalIgnoreCase));
 }
