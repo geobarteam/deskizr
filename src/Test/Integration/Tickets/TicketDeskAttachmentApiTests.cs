@@ -167,7 +167,8 @@ public sealed class TicketDeskAttachmentApiTests(ApiFixture<Deskizr.Host.TicketD
 
         download.StatusCode.ShouldBe(HttpStatusCode.OK);
         download.Content.Headers.ContentType!.MediaType.ShouldBe("application/octet-stream");
-        download.Content.Headers.ContentDisposition.ShouldBeNull();
+        // DEV-49 (security review of 2026-12-20, F-8): a download, never shown in the browser, with the file's name.
+        (download.Content.Headers.ContentDisposition?.DispositionType, download.Content.Headers.ContentDisposition?.FileName).ShouldBe(("attachment", "notes.txt"));
         (await download.Content.ReadAsStringAsync()).ShouldBe("Some notes.");
         missing.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await missing.Content.ReadAsStringAsync()).ShouldContain("\"title\":\"No file missing.txt.\"");

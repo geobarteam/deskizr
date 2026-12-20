@@ -66,6 +66,7 @@ public sealed class Program
 
         var app = builder.Build();
         app.CheckDemoMode();
+        app.UseSecurityHeaders();
         app.UseExceptionHandler();
         app.UseApiCrossSite();
         app.UseRequestLocalization();
