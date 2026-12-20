@@ -276,6 +276,24 @@ public sealed class TicketDeskUserAdministrationPageTests : BunitContext
         cut.WaitForAssertion(() => Navigation.Uri.ShouldEndWith("/admin/users"));
     }
 
+    /// <summary>In demo mode the API refuses to delete a demo account with 400 and its message (DEV-46): the page shows it, as a refused save does.</summary>
+    [Fact]
+    [Trait("Item", "P-020")]
+    public async Task A_delete_the_api_refuses_shows_its_message_on_the_page()
+    {
+        _api.DeleteAsync(StaffId, Arg.Any<CancellationToken>())
+            .ThrowsAsync(await ProblemAsync("""{"title":"One or more validation errors occurred.","status":400,"errors":{"":["Unable to change profile details for demo user."]}}"""));
+        var cut = Render<EditUserPage>(parameters => parameters.Add(page => page.Id, StaffId));
+        cut.WaitForAssertion(() => cut.FindAll("main a.btn-danger").Count.ShouldBe(1));
+        cut.Find("main a.btn-danger").Click();
+
+        cut.Find("#delete-confirm .modal-footer .btn-primary").Click();
+
+        cut.WaitForAssertion(() => cut.FindAll("main .validation-summary-errors li").Select(item => item.TextContent).ShouldBe(["Unable to change profile details for demo user."]));
+        cut.Find("#delete-confirm").ClassList.ShouldNotContain("in");
+        Navigation.Uri.ShouldEndWith("/");
+    }
+
     [Fact]
     [Trait("Item", "P-020")]
     public async Task The_delete_dialogs_cancel_closes_it()

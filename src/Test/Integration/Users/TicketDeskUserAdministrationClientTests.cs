@@ -38,7 +38,7 @@ public sealed class TicketDeskUserAdministrationClientTests : BunitContext
         (await users.GetUsersAsync(2, CancellationToken.None)).Value!.Users.Single().DisplayName.ShouldBe("Zed Zimmer");
         (await users.GetUserAsync("u1", CancellationToken.None)).Value!.Account!.Roles.ShouldBe(["TdPendingUsers"]);
         (await users.UpdateAsync("u1", new UserAccountForm { Id = "u1", DisplayName = "Zed", Roles = ["TdHelpDeskUsers"] }, CancellationToken.None)).ShouldBeEmpty();
-        (await users.DeleteAsync("u1", CancellationToken.None)).Value!.BackToList.ShouldBeTrue();
+        (await users.DeleteAsync("u1", CancellationToken.None)).Deleted!.BackToList.ShouldBeTrue();
         (await users.CreateAsync(new Register { UserName = "zed" }, CancellationToken.None)).ShouldBeEmpty();
 
         _requested.Select(request => (request.Method, request.Uri)).ShouldBe([
