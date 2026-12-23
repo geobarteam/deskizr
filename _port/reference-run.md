@@ -68,6 +68,6 @@ A question is decided when it has an answer. The recommended answer comes first.
 - **End**: 2026-12-09 08:56
 - **Elapsed**: 0h 12m
 - **Agent cost**: pending
-- **Owner time**: pending
+- **Owner time**: 0h 48m
 
 Elapsed is the working time of two sessions, not End minus Start: the reading, 12:48 to 12:52 (4 min), and the run after the owner's answers, 20:20 to 20:22 (2 min), recorded as 6 min; the demo-data Reset after the owner's answer to roadmap Q-4, 2026-12-09 08:50 to 08:56 (6 min).

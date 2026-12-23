@@ -212,4 +212,4 @@ The analysis's cost row, kept here (BR-9), moved from the roadmap's Costs row `a
 - **End**: 2026-12-06 20:34
 - **Elapsed**: not recorded
 - **Agent cost**: pending
-- **Owner time**: pending
+- **Owner time**: 0h 48m
