@@ -99,13 +99,28 @@ DEV-7, DEV-36 (approved by Central for the owner, 2026-12-14)
 - **Seen red on the port**: `ProjectSettingsParityTests.The_list_shows_each_project_with_its_description_and_its_tickets` red because the page is missing: Expect(page).ToHaveTitleAsync(expected) failed, Expected pattern: /Project Settings/, Received string: "TicketDesk"; `ProjectSettingsParityTests.A_click_on_a_row_opens_the_projects_edit_page` red because the page is missing: Locator.ClickAsync: Timeout 30000ms exceeded, waiting for Locator("main table tr.clickable td").GetByText("NullSoft Rocks", new() { Exact = true }); `ProjectSettingsParityTests.A_new_project_needs_a_name_and_is_then_listed` red because the page is missing: Locator.ClickAsync: Timeout 30000ms exceeded, waiting for Locator("main .panel-footer a"); `ProjectSettingsParityTests.A_change_is_saved_and_listed_and_a_save_without_change_stays_on_the_page` red because the page is missing: Expect(locator).ToHaveValueAsync(expected) failed, Locator("#ProjectName"), Error: element(s) not found; `ProjectSettingsParityTests.A_delete_moves_the_tickets_to_the_chosen_project_and_lands_on_the_list` red because the page is missing: Locator.ClickAsync: Timeout 30000ms exceeded, waiting for Locator("main a.btn-danger"); `TicketDeskProjectSettingsClientTests.Each_call_goes_to_its_route_and_its_answer_is_read` assertion failed: list.Error should be null but was "missing"; `TicketDeskProjectSettingsPageTests.A_click_on_a_row_opens_the_projects_edit_page` assertion failed: cut.FindAll("main table tr.clickable").Count should be 2 but was 0; `TicketDeskProjectSettingsPageTests.A_new_project_the_api_refuses_shows_its_messages_and_stays` assertion failed: No elements were found that matches the selector '#ProjectName'; `TicketDeskProjectSettingsPageTests.A_change_the_api_refuses_shows_its_message_and_stays` assertion failed: No elements were found that matches the selector '#ProjectName'; `TicketDeskProjectSettingsApiTests.A_user_who_is_no_administrator_is_refused` assertion failed: response.StatusCode should be HttpStatusCode.Forbidden but was HttpStatusCode.NotFound; `ProjectSettingsParityTests.A_delete_marks_the_tickets_it_moves_updated_and_subscribes_their_owner_and_assignee` assertion failed: tickets 1, 2 and 3 should be updated by 64165817-9cb5-472f-8bfb-6a35ca54be6a (now) but were by 72bdddfb-805a-4883-94b9-aa494f5f52dc, as seeded; `ProjectSettingsParityTests.A_delete_clears_the_selection_of_the_users_who_had_the_project_selected` assertion failed: should be ["72bdddfb-805a-4883-94b9-aa494f5f52dc|0", "17f78f38-fa68-445f-90de-38896140db28|1"] but was ["17f78f38-fa68-445f-90de-38896140db28|1", "72bdddfb-805a-4883-94b9-aa494f5f52dc|2"]; `ProjectSettingsParityTests.A_ticket_a_delete_moved_is_found_by_a_search_in_the_project_it_moved_to` assertion failed: Expect(locator).ToHaveCountAsync(expected) failed, Locator("main fieldset .panel.clickable"), Expected: 1, Received: 0; `TicketDeskProjectSettingsApiTests.A_delete_marks_the_tickets_it_moves_updated_and_subscribes_their_owner_and_assignee` assertion failed: tickets 1, 2 and 3 should be updated by 64165817-9cb5-472f-8bfb-6a35ca54be6a at 2026-01-02 13:00:00 +01:00 but were by 72bdddfb-805a-4883-94b9-aa494f5f52dc at their seeded dates; `TicketDeskProjectSettingsApiTests.A_delete_clears_the_selection_of_the_users_who_had_the_project_selected` assertion failed: should be ["72bdddfb-805a-4883-94b9-aa494f5f52dc|0", "17f78f38-fa68-445f-90de-38896140db28|1"] but was ["17f78f38-fa68-445f-90de-38896140db28|1", "72bdddfb-805a-4883-94b9-aa494f5f52dc|4"]; `TicketDeskProjectSettingsApiTests.A_ticket_a_delete_moved_is_found_by_a_search_in_the_project_it_moved_to` assertion failed: await NarwhalsAsync(client) should be [5] but was []
 - **Item gate**: Verification green: roadmap item gate (integration tests: ProjectSettingsParityTests, TicketDeskProjectSettingsApiTests, TicketDeskProjectSettingsPageTests, TicketDeskProjectSettingsClientTests).
 - **Mutation**: mutation: score 87.5% (killed 7, survived 1, no coverage 0, timeout 0), the reopened item's changed lines, base `75223f8`, 2026-12-25; the first port's, base `b1a7076`, was 93.8% (killed 60, survived 4), its evidence in commit `78e5bc5`
-- **Feature gate**: pending
+- **Feature gate**: Verification green: feature gate (every Verification Command, every integration test).
 
 DEV-36 was approved by Central for the owner on 2026-12-14; no code or test changed since the runs above, so every proof stands (BR-31) and the item is `ported` on it, 2026-12-14, then handed to the parity reviewer for the full walk of W-1 to W-8.
 
 ## Review
 
 The item was reopened on 2026-12-25 on the owner's answer to roadmap Q-12; the lines "First port" below are the review of 2026-12-14, before the repair.
+
+- **Verdict**: NOT WALKED, 2026-12-25, artifacts/P-018-parity-report.md (no difference in the code comparison; reference gate 60 of 60 and item gate 605 of 605 green in it)
+- **Blocking step**: no flow could be walked: the job (01MAPKVNY9X4MCEDZ7HE52G1AF) had no browser tool, none of the `mcp__playwright__browser_*` tools stood in its allowed tools. The flows wait for the owner's manual validation (BR-29), or for a parity review in a session that has them
+
+| Flow | Original | Port | Equivalent |
+|---|---|---|---|
+| W-1 | not walked; read in the code: the list and its info button | not walked; the same read in the code | no difference found, not walked |
+| W-2 | not walked; read in the code: a click on a row | not walked; the same read in the code | no difference found, not walked |
+| W-3 | not walked; read in the code: a new project, refused without a name | not walked; the same read in the code | no difference found, not walked |
+| W-4 | not walked; read in the code: an edit, and a save without a change | not walked; the same read in the code | no difference found, not walked |
+| W-5 | not walked; read in the code: the delete refused without a project, and Cancel | not walked; the same read in the code | no difference found, not walked |
+| W-6 | not walked; read in the code: the delete, the tickets moved | not walked; the same read in the code | no difference found, not walked |
+| W-7 | not walked; read in the code: one project left, no Delete | not walked; the same read in the code | no difference found, not walked |
+| W-8 | not walked; read in the code: the help desk refused (code compared only; the page's refusal is pinned by P-004) | not walked; the same read in the code | no difference found, not walked |
+| W-9 | not walked; read in the code: the moved ticket's last update and subscribers | not walked; the same read in the code | no difference found, not walked |
 
 - **First port, verdict**: PARITY, 2026-12-14, artifacts/P-018-parity-report.md (second review; reference gate 8 of 8 and item gate 51 of 51 green in it)
 - **First port, walk-through**: 8 flows EQUIVALENT, 2026-12-14
@@ -121,6 +136,7 @@ The item was reopened on 2026-12-25 on the owner's answer to roadmap Q-12; the l
 - **Start**: 2026-12-14 06:07
 - **End**: 2026-12-14 07:20
 - **Elapsed**: 1h 13m
+- **Reopened**: 2026-12-25 13:50 to 14:40, 0h 50m (job 01MAPKVNY9X4MCEDZ7HE52G1AF, its agent cost not known here)
 - **Agent cost**: pending
 - **Owner time**: pending
 
