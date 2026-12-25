@@ -1,0 +1,57 @@
+@using Deskizr.Host.TicketDesk.Client.Tickets
+@using Deskizr.Host.TicketDesk.Client.Tickets.Pages
+@implements IDisposable
+@inject ISetupGateViewModel Gate
+@inject NavigationManager Navigation
+
+@* The original's DbSetupFilter (roadmap item P-024): while the setup is on and the database not ready, every page goes to the setup page,
+   which the gate shows in the place of the page asked for; once the database is ready, the pages show as they are. *@
+
+@if (needsSetup)
+{
+    <FirstRunSetupPage />
+}
+else if (checkedState)
+{
+    @ChildContent
+}
+
+@code {
+    private const string SetupPath = "first-run-setup";
+
+    private bool checkedState;
+    private bool needsSetup;
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        Navigation.LocationChanged += OnLocationChanged;
+        await CheckAsync();
+    }
+
+    // Rendered again only when the answer changes: a render of the router in the middle of its own navigation would disturb the page it
+    // is showing.
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => _ = InvokeAsync(async () =>
+    {
+        var before = needsSetup;
+        await CheckAsync();
+        if (needsSetup != before)
+        {
+            StateHasChanged();
+        }
+    });
+
+    private async Task CheckAsync()
+    {
+        needsSetup = await Gate.NeedsSetupAsync(CancellationToken.None);
+        checkedState = true;
+        if (needsSetup && !Navigation.ToBaseRelativePath(Navigation.Uri).StartsWith(SetupPath, StringComparison.OrdinalIgnoreCase))
+        {
+            Navigation.NavigateTo(SetupPath, replace: true);
+        }
+    }
+
+    public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
+}

@@ -1,0 +1,6 @@
+// Goes to: src/Contracts/Samples/AddSampleCommand.cs (drop the .txt), written by scripts/scaffold.mjs unless --no-sample. Replace: <Solution>.
+
+namespace <Solution>.Contracts.Samples;
+
+/// <summary>Add a sample. The shape (a name is given) is checked at the API boundary; the rule on the name is Domain's (BR-9).</summary>
+public sealed record AddSampleCommand(string Name);

@@ -27,7 +27,9 @@
 //     without a Tests section is read in the older forms and named on one line); from `reviewed` on (`reviewed`, `accepted`) its Review: the
 //     Verdict line "- **Verdict**: <verdict>, <date>, <report path>" says PARITY, or NOT WALKED with the owner's Walk-through
 //     line (BR-29), and for a note with flows the Walk-through line "- **Walk-through**: <n> flows EQUIVALENT, <date>" for
-//     all of them, ", by the owner" at its end when the owner wrote it after a manual validation);
+//     all of them, ", by the owner" at its end when the owner wrote it after a manual validation; a walk record under
+//     Review, the table "Flow | Original | Port | Equivalent", holds a row for every flow, and a note with flows and no
+//     walk record is named on one line, not faulted: LessonsLearnedDeskizr BR-14);
 //     the reference run (<port folder>reference-run.md: its
 //     sections, each need's id, kind, source path, supplier, place and state, the five commands, the Proof line, its
 //     questions; what the owner supplies stands outside the project and outside the original; a need `scripted` names
@@ -74,6 +76,13 @@
 // version check cannot run (no network to the feed, no tool chain), check prints "port check: versions not checked: <why>",
 // and for a library it cannot judge "port check: versions not checked: <where>: <name> <version>: <why>", and does not fail
 // on that alone.
+// LessonsLearnedDeskizr BR-22 (slice 8, Q-8, the owner, 2026-12-17): an outdated stable package is never a fault, so no
+// merge fails on one. Not yet tried, it is a notice, "port check: outdated (notice): <package> <version> -> <latest>: not
+// tried; `node scripts/port.mjs upgrade` upgrades it when the gates stay green"; costly (its row in the roadmap's
+// `## Package upgrades`, From and To the versions found) with no ruling, a warning, "port check: costly upgrade (warning, a
+// question for the owner): <package> <version> -> <latest>: <n> build errors in <m> files, <k> failing tests; rule it in
+// the roadmap's Package upgrades"; held back by an approved deviation (its Ruling, or a line outside that section), ruled
+// later with a date not reached, or ruled upgrade now, one line, no fault. A prerelease stays a fault.
 // Exit codes: 0 green; 1 red; 2 a usage error.
 //
 //   node scripts/port.mjs check --close
@@ -84,7 +93,10 @@
 // is not `dropped` is ⚠️ and the roadmap's Status has no line "- **Security review**: <date>, <outcome or report path>"
 // ("security review of <ids> not recorded"). A roadmap without such an item needs no such line. A question of the
 // reference run that has no answer is red too, on the reference run's line ("port check: <reference run>: <id> is not
-// answered"); the inventory's questions are not read.
+// answered"); the inventory's questions are not read. LessonsLearnedDeskizr BR-22: red, on the roadmap's line, for an
+// outdated package not yet tried ("<package> <version> -> <latest> is not tried: run node scripts/port.mjs upgrade") and
+// for a costly one without a ruling ("... is a costly upgrade without a ruling: rule it in the roadmap's Package upgrades
+// (upgrade now, held back by DEV-<n>, or later <date>)"): both are undecided questions of the close.
 //
 //   node scripts/port.mjs next
 //
@@ -120,9 +132,39 @@
 // pending or empty figures says so ("pending, <n> of <m> figures pending or empty", or "<sum> so far, ..."), and a
 // figure `not recorded` is left out of it and counted.
 // Exit codes: 0 printed; 1 no roadmap, or a table that cannot be read; 2 a usage error.
+//
+//   node scripts/port.mjs step <id> [build|evidence|walk|verify]
+//
+// step (LessonsLearnedDeskizr BR-6): an item runs as four steps, each its own run (and job), in this order: build (up to
+// the item gate green), evidence (the mutation check and the feature gate), walk (the parity review), verify (an
+// independent check of the proof lines). Without a step it prints the item's next one, read from its note's lines:
+// build needs Proof's Reference gate, Seen red on the port and Item gate; evidence Proof's Mutation and Feature gate
+// ("- **Feature gate**: Verification green: ..."); walk the Review that `reviewed` needs (Verdict PARITY, or NOT WALKED with
+// the owner's Walk-through line, and the Walk-through line for a note with flows); verify the Review line "- **Verified**:
+// green, <date>, <what ran>". It prints the first step whose lines do not stand, or `done`; an item without a note, or a
+// note from before the step lines, starts at the first missing line. With a step it prints that step when every earlier
+// one is proven, and otherwise refuses it: "step `<step>` of `<id>` needs `<earlier step>` first: `<missing proof line>`".
+// It only reads. Exit codes: 0 printed; 1 refused, no roadmap, or an id the roadmap does not hold; 2 a usage error.
+//
+//   node scripts/port.mjs upgrade
+//
+// upgrade (LessonsLearnedDeskizr BR-20, BR-21, slice 8): the stack's version check names the outdated stable packages;
+// upgrade tries them all at once at their latest stable version for the target, through the stack's trial
+// (scripts/port-versions.mjs --trial <package>=<version> ...: it sets the versions, runs the build and the feature gate,
+// and undoes them on red), then the port check. All green: each is cheap and stays in the working tree, "upgrade: cheap:
+// <package> <from> -> <to> (build, feature gate and port check green)". Red: one at a time, in the version check's order,
+// each on top of the ones kept; a package red on its own is costly, "upgrade: costly: <package> <from> -> <to>: <n> build
+// errors in <m> files, <k> failing tests; undone, written to the roadmap for the owner", its row in `## Package upgrades`
+// (Package | From | To | Tried | Estimated rework | Ruling; Tried the date and the commit; the rework the trial's build
+// errors with their files and its failing tests). A package whose row there has the same From and To is not tried again;
+// a newer release is, and its row is replaced (an earlier Ruling kept only when it holds the package back at its version
+// by an approved deviation). A package held back by an approved deviation on a line outside that section is skipped.
+// Apart from the cheap upgrades the tree is left as found. A trial that cannot run (no version check installed, no SDK,
+// no feed) changes nothing: "upgrade: not tried: <reason>". It starts only on a green port check.
+// Exit codes: 0 done; 1 no roadmap, or the port check red before any upgrade; 2 a usage error.
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -574,10 +616,34 @@ function inventoryIds(text) {
 const ITEM_COLUMNS = ['#', 'Item', 'Covers', 'Depends on', 'Class', 'Size', 'Why', 'Deviations', 'Risk', 'State', 'Agent cost', 'Elapsed', 'Owner time'];
 const ITEM_SIZES = ['S', 'M', 'L', '-'];
 /** The roadmap's sections in order, each with its table's columns. */
+/**
+ * LessonsLearnedDeskizr BR-9, BR-10: the roadmap's `## Edge behaviour`, one row per case of an item: what the original does
+ * on a crash of its entry points, the state an aborted or failed action leaves behind, what survives a restart, and the
+ * input it accepts unchecked. A Ruling is the owner's, or `follows the original`; an empty one, or `recommended: <ruling>`,
+ * is not yet a ruling, and `next` holds the item.
+ */
+const EDGE_COLUMNS = ['Item', 'Kind', 'The original does', 'Ruling'];
+const EDGE_KINDS = ['crash', 'leftover state', 'restart', 'validation gap'];
+const RECOMMENDED = /^recommended:\s*/i;
+const unruled = (ruling) => !ruling || RECOMMENDED.test(ruling);
+
+/** The Edge behaviour rows of a roadmap as [{ id, kind, ruling }]; none when the section is absent or unreadable. */
+function edgeRows(tables) {
+  const at = (row, name) => row[EDGE_COLUMNS.indexOf(name)] ?? '';
+  return (tables.get('Edge behaviour')?.rows ?? []).filter((row) => ITEM_ID.test(row[0] ?? ''))
+    .map((row) => ({ id: row[0], kind: at(row, 'Kind'), ruling: at(row, 'Ruling') }));
+}
+
 const ROADMAP = [
   { name: 'Items', columns: ITEM_COLUMNS, values: { template: ROADMAP_TEMPLATE, section: 'Items' } },
   { name: 'Costs', columns: ['Phase', 'Start', 'End', 'Agent cost', 'Elapsed', 'Owner time'] },
   { name: 'Questions for the owner', columns: ['Id', 'Question', 'Recommended answer', 'Answer', 'Date'] },
+  // LessonsLearnedDeskizr BR-9: the original's edge behaviour per item, ruled before the code; optional.
+  { name: 'Edge behaviour', columns: EDGE_COLUMNS, optional: true },
+  // PortLessons BR-33 (kit 3.30.0): the owner's rulings by class for this port, optional.
+  { name: 'Class rulings', columns: ['Class', 'Ruling', 'Date'], optional: true },
+  // LessonsLearnedDeskizr BR-20: the costly upgrades `upgrade` writes for the owner to rule; optional.
+  { name: 'Package upgrades', columns: ['Package', 'From', 'To', 'Tried', 'Estimated rework', 'Ruling'], optional: true },
   { name: 'Status' },
 ];
 const ITEM_ID = /^P-\d{3}$/;
@@ -684,6 +750,10 @@ function checkRoadmap(text, inventory, deviationTable, original = null) {
       else if (deviations.get(dev).items !== 'all' && !deviations.get(dev).items.includes(id)) faults.push(`${id}: deviation ${dev} does not name it: add ${id} to the Item cell of ${dev}, or take ${dev} out of the Deviations cell of ${id}`);
     }
     for (const dev of concern.named) if (!devs.includes(dev)) faults.push(`${id}: deviation ${dev} names it and is not in its Deviations`);
+    // LessonsLearnedDeskizr BR-11: the owner's ruling updates the row in the same step; a rejected deviation still listed
+    // is a fault in every state, `todo` included.
+    const rejected = devKnown ? devs.filter((dev) => deviations.get(dev)?.decision === 'rejected') : [];
+    for (const dev of rejected) faults.push(`${id} lists ${dev}, which the owner rejected on ${deviations.get(dev).date || 'an unrecorded date'}: update the row`);
     const state = at(row, 'State');
     if (!STATES.includes(state)) {
       faults.push(`${id}: state ${state} is not todo, in progress, ported, reviewed, accepted or dropped`);
@@ -706,6 +776,7 @@ function checkRoadmap(text, inventory, deviationTable, original = null) {
       // PortLessons BR-23 (kit 3.22.0): an item in progress that found a deviation mid-way waits for the owner on it while
       // it is open (waitingOnOwner reports it); from ported on, and for a rejected one, it is a fault.
       if (state === 'in progress' && deviations.get(dev)?.decision === 'open') continue;
+      if (rejected.includes(dev)) continue;
       if (deviations.has(dev) && deviations.get(dev).decision !== 'approved') faults.push(`${id}: state ${state} with deviation ${dev} not approved`);
     }
     const approvedDrop = devs.some((dev) => deviations.get(dev)?.kind === 'Drop' && deviations.get(dev).decision === 'approved');
@@ -755,7 +826,7 @@ function deviationRows(text) {
   const rows = new Map();
   for (const row of headed(text.split(/\r?\n/), DEVIATION_COLUMNS)?.rows ?? []) {
     const id = row[0] ?? '';
-    if (DEVIATION_ID.test(id) && !rows.has(id)) rows.set(id, { kind: column(row, 'Kind'), decision: column(row, 'Decision'), items: itemsOf(column(row, 'Item')) });
+    if (DEVIATION_ID.test(id) && !rows.has(id)) rows.set(id, { kind: column(row, 'Kind'), decision: column(row, 'Decision'), date: column(row, 'Date'), items: itemsOf(column(row, 'Item')) });
   }
   return rows;
 }
@@ -819,6 +890,8 @@ const NOTE = [
   // Kit 3.28.0 (PortLessons BR-48): the item's tests; optional, a note from before 3.28.0 has none.
   { name: 'Tests', columns: ['Parity test', 'In-process twin', 'Behaviour'], optional: true },
   { name: 'Flows' },
+  // Kit 3.31.0 (PortLessons BR-57): each fault only the walk found, with the test that now covers it or why none can.
+  { name: 'Walk findings', columns: ['Finding', 'Flow', 'Covered by'], optional: true },
   { name: 'Deviations' },
   { name: 'Proof' },
   { name: 'Review' },
@@ -1046,6 +1119,29 @@ function reviewFaults(lines, state, flowCount) {
   return [];
 }
 
+/** LessonsLearnedDeskizr BR-14: the walk record's columns, a table under `## Review`. */
+const WALK_RECORD_COLUMNS = ['Flow', 'Original', 'Port', 'Equivalent'];
+
+/** The walk record under a Review section: the set of flow ids its rows name, or null when the section holds no such table. */
+function walkRecordOf(reviewSection) {
+  const parsed = table(reviewSection);
+  if (!parsed || parsed.header.join('|') !== WALK_RECORD_COLUMNS.join('|')) return null;
+  return new Set(parsed.rows.map((row) => (row[0] ?? '').trim()));
+}
+
+/** The flow ids of a note's Flows table. */
+const flowIdsOf = (flows) => (flows ? (table(flows.lines)?.rows ?? []).map((row) => row[0] ?? '').filter((id) => /^W-\d+$/.test(id)) : []);
+
+/**
+ * True when a note `reviewed` or later has flows and no walk record under `## Review`: a note from before BR-14, named on
+ * one line by check, not faulted.
+ */
+function lacksWalkRecord(text, state) {
+  if (!REVIEWED.includes(state)) return false;
+  const found = sections(text);
+  return flowIdsOf(found.find((s) => s.name === 'Flows')).length > 0 && walkRecordOf(found.find((s) => s.name === 'Review')?.lines ?? []) === null;
+}
+
 /**
  * The port note's format faults (Data): its sections, its source and target paths, its behaviours with their tests,
  * its flows or why it has none, its deviations, from `ported` on its Proof lines, and from `reviewed` on its Review.
@@ -1071,6 +1167,19 @@ function checkNote(text, state, original, deviations) {
   if (REVIEWED.includes(state)) {
     const flowCount = flows ? (table(flows.lines)?.rows ?? []).filter((row) => /^W-\d+$/.test(row[0] ?? '')).length : 0;
     faults.push(...reviewFaults(found.find((s) => s.name === 'Review')?.lines ?? [], state, flowCount));
+    // LessonsLearnedDeskizr BR-14: a walk record under Review holds a row for every flow of the note.
+    const record = walkRecordOf(found.find((s) => s.name === 'Review')?.lines ?? []);
+    if (record !== null) {
+      const id = /^- \*\*Id\*\*:[ \t]*(P-\d+)/m.exec(text)?.[1] ?? 'the item';
+      for (const flow of flowIdsOf(flows)) {
+        if (!record.has(flow)) faults.push(`${id} is ${state}, its walk record lacks ${flow}`);
+      }
+    }
+    // Kit 3.31.0 (PortLessons BR-57): no `reviewed` while a walk finding has neither a test nor why none can.
+    (tables.get('Walk findings')?.rows ?? []).forEach((row, i) => {
+      const covered = (row[2] ?? '').trim();
+      if (!/^`[^`]+`/.test(covered) && !/^none: *\S/.test(covered)) faults.push(`Walk findings: row ${i + 1} has neither a test that covers it nor why none can`);
+    });
   }
   // Kit 3.6.0: deviations is null when the deviation table cannot be read: nothing to judge the note's ids on.
   for (const dev of deviations === null ? [] : new Set(body('Deviations').match(/DEV-\d+/g) ?? [])) {
@@ -1095,6 +1204,11 @@ function checkNote(text, state, original, deviations) {
         faults.push(`state ${state} without the Proof line ${label}`);
       }
     }
+    // Kit 3.31.0 (PortLessons BR-60): a gate that failed and passed on an immediate re-run names its tests.
+    const flaky = lines.get('Flaky');
+    if (flaky !== undefined && !/^none$/i.test(flaky) && !templateText.some((placeholder) => flaky.includes(placeholder)) && !/`[^`]+`/.test(flaky)) {
+      faults.push('Proof line Flaky names no test: write each test in backticks');
+    }
     const seenRed = lines.get('Seen red on the port') ?? '';
     let devs;
     if (hasTests) {
@@ -1108,6 +1222,23 @@ function checkNote(text, state, original, deviations) {
     }
   }
   return faults;
+}
+
+/**
+ * LessonsLearnedDeskizr BR-19: the note's open flaky tests, in order. The Proof lines are read top to bottom: a Flaky line
+ * opens each test it names in backticks; a later Proof line that names a test `` `test` fixed in <commit> `` closes it.
+ */
+function openFlakyTests(text) {
+  const open = new Set();
+  const proof = sections(text).find((s) => s.name === 'Proof')?.lines ?? [];
+  for (const line of proof) {
+    if (/^- \*\*Flaky\*\*:/.test(line)) {
+      for (const m of line.matchAll(/`([^`]+)`/g)) open.add(m[1]);
+    } else {
+      for (const m of line.matchAll(/`([^`]+)` fixed in [0-9a-f]{7,40}\b/g)) open.delete(m[1]);
+    }
+  }
+  return [...open];
 }
 
 /** Kit 3.28.0 (PortLessons BR-48): true for a note from `ported` on without a Tests section, read in the older forms. */
@@ -1428,6 +1559,8 @@ function closeFaults(roadmap, deviations, analysis = new Map()) {
   ];
   for (const { key, row, columns } of rows) {
     for (const name of FIGURES) {
+      // PortLessons BR-9 (kit 3.30.0): an item's owner time is the owner's to write; a missing one does not hold the close.
+      if (columns === ITEM_COLUMNS && name === 'Owner time') continue;
       const figure = phaseFigure(key, name, row[columns.indexOf(name)] ?? '', analysis);
       if (figure === '' || figure === 'pending') faults.push(`${key} ${name} is ${figure || 'empty'}`);
     }
@@ -1441,10 +1574,80 @@ function closeFaults(roadmap, deviations, analysis = new Map()) {
 
 const VERSION_CHECK = 'scripts/port-versions.mjs';
 const VERSION_KINDS = {
-  package: (f) => `${f.name} ${f.current} is not the latest stable version${f.framework ? ` that supports ${f.framework}` : ''}, ${f.latest}`,
   prerelease: (f) => `${f.name} ${f.current} is a prerelease, not a stable version`,
 };
 const escaped = (text) => String(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * LessonsLearnedDeskizr BR-20 to BR-22: the roadmap's `## Package upgrades`, one row per costly upgrade `upgrade` tried:
+ * Package, From, To, Tried (`<date>, <commit>`), Estimated rework (`<n> build errors in <m> files (...), <k> failing tests
+ * (...)`), Ruling (the owner's: `upgrade now`, `<package> <version> held back by DEV-<n>` with the deviation approved, or
+ * `later <date>`; anything else, or empty, waits for the owner).
+ */
+const UPGRADE_SECTION = 'Package upgrades';
+const UPGRADE_COLUMNS = ROADMAP.find((s) => s.name === UPGRADE_SECTION).columns;
+const bare = (cell) => String(cell ?? '').replace(/`/g, '').trim();
+const samePackage = (a, b) => bare(a).toLowerCase() === bare(b).toLowerCase();
+
+/** The Package upgrades rows of a roadmap: [{ name, from, to, tried, rework, ruling }]; none when absent or unreadable. */
+function upgradeRows(roadmap) {
+  const at = (row, name) => row[UPGRADE_COLUMNS.indexOf(name)] ?? '';
+  return (sectionTables(roadmap ?? '', ROADMAP).tables.get(UPGRADE_SECTION)?.rows ?? []).filter((row) => bare(row[0]))
+    .map((row) => ({ name: bare(row[0]), from: bare(at(row, 'From')), to: bare(at(row, 'To')), tried: at(row, 'Tried'), rework: at(row, 'Estimated rework'), ruling: at(row, 'Ruling') }));
+}
+
+/** A text without one of its `## ` sections (its heading and its lines). */
+function withoutSection(text, name) {
+  const lines = String(text ?? '').split(/\r?\n/);
+  const start = lines.findIndex((line) => line.trim() === `## ${name}`);
+  if (start === -1) return text ?? '';
+  let end = lines.findIndex((line, i) => i > start && /^## /.test(line));
+  if (end === -1) end = lines.length;
+  return [...lines.slice(0, start), ...lines.slice(end)].join('\n');
+}
+
+/** The pattern of BR-30's written hold, `<package> <version> held back by DEV-<n>` (backticks allowed), capturing the deviation. */
+const holdPattern = (name, version) => new RegExp(`(?:^|[\\s\`|(])${[name, version].map((part) => `\`?${escaped(part)}\`?`).join('\\s+')}\\s+held back by (DEV-\\d+)\\b`, 'i');
+
+/** The local date as YYYY-MM-DD. */
+const localDate = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/**
+ * The owner's ruling of a costly upgrade (BR-21): { kind: 'now' | 'held' | 'later' | 'none', dev, date }. A hold counts only
+ * with its deviation approved and naming the package at its From version; a later date only while it is not reached.
+ */
+function rulingOf(row, deviationTable) {
+  const text = bare(row.ruling);
+  if (/^upgrade now\b/i.test(text)) return { kind: 'now' };
+  const dev = holdPattern(row.name, row.from).exec(` ${row.ruling}`)?.[1];
+  if (dev) return deviationTable?.get(dev)?.decision === 'approved' ? { kind: 'held', dev } : { kind: 'none' };
+  const later = /^later\b[\s,:]*(\d{4}-\d{2}-\d{2})\b/i.exec(text)?.[1];
+  if (later) return later > localDate() ? { kind: 'later', date: later } : { kind: 'none' };
+  return { kind: 'none' };
+}
+
+/** The counts of an Estimated rework cell, as the warning gives them. */
+function reworkCounts(cell) {
+  const errors = /(\d+) build errors? in (\d+) files?/.exec(cell ?? '');
+  const tests = /(\d+) failing tests?/.exec(cell ?? '');
+  if (!errors && !tests) return bare(cell) || 'rework not recorded';
+  return `${errors?.[1] ?? 0} build errors in ${errors?.[2] ?? 0} files, ${tests?.[1] ?? 0} failing tests`;
+}
+
+/** The stack's version check, or its trial with arguments: its JSON answer, or { checked: false, tried: false, reason }. */
+function versionScript(args = [], timeout = 15 * 60 * 1000) {
+  const run = spawnSync(process.execPath, [join(ROOT, VERSION_CHECK), ...args], { cwd: ROOT, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, timeout });
+  let answer = null;
+  try {
+    answer = JSON.parse((run.stdout ?? '').trim().split(/\r?\n/).pop() ?? '');
+  } catch {
+    answer = null;
+  }
+  if (answer && typeof answer === 'object') return answer;
+  const why = `${run.stderr ?? ''}${run.error?.message ?? ''}`.split(/\r?\n/).map((l) => l.trim()).find(Boolean);
+  const reason = `${VERSION_CHECK}${args.length ? ` ${args[0]}` : ''} gave no answer${why ? `: ${why}` : ''}`;
+  return { checked: false, tried: false, reason };
+}
 
 /** The lines that may hold a library back (BR-30): every line of the roadmap and every line under the Pack values. */
 function holdLines(claude, roadmap) {
@@ -1460,41 +1663,61 @@ function holdLines(claude, roadmap) {
   return lines;
 }
 
+/** The approved deviation that holds a package back at its version on a line outside `## Package upgrades`, or null. */
+function approvedHold(claude, roadmap, deviationTable, name, version) {
+  const hold = holdPattern(name, version);
+  const devs = holdLines(claude, withoutSection(roadmap, UPGRADE_SECTION)).map((line) => hold.exec(line)?.[1]).filter(Boolean);
+  return devs.find((dev) => deviationTable?.get(dev)?.decision === 'approved') ?? null;
+}
+
 /**
- * PortLessons BR-30 (kit 3.26.0), the porting rule's BR-30: the stack's version check, when the stack pack installs one
- * (scripts/port-versions.mjs), as { faults, notices, infos }. Each library not at the latest stable version its target
- * supports, and each prerelease, is a fault of the solution, unless a line of the roadmap or of the Pack values names it
- * at the version it has, held back by an approved deviation: "<name> <version> held back by DEV-<n>" (backticks around the
- * name or the version allowed). The target is never judged (kit 3.27.1). When the check cannot run, or cannot judge a
- * library, a notice says why, and nothing fails on it; a library whose newer version needs a newer target is an info line.
+ * PortLessons BR-30 (kit 3.26.0), the porting rule's BR-30, as LessonsLearnedDeskizr BR-22 changes it (slice 8): the
+ * stack's version check, when the stack pack installs one (scripts/port-versions.mjs), as { faults, notices, infos,
+ * outdated, warnings, close }. A prerelease is a fault of the solution, unless a line of the roadmap or of the Pack values
+ * names it at the version it has, held back by an approved deviation: "<name> <version> held back by DEV-<n>" (backticks
+ * around the name or the version allowed). An outdated stable package is never a fault: not yet tried, a notice that names
+ * `upgrade` (and at the close a fault); costly with no ruling in `## Package upgrades`, a warning with its estimated rework
+ * (and at the close a fault); held back by an approved deviation, ruled later with a date not reached, or ruled upgrade
+ * now, an info line. The target is never judged (kit 3.27.1). When the check cannot run, or cannot judge a library, a
+ * notice says why, and nothing fails on it; a library whose newer version needs a newer target is an info line.
  */
 function versionFaults(claude, roadmap, deviationTable) {
-  const script = join(ROOT, VERSION_CHECK);
-  if (!existsSync(script)) return { faults: [], notices: [], infos: [] };
-  const run = spawnSync(process.execPath, [script], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 15 * 60 * 1000 });
-  let answer = null;
-  try {
-    answer = JSON.parse((run.stdout ?? '').trim().split(/\r?\n/).pop() ?? '');
-  } catch {
-    answer = null;
-  }
-  if (!answer || typeof answer !== 'object') {
-    const why = `${run.stderr ?? ''}${run.error?.message ?? ''}`.split(/\r?\n/).map((l) => l.trim()).find(Boolean);
-    return { faults: [], notices: [`${VERSION_CHECK} gave no answer${why ? `: ${why}` : ''}`], infos: [] };
-  }
-  if (answer.checked !== true) return { faults: [], notices: [String(answer.reason ?? 'no reason given').split(/\r?\n/)[0]], infos: [] };
+  const none = { faults: [], notices: [], infos: [], outdated: [], warnings: [], close: [] };
+  if (!existsSync(join(ROOT, VERSION_CHECK))) return none;
+  const answer = versionScript();
+  if (answer.checked !== true) return { ...none, notices: [String(answer.reason ?? 'no reason given').split(/\r?\n/)[0]] };
   const solution = answer.solution ?? 'the solution';
   const oneLine = (text) => String(text ?? '').split(/\r?\n/)[0];
   const notices = (answer.unchecked ?? []).map((u) => `${u.where}: ${u.name} ${u.current}: ${oneLine(u.reason)}`);
   const infos = (answer.newer ?? []).map((n) => `${solution}: ${n.where}: ${n.name} ${n.current} is the latest stable version that supports ${n.framework}; ${n.latest} needs a newer target (BR-30, no fault)`);
   const lines = holdLines(claude, roadmap);
+  const rows = upgradeRows(roadmap);
   const faults = [];
+  const outdated = new Set();
+  const warnings = new Set();
+  const close = new Set();
   for (const found of answer.faults ?? []) {
+    if (found.kind === 'package') {
+      const upgrade = `${found.name} ${found.current} -> ${found.latest}`;
+      const row = rows.find((r) => samePackage(r.name, found.name) && r.from === found.current && r.to === found.latest);
+      const ruling = row ? rulingOf(row, deviationTable) : null;
+      const held = row ? null : approvedHold(claude, roadmap, deviationTable, found.name, found.current);
+      if (ruling?.kind === 'held' || held) infos.push(`${solution}: ${found.where}: ${found.name} ${found.current} held back by ${ruling?.dev ?? held} (BR-30, no fault)`);
+      else if (ruling?.kind === 'later') infos.push(`${solution}: ${found.where}: ${upgrade} ruled later, ${ruling.date} (BR-30, no fault)`);
+      else if (ruling?.kind === 'now') infos.push(`${solution}: ${found.where}: ${upgrade} ruled upgrade now (BR-30, no fault)`);
+      else if (row) {
+        warnings.add(`costly upgrade (warning, a question for the owner): ${upgrade}: ${reworkCounts(row.rework)}; rule it in the roadmap's Package upgrades`);
+        close.add(`${upgrade} is a costly upgrade without a ruling: rule it in the roadmap's Package upgrades (upgrade now, held back by DEV-<n>, or later <date>)`);
+      } else {
+        outdated.add(`outdated (notice): ${upgrade}: not tried; \`node scripts/port.mjs upgrade\` upgrades it when the gates stay green`);
+        close.add(`${upgrade} is not tried: run node scripts/port.mjs upgrade`);
+      }
+      continue;
+    }
     if (!VERSION_KINDS[found.kind]) continue;
     const what = VERSION_KINDS[found.kind](found);
-    const named = [found.name, found.current];
-    const label = named.join(' ');
-    const hold = new RegExp(`(?:^|[\\s\`|(])${named.map((part) => `\`?${escaped(part)}\`?`).join('\\s+')}\\s+held back by (DEV-\\d+)\\b`, 'i');
+    const label = `${found.name} ${found.current}`;
+    const hold = holdPattern(found.name, found.current);
     const devs = lines.map((line) => hold.exec(line)?.[1]).filter(Boolean);
     if (devs.some((dev) => deviationTable?.get(dev)?.decision === 'approved')) continue;
     const repair = devs.length
@@ -1502,7 +1725,7 @@ function versionFaults(claude, roadmap, deviationTable) {
       : `upgrade it, or hold it back with an approved deviation on its line in the roadmap or the Pack values: \`${label} held back by DEV-<n>\``;
     faults.push({ file: solution, fault: `${found.where}: ${what} (BR-30): ${repair}` });
   }
-  return { faults, notices, infos };
+  return { faults, notices, infos, outdated: [...outdated], warnings: [...warnings], close: [...close] };
 }
 
 function check(...options) {
@@ -1587,6 +1810,10 @@ function check(...options) {
   }
   const itemsDir = join(ROOT, `${folder}items`);
   const olderNotes = [];
+  // Kit 3.31.0 (PortLessons BR-60): the notes whose Flaky line names tests, shown as notices.
+  const flakyNotes = [];
+  // LessonsLearnedDeskizr BR-14: the reviewed notes with flows and no walk record, named on one line each.
+  const walkRecordNotes = [];
   if (existsSync(itemsDir)) {
     const states = roadmap === null ? new Map() : itemStates(roadmap);
     for (const id of readdirSync(itemsDir).sort()) {
@@ -1595,6 +1822,12 @@ function check(...options) {
       if (note === null) continue;
       faults.push(...checkNote(note, states.get(id), original, deviationTable).map((text) => ({ file: noteRel, fault: text })));
       if (olderNote(note, states.get(id))) olderNotes.push(noteRel);
+      if (lacksWalkRecord(note, states.get(id))) walkRecordNotes.push(`port check: ${noteRel}: no walk record under ## Review (a note from before the walk record, LessonsLearnedDeskizr BR-14): its flows are read from the Walk-through line`);
+      // Kit 3.31.0 (PortLessons BR-60): a recorded flaky gate is shown as a notice, never a fault.
+      const flaky = /^- \*\*Flaky\*\*:[ \t]*(.*?)\s*$/m.exec(note)?.[1];
+      if (flaky && /`[^`]+`/.test(flaky)) flakyNotes.push(`port check: notice: ${noteRel}: flaky gate: ${flaky}`);
+      // LessonsLearnedDeskizr BR-19 (Q-7): at the close, a flaky test not yet fixed in a commit is a fault.
+      if (close) for (const test of openFlakyTests(note)) faults.push({ file: noteRel, fault: `${id}: flaky test \`${test}\` is not fixed` });
       // Kit 3.5.0: a note's questions are its own or the roadmap's; its Deviations section has its own rule.
       // Kit 3.6.0: an id in code (the template's own example) or of another artefact (`inventory Q-12`) is none of the note's.
       const own = ownQuestionIds(withoutCode((sections(note).find((s) => s.name === 'Questions')?.lines ?? []).join('\n')));
@@ -1608,18 +1841,26 @@ function check(...options) {
   }
   // PortLessons BR-30 (kit 3.26.0, 3.27.1): the stack's version check; when it cannot run, or cannot judge a library, one
   // line each, and no fault for that alone; a library whose newer version needs a newer target, one line, no fault.
+  // LessonsLearnedDeskizr BR-22 (slice 8): an outdated stable package is a notice, a costly one a warning, never a fault;
+  // at the close, a package not tried and a costly one without a ruling are undecided questions (porting BR-20).
   const versions = versionFaults(claude, roadmap, deviationTable);
   faults.push(...versions.faults);
+  if (close) faults.push(...versions.close.map((text) => ({ file: roadmapRel, fault: text })));
   const reportVersions = () => {
     for (const info of versions.infos) console.log(`port check: ${info}`);
+    for (const line of versions.outdated) console.log(`port check: ${line}`);
+    for (const line of versions.warnings) console.log(`port check: ${line}`);
     for (const notice of versions.notices) console.log(`port check: versions not checked: ${notice}`);
   };
   // PortLessons BR-23 (kit 3.22.0): an item in progress that waits for the owner on an open deviation is a wait, not a fault.
   const ownerWaits = roadmap === null || deviationTable === null ? [] : waitingOnOwner(roadmap, deviationTable);
   const reportWaits = () => {
     for (const { id, devs } of ownerWaits) console.log(`port check: ${id} is in progress, waiting for the owner on ${devs.join(', ')}`);
+    // Kit 3.31.0 (PortLessons BR-60): the notices of the recorded flaky gates.
+    for (const line of flakyNotes) console.log(line);
     // Kit 3.28.0 (PortLessons BR-48): a note without a Tests section is read in the older Seen red forms, and named.
     for (const rel of olderNotes) console.log(`port check: ${rel}: no ## Tests section (a note from before kit 3.28.0): its Seen red line is read in the older forms`);
+    for (const line of walkRecordNotes) console.log(line);
   };
   if (!faults.length) {
     console.log('port check: green');
@@ -1695,6 +1936,7 @@ function next() {
   const undecided = (tables.get('Questions for the owner')?.rows ?? []).filter((row) => /^Q-\d+$/.test(row[0] ?? '') && !(row[3] ?? '')).map((row) => row[0]);
   // Kit 3.6.0: a question of another artefact (`inventory Q-2`, `reference run Q-2`) is not the roadmap's Q-2.
   const namedQuestions = (row) => [...new Set(ownQuestionIds(withoutCode(row.slice(1).join(' | ')), 'roadmap'))].filter((q) => undecided.includes(q));
+  const edges = edgeRows(tables);
   const waiting = new Map();
   let free = false;
   for (const row of todo) {
@@ -1711,6 +1953,10 @@ function next() {
       if (decision !== 'approved') reasons.push({ id: dev, line: `- ${id}: deviation ${dev} is ${decision || 'not in the deviation list'}` });
     }
     for (const question of namedQuestions(row)) reasons.push({ id: question, line: `- ${id}: question ${question} is undecided` });
+    // LessonsLearnedDeskizr BR-10: an edge behaviour case of the item without a ruling holds it, as an open question does.
+    for (const { kind: edgeKind } of edges.filter((edge) => edge.id === id && unruled(edge.ruling))) {
+      reasons.push({ id: `edge behaviour ${id} ${edgeKind}`, line: `- ${id} waits for the owner: edge behaviour ${edgeKind} has no ruling` });
+    }
     if (!reasons.length && (runWaits.length || validations.length)) {
       free = true;
       break;
@@ -1726,7 +1972,7 @@ function next() {
     }
     waiting.set(id, { row, reasons });
   }
-  const kind = (id) => [/^DEV-/, /^P-/, /^Q-/].findIndex((prefix) => prefix.test(id));
+  const kind = (id) => [/^DEV-/, /^P-/, /^Q-/, /^edge behaviour /].findIndex((prefix) => prefix.test(id));
   const byKind = (a, b) => kind(a) - kind(b) || idNumber(a) - idNumber(b);
   const runIds = runWaitIds(runWaits);
   const owner = validations.map((id) => `${id} manual validation of its flows`);
@@ -1847,11 +2093,307 @@ function cost() {
   return 0;
 }
 
+/**
+ * preflight (PortLessons BR-32, kit 3.30.0): for the next <n> `todo` rows in roadmap order (3 by default), everything
+ * the owner can decide in one sitting before they are built: each open deviation that concerns them with its
+ * recommendation, each undecided question of the roadmap with its recommended answer, each dependency not yet ended,
+ * and each item of size L, to split. It only reads; exit 0, 1 without a roadmap, 2 on a count that is no whole number.
+ */
+function preflight(count = '3') {
+  if (!/^[1-9]\d*$/.test(count)) return usage();
+  const folder = portFolder(readOrNull(CLAUDE_MD));
+  const roadmap = readOrNull(`${folder}roadmap.md`);
+  if (roadmap === null) {
+    console.log(`port preflight: no roadmap at ${folder}roadmap.md: plan-roadmap writes it`);
+    return 1;
+  }
+  if (refuseUnreadable('preflight', unreadableTables(folder, roadmap, ['Items', 'Questions for the owner'], { deviations: true }))) return 1;
+  const deviationsText = readOrNull(`${folder}deviations.md`);
+  const deviations = deviationsText === null ? new Map() : deviationRows(deviationsText);
+  const recommendations = new Map((deviationsText === null ? [] : headed(deviationsText.split(/\r?\n/), DEVIATION_COLUMNS)?.rows ?? [])
+    .map((row) => [row[0], column(row, 'Recommendation')]));
+  const { tables } = sectionTables(roadmap, ROADMAP);
+  const at = (row, name) => row[ITEM_COLUMNS.indexOf(name)] ?? '';
+  const items = (tables.get('Items')?.rows ?? []).filter((row) => ITEM_ID.test(row[0] ?? ''));
+  const states = new Map(items.map((row) => [row[0], at(row, 'State')]));
+  const batch = items.filter((row) => at(row, 'State') === 'todo').slice(0, Number(count));
+  const edges = edgeRows(tables);
+  console.log(`preflight: ${batch.map((row) => row[0]).join(', ') || 'no item todo'}`);
+  const lines = [];
+  const held = new Map();
+  for (const row of batch) {
+    for (const dev of itemDeviations(row[0], at(row, 'Deviations'), deviations).all) {
+      if (deviations.get(dev)?.decision === 'approved') continue;
+      if (!held.has(dev)) held.set(dev, []);
+      held.get(dev).push(row[0]);
+    }
+  }
+  for (const [dev, ids] of [...held].sort(([a], [b]) => idNumber(a) - idNumber(b))) {
+    const decision = deviations.get(dev)?.decision || 'not in the deviation list';
+    lines.push(`- ${dev}: ${decision}, holds back ${ids.join(', ')}; recommended: ${recommendations.get(dev) || 'none written'}`);
+  }
+  for (const row of tables.get('Questions for the owner')?.rows ?? []) {
+    if (/^Q-\d+$/.test(row[0] ?? '') && !(row[3] ?? '')) lines.push(`- ${row[0]}: undecided; recommended: ${row[2] || 'none written'}`);
+  }
+  for (const row of batch) {
+    for (const dependency of idList(at(row, 'Depends on'))) {
+      const state = states.get(dependency);
+      if (!ENDED.includes(state) && !batch.some((other) => other[0] === dependency)) lines.push(`- ${row[0]}: dependency ${dependency} is ${state ?? 'no item'}`);
+    }
+    if (at(row, 'Size') === 'L') lines.push(`- ${row[0]}: size L: split it before it is built`);
+    // Kit 3.31.0 (PortLessons BR-56): scope against the later rows, and a count the row's own list does not reach.
+    const covers = idList(at(row, 'Covers'));
+    const later = items.slice(items.indexOf(row) + 1);
+    for (const id of covers) {
+      const claims = later.filter((other) => idList(at(other, 'Covers')).includes(id)).map((other) => other[0]);
+      if (claims.length) lines.push(`- ${row[0]}: covers ${id}, which the later row${claims.length > 1 ? 's' : ''} ${claims.join(', ')} also claim${claims.length > 1 ? '' : 's'}: decide which row owns it`);
+    }
+    const named = /\b(\d+)\s+([A-Za-z][\w-]*)/.exec(at(row, 'Item'));
+    if (named && Number(named[1]) > 1 && Number(named[1]) > covers.length) lines.push(`- ${row[0]}: names ${named[1]} ${named[2]}, its Covers lists ${covers.length}: decide the scope before the build`);
+    // LessonsLearnedDeskizr BR-9: the original's edge behaviour, each kind checked, each case ruled before the build.
+    const cases = edges.filter((edge) => edge.id === row[0]);
+    for (const kind of EDGE_KINDS) if (!cases.some((edge) => edge.kind === kind)) lines.push(`- ${row[0]}: edge behaviour not checked: ${kind}`);
+    for (const edge of cases.filter((found) => unruled(found.ruling))) {
+      lines.push(`- ${row[0]}: edge behaviour ${edge.kind} has no ruling; recommended: ${edge.ruling.replace(RECOMMENDED, '') || 'none written'}`);
+    }
+  }
+  console.log(lines.length ? 'to decide by the owner before the build:' : 'nothing to decide before the build');
+  for (const line of lines) console.log(line);
+  return 0;
+}
+
+/**
+ * LessonsLearnedDeskizr BR-6: an item's four steps in order, each with the note lines that prove it, as { section, label,
+ * proven(value, text) }. build: the Reference gate, Seen red on the port and Item gate lines of Proof; evidence: the Mutation
+ * line and the Feature gate line of Proof; walk: the Review that `reviewed` needs (PARITY, or NOT WALKED with the owner's
+ * Walk-through line; the Walk-through line for a note with flows); verify: the Review line `Verified: green, <date>, ...`.
+ */
+const STEPS = ['build', 'evidence', 'walk', 'verify'];
+const VERIFIED = /^green, \d{4}-\d{2}-\d{2}\b/;
+
+/** The first note line a step lacks, as `Proof line <label>` or `Review line <label>`, or null when the step is proven. */
+function stepGap(step, text) {
+  const found = sections(text);
+  const linesOf = (name) => new Map([...(found.find((s) => s.name === name)?.lines ?? []).join('\n').matchAll(/^- \*\*(.+?)\*\*:[ \t]*(.*?)\s*$/gm)].map((m) => [m[1], m[2]]));
+  const proof = linesOf('Proof');
+  const templateText = [...placeholders(NOTE_TEMPLATE), '<the failure\'s message>'];
+  const stands = (label, pattern) => {
+    const value = proof.get(label);
+    return value !== undefined && pattern.test(value) && !templateText.some((placeholder) => value.includes(placeholder));
+  };
+  const strict = found.some((s) => s.name === 'Tests');
+  const pattern = (label) => (strict && label === 'Seen red on the port' ? /\S/ : PROOF.find((p) => p.label === label).pattern);
+  if (step === 'build') return ['Reference gate', 'Seen red on the port', 'Item gate'].map((label) => (stands(label, pattern(label)) ? null : `Proof line ${label}`)).find(Boolean) ?? null;
+  if (step === 'evidence') {
+    if (!stands('Mutation', pattern('Mutation'))) return 'Proof line Mutation';
+    return stands('Feature gate', /^Verification green:/) ? null : 'Proof line Feature gate';
+  }
+  const reviewSection = found.find((s) => s.name === 'Review')?.lines ?? [];
+  if (step === 'walk') {
+    // DIFFERENCES is no walk done: the repair of port-item § 5 runs in the walk step, and the review again.
+    if (!['PARITY', 'NOT WALKED'].includes(verdictOf(reviewLines(reviewSection)))) return 'Review line Verdict';
+    const flows = found.find((s) => s.name === 'Flows');
+    const flowCount = flows ? (table(flows.lines)?.rows ?? []).filter((row) => /^W-\d+$/.test(row[0] ?? '')).length : 0;
+    return reviewFaults(reviewSection, 'reviewed', flowCount).length ? 'Review line Walk-through' : null;
+  }
+  return VERIFIED.test(reviewLines(reviewSection).get('Verified') ?? '') ? null : 'Review line Verified';
+}
+
+/**
+ * step <id> [<step>] (LessonsLearnedDeskizr BR-6): without a step, prints the item's next step from its note's Proof and
+ * Review lines, `build`, `evidence`, `walk`, `verify` or `done` (no note: `build`); with one, prints it when every earlier
+ * step is proven, and otherwise refuses it naming the first missing line. Exit codes: 0 printed; 1 refused, no roadmap, or
+ * an id the roadmap does not hold; 2 a usage error.
+ */
+function step(id, asked, ...rest) {
+  if (!ITEM_ID.test(id ?? '') || rest.length || (asked !== undefined && !STEPS.includes(asked))) return usage();
+  const folder = portFolder(readOrNull(CLAUDE_MD));
+  const roadmap = readOrNull(`${folder}roadmap.md`);
+  if (roadmap === null) {
+    console.log(`port step: no roadmap at ${folder}roadmap.md: plan-roadmap writes it`);
+    return 1;
+  }
+  if (!itemStates(roadmap).has(id)) {
+    console.log(`port step: ${id} is not an item of the roadmap`);
+    return 1;
+  }
+  const note = readOrNull(`${folder}items/${id}/note.md`) ?? '';
+  const gaps = STEPS.map((name) => ({ name, gap: stepGap(name, note) }));
+  if (asked === undefined) {
+    console.log(gaps.find(({ gap }) => gap)?.name ?? 'done');
+    return 0;
+  }
+  const missing = gaps.slice(0, STEPS.indexOf(asked)).find(({ gap }) => gap);
+  if (missing) {
+    console.log(`step \`${asked}\` of \`${id}\` needs \`${missing.name}\` first: \`${missing.gap}\``);
+    return 1;
+  }
+  console.log(asked);
+  return 0;
+}
+
+/**
+ * The roadmap with its `## Package upgrades` rows of the given packages removed and the new rows added after the others;
+ * the section is written before `## Status` (or at the end) when it is missing and there is a row to write.
+ */
+function withUpgradeRows(text, rows, dropped) {
+  // Each line keeps its own ending; a line written here takes the text's (CRLF when the text has one).
+  const eol = '\n';
+  const cr = text.includes('\r\n') ? '\r' : '';
+  const lines = text.split('\n');
+  const render = (cells) => `| ${cells.join(' | ')} |${cr}`;
+  const header = [render(UPGRADE_COLUMNS), `|${UPGRADE_COLUMNS.map(() => '---').join('|')}|${cr}`];
+  const start = lines.findIndex((line) => line.trim() === `## ${UPGRADE_SECTION}`);
+  if (start === -1) {
+    if (!rows.length) return text;
+    const block = [`## ${UPGRADE_SECTION}${cr}`, cr, ...header, ...rows.map(render), cr];
+    const status = lines.findIndex((line) => /^## Status\s*$/.test(line));
+    if (status !== -1) lines.splice(status, 0, ...block);
+    else {
+      if (lines[lines.length - 1] === '') lines.pop();
+      lines.push(cr, ...block, '');
+    }
+    return lines.join(eol);
+  }
+  let end = lines.findIndex((line, i) => i > start && /^## /.test(line));
+  if (end === -1) end = lines.length;
+  const at = lines.findIndex((line, i) => i > start && i < end && line.trimStart().startsWith('|'));
+  if (at === -1) {
+    lines.splice(start + 1, 0, cr, ...header, ...rows.map(render));
+    return lines.join(eol);
+  }
+  let count = 0;
+  while (at + 2 + count < end && lines[at + 2 + count].trimStart().startsWith('|')) count += 1;
+  const kept = lines.slice(at + 2, at + 2 + count).filter((line) => !dropped.some((name) => samePackage(cells(line)[0], name)));
+  lines.splice(at + 2, count, ...kept, ...rows.map(render));
+  return lines.join(eol);
+}
+
+/** The estimated rework of a red trial, for its roadmap cell: the build errors and their files, the failing tests. */
+function reworkCell(result) {
+  const files = result.files ?? [];
+  const failing = result.failing ?? [];
+  const list = (names) => (names.length ? ` (${names.map((name) => `\`${name}\``).join(', ')})` : '');
+  const checkRed = result.green && result.checkGreen === false ? '; the port check red' : '';
+  return `${result.errors ?? 0} build errors in ${files.length} files${list(files)}, ${failing.length} failing tests${list(failing)}${checkRed}`;
+}
+
+/**
+ * upgrade (LessonsLearnedDeskizr BR-20, BR-21): tries every outdated stable package at its latest stable version for the
+ * target, through the stack's trial (scripts/port-versions.mjs --trial), then the port check. All green: every upgrade is
+ * cheap and stays in the working tree. Red: one at a time, in the version check's order, each on top of the ones kept;
+ * a package red on its own is costly: undone, and its row written in the roadmap's `## Package upgrades` for the owner.
+ * A package whose row there has the same From and To was tried already and is not tried again; one held back by an
+ * approved deviation on a line outside that section is left as it is. Apart from the cheap upgrades the tree is left as
+ * it was found (the gate record too when nothing is kept). A trial that cannot run changes nothing: `upgrade: not tried`.
+ * Exit codes: 0 done (whatever the outcome); 1 no roadmap, or the port check red before any upgrade; 2 a usage error.
+ */
+function upgrade(...args) {
+  if (args.length) return usage();
+  const claude = readOrNull(CLAUDE_MD);
+  const folder = portFolder(claude);
+  const roadmapRel = `${folder}roadmap.md`;
+  const roadmap = readOrNull(roadmapRel);
+  if (roadmap === null) {
+    console.log(`port upgrade: no roadmap at ${roadmapRel}: plan-roadmap writes it`);
+    return 1;
+  }
+  const notTried = (why) => {
+    console.log(`upgrade: not tried: ${String(why ?? 'no reason given').split(/\r?\n/)[0]}`);
+    return 0;
+  };
+  if (!existsSync(join(ROOT, VERSION_CHECK))) return notTried(`no version check of the stack is installed (${VERSION_CHECK})`);
+  const answer = versionScript();
+  if (answer.checked !== true) return notTried(answer.reason);
+  const deviationsText = readOrNull(`${folder}deviations.md`);
+  const deviationTable = deviationsText === null || headed(deviationsText.split(/\r?\n/), DEVIATION_COLUMNS) === null ? new Map() : deviationRows(deviationsText);
+  const rows = upgradeRows(roadmap);
+  const seen = new Set();
+  const candidates = [];
+  for (const found of answer.faults ?? []) {
+    if (found.kind !== 'package' || seen.has(found.name.toLowerCase())) continue;
+    seen.add(found.name.toLowerCase());
+    const upgradeText = `${found.name} ${found.current} -> ${found.latest}`;
+    const row = rows.find((r) => samePackage(r.name, found.name) && r.from === found.current && r.to === found.latest);
+    if (row) {
+      const ruling = rulingOf(row, deviationTable);
+      const said = { held: `held back by ${ruling.dev}`, later: `ruled later, ${ruling.date}`, now: 'ruled upgrade now', none: 'waits for the owner\'s ruling' }[ruling.kind];
+      console.log(`upgrade: skipped: ${upgradeText}: tried on ${row.tried}; ${said}`);
+      continue;
+    }
+    const held = approvedHold(claude, roadmap, deviationTable, found.name, found.current);
+    if (held) {
+      console.log(`upgrade: skipped: ${found.name} ${found.current} held back by ${held}`);
+      continue;
+    }
+    candidates.push(found);
+  }
+  if (!candidates.length) {
+    console.log('upgrade: nothing to upgrade');
+    return 0;
+  }
+  const portCheck = () => spawnSync(process.execPath, [fileURLToPath(import.meta.url), 'check'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 60 * 60 * 1000 }).status === 0;
+  if (!portCheck()) {
+    console.log('upgrade: not tried: the port check is red before any upgrade: run node scripts/port.mjs check');
+    return 1;
+  }
+  const gatesRel = '.claude/gates.json';
+  const gatesBefore = readOrNull(gatesRel);
+  const undo = (changed) => { for (const { file, before } of changed ?? []) writeFileSync(join(ROOT, file), before); };
+  const tryOn = (packages) => {
+    const result = versionScript(['--trial', ...packages.map((p) => `${p.name}=${p.latest}`)], 4 * 60 * 60 * 1000);
+    if (result.tried !== true) return { tried: false, reason: result.reason };
+    if (result.green) {
+      result.checkGreen = portCheck();
+      if (!result.checkGreen) undo(result.changed);
+    }
+    return result;
+  };
+  const cheapLine = (p) => `upgrade: cheap: ${p.name} ${p.current} -> ${p.latest} (build, feature gate and port check green)`;
+  const kept = [];
+  const costly = [];
+  const all = tryOn(candidates);
+  if (!all.tried) {
+    return notTried(all.reason);
+  }
+  if (all.green && all.checkGreen) kept.push(...candidates);
+  else if (candidates.length === 1) costly.push({ found: candidates[0], result: all });
+  else {
+    for (const found of candidates) {
+      const one = tryOn([found]);
+      if (!one.tried) console.log(`upgrade: not tried: ${found.name} ${found.current} -> ${found.latest}: ${String(one.reason ?? '').split(/\r?\n/)[0]}`);
+      else if (one.green && one.checkGreen) kept.push(found);
+      else costly.push({ found, result: one });
+    }
+  }
+  for (const found of kept) console.log(cheapLine(found));
+  const commit = (git(ROOT, 'rev-parse', '--short', 'HEAD') ?? '').trim() || 'no commit';
+  const written = costly.map(({ found, result }) => {
+    const cell = reworkCell(result);
+    const counts = reworkCounts(cell);
+    console.log(`upgrade: costly: ${found.name} ${found.current} -> ${found.latest}: ${counts}; undone, written to the roadmap for the owner`);
+    // An earlier ruling stays only when it holds the package back at the version it still has (an approved deviation).
+    const earlier = rows.find((r) => samePackage(r.name, found.name) && r.from === found.current && rulingOf(r, deviationTable).kind === 'held');
+    return [found.name, found.current, found.latest, `${localDate()}, ${commit}`, cell, earlier ? earlier.ruling : ''];
+  });
+  const dropped = [...kept, ...costly.map(({ found }) => found)].map((found) => found.name);
+  const next = withUpgradeRows(roadmap, written, dropped);
+  if (next !== roadmap) writeFileSync(join(ROOT, roadmapRel), next);
+  // The gate record keeps the trees the gates were green on; with nothing kept, it is left as it was found.
+  if (!kept.length) {
+    const gates = join(ROOT, gatesRel);
+    if (gatesBefore === null) {
+      if (existsSync(gates)) rmSync(gates);
+    } else writeFileSync(gates, gatesBefore);
+  }
+  return 0;
+}
+
 function usage() {
-  console.error('usage: node scripts/port.mjs check [--close]|next|cost');
+  console.error('usage: node scripts/port.mjs check [--close]|next|cost|preflight [<n>]|step <id> [build|evidence|walk|verify]|upgrade');
   return 2;
 }
 
-const COMMANDS = { check, next, cost };
+const COMMANDS = { check, next, cost, preflight, step, upgrade };
 const command = COMMANDS[process.argv[2]];
 process.exit(command ? command(...process.argv.slice(3)) : usage());

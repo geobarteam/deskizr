@@ -1,7 +1,7 @@
 ---
 name: plan-roadmap
-description: "Phase 3 of a port: turn the checked inventory into one roadmap for the whole application (items in execution order by dependency, the parity harness first, each classified Port, Redesign, Replace or Drop) and propose every deviation for the owner to decide, checked by port.mjs. Use when the inventory is green and there is no roadmap yet, or when the owner rejected a deviation and its item must be reclassified."
-argument-hint: "Nothing, or the items to plan again"
+description: "Phase 3 of a port: turn the checked inventory into one roadmap for the whole application (items in execution order by dependency, the parity harness first, each classified Port, Redesign, Replace or Drop) and propose every deviation for the owner to decide, checked by port.mjs. Use when the inventory is green and there is no roadmap yet, or when the owner rejected a deviation and its item must be reclassified, or with `preflight` before a batch of items is built, to list every deviation, open question and scope doubt of the next items with a recommendation for the owner to answer in one sitting."
+argument-hint: "Nothing, the items to plan again, or preflight [<n>]"
 ---
 
 # Plan the roadmap
@@ -34,7 +34,7 @@ When the value is equal, choose Replace over Redesign, and Redesign over Port. M
 
 ## 4. Propose the deviations
 
-A deviation (BR-3) is every Drop, Replace and Redesign, and every deliberate change of observable behaviour inside an item (kind Change). Write each as one row of `_port/deviations.md`: `DEV-<n>`, its item, its kind, what the original does with its source path, what the port does instead, why, and your recommendation. Each row is a proposal with a recommendation, with decision `open` and no date. This skill never writes a decision: only the owner writes approved or rejected and the date. Put the item's deviation ids in its Deviations cell. A rejected deviation stays as history; its item is reclassified here with a new justification.
+A deviation (BR-3) is every Drop, Replace and Redesign, and every deliberate change of observable behaviour inside an item (kind Change). Write each as one row of `_port/deviations.md`: `DEV-<n>`, its item, its kind, what the original does with its source path, what the port does instead, why, and your recommendation. Each row is a proposal with a recommendation, with decision `open` and no date. This skill never writes a decision: only the owner writes approved or rejected and the date. Put the item's deviation ids in its Deviations cell. A rejected deviation stays as history; its item is reclassified here with a new justification, in the same step and commit as the owner's ruling: the row's Class, Covers and Deviations follow the ruling, and `port.mjs check` is red on a row in any state that still lists a rejected deviation (BR-3).
 
 Versions (BR-30): the runtime and the framework are the target's, as the Project settings name it, never moved to a newer one by a proposal; every library is at its latest stable version that supports the target, and a newer version that needs a newer framework is not outdated. A library of the original with no maintained version on the target gets a Replace deviation for its maintained successor, recommended Approve (the stack guideline names the usual successors). An older version of a maintained library is simply upgraded: no deviation, and never a deviation to keep an old version for parity's sake. A behaviour change a user can see that comes only from an upgrade is a deviation of kind Change, proposed with its recommendation. A library that must be held back (a breaking change the port cannot absorb yet, a licence, a known defect in its latest version) gets a deviation proposed with its reason, and once it is approved its line in the roadmap's Status reads `<package> <version> held back by DEV-<n>`, so that `node scripts/port.mjs check` accepts it.
 
@@ -52,9 +52,10 @@ End on `node scripts/port.mjs check` green: repair every line it names in the ro
 
 Then write down the end time and fill the Costs: the Costs row `reference run` from the Cost section of `_port/reference-run.md` when it is still empty, the row `analyse` from the Cost section of `_port/inventory.md`, where the analysis keeps it (`port.mjs cost` reads it from there too), and the Costs row `roadmap`: Start, End, Elapsed (from the two), agent cost `pending` (never estimated: the job runner or the owner writes the figure) and owner time `pending` (the owner's to write) (BR-9). Add a line to Status with the date and what waits.
 
-The final answer:
+The final answer writes out in full every finding, table and count the reader needs (BR-39). A path is given beside them, never instead of them: nothing the reader needs lives only in an uncommitted file, such as a report under `artifacts/`. It holds:
 
-- the check's last line, quoted;
+- the check's last line, quoted, and each line `port.mjs check` printed before it, written out in full;
+- every gap table written out in full: the inventory ids no item covers yet and the ids two items cover, each list with its count;
 - the items in order, with class and dependencies, and the ⚠️ items;
 - the deviation ids, each with its recommendation: the owner decides each, and nothing else;
 - what waits for the owner: the deviation ids and the question ids, each question with its recommended answer;
@@ -62,3 +63,13 @@ The final answer:
 - the next step: once the owner decided and the roadmap is committed, `node scripts/port.mjs next` names the first item that is free.
 
 This skill never commits on its own: it commits when the owner asks, in the session or in the text of the job the owner sent (BR-11).
+
+## Pre-flight of a batch
+
+Given `preflight` (and a count, 3 when none is given), this skill does only this, before the items are built (BR-32): it asks the owner every decision the next items need in one sitting, so that no item stops half-way for one.
+
+1. Run `node scripts/port.mjs preflight [<n>]`: it names the next `<n>` `todo` rows in roadmap order and lists each open deviation that concerns them with its recommendation, each undecided question of the roadmap with its recommended answer, each dependency not yet ended, each item of size L, and each kind of edge behaviour not yet checked and each edge case without a ruling.
+2. Read each named row's source paths in the original (BR-1) and the port's code it will touch, and look for what the row does not settle: a deviation nobody proposed yet (a behaviour the target cannot keep as it is, a library to replace), a question (a behaviour the code leaves unclear), and a scope doubt (a part of the original the row neither clearly covers nor leaves out, an item of size L to split). Read the roadmap's `## Class rulings` and the rule's BR-33 first: a case a ruling covers is not asked again.
+3. Read the original's edge behaviour for each named row, in four kinds, and write each case as a row of the roadmap's `## Edge behaviour` (`| Item | Kind | The original does | Ruling |`, the section of the roadmap template, added after Questions for the owner when an older roadmap lacks it): **crash**, what the original does when one of the row's entry points fails (an exception, a timeout, a dependency that is down); **leftover state**, what an aborted or failed action leaves behind (a half-saved record, a file, a lock, a queued message); **restart**, what survives a restart of the application and what is lost (a session, a cache, a pending job); **validation gap**, the input it accepts unchecked (a field it never validates, a length it never limits). A kind the row has no case of gets one row with `nothing of this kind`. The Ruling is `follows the original` when the port does the same; otherwise it holds the recommended ruling as `recommended: <ruling>`, a question for the owner (BR-8), and a ruling that makes the port behave otherwise is a deviation of kind Change (§ 4). `preflight` names each row that has no case for a kind (`<id>: edge behaviour not checked: <kind>`) and each case without a ruling, and `node scripts/port.mjs next` holds the item until each of its cases has a ruling (BR-32).
+4. Propose each as § 4 and § 5 say, with a recommendation first: a deviation with Decision `open` in `_port/deviations.md`, a question in the roadmap's Questions for the owner; a split as a question whose recommended answer names the new rows.
+5. Run `node scripts/port.mjs check`: green. The final answer is one list for the owner: per item, every deviation, question and scope doubt by id, each with its recommendation, so the owner answers them in one sitting; each line `port.mjs preflight` printed and the gap table of the batch (per item, each edge behaviour kind not checked and each case without a ruling) are written out in full, never only a path (BR-39). Attended, ask them together, once; in a job, write them down and end with the ids that wait (BR-8).

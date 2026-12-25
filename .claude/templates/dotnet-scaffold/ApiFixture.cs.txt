@@ -6,7 +6,9 @@
 // instance is ever touched. Faked: the mail sender (it keeps what was sent) and the clock, and nothing else of Application.
 // A test class takes it as IClassFixture<ApiFixture<<Api namespace>.Program, TheTestClass>>.
 // TEST_DATABASE_LANE (kit 3.27.0): the mutation check's runs side by side (--parallel) each set it to their lane; its letters
-// and digits end the database's name, <Solution>_Test_<TestClass>_<lane>, so two lanes never share, nor drop, one database.
+// and digits follow the class in the database's name, <Solution>_Test_<TestClass>_<lane>, so two lanes never share, nor drop, one database.
+// The test process's id (LessonsLearnedDeskizr BR-5) ends every name, <Solution>_Test_<TestClass>[_<lane>]_<process id>:
+// two test processes of the same class at once, with or without a lane, each work on, and drop, a database of their own.
 
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -29,15 +31,15 @@ public sealed class ApiFixture<TEntryPoint, TTestClass> : WebApplicationFactory<
     /// <summary>The environment variable that names a lane of runs side by side (the mutation check's --parallel).</summary>
     private const string LaneVariable = "TEST_DATABASE_LANE";
 
-    private static readonly string DatabaseName =
-        $"<Solution>_Test_{Clean(typeof(TTestClass).Name)}{(Environment.GetEnvironmentVariable(LaneVariable) is { Length: > 0 } lane ? $"_{Clean(lane)}" : string.Empty)}";
+    private static readonly string s_databaseName =
+        $"<Solution>_Test_{Clean(typeof(TTestClass).Name)}{(Environment.GetEnvironmentVariable(LaneVariable) is { Length: > 0 } lane ? $"_{Clean(lane)}" : string.Empty)}_{Environment.ProcessId}";
 
     public FakeClock Clock { get; } = new();
 
     public FakeMailSender Mail { get; } = new();
 
     /// <summary>The connection string of this test class's database, for a test that reads or seeds rows directly.</summary>
-    public string ConnectionString => new SqlConnectionStringBuilder(MasterConnectionString) { InitialCatalog = DatabaseName }.ConnectionString;
+    public string ConnectionString => new SqlConnectionStringBuilder(MasterConnectionString) { InitialCatalog = s_databaseName }.ConnectionString;
 
     private static string SqlServer => Environment.GetEnvironmentVariable(ServerVariable) is { Length: > 0 } server ? server : ".";
 
@@ -53,11 +55,11 @@ public sealed class ApiFixture<TEntryPoint, TTestClass> : WebApplicationFactory<
     public async Task InitializeAsync()
     {
         await DropAsync();
-        await ExecuteOnMasterAsync($"CREATE DATABASE [{DatabaseName}];");
+        await ExecuteOnMasterAsync($"CREATE DATABASE [{s_databaseName}];");
         var result = MigrationRunner.Run(ConnectionString);
         if (!result.Successful)
         {
-            throw new InvalidOperationException($"The migration scripts failed on {DatabaseName} at {result.ErrorScript?.Name}.", result.Error);
+            throw new InvalidOperationException($"The migration scripts failed on {s_databaseName} at {result.ErrorScript?.Name}.", result.Error);
         }
     }
 
@@ -91,12 +93,12 @@ public sealed class ApiFixture<TEntryPoint, TTestClass> : WebApplicationFactory<
     {
         try
         {
-            await ExecuteOnMasterAsync($"IF DB_ID(N'{DatabaseName}') IS NOT NULL DROP DATABASE [{DatabaseName}];");
+            await ExecuteOnMasterAsync($"IF DB_ID(N'{s_databaseName}') IS NOT NULL DROP DATABASE [{s_databaseName}];");
         }
         catch (SqlException)
         {
             await ExecuteOnMasterAsync(
-                $"IF DB_ID(N'{DatabaseName}') IS NOT NULL BEGIN ALTER DATABASE [{DatabaseName}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{DatabaseName}]; END;");
+                $"IF DB_ID(N'{s_databaseName}') IS NOT NULL BEGIN ALTER DATABASE [{s_databaseName}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{s_databaseName}]; END;");
         }
     }
 
@@ -110,27 +112,5 @@ public sealed class ApiFixture<TEntryPoint, TTestClass> : WebApplicationFactory<
         await using var command = connection.CreateCommand();
         command.CommandText = sql;
         await command.ExecuteNonQueryAsync();
-    }
-}
-
-/// <summary>The clock of the tests: it stands still until a test moves it.</summary>
-public sealed class FakeClock : IClock
-{
-    public DateTimeOffset Now { get; set; } = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
-
-    public void Advance(TimeSpan by) => Now += by;
-}
-
-/// <summary>The mail sender of the tests: it sends nothing and keeps what was sent.</summary>
-public sealed class FakeMailSender : IMailSender
-{
-    private readonly List<Mail> sent = [];
-
-    public IReadOnlyList<Mail> Sent => sent;
-
-    public Task SendAsync(Mail mail, CancellationToken cancellationToken)
-    {
-        sent.Add(mail);
-        return Task.CompletedTask;
     }
 }

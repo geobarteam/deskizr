@@ -19,7 +19,7 @@ namespace Deskizr.Test.Integration.Home;
 /// </summary>
 public sealed class TicketDeskHomePageTests : BunitContext
 {
-    private readonly IHomeApi api = Substitute.For<IHomeApi>();
+    private readonly IHomeApi _api = Substitute.For<IHomeApi>();
 
     public TicketDeskHomePageTests()
     {
@@ -27,8 +27,9 @@ public sealed class TicketDeskHomePageTests : BunitContext
             .AddInMemoryCollection(new Dictionary<string, string?> { ["Api:BaseAddress"] = "https://localhost:7028/", ["ticketdesk:HomeEnabled"] = "true" })
             .Build();
         Services.AddClient(configuration);
+        Services.AddFakeAuthApi();
         Services.RemoveAll<IHomeApi>();
-        Services.AddSingleton(api);
+        Services.AddSingleton(_api);
         var time = Substitute.For<TimeProvider>();
         time.GetUtcNow().Returns(new DateTimeOffset(2026, 6, 1, 12, 0, 0, TimeSpan.Zero));
         time.LocalTimeZone.Returns(TimeZoneInfo.Utc);
@@ -43,7 +44,7 @@ public sealed class TicketDeskHomePageTests : BunitContext
     [Trait("Item", "P-001")]
     public void The_home_page_congratulates_a_visitor_when_the_API_runs_on_Azure()
     {
-        api.GetHostingAsync(Arg.Any<CancellationToken>()).Returns(new HostingDto(OnAzureAppService: true));
+        _api.GetHostingAsync(Arg.Any<CancellationToken>()).Returns(new HostingDto(OnAzureAppService: true));
 
         var cut = Render<HomePage>();
 
@@ -56,7 +57,7 @@ public sealed class TicketDeskHomePageTests : BunitContext
     [Trait("Deviation", "DEV-3")]
     public void The_home_page_shows_the_error_page_when_the_API_cannot_be_reached()
     {
-        api.GetHostingAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("connection refused"));
+        _api.GetHostingAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("connection refused"));
 
         var cut = Render<HomePage>();
 

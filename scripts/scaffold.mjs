@@ -45,7 +45,7 @@ const slash = (path) => path.split('\\').join('/');
 const SEGMENT = /^[A-Za-z][A-Za-z0-9]*$/;
 const TEMPLATES = '.claude/templates/dotnet-scaffold';
 const WASM_TEMPLATES = '.claude/templates/blazor-wasm-azure';
-const WASM_FILES = ['staticwebapp.config.json', 'service-worker.published.js', 'index-service-worker.html', 'CookieHandler.cs.txt', 'ApiCrossSiteSetup.cs.txt'];
+const WASM_FILES = ['staticwebapp.config.json', 'service-worker.published.js', 'index-service-worker.html', 'CookieHandler.cs.txt', 'ApiCrossSiteSetup.cs.txt', 'SessionTokens.cs.txt', 'ISessionTokenValidator.cs.txt', 'SessionTokenAuthenticationHandler.cs.txt', 'ISessionTokenStore.cs.txt'];
 const MIN_DOTNET = 10;
 
 export const isValidSolutionName = (value) => typeof value === 'string' && value.length > 0 && value.split('.').every((s) => SEGMENT.test(s));
@@ -285,23 +285,43 @@ export function planFor(options, sdkMajor = MIN_DOTNET) {
   file('_docs/README.md', 'folder-readme-docs.md');
   file('_tools/README.md', 'folder-readme-tools.md');
   file('src/Application/ApplicationRegistration.cs', 'ApplicationRegistration.cs.txt', 'Application');
-  file('src/Application/Shared/Domain/SharedDomain.cs', 'SharedDomain.cs.txt', 'Application');
-  file('src/Application/Shared/Infrastructure/SharedInfrastructure.cs', 'SharedInfrastructure.cs.txt', 'Application');
+  file('src/Application/Shared/Domain/IClock.cs', 'shared/IClock.cs.txt', 'Application');
+  file('src/Application/Shared/Domain/ErrorKind.cs', 'shared/ErrorKind.cs.txt', 'Application');
+  file('src/Application/Shared/Domain/Error.cs', 'shared/Error.cs.txt', 'Application');
+  file('src/Application/Shared/Domain/ICurrentUser.cs', 'shared/ICurrentUser.cs.txt', 'Application');
+  file('src/Application/Shared/Domain/IUnitOfWork.cs', 'shared/IUnitOfWork.cs.txt', 'Application');
+  file('src/Application/Shared/Domain/IReadOnlyDataStore.cs', 'shared/IReadOnlyDataStore.cs.txt', 'Application');
+  file('src/Application/Shared/Domain/Mail.cs', 'shared/Mail.cs.txt', 'Application');
+  file('src/Application/Shared/Domain/IMailSender.cs', 'shared/IMailSender.cs.txt', 'Application');
+  file('src/Application/Shared/Infrastructure/DataStore.cs', 'shared/DataStore.cs.txt', 'Application');
+  file('src/Application/Shared/Infrastructure/SystemClock.cs', 'shared/SystemClock.cs.txt', 'Application');
   file('src/Migrations/MigrationRunner.cs', 'MigrationRunner.cs.txt', 'Migrations');
   file('src/Migrations/Program.cs', 'MigrationsProgram.cs.txt', 'Migrations', { replaces: true });
   file('src/Migrations/Scripts/2026120701_Initial.sql', 'InitialScript.sql', 'Migrations');
   for (const api of apis) {
     file(`${api.path}/Program.cs`, 'ApiProgram.cs.txt', api.key, { subsystem: api.subsystem, replaces: true });
     file(`${api.path}/ApiErrorMapping.cs`, 'ApiErrorMapping.cs.txt', api.key, { subsystem: api.subsystem });
+    file(`${api.path}/UnexpectedExceptionHandler.cs`, 'UnexpectedExceptionHandler.cs.txt', api.key, { subsystem: api.subsystem });
     file(`${api.path}/CrossSite/ApiCrossSiteSetup.cs`, 'ApiCrossSiteSetup.cs.txt', api.key, { subsystem: api.subsystem, pack: 'blazor-wasm-azure' });
+    if (options.auth) {
+      // The session token's types hold nothing without the sign-in: the files are written only with it.
+      for (const type of ['SessionTokens', 'ISessionTokenValidator', 'SessionTokenAuthenticationHandler']) {
+        file(`${api.path}/CrossSite/${type}.cs`, `${type}.cs.txt`, api.key, { subsystem: api.subsystem, pack: 'blazor-wasm-azure' });
+      }
+    }
     file(`src/Test/Integration/${api.subsystem}RegistrationTests.cs`, 'RegistrationTests.cs.txt', 'Integration', { subsystem: api.subsystem });
   }
   file('src/Test/Integration/ApiFixture.cs', 'ApiFixture.cs.txt', 'Integration');
+  file('src/Test/Integration/FakeClock.cs', 'FakeClock.cs.txt', 'Integration');
+  file('src/Test/Integration/FakeMailSender.cs', 'FakeMailSender.cs.txt', 'Integration');
   for (const client of clients) {
     file(`${client.path}/Program.cs`, 'ClientProgram.cs.txt', client.key, { subsystem: client.subsystem, replaces: true });
     file(`${client.path}/ClientRegistration.cs`, 'ClientRegistration.cs.txt', client.key, { subsystem: client.subsystem });
+    file(`${client.path}/ApiJsonContext.cs`, 'ApiJsonContext.cs.txt', client.key, { subsystem: client.subsystem });
     file(`${client.path}/Shared/Services/ServiceResult.cs`, 'ServiceResult.cs.txt', client.key, { subsystem: client.subsystem });
+    file(`${client.path}/Shared/Services/ServiceCalls.cs`, 'ServiceCalls.cs.txt', client.key, { subsystem: client.subsystem });
     file(`${client.path}/Shared/Services/CookieHandler.cs`, 'CookieHandler.cs.txt', client.key, { subsystem: client.subsystem, pack: 'blazor-wasm-azure' });
+    if (options.auth) file(`${client.path}/Shared/Services/ISessionTokenStore.cs`, 'ISessionTokenStore.cs.txt', client.key, { subsystem: client.subsystem, pack: 'blazor-wasm-azure' });
     file(`${client.path}/wwwroot/staticwebapp.config.json`, 'staticwebapp.config.json', client.key, { subsystem: client.subsystem, pack: 'blazor-wasm-azure' });
     file(`${client.path}/wwwroot/service-worker.published.js`, 'service-worker.published.js', client.key, { subsystem: client.subsystem, pack: 'blazor-wasm-azure', replaces: true });
     file(`${client.path}/wwwroot/index.html`, 'index-service-worker.html', client.key, { subsystem: client.subsystem, pack: 'blazor-wasm-azure', replaces: true, insert: true });
@@ -312,12 +332,19 @@ export function planFor(options, sdkMajor = MIN_DOTNET) {
 
   // The sample slice: one vertical slice from the page to the database, the reference feature until the first real one.
   if (options.sample) {
-    file('src/Contracts/Samples/SampleContracts.cs', 'sample/SampleContracts.cs.txt', 'Contracts');
-    file('src/Application/Samples/Domain/Sample.cs', 'sample/SampleDomain.cs.txt', 'Application');
+    file('src/Contracts/Samples/AddSampleCommand.cs', 'sample/AddSampleCommand.cs.txt', 'Contracts');
+    file('src/Contracts/Samples/SampleDto.cs', 'sample/SampleDto.cs.txt', 'Contracts');
+    file('src/Contracts/Samples/ISamplesApi.cs', 'sample/ISamplesApi.cs.txt', 'Contracts');
+    file('src/Application/Samples/Domain/Sample.cs', 'sample/Sample.cs.txt', 'Application');
+    file('src/Application/Samples/Domain/ISampleRepository.cs', 'sample/ISampleRepository.cs.txt', 'Application');
+    file('src/Application/Samples/Handlers/AddSample/IAddSampleHandler.cs', 'sample/IAddSampleHandler.cs.txt', 'Application');
     file('src/Application/Samples/Handlers/AddSample/AddSampleHandler.cs', 'sample/AddSampleHandler.cs.txt', 'Application');
+    file('src/Application/Samples/Queries/GetSamples/IGetSamplesQuery.cs', 'sample/IGetSamplesQuery.cs.txt', 'Application');
     file('src/Application/Samples/Queries/GetSamples/GetSamplesQuery.cs', 'sample/GetSamplesQuery.cs.txt', 'Application');
+    file('src/Application/Samples/Queries/GetSampleById/IGetSampleByIdQuery.cs', 'sample/IGetSampleByIdQuery.cs.txt', 'Application');
     file('src/Application/Samples/Queries/GetSampleById/GetSampleByIdQuery.cs', 'sample/GetSampleByIdQuery.cs.txt', 'Application');
-    file('src/Application/Samples/Infrastructure/SampleInfrastructure.cs', 'sample/SampleInfrastructure.cs.txt', 'Application');
+    file('src/Application/Samples/Infrastructure/SampleConfiguration.cs', 'sample/SampleConfiguration.cs.txt', 'Application');
+    file('src/Application/Samples/Infrastructure/SampleRepository.cs', 'sample/SampleRepository.cs.txt', 'Application');
     file('src/Migrations/Scripts/2026120702_Samples.sql', 'sample/SampleScript.sql', 'Migrations');
     for (const api of apis) {
       file(`${api.path}/Controllers/SamplesController.cs`, 'sample/SamplesController.cs.txt', api.key, { subsystem: api.subsystem });
@@ -326,7 +353,9 @@ export function planFor(options, sdkMajor = MIN_DOTNET) {
     for (const client of clients) {
       file(`${client.path}/Samples/Pages/SamplesPage.razor`, 'sample/SamplesPage.razor.txt', client.key, { subsystem: client.subsystem });
       file(`${client.path}/Samples/Pages/SamplesPage.razor.cs`, 'sample/SamplesPage.razor.cs.txt', client.key, { subsystem: client.subsystem });
+      file(`${client.path}/Samples/ISamplesViewModel.cs`, 'sample/ISamplesViewModel.cs.txt', client.key, { subsystem: client.subsystem });
       file(`${client.path}/Samples/SamplesViewModel.cs`, 'sample/SamplesViewModel.cs.txt', client.key, { subsystem: client.subsystem });
+      file(`${client.path}/Samples/ISamplesServiceDelegate.cs`, 'sample/ISamplesServiceDelegate.cs.txt', client.key, { subsystem: client.subsystem });
       file(`${client.path}/Samples/SamplesServiceDelegate.cs`, 'sample/SamplesServiceDelegate.cs.txt', client.key, { subsystem: client.subsystem });
       file(`src/Test/Integration/Samples/${client.subsystem}SamplesPageTests.cs`, 'sample/SamplesPageTests.cs.txt', 'Integration', { subsystem: client.subsystem });
     }

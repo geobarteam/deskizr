@@ -1,7 +1,5 @@
 using System.Reflection;
 using System.Text.RegularExpressions;
-using ArchUnitNET.Domain;
-using ArchUnitNET.Fluent;
 using ArchUnitNET.Loader;
 using ArchUnitNET.xUnit;
 using Deskizr.Application;
@@ -16,26 +14,26 @@ namespace Deskizr.Test.Architecture;
 
 public sealed partial class ArchitectureTests
 {
-    private static readonly Assembly Application = typeof(ApplicationRegistration).Assembly;
-    private static readonly string Root = Regex.Escape(Application.GetName().Name!);
-    private static readonly ArchUnitNET.Domain.Architecture Architecture = new ArchLoader().LoadAssemblies(Application).Build();
+    private static readonly Assembly s_application = typeof(ApplicationRegistration).Assembly;
+    private static readonly string s_root = Regex.Escape(s_application.GetName().Name!);
+    private static readonly ArchUnitNET.Domain.Architecture s_architecture = new ArchLoader().LoadAssemblies(s_application).Build();
 
     /// <summary>The API assemblies of the solution: every referenced Deskizr.Host.*.Api.</summary>
-    private static readonly Assembly[] Apis = typeof(ArchitectureTests).Assembly.GetReferencedAssemblies()
+    private static readonly Assembly[] s_apis = typeof(ArchitectureTests).Assembly.GetReferencedAssemblies()
         .Where(name => name.Name is { } n && n.StartsWith("Deskizr.Host.", StringComparison.Ordinal) && n.EndsWith(".Api", StringComparison.Ordinal))
         .Select(Assembly.Load)
         .ToArray();
 
-    private static IEnumerable<Type> ApplicationTypes => Application.GetTypes().Where(type => !type.Name.Contains('<', StringComparison.Ordinal) && type.Namespace is not null);
+    private static IEnumerable<Type> ApplicationTypes => s_application.GetTypes().Where(type => !type.Name.Contains('<', StringComparison.Ordinal) && type.Namespace is not null);
 
     private static IEnumerable<Type> InLayer(string layer) => ApplicationTypes.Where(type => LayerOf(type) == layer);
 
     /// <summary>The layer of a type: Domain, Handlers, Queries or Infrastructure (also for Shared), Root for the registration, or null.</summary>
-    private static string? LayerOf(Type type) => Regex.Match(type.Namespace ?? string.Empty, $@"^{Root}\.(?:[A-Z]\w*)\.(Domain|Handlers|Queries|Infrastructure)(?:\..+)?$") is { Success: true } m ? m.Groups[1].Value : null;
+    private static string? LayerOf(Type type) => Regex.Match(type.Namespace ?? string.Empty, $@"^{s_root}\.(?:[A-Z]\w*)\.(Domain|Handlers|Queries|Infrastructure)(?:\..+)?$") is { Success: true } m ? m.Groups[1].Value : null;
 
-    private static string? ModuleOf(Type type) => Regex.Match(type.Namespace ?? string.Empty, $@"^{Root}\.([A-Z]\w*)\.(?:Domain|Handlers|Queries|Infrastructure)(?:\..+)?$") is { Success: true } m && m.Groups[1].Value != "Shared" ? m.Groups[1].Value : null;
+    private static string? ModuleOf(Type type) => Regex.Match(type.Namespace ?? string.Empty, $@"^{s_root}\.([A-Z]\w*)\.(?:Domain|Handlers|Queries|Infrastructure)(?:\..+)?$") is { Success: true } m && m.Groups[1].Value != "Shared" ? m.Groups[1].Value : null;
 
-    private static string Layer(string layer) => $@"^{Root}\.[A-Z]\w*\.{layer}(\..+)?$";
+    private static string Layer(string layer) => $@"^{s_root}\.[A-Z]\w*\.{layer}(\..+)?$";
 
     // ---- BR-4: the onion, inside one project ----
 
@@ -48,7 +46,7 @@ public sealed partial class ArchitectureTests
             .AndShould().NotDependOnAnyTypesThat().ResideInNamespaceMatching($@"^{Regex.Escape("Deskizr")}\.Contracts(\..+)?$")
             .Because("BR-4: Domain depends on nothing of the solution but Shared/Domain")
             .WithoutRequiringPositiveResults()
-            .Check(Architecture);
+            .Check(s_architecture);
     }
 
     [Fact]
@@ -61,7 +59,7 @@ public sealed partial class ArchitectureTests
             .AndShould().NotDependOnAnyTypesThat().ResideInNamespaceMatching(@"^System\.Data")
             .Because("BR-4: Domain depends on no framework but the base library and LanguageExt")
             .WithoutRequiringPositiveResults()
-            .Check(Architecture);
+            .Check(s_architecture);
     }
 
     [Fact]
@@ -75,7 +73,7 @@ public sealed partial class ArchitectureTests
             .AndShould().NotDependOnAnyTypesThat().HaveFullNameMatching(@"^System\.Net\.Http\.(?:HttpClient|IHttpClientFactory)$")
             .Because("BR-4: Handlers depend on Domain, Contracts and interfaces only")
             .WithoutRequiringPositiveResults()
-            .Check(Architecture);
+            .Check(s_architecture);
     }
 
     [Fact]
@@ -88,7 +86,7 @@ public sealed partial class ArchitectureTests
             .AndShould().NotDependOnAnyTypesThat().ResideInNamespaceMatching(Layer("Infrastructure"))
             .Because("BR-4: Queries read through the read-only view of the data store and never save")
             .WithoutRequiringPositiveResults()
-            .Check(Architecture);
+            .Check(s_architecture);
     }
 
     [Fact]
@@ -108,7 +106,7 @@ public sealed partial class ArchitectureTests
     [Trait("Rule", "BR-4")]
     public void BR4_Application_references_no_host_and_no_web_framework()
     {
-        Application.GetReferencedAssemblies()
+        s_application.GetReferencedAssemblies()
             .Select(name => name.Name ?? string.Empty)
             .Where(name => name.StartsWith("Microsoft.AspNetCore", StringComparison.Ordinal) || name.StartsWith("Deskizr.Host.", StringComparison.Ordinal))
             .ShouldBeEmpty("BR-4: Application references a host or a web framework");
@@ -119,7 +117,7 @@ public sealed partial class ArchitectureTests
     public void BR4_The_time_comes_from_the_clock_never_from_the_system_clock_directly()
     {
         var sources = Directory.EnumerateFiles(Path.Combine(SolutionRoot(), "src", "Application"), "*.cs", SearchOption.AllDirectories)
-            .Where(path => !path.Split(Path.DirectorySeparatorChar).Contains("obj") && !path.EndsWith("SharedInfrastructure.cs", StringComparison.Ordinal));
+            .Where(path => !path.Split(Path.DirectorySeparatorChar).Contains("obj") && !path.EndsWith("SystemClock.cs", StringComparison.Ordinal));
         var offenders = sources
             .Where(path => SystemClockRead().IsMatch(File.ReadAllText(path)))
             .Select(path => Path.GetRelativePath(SolutionRoot(), path));
@@ -135,7 +133,7 @@ public sealed partial class ArchitectureTests
     [Trait("Rule", "BR-5")]
     public void BR5_Every_type_of_Application_stands_in_a_module_s_Domain_Handlers_Queries_or_Infrastructure_or_in_Shared()
     {
-        var allowed = new Regex($@"^{Root}$|^{Root}\.Shared\.(?:Domain|Infrastructure)(?:\..+)?$|^{Root}\.[A-Z]\w*\.(?:Domain|Handlers|Queries|Infrastructure)(?:\..+)?$");
+        var allowed = new Regex($@"^{s_root}$|^{s_root}\.Shared\.(?:Domain|Infrastructure)(?:\..+)?$|^{s_root}\.[A-Z]\w*\.(?:Domain|Handlers|Queries|Infrastructure)(?:\..+)?$");
         ApplicationTypes
             .Where(type => !allowed.IsMatch(type.Namespace!))
             .Select(type => type.FullName)
@@ -151,12 +149,12 @@ public sealed partial class ArchitectureTests
         {
             foreach (var other in modules.Where(other => other != module))
             {
-                Types().That().ResideInNamespaceMatching($@"^{Root}\.{Regex.Escape(module)}\.")
-                    .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching($@"^{Root}\.{Regex.Escape(other)}\.(?:Domain|Handlers|Infrastructure)(?:\..+)?$")
-                    .AndShould().NotDependOnAnyTypesThat().HaveFullNameMatching($@"^{Root}\.{Regex.Escape(other)}\.Queries\.[^.]+\.[^I]\w*$")
+                Types().That().ResideInNamespaceMatching($@"^{s_root}\.{Regex.Escape(module)}\.")
+                    .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching($@"^{s_root}\.{Regex.Escape(other)}\.(?:Domain|Handlers|Infrastructure)(?:\..+)?$")
+                    .AndShould().NotDependOnAnyTypesThat().HaveFullNameMatching($@"^{s_root}\.{Regex.Escape(other)}\.Queries\.[^.]+\.[^I]\w*$")
                     .Because($"BR-5: {module} reaches {other} only through its query interfaces or through Contracts")
                     .WithoutRequiringPositiveResults()
-                    .Check(Architecture);
+                    .Check(s_architecture);
             }
         }
     }
@@ -208,7 +206,7 @@ public sealed partial class ArchitectureTests
     [Trait("Rule", "BR-6")]
     public void BR6_No_mediator_and_no_dispatcher_between_a_controller_and_a_handler()
     {
-        new[] { Application }.Concat(Apis)
+        new[] { s_application }.Concat(s_apis)
             .SelectMany(assembly => assembly.GetReferencedAssemblies().Select(name => name.Name ?? string.Empty))
             .Where(name => Regex.IsMatch(name, "^(?:MediatR|Mediator|Wolverine|Brighter)", RegexOptions.IgnoreCase))
             .ShouldBeEmpty("BR-6: a mediator is referenced; the controller takes the handler's interface");
@@ -230,7 +228,7 @@ public sealed partial class ArchitectureTests
     [Trait("Rule", "BR-8")]
     public void BR8_A_controller_depends_only_on_handler_and_query_interfaces_never_on_a_service_a_repository_or_the_data_store()
     {
-        var controllers = Apis.SelectMany(api => api.GetTypes()).Where(type => type.IsClass && !type.IsAbstract && IsController(type));
+        var controllers = s_apis.SelectMany(api => api.GetTypes()).Where(type => type.IsClass && !type.IsAbstract && IsController(type));
         controllers
             .SelectMany(controller => controller.GetConstructors().SelectMany(ctor => ctor.GetParameters()).Select(p => (controller, p.ParameterType)))
             .Where(pair => !IsUseCaseInterface(pair.ParameterType) && !IsLogger(pair.ParameterType))
@@ -266,7 +264,7 @@ public sealed partial class ArchitectureTests
         {
             var useCase = type.Name[..^suffix.Length];
             var ns = type.Namespace!;
-            if (!Regex.IsMatch(ns, $@"^{Root}\.[A-Z]\w*\.{layer}\.{Regex.Escape(useCase)}$"))
+            if (!Regex.IsMatch(ns, $@"^{s_root}\.[A-Z]\w*\.{layer}\.{Regex.Escape(useCase)}$"))
             {
                 yield return $"{type.FullName} is not in a folder {layer}/{useCase} of its module";
             }
@@ -308,10 +306,28 @@ public sealed partial class ArchitectureTests
 
     private static bool IsController(Type type) => type.BaseType is { } baseType && (baseType.FullName == "Microsoft.AspNetCore.Mvc.ControllerBase" || IsController(baseType));
 
-    private static bool IsUseCaseInterface(Type type) => type.IsInterface && type.Assembly == Application
+    private static bool IsUseCaseInterface(Type type) => type.IsInterface && type.Assembly == s_application
         && (type.Name.EndsWith("Handler", StringComparison.Ordinal) || type.Name.EndsWith("Query", StringComparison.Ordinal));
 
     private static bool IsLogger(Type type) => type.FullName is { } name && name.StartsWith("Microsoft.Extensions.Logging.ILogger", StringComparison.Ordinal);
+
+    // ---- BR-13: a test waits for the condition it needs, never for a fixed time ----
+
+    [Fact]
+    [Trait("Rule", "BR-13")]
+    public void BR13_A_test_waits_for_a_condition_with_a_time_limit_never_for_a_fixed_time()
+    {
+        var offenders = Directory.EnumerateFiles(Path.Combine(SolutionRoot(), "src", "Test"), "*.cs", SearchOption.AllDirectories)
+            .Where(path => !path.Split(Path.DirectorySeparatorChar).Any(part => part is "obj" or "bin"))
+            .SelectMany(path => File.ReadLines(path).Select((text, index) => (Source: path, Text: text, Number: index + 1)))
+            .Where(found => !found.Text.TrimStart().StartsWith("//", StringComparison.Ordinal) && FixedWait().IsMatch(found.Text))
+            .Select(found => $"BR-13: `{Path.GetRelativePath(SolutionRoot(), found.Source).Replace('\\', '/')}:{found.Number}` waits a fixed time: wait for the condition");
+        offenders.ShouldBeEmpty("BR-13: a test waits a fixed time; wait for the condition it needs, with a time limit");
+    }
+
+    /// <summary>A fixed wait: a thread sleep, a task delay with a constant, or a browser's wait for a timeout.</summary>
+    [GeneratedRegex(@"\b(?:Thread\.Sleep\s*\(|Task\.Delay\s*\(\s*(?:[\d_]+|TimeSpan\.From(?:Milliseconds|Seconds|Minutes)\s*\(\s*[\d_.]+\s*\))\s*[,)]|WaitForTimeoutAsync\s*\()")]
+    private static partial Regex FixedWait();
 
     /// <summary>The folder that holds the solution file, found upwards from the test's output folder.</summary>
     private static string SolutionRoot()

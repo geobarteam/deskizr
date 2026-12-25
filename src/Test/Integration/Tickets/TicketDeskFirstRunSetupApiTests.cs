@@ -1,0 +1,150 @@
+using System.Net;
+using System.Net.Http.Json;
+using Deskizr.Contracts.Tickets;
+using Deskizr.Contracts.Users;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Data.SqlClient;
+using Shouldly;
+
+namespace Deskizr.Test.Integration.Tickets;
+
+/// <summary>
+/// Roadmap item P-024 on the API with the database ready (the demo data seeded at start): create-database is refused, so that no anonymous
+/// caller resets an existing user's password or makes anyone administrator through the setup of a running installation (DEV-20, inventory
+/// Q-1); a state change from another origin is refused before anything else (DEV-7); with the setup off it is refused as the original's
+/// <c>WhenSetupEnabled</c> sends every setup action home.
+/// </summary>
+public sealed class TicketDeskFirstRunSetupApiTests(ApiFixture<Deskizr.Host.TicketDesk.Api.Program, TicketDeskFirstRunSetupApiTests> api)
+    : IClassFixture<ApiFixture<Deskizr.Host.TicketDesk.Api.Program, TicketDeskFirstRunSetupApiTests>>, IAsyncLifetime
+{
+    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>? _host;
+
+    private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program> Host => _host!;
+
+    public Task InitializeAsync()
+    {
+        _host = api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:DemoModeEnabled", "true"));
+        _ = _host.Server;
+        return Task.CompletedTask;
+    }
+
+    public async Task DisposeAsync()
+    {
+        if (_host is not null)
+        {
+            await _host.DisposeAsync();
+        }
+    }
+
+    /// <summary>An existing user name (the original's else branch resets its password and makes it administrator) and a new one: both refused, nothing changed.</summary>
+    [Theory]
+    [Trait("Item", "P-024")]
+    [Trait("Deviation", "DEV-20")]
+    [InlineData("user@example.com")]
+    [InlineData("admin@example.com")]
+    [InlineData("newcomer@example.com")]
+    public async Task Create_database_is_refused_once_the_database_is_ready_and_the_user_is_kept(string userName)
+    {
+        var before = await LinesAsync(UsersSql);
+        using var client = Host.CreateClient();
+
+        using var refused = await client.PostAsJsonAsync(
+            "/api/first-run-setup/create-database", new CreateDatabase { Email = userName, Password = "Taken-Over1", DisplayName = "Intruder" });
+
+        refused.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await LinesAsync(UsersSql)).ShouldBe(before);
+        (await SignInStatusAsync(userName, "Taken-Over1")).ShouldNotBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    [Trait("Item", "P-024")]
+    [Trait("Deviation", "DEV-7")]
+    public async Task Create_database_from_another_origin_is_refused()
+    {
+        using var client = Host.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/first-run-setup/create-database")
+        {
+            Content = JsonContent.Create(new CreateDatabase { Email = "user@example.com", Password = "Taken-Over1", DisplayName = "Intruder" }),
+        };
+        request.Headers.Add("Origin", "https://attacker.example");
+
+        using var refused = await client.SendAsync(request);
+
+        refused.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    [Trait("Item", "P-024")]
+    public async Task With_setup_disabled_the_setup_is_refused()
+    {
+        await using var disabled = api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:DemoModeEnabled", "true").UseSetting("TicketDesk:SetupEnabled", "false"));
+        using var client = disabled.CreateClient();
+
+        using var response = await client.GetAsync("/api/first-run-setup");
+        using var refused = await client.PostAsJsonAsync(
+            "/api/first-run-setup/create-database", new CreateDatabase { Email = "user@example.com", Password = "Taken-Over1", DisplayName = "Intruder" });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var state = await response.Content.ReadFromJsonAsync<DatabaseStateDto>();
+        (state!.SetupEnabled, state.IsDatabaseReady, state.NeedsSetup).ShouldBe((false, true, false));
+        refused.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    /// <summary>
+    /// Security review of 2026-12-20 (F-4): with the setup off the anonymous state answers the two flags and nothing of the server, as the
+    /// original's <c>WhenSetupEnabled</c> shows no setup page then (<c>FirstRunSetupController.cs:26-28</c>).
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-024")]
+    public async Task With_setup_disabled_the_state_names_nothing_of_the_server()
+    {
+        await using var disabled = api.WithWebHostBuilder(builder => builder.UseSetting("TicketDesk:DemoModeEnabled", "true").UseSetting("TicketDesk:SetupEnabled", "false"));
+        using var client = disabled.CreateClient();
+
+        var state = await client.GetFromJsonAsync<DatabaseStateDto>("/api/first-run-setup");
+
+        state.ShouldBe(new DatabaseStateDto(false, true, true, null, false, null, null, false, null, null, null));
+    }
+
+    /// <summary>DEV-48 (security review of 2026-12-20, F-4): with the setup on and the database ready the state answers the two flags only.</summary>
+    [Fact]
+    [Trait("Item", "P-024")]
+    [Trait("Deviation", "DEV-48")]
+    public async Task Once_the_database_is_ready_the_state_names_nothing_of_the_server()
+    {
+        using var client = Host.CreateClient();
+
+        var state = await client.GetFromJsonAsync<DatabaseStateDto>("/api/first-run-setup");
+
+        state.ShouldBe(new DatabaseStateDto(true, true, true, null, false, null, null, false, null, null, null));
+    }
+
+    private const string UsersSql = """
+        SELECT u.UserName + '|' + u.DisplayName + '|' + COALESCE(u.PasswordHash, '') + '|' + COALESCE(u.SecurityStamp, '') + '|'
+          + COALESCE((SELECT STRING_AGG(r.Name, ',') FROM dbo.IdentityUserRoles ur JOIN dbo.IdentityRoles r ON r.Id = ur.RoleId WHERE ur.UserId = u.Id), '')
+        FROM dbo.IdentityUsers u ORDER BY u.UserName
+        """;
+
+    private async Task<HttpStatusCode> SignInStatusAsync(string userName, string password)
+    {
+        using var anonymous = Host.CreateClient();
+        using var signIn = await anonymous.PostAsJsonAsync("/api/auth/sign-in", new SignIn { UserNameOrEmail = userName, Password = password });
+        return signIn.StatusCode;
+    }
+
+    private async Task<List<string>> LinesAsync(string sql)
+    {
+        await using var connection = new SqlConnection(api.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        await using var reader = await command.ExecuteReaderAsync();
+        var lines = new List<string>();
+        while (await reader.ReadAsync())
+        {
+            lines.Add(reader.GetString(0));
+        }
+
+        return lines;
+    }
+}

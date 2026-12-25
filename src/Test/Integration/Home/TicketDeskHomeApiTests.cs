@@ -21,7 +21,7 @@ namespace Deskizr.Test.Integration.Home;
 public sealed class TicketDeskHomeApiTests(ApiFixture<Deskizr.Host.TicketDesk.Api.Program, TicketDeskHomeApiTests> api)
     : IClassFixture<ApiFixture<Deskizr.Host.TicketDesk.Api.Program, TicketDeskHomeApiTests>>
 {
-    private static readonly Uri Hosting = new("/api/home/hosting", UriKind.Relative);
+    private static readonly Uri s_hosting = new("/api/home/hosting", UriKind.Relative);
 
     [Theory]
     [Trait("Item", "P-001")]
@@ -32,7 +32,7 @@ public sealed class TicketDeskHomeApiTests(ApiFixture<Deskizr.Host.TicketDesk.Ap
     {
         using var client = Client(builder => builder.UseSetting("WEBSITE_SITE_NAME", siteName));
 
-        var response = await client.GetAsync(Hosting);
+        var response = await client.GetAsync(s_hosting);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         (await response.Content.ReadFromJsonAsync<HostingDto>()).ShouldBe(new HostingDto(onAzure));
@@ -51,7 +51,7 @@ public sealed class TicketDeskHomeApiTests(ApiFixture<Deskizr.Host.TicketDesk.Ap
             services.AddSingleton(platform);
         }));
 
-        var response = await client.GetAsync(Hosting);
+        var response = await client.GetAsync(s_hosting);
 
         response.StatusCode.ShouldBe(HttpStatusCode.InternalServerError);
         var body = await response.Content.ReadAsStringAsync();
