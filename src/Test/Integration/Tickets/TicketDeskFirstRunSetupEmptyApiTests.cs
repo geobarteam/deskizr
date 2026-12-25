@@ -195,12 +195,7 @@ public sealed class TicketDeskFirstRunSetupEmptyApiTests(ApiFixture<Deskizr.Host
         }
         finally
         {
-            SqlConnection.ClearAllPools();
-            await using var master = new SqlConnection(new SqlConnectionStringBuilder(api.ConnectionString) { InitialCatalog = "master" }.ConnectionString);
-            await master.OpenAsync();
-            await using var drop = master.CreateCommand();
-            drop.CommandText = $"IF DB_ID(N'{name.Replace("'", "''", StringComparison.Ordinal)}') IS NOT NULL BEGIN ALTER DATABASE [{name.Replace("]", "]]", StringComparison.Ordinal)}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{name.Replace("]", "]]", StringComparison.Ordinal)}]; END";
-            await drop.ExecuteNonQueryAsync();
+            await TestDatabases.DropAllOfAsync(name);
         }
     }
 
@@ -214,17 +209,8 @@ public sealed class TicketDeskFirstRunSetupEmptyApiTests(ApiFixture<Deskizr.Host
     public async Task An_existing_empty_database_with_a_quote_and_a_bracket_is_found_and_brought_to_the_schema()
     {
         var name = new SqlConnectionStringBuilder(api.ConnectionString).InitialCatalog + "_Empty]Odd'Name";
-        var quoted = name.Replace("'", "''", StringComparison.Ordinal);
-        var bracketed = name.Replace("]", "]]", StringComparison.Ordinal);
         var connectionString = new SqlConnectionStringBuilder(api.ConnectionString) { InitialCatalog = name }.ConnectionString;
-        var masterConnection = new SqlConnectionStringBuilder(api.ConnectionString) { InitialCatalog = "master" }.ConnectionString;
-        await using (var master = new SqlConnection(masterConnection))
-        {
-            await master.OpenAsync();
-            await using var create = master.CreateCommand();
-            create.CommandText = $"IF DB_ID(N'{quoted}') IS NULL CREATE DATABASE [{bracketed}];";
-            await create.ExecuteNonQueryAsync();
-        }
+        await TestDatabases.CreateAsync(name);
 
         await using var store = new DataStore(new DbContextOptionsBuilder<DataStore>().UseSqlServer(connectionString).Options);
         var gateway = new DatabaseSetupGateway(store);
@@ -237,12 +223,7 @@ public sealed class TicketDeskFirstRunSetupEmptyApiTests(ApiFixture<Deskizr.Host
         }
         finally
         {
-            SqlConnection.ClearAllPools();
-            await using var master = new SqlConnection(masterConnection);
-            await master.OpenAsync();
-            await using var drop = master.CreateCommand();
-            drop.CommandText = $"IF DB_ID(N'{quoted}') IS NOT NULL BEGIN ALTER DATABASE [{bracketed}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{bracketed}]; END";
-            await drop.ExecuteNonQueryAsync();
+            await TestDatabases.DropAllOfAsync(name);
         }
     }
 
