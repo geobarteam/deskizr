@@ -16,7 +16,7 @@ public sealed class ProjectRepository(DataStore store) : IProjectRepository
     public Task<int> CountAsync(CancellationToken cancellationToken) => store.Set<Project>().CountAsync(cancellationToken);
 
     public async Task<IReadOnlyList<Ticket>> TicketsOfAsync(int projectId, CancellationToken cancellationToken) =>
-        await store.Set<Ticket>().Where(ticket => ticket.ProjectId == projectId).ToListAsync(cancellationToken);
+        await store.Set<Ticket>().Include(ticket => ticket.TicketSubscribers).Where(ticket => ticket.ProjectId == projectId).ToListAsync(cancellationToken);
 
     public void Add(Project project) => store.Add(project);
 

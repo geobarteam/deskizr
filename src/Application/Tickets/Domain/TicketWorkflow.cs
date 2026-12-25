@@ -91,8 +91,8 @@ public static class TicketWorkflow
     }
 
     /// <summary>
-    /// What every activity adds: its event, who updated the ticket and when (<c>TdDomainContext.PrePopulateModifiedTicket</c>), and the
-    /// owner, the assignee, and the owner and the assignee before when they changed, subscribed once each (<c>Ticket.EnsureSubscribers</c>).
+    /// What every activity adds: its event, what the save adds to a changed ticket (<see cref="MarkUpdated"/>), and the event's notifications
+    /// to the ticket's subscribers.
     /// </summary>
     private static void Record(
         Ticket ticket, TicketActivity activity, string? comment, string userId, DateTimeOffset now, string description, string ownerBefore, string? assignedBefore)
@@ -107,6 +107,27 @@ public static class TicketWorkflow
             EventDescription = description,
             IsHtml = false,
         });
+        MarkUpdated(ticket, userId, now, ownerBefore, assignedBefore);
+        ticket.TicketEvents[^1].CreateSubscriberEventNotifications(ticket.TicketSubscribers);
+    }
+
+    /// <summary>
+    /// A ticket of a deleted project moved to another (roadmap item P-018, <c>ProjectSettingsController.cs:74-79</c>), with what the save adds
+    /// to a changed ticket; no event is written, so nobody is notified.
+    /// </summary>
+    public static void MoveToProject(Ticket ticket, int projectId, string userId, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(ticket);
+        ticket.ProjectId = projectId;
+        MarkUpdated(ticket, userId, now, ticket.Owner, ticket.AssignedTo);
+    }
+
+    /// <summary>
+    /// What the original's save adds to every changed ticket: who updated it and when (<c>TdDomainContext.PrePopulateModifiedTicket</c>), and
+    /// the owner, the assignee, and the owner and the assignee before when they changed, subscribed once each (<c>Ticket.EnsureSubscribers</c>).
+    /// </summary>
+    private static void MarkUpdated(Ticket ticket, string userId, DateTimeOffset now, string ownerBefore, string? assignedBefore)
+    {
         ticket.LastUpdateBy = userId;
         ticket.LastUpdateDate = now;
         var subscribers = new[]
@@ -120,8 +141,6 @@ public static class TicketWorkflow
                 ticket.TicketSubscribers.Add(new TicketSubscriber { TicketId = ticket.TicketId, SubscriberId = subscriber });
             }
         }
-
-        ticket.TicketEvents[^1].CreateSubscriberEventNotifications(ticket.TicketSubscribers);
     }
 
     /// <summary>

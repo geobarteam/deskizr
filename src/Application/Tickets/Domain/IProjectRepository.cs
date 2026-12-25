@@ -11,7 +11,7 @@ public interface IProjectRepository
     /// <summary>How many projects exist.</summary>
     Task<int> CountAsync(CancellationToken cancellationToken);
 
-    /// <summary>The tickets of the project, to move to another.</summary>
+    /// <summary>The tickets of the project with their subscribers, to move to another.</summary>
     Task<IReadOnlyList<Ticket>> TicketsOfAsync(int projectId, CancellationToken cancellationToken);
 
     void Add(Project project);

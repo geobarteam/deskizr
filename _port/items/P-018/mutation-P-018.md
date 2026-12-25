@@ -4,38 +4,44 @@
      ('equivalent' only when no test could ever observe the change; else 'accepted', for the reviewer to approve) and one line why;
      the classifications are kept when the check runs again. -->
 
-mutation: score 93.8% (killed 60, survived 4, no coverage 0, timeout 0)
-outside the slice: 443 (not scored)
+mutation: score 87.5% (killed 7, survived 1, no coverage 0, timeout 0)
+outside the slice: 274 (not scored)
 
-- Base: `b1a7076`
+- Base: `75223f8`
 - Threshold: 80%
+- Run: 1
 - Report: `artifacts/mutation/P-018/` (not committed)
 
 ## Files mutated
 
 <!-- Only the lines the slice added or modified are mutated and scored; a survivor outside them is never a reason to add a test. -->
 
-- `src/Application/Tickets/Domain/ProjectSettingsDomain.cs` lines 1-25
-- `src/Application/Tickets/Domain/TicketListsDomain.cs` lines 373-385
-- `src/Application/Tickets/Handlers/CreateProject/CreateProjectHandler.cs` lines 1-23
-- `src/Application/Tickets/Handlers/DeleteProject/DeleteProjectHandler.cs` lines 1-46
-- `src/Application/Tickets/Handlers/UpdateProject/UpdateProjectHandler.cs` lines 1-34
-- `src/Application/Tickets/Infrastructure/TicketsInfrastructure.cs` lines 232-243
-- `src/Application/Tickets/Queries/GetProjectEdit/GetProjectEditQuery.cs` lines 1-31
-- `src/Application/Tickets/Queries/GetProjects/GetProjectsQuery.cs` lines 1-31
-- `src/Contracts/Tickets/ProjectSettingsContracts.cs` lines 1-93
-- `src/Host/TicketDesk/Api/Controllers/ProjectSettingsController.cs` lines 1-50
-- `src/Host/TicketDesk/Client/ClientRegistration.cs` lines 45-50, 107-109, 122, 142-144
-- `src/Host/TicketDesk/Client/Tickets/Pages/EditProjectPage.razor.cs` lines 1-14
-- `src/Host/TicketDesk/Client/Tickets/Pages/NewProjectPage.razor.cs` lines 1-9
-- `src/Host/TicketDesk/Client/Tickets/Pages/ProjectsPage.razor.cs` lines 1-11
-- `src/Host/TicketDesk/Client/Tickets/ProjectSettingsViewModels.cs` lines 1-215
+- `src/Application/Tickets/Domain/IProjectRepository.cs` lines 14
+- `src/Application/Tickets/Domain/IUserSettingRepository.cs` lines 8-10
+- `src/Application/Tickets/Domain/TicketWorkflow.cs` lines 94-95, 110-130
+- `src/Application/Tickets/Handlers/DeleteProject/DeleteProjectHandler.cs` lines 11-13, 15-20, 38-40, 42-47, 52
+- `src/Application/Tickets/Infrastructure/ProjectRepository.cs` lines 19
+- `src/Application/Tickets/Infrastructure/UserSettingRepository.cs` lines 13-15
+- `src/Contracts/Tickets/DeleteProject.cs` lines 3-4
+- `src/Host/TicketDesk/Api/Controllers/ProjectSettingsController.cs` lines 1, 49
 
 ## Survivors
 
 | Mutant | Status | Classification | Why |
 |---|---|---|---|
-| `src/Host/TicketDesk/Api/Controllers/ProjectSettingsController.cs:29 Statement mutation` | survived | accepted | Argument null guard (`ArgumentNullException.ThrowIfNull(form)`): accepted as a class (porting BR-33, roadmap Class rulings) |
-| `src/Host/TicketDesk/Api/Controllers/ProjectSettingsController.cs:40 Statement mutation` | survived | accepted | Argument null guard (`ArgumentNullException.ThrowIfNull(form)`): accepted as a class (porting BR-33, roadmap Class rulings) |
-| `src/Host/TicketDesk/Api/Controllers/ProjectSettingsController.cs:47 Statement mutation` | survived | accepted | Argument null guard (`ArgumentNullException.ThrowIfNull(choice)`): accepted as a class (porting BR-33, roadmap Class rulings) |
-| `src/Host/TicketDesk/Client/Tickets/ProjectSettingsViewModels.cs:212 Statement mutation` | survived | accepted | Argument null guard (`ArgumentNullException.ThrowIfNull(result)`): accepted as a class (porting BR-33, roadmap Class rulings) |
+| `src/Application/Tickets/Domain/TicketWorkflow.cs:120 Statement mutation` | survived | class: null-guard | the check: an argument null guard (the kit's class) |
+
+## Kills
+
+<!-- Per mutant the runs that killed it and the content hash of its production file then: a later run that leaves it alive
+     on the same code records it as run-to-run variation. Written by the check; not edited by hand. -->
+
+| Mutant | Runs | File hash |
+|---|---|---|
+| `src/Application/Tickets/Domain/TicketWorkflow.cs:110 Statement mutation` | 1 | 82c9aa0edb07 |
+| `src/Application/Tickets/Domain/TicketWorkflow.cs:111 Statement mutation` | 1 | 82c9aa0edb07 |
+| `src/Application/Tickets/Domain/TicketWorkflow.cs:122 Statement mutation` | 1 | 82c9aa0edb07 |
+| `src/Application/Tickets/Handlers/DeleteProject/DeleteProjectHandler.cs:42 Statement mutation` | 1 | a503b7a3f548 |
+| `src/Application/Tickets/Handlers/DeleteProject/DeleteProjectHandler.cs:52 Statement mutation` | 1 | a503b7a3f548 |
+| `src/Application/Tickets/Infrastructure/ProjectRepository.cs:19 Equality mutation` | 1 | ba309f86f59d |
+| `src/Application/Tickets/Infrastructure/UserSettingRepository.cs:14 Equality mutation` | 1 | 5c8b143001d2 |

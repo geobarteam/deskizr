@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using Deskizr.Application.Tickets.Domain;
 using Deskizr.Contracts.Tickets;
 using Deskizr.Contracts.Users;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -21,6 +22,10 @@ public sealed class TicketDeskProjectSettingsApiTests(ApiFixture<Deskizr.Host.Ti
     private const string Admin = "admin@example.com";
 
     private const string RestoreSql = """
+        DELETE FROM dbo.TicketEventNotifications;
+        DELETE FROM dbo.TicketEvents WHERE ForActivity NOT IN (32768, 65536);
+        DELETE FROM dbo.TicketSubscribers;
+        DELETE FROM dbo.UserSettings;
         DELETE FROM dbo.Projects WHERE ProjectName NOT IN (N'Default', N'NullSoft');
         IF NOT EXISTS (SELECT 1 FROM dbo.Projects WHERE ProjectName = N'NullSoft') INSERT INTO dbo.Projects (ProjectName, ProjectDescription) VALUES (N'NullSoft', N'NullSoft Rocks');
         """;
@@ -174,6 +179,78 @@ public sealed class TicketDeskProjectSettingsApiTests(ApiFixture<Deskizr.Host.Ti
             .ShouldBe(["Default|37"]);
     }
 
+    /// <summary>
+    /// Roadmap Q-12: the original's save marks every ticket the delete moves (<c>TdDomainContext.cs:286-353</c>, <c>Ticket.cs:295-309</c>):
+    /// last updated by the administrator at that moment, in the server's own time, its owner and its assignee subscribed, each once. Ticket 1
+    /// has no assignee and a watcher, ticket 2's owner is subscribed already, ticket 3's owner is its assignee, ticket 4 is not moved. The
+    /// status stays, and no event and no notification is written.
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-018")]
+    public async Task A_delete_marks_the_tickets_it_moves_updated_and_subscribes_their_owner_and_assignee()
+    {
+        api.Clock.Advance(TimeSpan.FromDays(1)); // The delete comes after the seeded updates.
+        using var client = await SignedInClientAsync(Admin);
+        var nullSoft = await ProjectIdAsync("NullSoft");
+        var defaultId = await ProjectIdAsync("Default");
+        await SeedDatabase.ExecuteAsync(api, $"""
+            UPDATE dbo.Tickets SET ProjectId = {nullSoft} WHERE TicketId IN (1, 2, 3);
+            INSERT INTO dbo.TicketSubscribers (TicketId, SubscriberId) VALUES (1, N'{DemoData.StaffUser}'), (2, N'{DemoData.RegularUser}');
+            """);
+        const string updatesSql = "SELECT CONCAT(TicketId, N'|', LastUpdateBy, N'|', FORMAT(LastUpdateDate, N'yyyy-MM-dd HH:mm:ss zzz', N'en-US'), N'|', CurrentStatusSetBy) FROM dbo.Tickets WHERE TicketId <= 4 ORDER BY TicketId;";
+        var ticketNotMoved = (await SeedDatabase.LinesAsync(api, updatesSql))[3];
+
+        await DeleteAsync(client, nullSoft, defaultId);
+
+        var updated = $"{DemoData.AdminUser}|{api.Clock.Now.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss zzz", CultureInfo.InvariantCulture)}|{DemoData.StaffUser}";
+        (await SeedDatabase.LinesAsync(api, updatesSql)).ShouldBe([$"1|{updated}", $"2|{updated}", $"3|{updated}", ticketNotMoved]);
+        (await SeedDatabase.LinesAsync(api, "SELECT CONCAT(TicketId, N'|', SubscriberId) FROM dbo.TicketSubscribers ORDER BY TicketId, SubscriberId;"))
+            .ShouldBe([$"1|{DemoData.RegularUser}", $"1|{DemoData.StaffUser}", $"2|{DemoData.RegularUser}", $"2|{DemoData.AdminUser}", $"3|{DemoData.AdminUser}"]);
+        (await SeedDatabase.LinesAsync(api, "SELECT CONCAT((SELECT COUNT(*) FROM dbo.TicketEvents), N'|', (SELECT COUNT(*) FROM dbo.TicketEventNotifications));")).ShouldBe(["37|0"]);
+    }
+
+    /// <summary>The users who had the deleted project selected have all projects selected after it (<c>TdDomainContext.cs:294-307</c>); the others keep theirs.</summary>
+    [Fact]
+    [Trait("Item", "P-018")]
+    public async Task A_delete_clears_the_selection_of_the_users_who_had_the_project_selected()
+    {
+        using var client = await SignedInClientAsync(Admin);
+        var nullSoft = await ProjectIdAsync("NullSoft");
+        var defaultId = await ProjectIdAsync("Default");
+        await SeedDatabase.ExecuteAsync(api, $"INSERT INTO dbo.UserSettings (UserId, SelectedProjectId) VALUES (N'{DemoData.StaffUser}', {nullSoft}), (N'{DemoData.RegularUser}', {defaultId});");
+
+        await DeleteAsync(client, nullSoft, defaultId);
+
+        (await SeedDatabase.LinesAsync(api, "SELECT CONCAT(UserId, N'|', SelectedProjectId) FROM dbo.UserSettings ORDER BY SelectedProjectId;"))
+            .ShouldBe([$"{DemoData.StaffUser}|0", $"{DemoData.RegularUser}|{defaultId}"]);
+    }
+
+    /// <summary>
+    /// The tickets a delete moves are indexed again after its save (<c>App_Start/Startup.Search.cs:35-61</c>): a search in the project they
+    /// moved to finds them, where the index still held the project deleted.
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-018")]
+    public async Task A_ticket_a_delete_moved_is_found_by_a_search_in_the_project_it_moved_to()
+    {
+        api.Clock.Advance(TimeSpan.FromDays(1)); // The comment comes after the seeded events.
+        using var client = await SignedInClientAsync(Admin);
+        var nullSoft = await ProjectIdAsync("NullSoft");
+        var defaultId = await ProjectIdAsync("Default");
+        await SeedDatabase.ExecuteAsync(api, $"""
+            UPDATE dbo.Tickets SET ProjectId = {nullSoft} WHERE TicketId = 5;
+            INSERT INTO dbo.UserSettings (UserId, SelectedProjectId) VALUES (N'{DemoData.AdminUser}', {nullSoft});
+            """);
+        using var comment = await client.PostAsJsonAsync("/api/ticket/5/activity/AddComment", new TicketActivityValues("<p>A narwhal was seen.</p>", null, null, false));
+        comment.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await NarwhalsAsync(client)).ShouldBe([5]);
+
+        await DeleteAsync(client, nullSoft, defaultId);
+        await SeedDatabase.ExecuteAsync(api, $"UPDATE dbo.UserSettings SET SelectedProjectId = {defaultId} WHERE UserId = N'{DemoData.AdminUser}';");
+
+        (await NarwhalsAsync(client)).ShouldBe([5]);
+    }
+
     /// <summary>The original refuses with one project only, or a project to move to that does not exist, and goes back to the edit page.</summary>
     [Fact]
     [Trait("Item", "P-018")]
@@ -251,6 +328,16 @@ public sealed class TicketDeskProjectSettingsApiTests(ApiFixture<Deskizr.Host.Ti
         using var response = await client.PostAsJsonAsync($"/api/admin/projects/{projectId}/delete", new ReassignProject { ReassignTo = reassignTo });
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         return await response.Content.ReadFromJsonAsync<ProjectDeletedDto>();
+    }
+
+    /// <summary>The tickets a search for the test's word finds, searched until one is found: the index takes a save in the background. Gives up after 30 seconds.</summary>
+    private static async Task<int[]> NarwhalsAsync(HttpClient client)
+    {
+        int[] found = [];
+        await Eventually.UntilAsync(
+            async () => (found = [.. (await client.GetFromJsonAsync<SearchResultsDto>("/api/search?term=narwhal"))!.Tickets.Select(ticket => ticket.TicketId)]).Length > 0,
+            TimeSpan.FromSeconds(30));
+        return found;
     }
 
     private async Task<int> ProjectIdAsync(string name) =>

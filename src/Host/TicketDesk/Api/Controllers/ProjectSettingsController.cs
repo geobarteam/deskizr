@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Deskizr.Application.Tickets.Handlers.CreateProject;
 using Deskizr.Application.Tickets.Handlers.DeleteProject;
 using Deskizr.Application.Tickets.Handlers.UpdateProject;
@@ -45,6 +46,6 @@ public sealed class ProjectSettingsController : ControllerBase
     public async Task<IActionResult> Delete(int projectId, ReassignProject choice, [FromServices] IDeleteProjectHandler handler, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(choice);
-        return (await handler.Handle(new DeleteProject(projectId, choice.ReassignTo!.Value), cancellationToken)).ToActionResult(this, Ok);
+        return (await handler.Handle(new DeleteProject(projectId, choice.ReassignTo!.Value, User.FindFirstValue(ClaimTypes.NameIdentifier)!), cancellationToken)).ToActionResult(this, Ok);
     }
 }

@@ -10,5 +10,8 @@ public sealed class UserSettingRepository(DataStore store) : IUserSettingReposit
     public Task<UserSetting?> FindAsync(string userId, CancellationToken cancellationToken) =>
         store.Set<UserSetting>().SingleOrDefaultAsync(setting => setting.UserId == userId, cancellationToken);
 
+    public async Task<IReadOnlyList<UserSetting>> WithProjectSelectedAsync(int projectId, CancellationToken cancellationToken) =>
+        await store.Set<UserSetting>().Where(setting => setting.SelectedProjectId == projectId).ToListAsync(cancellationToken);
+
     public void Add(UserSetting setting) => store.Add(setting);
 }

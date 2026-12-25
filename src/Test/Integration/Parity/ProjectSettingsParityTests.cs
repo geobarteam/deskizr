@@ -10,7 +10,8 @@ namespace Deskizr.Test.Integration.Parity;
 /// (<c>/admin/projects</c>, <c>/admin/project/new</c>, <c>/admin/project/{id}</c>, <c>/admin/project/delete/{id}</c>, administrators only)
 /// and <c>Views/ProjectSettings/</c>. The forms post JSON to the API on the port (DEV-7); the port's markup keeps the original's ids and
 /// classes, so the selectors below hold on both. The demo data has two projects, Default (37 tickets) and NullSoft (none); each test puts
-/// back what it changed, NullSoft under its own id, with the same SQL on both.
+/// back what it changed, with the same SQL on both: NullSoft under its own id, the tickets' project and last update, the events, the
+/// subscribers and the user settings, since a delete marks the tickets it moves (roadmap Q-12) and a page shown writes its user's settings.
 /// </summary>
 [Collection(ParityGroup.Name)]
 public sealed class ProjectSettingsParityTests(ParityFixture fixture) : IAsyncLifetime
@@ -38,11 +39,40 @@ public sealed class ProjectSettingsParityTests(ParityFixture fixture) : IAsyncLi
         UPDATE dbo.Tickets SET ProjectId = 1 WHERE ProjectId <> 1;
         """;
 
+    private const string AdminId = "64165817-9cb5-472f-8bfb-6a35ca54be6a";
+    private const string StaffId = "72bdddfb-805a-4883-94b9-aa494f5f52dc";
+    private const string RegularId = "17f78f38-fa68-445f-90de-38896140db28";
+
+    private const string KeepTicketsSql = """
+        IF OBJECT_ID(N'dbo.p018_Tickets', N'U') IS NOT NULL DROP TABLE dbo.p018_Tickets;
+        SELECT TicketId, LastUpdateBy, LastUpdateDate INTO dbo.p018_Tickets FROM dbo.Tickets;
+        DELETE FROM dbo.TicketSubscribers;
+        DELETE FROM dbo.UserSettings;
+        """;
+
+    private const string RestoreTicketsSql = """
+        DELETE FROM dbo.TicketEventNotifications;
+        DELETE FROM dbo.TicketEvents WHERE ForActivity NOT IN (32768, 65536);
+        DELETE FROM dbo.TicketSubscribers;
+        DELETE FROM dbo.UserSettings;
+        UPDATE t SET t.LastUpdateBy = s.LastUpdateBy, t.LastUpdateDate = s.LastUpdateDate
+        FROM dbo.Tickets t JOIN dbo.p018_Tickets s ON s.TicketId = t.TicketId;
+        DROP TABLE dbo.p018_Tickets;
+        """;
+
     private ParitySelectors S => fixture.Selectors;
 
-    public Task InitializeAsync() => ExecuteAsync(RestoreSql);
+    public async Task InitializeAsync()
+    {
+        await ExecuteAsync(RestoreSql);
+        await ExecuteAsync(KeepTicketsSql);
+    }
 
-    public Task DisposeAsync() => ExecuteAsync(RestoreSql);
+    public async Task DisposeAsync()
+    {
+        await ExecuteAsync(RestoreSql);
+        await ExecuteAsync(RestoreTicketsSql);
+    }
 
     /// <summary>The administrator menu's "Manage Projects" opens the list: each project with its description and its number of tickets.</summary>
     [Fact]
@@ -168,6 +198,77 @@ public sealed class ProjectSettingsParityTests(ParityFixture fixture) : IAsyncLi
             .ShouldBe(["0", "0"]);
     }
 
+    /// <summary>
+    /// The delete's save marks every ticket it moves (<c>TdDomainContext.cs:286-353</c>, <c>Ticket.cs:295-309</c>; roadmap Q-12): last updated
+    /// by the administrator at that moment, its owner and its assignee subscribed, each once. Ticket 1 has no assignee and a watcher, ticket
+    /// 2's owner is subscribed already, ticket 3's owner is its assignee, ticket 4 is not moved. The status and who set it stay, and no event
+    /// and no notification is written.
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-018")]
+    public async Task A_delete_marks_the_tickets_it_moves_updated_and_subscribes_their_owner_and_assignee()
+    {
+        await ExecuteAsync($"""
+            UPDATE dbo.Tickets SET ProjectId = 2 WHERE TicketId IN (1, 2, 3);
+            INSERT INTO dbo.TicketSubscribers (TicketId, SubscriberId) VALUES (1, N'{StaffId}'), (2, N'{RegularId}');
+            """);
+
+        await DeleteNullSoftAsync(await AdministratorPageAsync());
+
+        (await LinesAsync("""
+            SELECT CONCAT(t.TicketId, N'|', t.ProjectId, N'|', t.LastUpdateBy, N'|',
+                CASE WHEN ABS(DATEDIFF(second, t.LastUpdateDate, SYSDATETIMEOFFSET())) < 300 AND DATEPART(tz, t.LastUpdateDate) = DATEPART(tz, SYSDATETIMEOFFSET())
+                    THEN N'now' ELSE N'before' END,
+                N'|', t.TicketStatus, N'|', t.CurrentStatusSetBy)
+            FROM dbo.Tickets t WHERE t.TicketId <= 4 ORDER BY t.TicketId;
+            """)).ShouldBe([$"1|1|{AdminId}|now|0|{StaffId}", $"2|1|{AdminId}|now|0|{StaffId}", $"3|1|{AdminId}|now|0|{StaffId}", $"4|1|{StaffId}|before|0|{StaffId}"]);
+        (await LinesAsync("SELECT CONCAT(TicketId, N'|', SubscriberId) FROM dbo.TicketSubscribers ORDER BY TicketId, SubscriberId;"))
+            .ShouldBe([$"1|{RegularId}", $"1|{StaffId}", $"2|{RegularId}", $"2|{AdminId}", $"3|{AdminId}"]);
+        (await LinesAsync("SELECT CONCAT((SELECT COUNT(*) FROM dbo.TicketEvents), N'|', (SELECT COUNT(*) FROM dbo.TicketEventNotifications));")).ShouldBe(["37|0"]);
+    }
+
+    /// <summary>
+    /// The delete's save sets the selected project of every user who had the deleted one selected to 0, all projects
+    /// (<c>TdDomainContext.cs:294-307</c>); a user with another project selected keeps it.
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-018")]
+    public async Task A_delete_clears_the_selection_of_the_users_who_had_the_project_selected()
+    {
+        await ExecuteAsync($"INSERT INTO dbo.UserSettings (UserId, SelectedProjectId) VALUES (N'{StaffId}', 2), (N'{RegularId}', 1);");
+
+        await DeleteNullSoftAsync(await AdministratorPageAsync());
+
+        (await LinesAsync($"SELECT CONCAT(UserId, N'|', SelectedProjectId) FROM dbo.UserSettings WHERE UserId IN (N'{StaffId}', N'{RegularId}') ORDER BY SelectedProjectId;"))
+            .ShouldBe([$"{StaffId}|0", $"{RegularId}|1"]);
+    }
+
+    /// <summary>
+    /// The tickets a delete moves are indexed again after its save (<c>App_Start/Startup.Search.cs:35-61</c>), so a search in the project they
+    /// moved to finds them: the index holds each ticket's project (<c>LuceneSearchLocatorProvider.cs:52-55</c>).
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-018")]
+    public async Task A_ticket_a_delete_moved_is_found_by_a_search_in_the_project_it_moved_to()
+    {
+        await ExecuteAsync("UPDATE dbo.Tickets SET ProjectId = 2 WHERE TicketId = 5;");
+        var page = await AdministratorPageAsync();
+        await page.GotoAsync("ticket/5");
+        await page.Locator($"{S.TicketActivityButtons}[data-ticket-activity='AddComment']").ClickAsync();
+        await Assertions.Expect(page.Locator(S.ActivityCommentEditor)).ToBeVisibleAsync();
+        await page.Locator(S.ActivityCommentEditor).FillAsync("A narwhal was seen.");
+        await page.Locator(S.ActivitySubmit).ClickAsync();
+        await Assertions.Expect(page.Locator(S.TicketEventTitles).First).ToHaveTextAsync("Admin User added comment");
+        await SelectProjectAsync(2);
+        await FoundAsync(page, "search/narwhal");
+
+        await DeleteNullSoftAsync(page);
+        await SelectProjectAsync(1);
+
+        await FoundAsync(page, "search/narwhal");
+        await Assertions.Expect(page.Locator(S.SearchResultHeadings).Nth(2)).ToHaveTextAsync(Cell("Test Ticket D"));
+    }
+
     /// <summary>The delete without a project chosen for the tickets is refused with the list's message, and deletes nothing.</summary>
     [Fact]
     [Trait("Item", "P-018")]
@@ -218,6 +319,38 @@ public sealed class ProjectSettingsParityTests(ParityFixture fixture) : IAsyncLi
 
     /// <summary>A cell's text, whatever white space the markup puts around it.</summary>
     private static Regex Cell(string text) => new($@"^\s*{Regex.Escape(text)}\s*$");
+
+    /// <summary>NullSoft deleted from its edit page, its tickets moved to Default.</summary>
+    private async Task DeleteNullSoftAsync(IPage page)
+    {
+        await page.GotoAsync("admin/project/2");
+        await page.Locator(DeleteOption).ClickAsync();
+        await Assertions.Expect(page.Locator(DeleteDialog)).ToBeVisibleAsync();
+        await page.Locator(ReassignTo).SelectOptionAsync(new SelectOptionValue { Label = "Default" });
+        await page.Locator(DeleteSubmit).ClickAsync();
+        await Assertions.Expect(page).ToHaveURLAsync(new Uri(fixture.BaseUrl, "admin/projects").ToString());
+        await Assertions.Expect(page.Locator(Rows)).ToHaveCountAsync(1);
+    }
+
+    private Task SelectProjectAsync(int projectId) => ExecuteAsync($"""
+        UPDATE dbo.UserSettings SET SelectedProjectId = {projectId} WHERE UserId = N'{AdminId}';
+        IF @@ROWCOUNT = 0 INSERT INTO dbo.UserSettings (UserId, SelectedProjectId) VALUES (N'{AdminId}', {projectId});
+        """);
+
+    /// <summary>Opens the search until it shows its one result: both index a save in the background (DEV-13). Gives up after 30 seconds.</summary>
+    private async Task FoundAsync(IPage page, string path)
+    {
+        await Eventually.UntilAsync(
+            async () =>
+            {
+                await page.GotoAsync(path);
+                await Assertions.Expect(page.Locator(S.SearchLegend)).ToBeVisibleAsync();
+                return await page.Locator(S.SearchResults).CountAsync() == 1;
+            },
+            TimeSpan.FromSeconds(30),
+            TimeSpan.FromMilliseconds(500));
+        await Assertions.Expect(page.Locator(S.SearchResults)).ToHaveCountAsync(1);
+    }
 
     private async Task<IPage> AdministratorPageAsync()
     {

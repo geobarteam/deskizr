@@ -8,9 +8,16 @@ namespace Deskizr.Application.Tickets.Handlers.DeleteProject;
 /// <summary>
 /// The original's <c>ProjectSettingsController.Delete</c>: a project that does not exist sends back to the list; with one project only, or
 /// no project to move the tickets to, nothing changes and the edit page shows again; otherwise the tickets move and the project goes, and
-/// the original's redirect to the deleted project's edit page sends to the list.
+/// the original's redirect to the deleted project's edit page sends to the list. As the original's save does (<c>TdDomainContext.OnSaving</c>,
+/// roadmap Q-12), each ticket moved is last updated by the administrator at that moment, its owner and assignee subscribed; the users who had
+/// the project selected have all projects selected; and the tickets moved are queued for the search index after the save (DEV-13).
 /// </summary>
-public sealed class DeleteProjectHandler(IProjectRepository projects, IUnitOfWork unitOfWork) : IDeleteProjectHandler
+public sealed class DeleteProjectHandler(
+    IProjectRepository projects,
+    IUserSettingRepository settings,
+    IUnitOfWork unitOfWork,
+    IClock clock,
+    ISearchIndexQueueGateway searchIndex) : IDeleteProjectHandler
 {
     public async Task<Either<Error, ProjectDeletedDto>> Handle(Contracts.Tickets.DeleteProject command, CancellationToken cancellationToken)
     {
@@ -28,13 +35,21 @@ public sealed class DeleteProjectHandler(IProjectRepository projects, IUnitOfWor
             return new ProjectDeletedDto(false);
         }
 
-        foreach (var ticket in await projects.TicketsOfAsync(command.ProjectId, cancellationToken))
+        var tickets = await projects.TicketsOfAsync(command.ProjectId, cancellationToken);
+        var now = clock.Now.ToLocalTime();
+        foreach (var ticket in tickets)
         {
-            ticket.ProjectId = command.ReassignTo;
+            TicketWorkflow.MoveToProject(ticket, command.ReassignTo, command.UserId, now);
+        }
+
+        foreach (var setting in await settings.WithProjectSelectedAsync(command.ProjectId, cancellationToken))
+        {
+            setting.SelectedProjectId = 0;
         }
 
         projects.Remove(project);
         await unitOfWork.SaveAsync(cancellationToken);
+        searchIndex.Enqueue([.. tickets.Select(ticket => ticket.TicketId)]);
         return new ProjectDeletedDto(true);
     }
 }
