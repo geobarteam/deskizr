@@ -6,6 +6,18 @@
       "tree": "6e0baf4a576a357be2f512120c034e1ee68a1b70",
       "commit": "222b75894347b73edef441a21ac2fbcb199292d4",
       "date": "2026-12-25T11:28:25.659Z"
+    },
+    {
+      "gate": "slice",
+      "args": [
+        "ProjectSettingsParityTests",
+        "TicketDeskProjectSettingsApiTests",
+        "TicketDeskProjectSettingsPageTests",
+        "TicketDeskProjectSettingsClientTests"
+      ],
+      "tree": "58d4aab364f69f9e0d1e9739d3cb28fc2cb24bb1",
+      "commit": "75223f8b2b26dd62472309becb539c9f773f0616",
+      "date": "2026-12-25T12:56:53.628Z"
     }
   ]
 }

@@ -9,8 +9,8 @@ namespace Deskizr.Test.Integration.Parity;
 /// the original and POSTs on the port (DEV-7): a test clicks the action by its text and asserts what the page then shows. The index is
 /// left populated from every ticket, as the port's start leaves it.
 /// </summary>
-[Collection(ParityGroup.Name)]
-public sealed class SearchManagerParityTests(ParityFixture fixture)
+[Collection(SearchManagerParityGroup.Name)]
+public sealed class SearchManagerParityTests(SearchManagerParityFixture fixture)
 {
     private const string DemoPassword = "123456";
 

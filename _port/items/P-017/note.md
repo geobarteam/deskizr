@@ -65,7 +65,7 @@ The page tests `TicketDeskSearchManagerPageTests.Remove_asks_the_api_and_shows_r
 
 ## Deviations
 
-DEV-7
+DEV-7, DEV-51 (approved by the owner on 2026-12-25; no code change: the parity tests run on a start of the original of their own, `SearchManagerParityGroup`)
 
 ## Proof
 
