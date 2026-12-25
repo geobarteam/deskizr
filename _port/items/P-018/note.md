@@ -107,20 +107,22 @@ DEV-36 was approved by Central for the owner on 2026-12-14; no code or test chan
 
 The item was reopened on 2026-12-25 on the owner's answer to roadmap Q-12; the lines "First port" below are the review of 2026-12-14, before the repair.
 
-- **Verdict**: NOT WALKED, 2026-12-25, artifacts/P-018-parity-report.md (no difference in the code comparison; reference gate 60 of 60 and item gate 605 of 605 green in it)
-- **Blocking step**: no flow could be walked: the job (01MAPKVNY9X4MCEDZ7HE52G1AF) had no browser tool, none of the `mcp__playwright__browser_*` tools stood in its allowed tools. The flows wait for the owner's manual validation (BR-29), or for a parity review in a session that has them
+- **Verdict**: DIFFERENCES (1), 2026-12-25, artifacts/P-018-parity-report.md (second review of the day, job 01MAPYP7EVYVBA038TGJND9NDR; every flow walked in the browser on both applications; reference gate 60 of 60 green in it, the item gate's green record of the same tree reused, not run again)
+- **Difference 1**: the information text of "Manage Projects" stays open on the port when the administrator opens it with the info button, goes to a project's edit page and comes back with "Back to projects"; on the original it is closed again, since every link loads the page anew. A fresh load of the page shows it closed on both. Cause: `ProjectListViewModel.ShowMoreInfo` lives as long as the client runs and nothing resets it (`src/Host/TicketDesk/Client/Tickets/ProjectListViewModel.cs:10-14`). No data, rule or message differs. Behaviour of W-1; no approved deviation covers it and no parity test pins it. The reviewer saw the port's side only; the session that started the reviewer then took the same steps in the browser on both applications and saw both sides
+
+The walk record of 2026-12-25, both applications on the demo data, the browser in en-US on both. The walk was the reviewer's; the owner did not walk the flows. A first reviewer of the same day walked the flows too and found no difference, but gave no verdict, moved no ticket in W-6 and could not see the user's selected project in W-9, so the review was done again in full.
 
 | Flow | Original | Port | Equivalent |
 |---|---|---|---|
-| W-1 | not walked; read in the code: the list and its info button | not walked; the same read in the code | no difference found, not walked |
-| W-2 | not walked; read in the code: a click on a row | not walked; the same read in the code | no difference found, not walked |
-| W-3 | not walked; read in the code: a new project, refused without a name | not walked; the same read in the code | no difference found, not walked |
-| W-4 | not walked; read in the code: an edit, and a save without a change | not walked; the same read in the code | no difference found, not walked |
-| W-5 | not walked; read in the code: the delete refused without a project, and Cancel | not walked; the same read in the code | no difference found, not walked |
-| W-6 | not walked; read in the code: the delete, the tickets moved | not walked; the same read in the code | no difference found, not walked |
-| W-7 | not walked; read in the code: one project left, no Delete | not walked; the same read in the code | no difference found, not walked |
-| W-8 | not walked; read in the code: the help desk refused (code compared only; the page's refusal is pinned by P-004) | not walked; the same read in the code | no difference found, not walked |
-| W-9 | not walked; read in the code: the moved ticket's last update and subscribers | not walked; the same read in the code | no difference found, not walked |
+| W-1 | Settings menu, "Manage Projects": "Project Settings", Default (Default project, 37), NullSoft (NullSoft Rocks, 0), "New Project"; the info button shows its two paragraphs; after a project's page and "Back to projects" the text is closed | The same menu, list, counts and text; after a project's page and "Back to projects" the text is still open | yes for the flow's own steps; no after leaving the page and coming back: Difference 1 |
+| W-2 | A click on NullSoft's description cell opens `/admin/project/2`: "Edit Project", the name and description, Delete, Save, "Back to projects" | The same | yes |
+| W-3 | Create without a name: "The Project Name field is required.", the page stays; then the list with Alpha (The alpha project, 0). The page opened by its address | The same; the page opened by its link | yes |
+| W-4 | A save without a change stays on the page; then the list with NullSoft Two, no description, 0 (name and description changed in two saves) | The same (changed in one save) | yes |
+| W-5 | Delete without a project: "Please select a project."; Cancel closes the dialog, the project is still there | The same | yes |
+| W-6 | "Test Ticket B" (ticket 3) moved into NullSoft Two with the ticket's Edit: Default 36, NullSoft Two 1; after the delete into Default: Default 37, NullSoft Two gone (Alpha, 0, of W-3 still listed) | The same counts before and after | yes |
+| W-7 | With one project left (Alpha), its edit page offers no Delete | The same | yes |
+| W-8 | `staff@example.com` on `/admin/projects` lands on `/access-denied`: "Your user account does not have access to the requested resource." | The same page and text | yes |
+| W-9 | "Test Ticket A" before: Default, updated by HelpDesk User, no subscribers, one history entry; `user@example.com` has Default selected. Default deleted into Alpha, a third project (Beta) present so that the project menu still shows. After: project Alpha, updated by Admin User at 5:17 PM, the moment of the delete, subscribers Regular User (owner) and Admin User (assignee), still one history entry; `user@example.com` signed in again has "All Projects" selected; with Alpha selected the search finds the ticket | The same before; after: the same, updated by Admin User at 5:20 PM, the moment of the delete there; "All Projects" selected; the search in Alpha finds the ticket | yes |
 
 - **First port, verdict**: PARITY, 2026-12-14, artifacts/P-018-parity-report.md (second review; reference gate 8 of 8 and item gate 51 of 51 green in it)
 - **First port, walk-through**: 8 flows EQUIVALENT, 2026-12-14
@@ -136,7 +138,7 @@ The item was reopened on 2026-12-25 on the owner's answer to roadmap Q-12; the l
 - **Start**: 2026-12-14 06:07
 - **End**: 2026-12-14 07:20
 - **Elapsed**: 1h 13m
-- **Reopened**: 2026-12-25 13:50 to 14:40, 0h 50m (job 01MAPKVNY9X4MCEDZ7HE52G1AF, its agent cost not known here)
+- **Reopened**: 2026-12-25 13:50 to 14:40, 0h 50m (job 01MAPKVNY9X4MCEDZ7HE52G1AF, 7.00 USD); its parity review 2026-12-25 16:57 to 17:23, 0h 27m (job 01MAPYP7EVYVBA038TGJND9NDR, its agent cost not known here)
 - **Agent cost**: pending
 - **Owner time**: pending
 
