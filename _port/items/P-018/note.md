@@ -91,7 +91,7 @@ The other parity tests, `ProjectSettingsParityTests.A_delete_without_a_project_f
 
 ## Deviations
 
-DEV-7, DEV-36 (approved by Central for the owner, 2026-12-14)
+DEV-7, DEV-36 (approved by Central for the owner, 2026-12-14), DEV-52 (approved by the owner, 2026-12-29; no test carries it)
 
 ## Proof
 
@@ -138,7 +138,7 @@ The walk record of 2026-12-25, both applications on the demo data, the browser i
 - **Start**: 2026-12-14 06:07
 - **End**: 2026-12-14 07:20
 - **Elapsed**: 1h 13m
-- **Reopened**: 2026-12-25 13:50 to 14:40, 0h 50m (job 01MAPKVNY9X4MCEDZ7HE52G1AF, 7.00 USD); its parity review 2026-12-25 16:57 to 17:23, 0h 27m (job 01MAPYP7EVYVBA038TGJND9NDR, its agent cost not known here)
+- **Reopened**: 2026-12-25 13:50 to 14:40, 0h 50m (job 01MAPKVNY9X4MCEDZ7HE52G1AF, 7.00 USD); its parity review 2026-12-25 16:57 to 17:23, 0h 27m (job 01MAPYP7EVYVBA038TGJND9NDR, 8.09 USD)
 - **Agent cost**: pending
 - **Owner time**: pending
 
