@@ -19,14 +19,10 @@ public sealed class LayoutViewModel(
     /// <summary>Whether registration is on, asked of the API once, at the first page (roadmap item P-006).</summary>
     private Task<bool>? _registerEnabled;
 
-    public const string LanguageMenu = "language";
-
     public const string HomeEntry = "home";
     public const string TicketCenterEntry = "ticket-center";
     public const string NewTicketEntry = "new-ticket";
     public const string AboutEntry = "about";
-
-    private string? _open;
 
     /// <summary>The settings group, made once: the shell knows by it whether the user opened the group.</summary>
     private DvNavItem? _settingsGroup;
@@ -39,22 +35,6 @@ public sealed class LayoutViewModel(
     public IReadOnlyList<KeyValuePair<string, string>> Cultures => CultureHelper.Cultures;
 
     public int Year => time.GetLocalNow().Year;
-
-    public bool Expanded { get; private set; }
-
-    public bool IsOpen(string menu) => _open == menu;
-
-    public void Toggle(string menu) => _open = IsOpen(menu) ? null : menu;
-
-    public void ToggleExpanded() => Expanded = !Expanded;
-
-    public void CloseAll()
-    {
-        _open = null;
-        Expanded = false;
-    }
-
-    public void CloseMenus() => _open = null;
 
     /// <summary>
     /// The original's <c>IsActiveRoute(action, controller)</c>: an entry is active on the addresses its action answers,
@@ -156,7 +136,6 @@ public sealed class LayoutViewModel(
 
     public async Task SignOutAsync(CancellationToken cancellationToken)
     {
-        CloseAll();
         await currentUser.SignOutAsync(cancellationToken);
         navigation.NavigateTo("/");
     }

@@ -171,7 +171,8 @@ export async function start(isHtml, allowTags, culture, suggestions) {
     tags($, suggestions, culture);
   }
   for (const id of ['#DueDateAsString', '#TargetDateAsString', '#ResolutionDateAsString']) {
-    $(id).datepicker({ autoclose: true, clearBtn: true, todayBtn: 'linked', format: dateFormats[culture] ?? 'mm/dd/yyyy' });
+    // Above the frame's top bar (1100), which stays in place while the page scrolls: a calendar may open upwards, over it.
+    $(id).datepicker({ autoclose: true, clearBtn: true, todayBtn: 'linked', zIndexOffset: 1110, format: dateFormats[culture] ?? 'mm/dd/yyyy' });
   }
   current = { isHtml, allowTags };
 }

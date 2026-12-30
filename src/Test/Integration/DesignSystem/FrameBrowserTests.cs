@@ -111,14 +111,60 @@ public sealed class FrameBrowserTests(ParityFixture fixture)
 
     [Fact]
     [Trait("AC", "AC-5")]
-    public async Task On_a_phone_a_signed_in_user_reaches_the_search_and_the_frame_is_no_wider_than_the_screen()
+    public async Task On_a_phone_a_signed_in_user_searches_and_the_frame_is_no_wider_than_the_screen()
     {
         var page = await SignedInAsync(s_phone);
-
-        await page.Locator("#mainNav .navbar-toggle").ClickAsync();
-
-        await Assertions.Expect(page.Locator("#main-menu-collapse input[name=term]")).ToBeVisibleAsync();
+        await Assertions.Expect(page.Locator(fixture.Selectors.ProjectMenuToggle)).ToBeVisibleAsync();
+        await Assertions.Expect(page.Locator(fixture.Selectors.LanguageMenuToggle)).ToBeVisibleAsync();
         (await page.EvaluateAsync<int>("() => document.documentElement.scrollWidth")).ShouldBeLessThanOrEqualTo(390);
+
+        await page.Locator(fixture.Selectors.QuickSearchInput).FillAsync("periscope");
+        await page.Locator("[role=search] button[type=submit]").ClickAsync();
+
+        await Assertions.Expect(page).ToHaveURLAsync(new Uri(fixture.BaseUrl, "search?term=periscope").ToString());
+    }
+
+    [Theory]
+    [Trait("AC", "AC-4")]
+    [InlineData("#projectMenu button", "[data-project]")]
+    [InlineData("#languageMenu button", "[data-language]")]
+    public async Task A_menu_of_the_top_bar_opens_with_Enter_and_closes_on_Escape_and_on_a_click_outside(string toggle, string entry)
+    {
+        var page = await SignedInAsync(new());
+        var entries = page.Locator(entry);
+
+        await page.Locator(toggle).PressAsync("Enter");
+        await Assertions.Expect(entries).ToHaveCountAsync(3);
+        await Assertions.Expect(entries.First).ToBeFocusedAsync();
+        await page.Keyboard.PressAsync("Escape");
+        await Assertions.Expect(entries).ToHaveCountAsync(0);
+
+        await page.Locator(toggle).PressAsync("Enter");
+        await Assertions.Expect(entries).ToHaveCountAsync(3);
+        await page.Mouse.ClickAsync(700, 600);
+        await Assertions.Expect(entries).ToHaveCountAsync(0);
+    }
+
+    /// <summary>A language chosen with the keyboard: the page comes again in it, tells the browser so, and the menu is closed.</summary>
+    [Fact]
+    [Trait("AC", "AC-4")]
+    [Trait("AC", "AC-6")]
+    public async Task A_language_chosen_with_the_keyboard_is_the_page_s_language()
+    {
+        var page = await fixture.NewPageAsync();
+        await page.GotoAsync("about");
+        await Assertions.Expect(page.Locator("html")).ToHaveAttributeAsync("lang", "en-US");
+        await page.Locator(fixture.Selectors.LanguageMenuToggle).PressAsync("Enter");
+        await Assertions.Expect(page.Locator("[data-language]").First).ToBeFocusedAsync();
+
+        await page.Keyboard.PressAsync("ArrowDown");
+        await Assertions.Expect(page.Locator("[data-language=pt-BR]")).ToBeFocusedAsync();
+        await page.Keyboard.PressAsync("Enter");
+
+        await Assertions.Expect(page.Locator("html")).ToHaveAttributeAsync("lang", "pt-BR");
+        await Assertions.Expect(page.Locator(fixture.Selectors.LanguageMenuToggle)).ToHaveTextAsync("Idioma");
+        await Assertions.Expect(page).ToHaveURLAsync(new Uri(fixture.BaseUrl, "about").ToString());
+        await Assertions.Expect(page.Locator("[data-language]")).ToHaveCountAsync(0);
     }
 
     /// <summary>The demo administrator signed in, on the page About.</summary>

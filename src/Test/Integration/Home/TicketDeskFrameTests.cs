@@ -21,7 +21,10 @@ namespace Deskizr.Test.Integration.Home;
 public sealed class TicketDeskFrameTests : DesignSystemContext
 {
     private const string Shell = "[data-dv=app-shell]";
-    private const string OldMenu = "#mainNav";
+    private const string Page = "[data-dv-part=main] .body-content";
+    private const string LanguageToggle = "#languageMenu button";
+    private const string ProjectToggle = "#projectMenu button";
+    private const string SearchField = "[role=search] input";
     private const string Navigation = "[data-dv-part=nav]";
     private const string UserName = "[data-dv=user-menu] [data-dv-part=trigger] > :not([aria-hidden])";
 
@@ -42,15 +45,15 @@ public sealed class TicketDeskFrameTests : DesignSystemContext
 
     [Fact]
     [Trait("AC", "AC-1")]
-    public void The_frame_stands_around_an_old_page_with_the_name_the_mark_and_the_old_menu()
+    public void The_frame_stands_around_an_old_page_with_the_name_and_the_mark_and_without_the_old_menu()
     {
         AddFakeSetupApi(ReadyDatabase);
         Services.GetRequiredService<NavigationManager>().NavigateTo("/about");
 
         var cut = Render<App>();
 
-        cut.WaitForAssertion(() => cut.FindAll($"{Shell} [data-dv-part=main] {OldMenu}").Count.ShouldBe(1));
-        cut.FindAll($"{Shell} [data-dv-part=main] article").ShouldNotBeEmpty();
+        cut.WaitForAssertion(() => cut.FindAll($"{Shell} {Page} article").ShouldNotBeEmpty());
+        cut.FindAll("#mainNav").ShouldBeEmpty();
         cut.Find("[data-dv-part=top-bar] [data-dv=logo-name]").TextContent.ShouldBe("Deskizr");
         cut.Find("[data-dv-part=top-bar] [data-dv=logo] img").GetAttribute("src").ShouldEndWith("digiverse-mark.svg");
         cut.FindAll(".navbar-brand").ShouldBeEmpty();
@@ -120,7 +123,7 @@ public sealed class TicketDeskFrameTests : DesignSystemContext
 
         navigation.NavigateTo("/about");
 
-        cut.WaitForAssertion(() => cut.FindAll($"{Shell} {OldMenu}").Count.ShouldBe(1));
+        cut.WaitForAssertion(() => cut.FindAll($"{Shell} {Page}").Count.ShouldBe(1));
         cut.FindAll("h1").ShouldBeEmpty();
     }
 
@@ -145,8 +148,78 @@ public sealed class TicketDeskFrameTests : DesignSystemContext
         cut.FindAll($"{Navigation} li > button").Select(group => group.TextContent.Trim()).ShouldBe(groups);
         cut.FindAll(UserName).Select(name => name.TextContent).ShouldBe(userName);
         Links(cut, "[data-dv-part=top-bar] a").ShouldBe(visitorLinks);
-        Links(cut, $"{OldMenu} a:not(.dropdown-toggle)").ShouldBe([
-            "English /language?name=en-US", "Português do Brasil /language?name=pt-BR", "Deutsch (Deutschland) /language?name=de-DE"], ignoreOrder: true);
+    }
+
+    /// <summary>
+    /// The top bar in each language, with two projects and a term typed, so that MudBlazor's button to clear the field shows: every name a
+    /// screen reader tells there, in the page's order. "Project: " is English in every language on the original too.
+    /// </summary>
+    [Theory]
+    [Trait("AC", "AC-6")]
+    [InlineData("en-US", "Search", "All Projects", new[] { "Toggle navigation", "Clear", "Search", "Project: All Projects", "Language" })]
+    [InlineData("de-DE", "Suche", "Alle Projekte", new[] { "Navigation umschalten", "Leeren", "Suche", "Project: Alle Projekte", "Sprache" })]
+    [InlineData("pt-BR", "Busca", "Todos Projetos", new[] { "Alternar navegação", "Limpar", "Busca", "Project: Todos Projetos", "Idioma" })]
+    public void The_top_bar_is_in_the_chosen_language(string culture, string search, string allProjects, string[] names)
+    {
+        AddFakeSetupApi(ReadyDatabase);
+        AddFakeProjectMenuApi(new(1, "Default"), new(2, "NullSoft"));
+        SignIn(TicketDeskRoles.InternalUsers);
+        var before = CultureInfo.CurrentUICulture;
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
+        try
+        {
+            var cut = RenderInLayout(_ => { });
+            cut.WaitForAssertion(() => cut.FindAll(ProjectToggle).Select(toggle => toggle.TextContent.Trim()).ShouldBe([allProjects]));
+
+            cut.Find(SearchField).Input("printer");
+
+            cut.WaitForAssertion(() => cut.FindAll("[data-dv-part=top-bar] button").Select(button => button.GetAttribute("aria-label")).ShouldBe(names));
+            cut.Find(LanguageToggle).TextContent.Trim().ShouldBe(names[^1]);
+            cut.Find("[role=search] label").TextContent.Trim().ShouldBe(search);
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = before;
+        }
+    }
+
+    /// <summary>The project switch is a signed-in user's, and only with two projects or more (the API answers none for fewer); search and language are everybody's.</summary>
+    [Theory]
+    [Trait("AC", "AC-2")]
+    [InlineData(null)]
+    [InlineData(TicketDeskRoles.InternalUsers)]
+    public void Without_a_choice_of_projects_the_top_bar_has_search_and_language_only(string? role)
+    {
+        AddFakeSetupApi(ReadyDatabase);
+        SignIn(role);
+
+        var cut = RenderInLayout(_ => { });
+
+        cut.WaitForAssertion(() => (cut.FindAll(UserName).Count + cut.FindAll("#loginLink").Count).ShouldBe(1));
+        cut.FindAll(ProjectToggle).ShouldBeEmpty();
+        cut.FindAll(SearchField).Count.ShouldBe(1);
+        cut.FindAll(LanguageToggle).Count.ShouldBe(1);
+    }
+
+    /// <summary>The search opens the address the original's form asks for, <c>/search?term=</c>, and the field is empty for the next one.</summary>
+    [Theory]
+    [Trait("AC", "AC-5")]
+    [InlineData("periscope", "http://localhost/search?term=periscope")]
+    [InlineData("a&b #1 é", "http://localhost/search?term=a%26b%20%231%20%C3%A9")]
+    [InlineData("", "http://localhost/search?term=")]
+    public void A_search_from_the_top_bar_opens_the_search_page_with_its_term(string term, string address)
+    {
+        AddFakeSetupApi(ReadyDatabase);
+        SignIn(TicketDeskRoles.InternalUsers);
+        var navigation = Services.GetRequiredService<NavigationManager>();
+        var cut = RenderInLayout(_ => { });
+        cut.WaitForAssertion(() => cut.FindAll(SearchField).Count.ShouldBe(1));
+        cut.Find(SearchField).Input(term);
+
+        cut.Find("[role=search]").Submit();
+
+        cut.WaitForAssertion(() => navigation.Uri.ShouldBe(address));
+        cut.Find(SearchField).GetAttribute("value").ShouldBeNullOrEmpty();
     }
 
     /// <summary>
@@ -252,7 +325,7 @@ public sealed class TicketDeskFrameTests : DesignSystemContext
 
         var cut = Render<App>();
 
-        cut.WaitForAssertion(() => cut.FindAll($"{Shell} {OldMenu}").Count.ShouldBe(1));
+        cut.WaitForAssertion(() => cut.FindAll($"{Shell} {Page}").Count.ShouldBe(1));
         setup.Received(1).GetStateAsync(Arg.Any<CancellationToken>());
     }
 }

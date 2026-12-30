@@ -1,79 +1,8 @@
 ﻿@inherits LayoutComponentBase
-@using Deskizr.Contracts.Localization.Views.Shared
 
-@* What is left of the original's shared layout (TicketDesk.Web.Client/Views/Shared/_Layout.cshtml with _LanguageOptions, _QuickSearch and
-   _ProjectMenu) until the top bar takes it over in slice 3 of the spec DesignSystem: the search, the project menu and the language menu.
-   The brand, the footer, the navigation and the user's menu are the frame's (AppFrame). Bootstrap's dropdown and collapse script is
-   replaced by the layout's view model. A page that throws shows the original's error page in place of its body (DEV-3). *@
+@* The page inside the frame (AppFrame), which has the original's menus: here only whether the visitor may see the page (TdAuthorize),
+   and the original's error page in place of a page that throws (DEV-3) or of the page a project's choice failed on. *@
 
-<nav id="mainNav" class="navbar navbar-default " role="navigation">
-    <div class="navbar-header">
-        <button type="button" class="navbar-toggle @(Layout.Expanded ? string.Empty : "collapsed")" @onclick="Layout.ToggleExpanded">
-            <span class="sr-only">@_Layout.Toggle</span>
-            <span class="icon-bar"></span>
-            <span class="icon-bar"></span>
-            <span class="icon-bar"></span>
-        </button>
-    </div>
-    <div>
-        <div id="main-menu-collapse" class="collapse navbar-collapse @(Layout.Expanded ? "in" : string.Empty)">
-            <ul class="nav navbar-nav navbar-right" style="margin-right: 5px;">
-                <li class="dropdown hidden-sm hidden-md hidden-lg" style="padding: 10px 15px;">
-                    <QuickSearch />
-                </li>
-                <li class="dropdown @Open(LayoutViewModel.LanguageMenu)">
-                    <a href="#" class="dropdown-toggle" @onclick="() => Layout.Toggle(LayoutViewModel.LanguageMenu)" @onclick:preventDefault>
-                        <i class="fa fa-language"></i>
-                        <span class="">@_Layout.Language</span>
-                        <span class="caret"></span>
-                    </a>
-                    <ul class="dropdown-menu" role="menu">
-                        @foreach (var culture in Layout.Cultures)
-                        {
-                            <li>
-                                <a href="@($"/language?name={culture.Key}")" @onclick="Layout.CloseAll">@culture.Value</a>
-                            </li>
-                        }
-                    </ul>
-                </li>
-            </ul>
-        </div>
-    </div>
-    @if (Layout.User is not null)
-    {
-        @* The bar under the menu for a signed-in user (_Layout.cshtml:123-136): the project menu when there are two projects or
-           more (_ProjectMenu.cshtml, roadmap item P-009) and the quick search. A project's link of the original is a JSON request to the API (DEV-7). *@
-        <div class="container-fluid navbar-default" style="border-top: 1px solid #e7e7e7; padding: 7px;">
-            <div class="form form-inline pull-left-xs pull-right-sm">
-                @if (ProjectMenu.Items.Count > 0)
-                {
-                    <div class="form-group form-group-sm" style="margin-bottom: 0;">
-                        <div class="input-group input-group-sm">
-                            <span class="dropdown @Open(ProjectMenuName)">
-                                <span class="control-label sr-only">Project: </span>
-                                <button class="btn btn-default btn-sm dropdown-toggle" type="button" id="dropdownMenu1" aria-haspopup="true"
-                                        aria-expanded="@(Layout.IsOpen(ProjectMenuName) ? "true" : "false")" @onclick="() => Layout.Toggle(ProjectMenuName)">
-                                    <i class="fa fa-book"></i>
-                                    @ProjectMenu.SelectedName
-                                    <span class="caret"></span>
-                                </button>
-                                <ul class="dropdown-menu" aria-labelledby="dropdownMenu1">
-                                    @foreach (var item in ProjectMenu.Items)
-                                    {
-                                        <li><a href="#" role="button" @onclick="() => ChangeProjectAsync(item.ProjectId)" @onclick:preventDefault>@item.ProjectName</a></li>
-                                    }
-                                </ul>
-                            </span>
-                        </div>
-                    </div>
-                }
-                <div class="form-group hidden-xs">
-                    <QuickSearch />
-                </div>
-            </div>
-        </div>
-    }
-</nav>
 <div class="body-content">
     <ErrorBoundary @ref="_errorBoundary">
         <ChildContent>@if (ProjectMenu.Failed) { <ErrorView /> } else if (_authorized) { @Body }</ChildContent>

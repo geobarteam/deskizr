@@ -7,65 +7,9 @@ using Shouldly;
 
 namespace Deskizr.Test.Unit.Home;
 
-/// <summary>P-001: the layout's menus open one at a time, as Bootstrap's dropdowns do in the original, and the footer runs to the local year.</summary>
+/// <summary>P-001: the navigation's entries, the one of the current page among them, and the footer runs to the local year.</summary>
 public sealed class LayoutViewModelTests
 {
-    /// <summary>The project menu's name, the layout's own; it stands beside the language menu until slice 3 of the spec DesignSystem.</summary>
-    private const string ProjectMenu = "project";
-
-    private readonly LayoutViewModel _layout = new(
-        new TicketDeskSettings(HomeEnabled: true), TimeProvider.System, Substitute.For<ICurrentUserService>(), Substitute.For<IAuthServiceDelegate>(), new FakeNavigationManager());
-
-    [Fact]
-    [Trait("Item", "P-001")]
-    public void A_menu_opens_on_its_toggle_and_closes_on_the_next()
-    {
-        _layout.Toggle(ProjectMenu);
-        _layout.IsOpen(ProjectMenu).ShouldBeTrue();
-
-        _layout.Toggle(ProjectMenu);
-        _layout.IsOpen(ProjectMenu).ShouldBeFalse();
-    }
-
-    [Fact]
-    [Trait("Item", "P-001")]
-    public void Opening_a_menu_closes_the_one_that_was_open()
-    {
-        _layout.Toggle(ProjectMenu);
-
-        _layout.Toggle(LayoutViewModel.LanguageMenu);
-
-        _layout.IsOpen(LayoutViewModel.LanguageMenu).ShouldBeTrue();
-        _layout.IsOpen(ProjectMenu).ShouldBeFalse();
-    }
-
-    [Fact]
-    [Trait("Item", "P-001")]
-    public void A_link_closes_every_menu_and_the_small_screen_menu()
-    {
-        _layout.ToggleExpanded();
-        _layout.Toggle(ProjectMenu);
-        _layout.Expanded.ShouldBeTrue();
-
-        _layout.CloseAll();
-
-        _layout.IsOpen(ProjectMenu).ShouldBeFalse();
-        _layout.Expanded.ShouldBeFalse();
-    }
-
-    [Fact]
-    [Trait("Item", "P-001")]
-    public void A_click_outside_closes_the_open_menu_but_leaves_the_small_screen_menu_shown()
-    {
-        _layout.ToggleExpanded();
-        _layout.Toggle(ProjectMenu);
-
-        _layout.CloseMenus();
-
-        _layout.IsOpen(ProjectMenu).ShouldBeFalse();
-        _layout.Expanded.ShouldBeTrue();
-    }
-
     /// <summary>
     /// The original's <c>IsActiveRoute(action, controller)</c> (<c>Infrastructure/Extensions/HtmlHelperExtensions.cs:20-26</c>)
     /// on the routes of <c>HomeController</c>, <c>TicketCenterController</c> and <c>TicketController</c>: the entry is active
@@ -129,16 +73,6 @@ public sealed class LayoutViewModelTests
     public void A_missing_path_is_refused_as_an_argument_not_a_null_reference()
     {
         Should.Throw<ArgumentNullException>(() => LayoutViewModel.IsActive(LayoutViewModel.HomeEntry, null!));
-    }
-
-    [Fact]
-    [Trait("Item", "P-001")]
-    public void The_small_screen_menu_collapses_on_its_second_toggle()
-    {
-        _layout.ToggleExpanded();
-        _layout.ToggleExpanded();
-
-        _layout.Expanded.ShouldBeFalse();
     }
 
     [Fact]

@@ -10,9 +10,6 @@ namespace Deskizr.Test.Unit.Users;
 /// <summary>P-004: the sign-in page's view model, its layout's sign-in state and page guard, and who is signed in, on fakes at the API's edge.</summary>
 public sealed class SignInViewModelTests
 {
-    /// <summary>The project menu's name, the layout's own; it stands beside the language menu until slice 3 of the spec DesignSystem.</summary>
-    private const string ProjectMenu = "project";
-
     private static readonly SessionDto s_session = new("token", new DateTimeOffset(2026, 3, 15, 9, 0, 0, TimeSpan.Zero), false);
     private static readonly CurrentUserDto s_admin = new("admin@example.com", "Admin User", [TicketDeskRoles.Administrators]);
     private readonly IAuthServiceDelegate _auth = Substitute.For<IAuthServiceDelegate>();
@@ -158,7 +155,7 @@ public sealed class SignInViewModelTests
 
     [Fact]
     [Trait("Item", "P-004")]
-    public async Task Log_off_signs_out_on_the_api_forgets_the_session_closes_the_menus_and_goes_home()
+    public async Task Log_off_signs_out_on_the_api_forgets_the_session_and_goes_home()
     {
         _auth.GetCurrentUserAsync(Arg.Any<CancellationToken>()).Returns(s_admin);
         var currentUser = new CurrentUserService(_auth, _tokens);
@@ -166,14 +163,12 @@ public sealed class SignInViewModelTests
         await layout.AuthorizeAsync("", CancellationToken.None);
         var changes = 0;
         layout.UserChanged += () => changes++;
-        layout.Toggle(ProjectMenu);
 
         await layout.SignOutAsync(CancellationToken.None);
 
         await _auth.Received(1).SignOutAsync(Arg.Any<CancellationToken>());
         await _tokens.Received(1).ClearAsync();
         layout.User.ShouldBeNull();
-        layout.IsOpen(ProjectMenu).ShouldBeFalse();
         changes.ShouldBe(1);
         _navigation.Navigated.ShouldBe([("/", false)]);
     }

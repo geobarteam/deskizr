@@ -22,6 +22,7 @@ public sealed class TicketDeskSignInPageTests : DesignSystemContext
     private const string UserMenuEntries = "[data-testid=menu-wrapper] [tabindex]";
     private const string SettingsToggle = "[data-dv-part=nav] li > button";
     private const string VisitorLinks = "[data-dv-part=top-bar] a";
+    private const string ProjectToggle = "#projectMenu button";
 
     private static readonly RenderFragment s_secretPage = builder =>
     {
@@ -151,7 +152,7 @@ public sealed class TicketDeskSignInPageTests : DesignSystemContext
 
     [Fact]
     [Trait("Item", "P-004")]
-    public void An_anonymous_visitor_has_no_bar_under_the_menu_and_a_protected_page_sends_them_to_sign_in()
+    public void An_anonymous_visitor_has_no_user_menu_and_a_protected_page_sends_them_to_sign_in()
     {
         var navigation = Services.GetRequiredService<NavigationManager>();
         navigation.NavigateTo("/admin/users");
@@ -159,7 +160,6 @@ public sealed class TicketDeskSignInPageTests : DesignSystemContext
         var cut = RenderLayout();
 
         cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/user/sign-in?ReturnUrl=%2Fadmin%2Fusers"));
-        cut.FindAll("#mainNav > .container-fluid").ShouldBeEmpty();
         cut.WaitForAssertion(() => Links(cut, VisitorLinks).ShouldBe(["Sign In /user/sign-in"]));
         cut.FindAll(UserName).ShouldBeEmpty();
     }
@@ -185,10 +185,12 @@ public sealed class TicketDeskSignInPageTests : DesignSystemContext
     public void Log_off_signs_out_on_the_api_goes_home_and_shows_the_links_of_a_visitor()
     {
         _api.SignedIn(new CurrentUserDto("user@example.com", "Regular User", [TicketDeskRoles.InternalUsers]));
+        AddFakeProjectMenuApi(new(1, "Default"), new(2, "NullSoft"));
         var navigation = Services.GetRequiredService<NavigationManager>();
         navigation.NavigateTo("/about");
         var cut = RenderLayout();
         cut.WaitForAssertion(() => cut.FindAll(UserName).Select(name => name.TextContent).ShouldBe(["Regular User"]));
+        cut.WaitForAssertion(() => cut.FindAll(ProjectToggle).Count.ShouldBe(1));
         cut.Find(UserName).Click();
         cut.WaitForAssertion(() => cut.FindAll(UserMenuEntries).Count.ShouldBe(2));
 
@@ -198,7 +200,7 @@ public sealed class TicketDeskSignInPageTests : DesignSystemContext
         navigation.Uri.ShouldBe("http://localhost/");
         cut.FindAll(UserName).ShouldBeEmpty();
         _api.Received(1).SignOutAsync(Arg.Any<CancellationToken>());
-        cut.FindAll("#mainNav > .container-fluid").ShouldBeEmpty();
+        cut.FindAll(ProjectToggle).ShouldBeEmpty();
     }
 
     private IRenderedComponent<AppFrame> RenderLayout() => RenderInLayout(s_secretPage);

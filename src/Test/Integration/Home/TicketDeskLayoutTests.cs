@@ -1,21 +1,20 @@
 using System.Globalization;
 using Bunit;
 using Deskizr.Host.TicketDesk.Client;
-using Deskizr.Host.TicketDesk.Client.Layout;
-using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.JSInterop;
 using Shouldly;
 
 namespace Deskizr.Test.Integration.Home;
 
 /// <summary>
-/// P-001: the shared layout rendered with bUnit on the client's real registrations, nothing faked: the in-process twin of what
-/// the parity tests show in a browser out of process, for the mutation check (roadmap Q-6).
+/// P-001: the shared layout inside the frame rendered with bUnit on the client's real registrations, only the API and the browser faked:
+/// the in-process twin of what the parity tests show in a browser out of process, for the mutation check (roadmap Q-6).
 /// </summary>
 public sealed class TicketDeskLayoutTests : DesignSystemContext
 {
+    private const string LanguageToggle = "#languageMenu button";
+    private const string Languages = "[data-language]";
+
     public TicketDeskLayoutTests()
     {
         var configuration = new ConfigurationBuilder()
@@ -23,50 +22,32 @@ public sealed class TicketDeskLayoutTests : DesignSystemContext
             .Build();
         Services.AddClient(configuration);
         Services.AddFakeAuthApi();
+        AddFakeSetupApi(ReadyDatabase);
 
-        // The browser is faked (BR-13): the layout's script module answers every call, and a test that needs one sets it up.
+        // The browser is faked (BR-13): every script answers every call.
         JSInterop.Mode = JSRuntimeMode.Loose;
     }
 
-    [Theory]
-    [Trait("Item", "P-001")]
-    [InlineData("English", "/language?name=en-US")]
-    [InlineData("Português do Brasil", "/language?name=pt-BR")]
-    [InlineData("Deutsch (Deutschland)", "/language?name=de-DE")]
-    public void The_language_menu_lists_each_culture_TicketDesk_implements_with_its_address(string name, string href)
-    {
-        var cut = Render<MainLayout>(parameters => parameters.Add(layout => layout.Body, (RenderFragment)(_ => { })));
-
-        cut.FindAll("#main-menu-collapse a").Single(link => link.TextContent == name).GetAttribute("href").ShouldBe(href);
-    }
-
-    /// <summary>
-    /// The layout hands the browser's document-wide click to its view model, as Bootstrap's <c>clearMenus</c> does in the
-    /// original: once the browser reports a click outside the menus, the open menu is shown closed.
-    /// </summary>
     [Fact]
     [Trait("Item", "P-001")]
-    public void A_click_the_browser_reports_outside_the_menus_closes_the_open_menu()
+    [Trait("AC", "AC-4")]
+    public void The_language_menu_opens_on_its_button_and_lists_each_culture_TicketDesk_implements_with_its_address()
     {
-        var module = JSInterop.SetupModule("./js/layout.js");
-        var listen = module.SetupVoid("closeMenusOnOutsideClick", _ => true);
-        listen.SetVoidResult();
-        var cut = Render<MainLayout>(parameters => parameters.Add(layout => layout.Body, (RenderFragment)(_ => { })));
-        cut.Find("#main-menu-collapse a.dropdown-toggle").Click();
-        cut.Find("#main-menu-collapse li.dropdown.open").ShouldNotBeNull();
+        var cut = RenderInLayout(_ => { });
+        cut.WaitForAssertion(() => cut.FindAll(LanguageToggle).Count.ShouldBe(1));
+        var before = Links(cut, Languages);
 
-        var layout = listen.Invocations.Single().Arguments[0].ShouldBeOfType<DotNetObjectReference<MainLayout>>();
-        cut.InvokeAsync(layout.Value.CloseMenusAsync);
+        cut.Find(LanguageToggle).Click();
 
-        cut.FindAll("#main-menu-collapse li.open").ShouldBeEmpty();
+        cut.WaitForAssertion(() => Links(cut, Languages).ShouldBe([
+            "English /language?name=en-US", "Português do Brasil /language?name=pt-BR", "Deutsch (Deutschland) /language?name=de-DE"]));
+        before.ShouldBeEmpty();
     }
 
     [Fact]
     [Trait("Item", "P-001")]
     public void The_footer_runs_to_the_current_year_of_the_browser_s_clock()
     {
-        AddFakeSetupApi(ReadyDatabase);
-
         var cut = RenderInFrame(_ => { });
 
         var year = TimeProvider.System.GetLocalNow().Year.ToString(CultureInfo.InvariantCulture);

@@ -1,5 +1,4 @@
 src/Host/TicketDesk/Client/Home/Pages/HomePage.razor
-src/Host/TicketDesk/Client/Layout/MainLayout.razor
 src/Host/TicketDesk/Client/Tickets/Pages/NewTicketPage.razor
 src/Host/TicketDesk/Client/Tickets/Pages/NotificationSettingsPage.razor
 src/Host/TicketDesk/Client/Tickets/Pages/SearchPage.razor

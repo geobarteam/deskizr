@@ -61,6 +61,15 @@ namespace Deskizr.Contracts.Localization.DesignSystem {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Clear.
+        /// </summary>
+        public static string MudInput_Clear {
+            get {
+                return ResourceManager.GetString("MudInput_Clear", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Main navigation.
         /// </summary>
         public static string NavigationLabel {

@@ -10,6 +10,24 @@ html {
     display: inline-flex;
 }
 
+/* Where the navigation is a drawer, the search and the menus stand on a second line of the top bar, which has one line of a fixed height (GAP-10). */
+@media (max-width: 959.98px) {
+    [data-dv-part=top-bar] {
+        flex-wrap: wrap;
+        height: auto;
+        padding-block: var(--dv-space-2);
+    }
+
+        [data-dv-part=top-bar] > :last-child {
+            margin-left: auto;
+        }
+
+        [data-dv-part=top-bar] > :has([role=search]) {
+            flex-basis: 100%;
+            order: 1;
+        }
+}
+
 /* MudBlazor centres the content of every button; the Settings group stands in line with the navigation's links (GAP-9). */
 [data-dv-part=nav] li > button {
     justify-content: flex-start;

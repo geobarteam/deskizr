@@ -1,0 +1,9 @@
+.quick-search {
+    align-items: center;
+    display: flex;
+    flex: 1;
+    gap: var(--dv-space-1);
+    margin-right: auto;
+    max-width: 26rem;
+    min-width: 0;
+}

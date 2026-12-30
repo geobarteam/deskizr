@@ -44,11 +44,11 @@ public abstract class DesignSystemContext : BunitContext, IAsyncLifetime
             builder.CloseComponent();
         });
 
-    /// <summary>The project menu's API faked with fewer than two projects: a signed-in user's page shows without the menu.</summary>
-    protected void AddFakeProjectMenuApi()
+    /// <summary>The project menu's API faked, all projects selected; without <paramref name="projects"/>, its answer for fewer than two, there is no menu.</summary>
+    protected void AddFakeProjectMenuApi(params ProjectMenuItemDto[] projects)
     {
         var navigation = Substitute.For<INavigationApi>();
-        navigation.GetProjectMenuAsync(Arg.Any<CancellationToken>()).Returns(new ProjectMenuDto(0, []));
+        navigation.GetProjectMenuAsync(Arg.Any<CancellationToken>()).Returns(new ProjectMenuDto(0, projects));
         Services.RemoveAll<INavigationApi>();
         Services.AddSingleton(navigation);
     }

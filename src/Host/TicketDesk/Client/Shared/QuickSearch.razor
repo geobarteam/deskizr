@@ -1,14 +1,9 @@
 @using Deskizr.Contracts.Localization.Views.Shared
 
-@* The original's quick search box (TicketDesk.Web.Client/Views/Shared/_QuickSearch.cshtml): a plain GET to /search, which
-   roadmap item P-016 ports. *@
+@* The original's quick search box (TicketDesk.Web.Client/Views/Shared/_QuickSearch.cshtml), a GET to /search: the same address and
+   term, opened inside the application. *@
 
-<form action="/search" class="" method="get" role="search">
-    <div class="input-group input-group-sm">
-        <label class="sr-only " for="find"> @_Layout.Search:</label>
-        <input class="form-control" id="term" name="term" placeholder="@_Layout.Search" type="text" value="" />
-        <span class="input-group-btn">
-            <button type="submit" value="go" class="btn btn-default"><i class="glyphicon glyphicon-search"></i></button>
-        </span>
-    </div>
+<form class="quick-search" role="search" @onsubmit="Search">
+    <MudTextField @bind-Value="_term" name="term" Label="@_Layout.Search" Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true" Clearable="true" />
+    <MudIconButton ButtonType="ButtonType.Submit" Icon="@Icons.Material.Outlined.Search" aria-label="@_Layout.Search" />
 </form>

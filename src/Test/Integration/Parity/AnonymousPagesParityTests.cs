@@ -77,6 +77,7 @@ public sealed partial class AnonymousPagesParityTests(ParityFixture fixture)
         var page = await fixture.NewPageAsync();
 
         await page.GotoAsync("about");
+        await fixture.ShowMenuLinksAsync(page);
 
         await Assertions.Expect(MenuLink(page, text))
             .ToHaveAttributeAsync("href", href);

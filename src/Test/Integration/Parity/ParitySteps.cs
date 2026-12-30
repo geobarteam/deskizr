@@ -9,6 +9,20 @@ namespace Deskizr.Test.Integration.Parity;
 public static class ParitySteps
 {
     /// <summary>
+    /// Puts every link of the menus into the page: the original's page holds those of a closed menu too, the port's only those of an open
+    /// one, so there the language menu, the one menu a visitor has, is opened (DEV-55).
+    /// </summary>
+    public static async Task ShowMenuLinksAsync(this ParityFixture fixture, IPage page)
+    {
+        ArgumentNullException.ThrowIfNull(fixture);
+        ArgumentNullException.ThrowIfNull(page);
+        if (fixture.Application == ParityApplication.Port)
+        {
+            await page.Locator(fixture.Selectors.LanguageMenuToggle).ClickAsync();
+        }
+    }
+
+    /// <summary>
     /// Brings a visitor who is not signed in to their links: the original's account menu, closed until a click opens it; on the port
     /// nothing is to be opened, the links stand in the top bar (DEV-55).
     /// </summary>

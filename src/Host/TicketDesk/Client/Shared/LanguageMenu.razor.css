@@ -1,0 +1,15 @@
+.language-menu {
+    flex-shrink: 0;
+}
+
+/* On a phone the icon alone is seen (it has a size of its own), to leave the search its room; the word stays the button's name for a screen reader. */
+@media (max-width: 599.98px) {
+    .language-menu ::deep button {
+        font-size: 0;
+        min-width: 0;
+    }
+
+    .language-menu ::deep .mud-button-icon-end {
+        display: none;
+    }
+}

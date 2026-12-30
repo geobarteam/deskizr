@@ -142,12 +142,6 @@ public sealed record ParitySelectors(
     string SettingsInput,
     string ErrorPageMarker)
 {
-    /// <summary>A form of the port's page, not the quick search in the old menu above it.</summary>
-    private const string PageForm = ".body-content main form";
-
-    /// <summary>The submit button of the port's page, not the quick search's.</summary>
-    private const string PageSubmit = ".body-content main button[type=submit]";
-
     /// <summary>
     /// The original's markup: <c>TicketDesk.Web.Client/Views/Home/About.cshtml</c>, <c>Index.cshtml</c>, <c>AccessDenied.cshtml</c>,
     /// <c>Views/User/Signin.cshtml</c>, <c>Views/User/Lockout.cshtml</c>, <c>Views/TicketCenter/</c> and <c>Views/Shared/_Layout.cshtml</c> with its partials;
@@ -296,25 +290,27 @@ public sealed record ParitySelectors(
     /// The port's markup, which keeps the original's but for a field's validation message (Blazor's <c>ValidationMessage</c>) and the
     /// tag picker's input (select2 4, P-011 Q-1); the session cookie is the API's (DEV-6); the brand is the design system's logo
     /// (DEV-55), and so are the navigation, with Settings in it for an administrator only (DEV-56), and the user's menu; a visitor's
-    /// Sign In and Register are links in the top bar, so what stands for the account menu's toggle there is the link Sign In. The frame has a <c>main</c> of its own around the old menu, so a form's labels and button are looked for in the page only.
+    /// Sign In and Register are links in the top bar, so what stands for the account menu's toggle there is the link Sign In.
+    /// The search, the project menu and the language menu stand in the top bar too, and a menu's entries are in the page only while it is
+    /// open; what stands for the bar of a signed-in user is the user's menu (DEV-55).
     /// </summary>
     private static readonly ParitySelectors s_port = s_original with
     {
         FieldValidationErrors = "main .validation-message",
         SessionCookie = "TicketDesk.Session",
         BrandLink = "[data-dv-part=top-bar] [data-dv=logo]",
-        MenuLinks = "[data-dv-part=nav] a, [data-dv-part=top-bar] a, #main-menu-collapse a",
+        MenuLinks = "[data-dv-part=nav] a, [data-dv-part=top-bar] a, [data-language]",
         AccountMenuToggle = "#loginLink",
         ActiveMenuEntries = "[data-dv-part=nav] [aria-current=page]",
         UserMenuToggle = "[data-dv=user-menu] [data-dv-part=trigger] > :not([aria-hidden])",
         UserMenuLinks = "[data-testid=menu-wrapper] [tabindex]",
         AdminMenuToggle = "[data-dv-part=nav] li > button",
         AdminMenuLinks = "[data-dv-part=nav] li li a",
-        SignInLabels = PageForm + " label",
-        SignInSubmit = PageSubmit,
-        AccountLabels = PageForm + " label",
-        AccountSubmit = PageSubmit,
-        NewTicketSubmit = PageSubmit,
+        LanguageMenuToggle = "#languageMenu button",
+        ProjectMenuToggle = "#projectMenu button",
+        ProjectMenuLinks = "[data-project]",
+        QuickSearchInput = "[role=search] input[name=term]",
+        SignedInBar = "[data-dv=user-menu]",
         TicketWatchTitleAttribute = "title",
         NewTicketTagInput = "#ticketTags + .select2-container .select2-search__field",
         ActivityCommentError = "#activityPanel .validation-message",
