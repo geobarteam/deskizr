@@ -56,7 +56,7 @@ public sealed class Program
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddHostedService<NotificationDeliveryService>();
 
-        // The server's own culture, read before any request sets the visitor's: the original binds Edit's durations in it (P-013).
+        // The server's own culture, read before any request sets the visitor's: the dates of the tickets' e-mails are written in it (P-022).
         builder.Services.AddSingleton(new ServerCultureSetting(System.Globalization.CultureInfo.CurrentCulture));
 
         builder.Services.AddControllers();
