@@ -3,7 +3,7 @@
 ## Status
 
 - 2026-12-30: branch `feature/design-system` from `main` at 17fe21c (the finished port, merged by pull request 12; `dev` holds the same files).
-- 2026-12-30: investigation done and spec written, in a job without an interview: every question for the owner stands under Open questions. **Draft. Not approved.**
+- 2026-12-30: investigation done and spec written, in a job without an interview: every question for the owner stands under Open questions. Critic run: 7 blocking findings, corrected. **Draft. Not approved.**
 
 This is F-001 of `_port/roadmap-features.md`.
 
@@ -20,7 +20,7 @@ This is F-001 of `_port/roadmap-features.md`.
 
 ### What stays as it is
 
-- Every address, field, rule, message, right and list. Whoever could see or do something still can, and nobody can do more.
+- Every address, field, rule, message, right and list. Whoever could do something still can, and nobody can do more.
 - The API, the database, the search, the notifications and the e-mails, their look included.
 - English, German and Brazilian Portuguese.
 - The two text editors (formatted text and Markdown), so every existing ticket stays readable and editable.
@@ -55,7 +55,7 @@ The few places where a user would notice more than the look are listed under Dif
 
 - ⚠️ **Authentication and identity, personal data**: the sign-in, registration, account, user administration and first-run pages change only in how they look. The owner checks on each that the same refusals and messages appear.
 - ⚠️ **E-mail and notifications**: only the settings pages change. A stored mail password is never written into a page, as today.
-- **What must not change**: no file of the API, the application layer or the migrations. In the contracts project only texts are added. No rule, right, message, address, request or answer changes. No security header is loosened: the design system's files are served from Deskizr's own address, and nothing is loaded from another site.
+- **What must not change**: no file of the API, the application layer or the migrations. In the contracts project only texts are added. No rule, right, message, address, request or answer changes, apart from what the owner approves under Differences to decide. No security header is loosened: the design system's files are served from Deskizr's own address, and nothing is loaded from another site.
 - MudBlazor comes with the design system; Deskizr never names its version. The design system's version stands in one place and changes only on the owner's request.
 - Deskizr has no tenants yet: the design system's tenant colours are not used (feature F-002).
 - The original application is never changed, and the parity tests keep running against it.
@@ -75,13 +75,23 @@ No rule below adds an error message. The one new message is the date's (LD-8): "
 | BR-4 | **Menus** open and close with the mouse and the keyboard, and close on Escape, on a click outside and after a choice. |
 | BR-5 | **Tokens only.** Colours, spacing, corners and fonts come from the design system. No page has a colour of its own. |
 | BR-6 | **Field by field.** Every field keeps its label, start value, order, limits and message. A message appears at the same moment: where a field validates while typing today, it still does. A field's message stands under the field and, on forms that have a summary, in the summary too. |
-| BR-7 | **One main button per view.** Save, Sign In and the like are filled; other actions are outlined; back and cancel are plain. A delete is red and always asks first, as today. |
+| BR-7 | **One main button per view.** Save, Sign In and the like are filled; other actions are outlined; back and cancel are plain. A delete is red. Deleting a project or a user and resetting the lists ask first, as today; the other actions ask nothing, as today. |
 | BR-8 | **Dialogs** (reset lists, delete project, delete user) keep their text, choices and results. Focus moves into the dialog and back to the button that opened it. Escape is the same as Cancel. |
 | BR-9 | **Titles.** Each page has one main heading, which receives the focus after a navigation. The browser tab's title stays as it is. |
-| BR-10 | **Light only until the end.** Until the last slice Deskizr is always light and shows no toggle, because an unconverted page is unreadable on a dark background. The last slice follows the system's setting and shows the toggle. The user's choice is kept in that browser and applied before the first paint. |
+| BR-10 | **Light only until the end.** Until the last slice Deskizr is light, whatever the system says, and shows no toggle, because an unconverted page is unreadable on a dark background. The tests see a converted page in the dark by storing the mode in the browser before the page loads, which no user is offered. The last slice follows the system's setting and shows the toggle. The user's choice is kept in that browser and applied before the first paint. |
 | BR-11 | **Written text stays readable in the dark.** Ticket details and comments may hold colours chosen by their author, so they and the formatted text editor keep a light surface in both modes. |
 | BR-12 | **Three languages, no English in between.** Every word the design system or MudBlazor shows or reads out, in a German or Portuguese page, is in that language. The page tells the browser its language. Dates and numbers follow the chosen language as today: `12/24/2026` in English, `24.12.2026` in German, `24/12/2026` in Portuguese. |
 | BR-13 | **Not colour alone.** What is shown by colour or an icon today (a due ticket, a locked user) also has a word, shown or read out. |
+| BR-14 | ⚠️ **The address after sign-in.** Only an address of Deskizr itself is followed: one that starts with a single `/`, not followed by a second `/` or a `\`, or one that starts with `~/`. Every other value (empty, a full address such as `https://example.org`, `//example.org`, `/\example.org`, an encoded form of these, `javascript:`, a relative path) leads to the home page. The code that decides this is not changed. |
+| BR-15 | ⚠️ **Who may open a page.** See the table below. The code that decides this is not changed, and the API refuses the same on its own. A menu entry that is hidden is no protection. |
+| BR-16 | ⚠️ **A stored mail password or key** never reaches the browser: not in a field, an attribute, hidden text, a message after a refused save, the page's source or the API's answer. The field is empty, and saving it empty keeps the stored value, as today. |
+
+| Pages | Not signed in | Waiting for approval, no other role | Internal user | Help desk | Administrator |
+|---|---|---|---|---|---|
+| Home, About, Access denied, Not found, Language, Sign in, Register | shown | shown | shown | shown | shown |
+| My account, Change password, Edit profile | to sign-in | shown | shown | shown | shown |
+| Ticket center, Ticket, New ticket, Search | to sign-in | access denied | shown | shown | shown |
+| Everything under `/admin` | to sign-in | access denied | access denied | access denied | shown |
 
 ### Pages
 
@@ -170,25 +180,25 @@ Texts the original shows in English in every language (the first-run setup, "Pro
 - Today a first visit downloads and stores 3.45 MB compressed (measured on the published client of 2026-12-30).
 - The design system and MudBlazor add at most about 1.4 MB compressed. That is their full size; publishing leaves out unused code, and how much is not known before slice 1.
 - What goes at the end (old stylesheets, icon fonts, four browser libraries) gives back about 0.25 MB. Until then both are loaded.
-- So a first visit grows by about 1.2 MB at most, from 3.45 to about 4.6 MB.
+- So at the end a first visit has grown by about 1.2 MB at most, from 3.45 to about 4.6 MB. The recommended limit, 1.5 MB, leaves room for the time in between, when old and new are both loaded.
 
 - The app is stored in the browser after the first visit, so this cost comes once and again after an update.
-- Slice 1 measures the published client before and after, and the last slice measures it again. The limit is open question 6.
+- Slice 1 measures the published client before and after and records both in Status; slice 20 measures it again.
 
 ### Differences to decide
 
-Everything else is look only. These are the places where a user can do or learn something else than today. The owner's approval of this spec, or a correction to it, decides them.
+Everything else is look only. These are the places where a user can do or learn something else than today. The owner's approval of this spec, or a correction to it, decides them. Approved without a remark, the recommendation holds.
 
-| # | Today | With this spec | Why | Recommendation |
-|---|---|---|---|---|
-| LD-1 | The TicketDesk look: Bootstrap 3, its logo, colours and icons | The Digiverse look on every page | The purpose of this feature | Approve |
-| LD-2 | On a phone, everybody sees the Settings menu, also a visitor who is not signed in; the pages then refuse them | Settings shows for administrators only, on every screen | A menu that leads to a refusal helps nobody. The refusal itself stays | Approve |
-| LD-3 | A due or overdue ticket has a coloured row, without a word | The word "Due" or "Overdue" beside the title, in the three languages | Colour alone cannot be read by everyone | Approve |
-| LD-4 | On a phone the ticket's panel with dates and subscribers is hidden | It stands below the details | The information is there; hiding it was a matter of space | Approve |
-| LD-5 | An empty list or search shows nothing | An empty state says there is nothing here | An empty page looks broken | Approve |
-| LD-6 | The tag, role and date fields behave as their old libraries do | The same choices and results; small differences in how the keyboard moves inside the field | The old libraries go | Approve |
-| LD-8 | In German and Portuguese a date picked in the calendar is lost or read with day and month exchanged. Typed text that is no date is dropped on a new ticket without a message | The picked date is the saved date in every language. Text that is no date is refused at its field with a message in the three languages | The new date field cannot copy the fault, and should not | Approve |
-| LD-7 | Light only | Light, dark or as the system says | The purpose of this feature | Approve |
+| # | Today | With this spec | Why | Recommendation | If rejected |
+|---|---|---|---|---|---|
+| LD-1 | The TicketDesk look: Bootstrap 3, its logo, colours and icons | The Digiverse look on every page | The purpose of this feature | Approve | No feature |
+| LD-2 | On a phone, everybody sees the Settings menu, also a visitor who is not signed in; the pages then refuse them | Settings shows for administrators only, on every screen | A menu that leads to a refusal helps nobody. The refusal itself stays | Approve | On a narrow screen Settings shows for everybody |
+| LD-3 | A due or overdue ticket has a coloured row, without a word | The word "Due" or "Overdue" beside the title, in the three languages | Colour alone cannot be read by everyone | Approve | The word is only read out, and an icon is shown |
+| LD-4 | On a phone the ticket's panel with dates and subscribers is hidden | It stands below the details | The information is there; hiding it was a matter of space | Approve | The panel is hidden below 768 pixels |
+| LD-5 | An empty list or search shows nothing | An empty state says there is nothing here | An empty page looks broken | Approve | The empty state's text is empty: only its icon shows |
+| LD-6 | The tag, role and date fields answer the keyboard as their old libraries do | Arrow down opens, Enter chooses, Backspace in an empty field or the tag's button removes, Escape closes. In the tag fields Alt with the left or right arrow moves a tag. The values that can be chosen and what is saved stay the same | The old libraries go | Approve | Not possible: the old libraries would have to stay |
+| LD-7 | Light only | Light, dark or as the system says | The purpose of this feature | Approve | Slice 21 is dropped |
+| LD-8 | In German and Portuguese a date picked in the calendar is lost or read with day and month exchanged. Typed text that is no date is dropped without a message | The picked date is the saved date in every language. Text that is no date is refused at its field with a message in the three languages | The new date field cannot copy the fault, and should not | Approve | The date is right in every language all the same; text that is no date is dropped without a message |
 
 ### Comparison tests with the original
 
@@ -223,11 +233,11 @@ No part of version 1.0.1 covers these. Each becomes a row in the design system's
 
 | Case | Expected behavior |
 |------|-------------------|
-| A browser that kept the old version | It updates by itself on the next visit, as after every release today |
+| A browser that kept the old version | It updates by itself on the next visit, as after every release today. No test: nothing of it changes |
 | Private browsing without storage | The mode works for the visit and is not kept |
 | The system changes from light to dark while Deskizr is open, and the user made no choice | Deskizr changes with it, without losing what was typed |
 | A visitor opens an address that needs sign-in | The frame shows, then sign-in, then the page asked for, as today |
-| The API is down | The error view inside the frame |
+| The API is down | The error view inside the frame, on every page (AC-7: tested on the home page and on one page that needs sign-in) |
 | The database is not set up | The first-run setup without navigation; after it, the frame appears without an error |
 | A very long title, name or tag | It wraps or is cut with the whole text readable; nothing overlaps |
 | Old tickets with coloured text | Readable in both modes |
@@ -239,7 +249,8 @@ No part of version 1.0.1 covers these. Each becomes a row in the design system's
 ```mermaid
 flowchart TD
     A[Browser opens Deskizr] --> B[Stored mode applied before the first paint]
-    B --> C{Database ready}
+    B --> L[Language read from its cookie, texts of Deskizr, the parts and MudBlazor in it]
+    L --> C{Database ready}
     C -- no --> D[First-run setup, theme without navigation]
     C -- yes --> E[Shell with navigation, top bar and user menu]
     E --> F{May this user open the page}
@@ -250,12 +261,18 @@ flowchart TD
     I --> J[Same view models]
     J --> K[Same requests to the unchanged API]
     K -- answer --> I
-    K -- failure --> L[Error view inside the shell]
+    K -- failure --> M[Error view inside the shell]
+    E --> N[Language menu]
+    N -- loads again --> A
+    E --> O[Light and dark toggle, last slice only]
+    O --> P[Choice kept in the browser]
 ```
 
 ## Acceptance criteria
 
-"Page test" is an in-memory test of the page on the client's real registrations with only the API clients and the browser faked. "Parity test" drives a real browser on the original and on Deskizr. "Design pages test" opens every page in a real browser, scans it and photographs it.
+"Page test" is an in-memory test of the page on the client's real registrations with only the API clients and the browser faked. "Parity test" drives a real browser on the original and on Deskizr. "Design pages test" opens every listed page of Deskizr in a real browser, scans it and photographs it. "Browser test" does the same for one behaviour that has no counterpart in the original. The last two are a new kind of integration test for this project: they run on Deskizr only, start it as the parity tests do, and stand in a folder of their own; slice 1 writes the kind into the project's settings, which today say that the parity tests are the only browser tests.
+
+**Criteria of every page**: AC-5 (width), AC-6, AC-28, AC-33, AC-36 and AC-37 hold for each page from the slice that converts it, and are checked in that slice and every later one. One exception: until slice 21 the dark scan leaves out written text and the formatted editor, which get their light surface there.
 
 | # | Criterion | Check |
 |---|-----------|-------|
@@ -266,62 +283,74 @@ flowchart TD
 | AC-5 | At 390 pixels the navigation starts closed, opens by its button and closes after a choice, and search is reachable; no page is wider than the screen | Browser test; the width is measured for every converted page in the design pages test |
 | AC-6 | In German and in Portuguese no English text of the design system or MudBlazor is shown or read out on a converted page, and the page's language attribute is the chosen language | Page test per language that compares the texts of the parts used with Deskizr's texts; a test that every text key the pages use exists in the three languages; parity tests of the language |
 | AC-7 | Home, About, Access denied, Not found and the error view show their texts and links of today, and an API failure shows the error view inside the frame | Page tests; parity tests of the anonymous pages |
-| AC-8 | Sign-in behaves as today: right and wrong password, empty fields, lockout, stay signed in, return to the page asked for and never to another site, demo accounts named in demo mode only | Page tests and all sign-in parity tests, their assertions unchanged |
-| AC-9 | Registration behaves as today, on and off, with each refusal and its message | Page tests and the registration parity tests |
-| AC-10 | Change password and edit profile behave as today, with each refusal, its message while typing and the "saved" message | Page tests and the account parity tests |
+| AC-8 | ⚠️ Sign-in behaves as today: right and wrong password, empty fields, lockout, stay signed in, demo accounts named in demo mode only. The address after sign-in follows BR-14 | Page test with every form BR-14 names, each refused one leading home; all cases of the sign-in parity class, their assertions unchanged |
+| AC-9 | ⚠️ Registration behaves as today, on and off, with each refusal and its message | Page tests; the two registration parity classes |
+| AC-10 | Change password and edit profile behave as today, with each refusal, its message while typing and the "saved" message | Page tests; the account parity class |
 | AC-11 | The ticket center sorts by one and by several columns with mouse and keyboard, filters, pages, opens on the page of its address, resets after asking, and sends the same requests as today | Page test on the requests sent, for mouse and keyboard; parity tests of the ticket center |
 | AC-12 | A due ticket says "Due", an overdue one "Overdue", any other neither, in the three languages | Page test with the three kinds of ticket |
 | AC-13 | An empty list and a search without a result show the empty state; while loading they do not | Page test with an empty answer and with an answer held back |
-| AC-14 | A ticket shows everything of today, also at 390 pixels; markup in a user's name is shown as text, and watch and unwatch work | Page test with a name that holds markup; browser test at 390; parity tests of the ticket |
+| AC-14 | A ticket shows everything of today, also at 390 pixels; markup in a user's name, a tag, a title or a file name is shown as text; watch and unwatch work | Page test with a script element in each of the four; browser test at 390; the ticket view parity class |
 | AC-15 | Search finds and shows what it does today, and a click on a result opens the ticket | Page test and the search parity tests |
 | AC-16 | A new ticket filled in the same way in English sends the same request as today; in each language 24 December and 6 May, picked or typed, are stored as those days; text that is no date is refused at its field; each other refusal shows its message at its field | Page test that compares the request, per language; an integration test from the page's request to the stored date, per language; parity tests that compare what is stored, in English |
 | AC-17 | The tag field adds by comma, space and suggestion, removes, and changes the order by dragging and by keyboard; the list sent has that order | Page test; browser test for dragging; parity tests of the tags |
 | AC-18 | A file is added by choosing and by dropping, sent at once, shown with name, size and state, and removed; a refused file says so; in demo mode there is no upload area; a file of 5 MB is accepted | Page test; parity tests of the attachments; browser test with 5 MB |
 | AC-19 | For the same typing, both editors save the same text as before the change; an untouched editor counts as empty | Parity tests that compare the stored details, and page test |
-| AC-20 | Each of the 15 activities offers its fields, refuses without its required comment and stores the same result, for each role that has it; a role without it does not see its button; Edit treats dates as AC-16 says | Page tests and the workflow, edit and attachment parity tests |
-| AC-21 | Projects can be listed, added, changed and deleted, with the tickets moved to the chosen project, and each refusal shows its message; Cancel and Escape delete nothing | Page tests and the project parity tests |
-| AC-22 | Users can be listed page by page, added, changed, locked and deleted; the pending role leaves when another is chosen; a demo account is refused; a locked user is told by a word; a user who is not an administrator is refused every page of this group | Page tests and the user administration and rights parity tests |
+| AC-20 | Each of the 15 activities offers its fields, refuses without its required comment and stores the same result, for each role that has it; a role without it does not see its button; Edit treats dates as AC-16 says | Page tests; the workflow, edit and attachment upload parity classes |
+| AC-21 | Projects can be listed, added, changed and deleted, with the tickets moved to the chosen project, and each refusal shows its message; Cancel and Escape delete nothing | Page tests; the project settings and project selection parity classes |
+| AC-22 | Users can be listed page by page, added, changed, locked and deleted; the pending role leaves when another is chosen; a demo account is refused; a locked user is told by a word, shown or read out. ⚠️ Every page of the client answers each of the five kinds of visitor as BR-15 says | Page tests; the two user administration parity classes and the sign-in class; a page test over every address and every kind of visitor, the refused cases included |
 | AC-23 | Application settings are saved as today: the three lists in their order, the pending role that cannot be removed, the editor choice | Page test on the request; the settings parity tests |
-| AC-24 | Notification settings and a delivery provider are saved as today; a stored password is not in the page, neither shown nor in its source, and saving the empty field keeps it | Page test that searches the whole rendered page for the stored value; the notification parity tests |
-| AC-25 | Demo data and search index actions work and show their result; creating demo data is not offered outside demo mode | Page tests; their parity tests |
+| AC-24 | ⚠️ Notification settings and a delivery provider are saved as today. A stored password or key follows BR-16 when the provider's page opens, after a refused save, after a good save and on the settings page; saving the empty field keeps it | Page test that searches the whole rendered page in each of the four states; the existing API test that the answer never holds it; the notification settings parity classes |
+| AC-25 | Demo data and search index actions work and show their result; creating demo data is not offered outside demo mode | Page tests; the demo data and search manager parity classes |
 | AC-26 | The first-run setup creates the administrator, shows each refusal and then its completion, has no navigation, and leads into the application without an error; once the database is ready it names no server | Page tests; its parity test |
 | AC-27 | Without a choice Deskizr follows the system and follows its change; a choice is kept after a reload and is there before the first paint; the toggle's words are in the three languages | Browser test: stored dark, reload, the page's first painted background is dark; the system's setting switched while a form is half filled; page test per language |
-| AC-28 | Every page passes the scan for WCAG 2.2 A and AA in light and in dark, at 1440 and at 390 pixels, a ticket with coloured text included | Design pages test: any violation is red, with its page and element |
+| AC-28 | Every page passes the scan for WCAG 2.2 A and AA in light and in dark, at 1440 and at 390 pixels, a ticket with coloured text included; written text and the formatted editor have a light surface in the dark | Design pages test: any violation is red, with its page and element; the surface's colour is read in the dark |
 | AC-29 | Bootstrap, jQuery UI, select2, the date picker, dropzone, Font Awesome, Glyphicons and the original's stylesheet are gone from the client; the list of old files is empty and removed; jQuery is loaded only with the formatted text editor | A test that reads the published files and the requests a page makes |
-| AC-30 | The download on a first visit stays within the limit of open question 6 | A script that measures the published, compressed client, its two figures recorded in Status |
+| AC-30 | At the end a first visit downloads at most 1.5 MB more, compressed, than the 3.45 MB of today, or the limit the owner sets in open question 6 | A script that measures the published, compressed client, its two figures recorded in Status |
 | AC-31 | No file of the API, the application layer or the migrations changed, and in the contracts only texts were added | A comparison with the branch's base, listing changed files; all API tests green and unchanged |
-| AC-32 | Every parity case of today still exists and is green on the original and on Deskizr; one that asserts something else on Deskizr carries the number of an approved difference | The feature gate and the reference gate; a count of the cases before and after |
-| AC-33 | On every page, everything the mouse can do can be done with the keyboard, the focus is visible, and after a navigation it is on the page's heading | Browser test per page that walks the focus; the human check |
+| AC-32 | Every parity case of today still exists and is green on the original and on Deskizr; one that asserts something else on Deskizr carries the number of an approved difference | The feature gate and the reference gate; a count of the cases before and after; in each slice's record, every assertion of a parity class that differs from the branch's base, with the difference it names |
+| AC-33 | On every page, everything the mouse can do can be done with the keyboard, and the focus is visible | Browser test per page that walks the focus over every control; the human check |
+| AC-34 | Until the last slice Deskizr is light with a system set to dark, and shows no toggle | Browser test with a dark system. Slice 21 replaces it with AC-27 |
+| AC-35 | In each dialog the focus moves in, stays in, and returns to the button that opened it; Escape and Cancel send nothing | Browser test per dialog; page test that nothing is sent |
+| AC-36 | Each page has one main heading, which has the focus after a navigation; the browser tab's title is that of today | Design pages test for the heading; browser test for the focus; page tests for the title |
+| AC-37 | A view has at most one filled main button, and only a delete is red | Design pages test that counts them on each page and in each dialog |
+| AC-38 | A title of 500 characters without a space, a name and a tag of the longest length allowed do not widen the page at 390 pixels, and their whole text can be read | Browser test on the ticket, the lists and the search |
+| AC-39 | Without storage in the browser the pages work and the mode holds for the visit | Browser test with storage refused |
 
 ## Slices
 
 - Every slice is one slice without a stub: the pages, the API and the demo data already exist, so the owner judges each page on real data. A stub would show less.
 - Every slice's gate runs the build, the design check, all unit and page tests, and the parity classes of its pages on Deskizr; the parity classes it touched also run on the original.
-- **Human check of every slice**, besides its own steps: `node _tools/port.mjs reset`, `node _tools/port.mjs start --demo`, open the pages at 1440 and 390 pixels wide, use only the keyboard once, and switch to German and Portuguese once. The dark look of converted pages is checked by the design pages test and its photographs until the last slice.
+- **Human check of every slice**, besides its own steps: `node _tools/port.mjs reset`, `node _tools/port.mjs start --demo`, open the pages at 1440 and 390 pixels wide, use only the keyboard once, and switch to German and Portuguese once. The dark look is judged on the photographs the design pages test makes, until the last slice.
+- A view model whose public members change keeps its unit tests in step in the same slice, so the one mutation check at the end finds no surprise.
 - Between slices some pages have the new look and some the old, inside the new frame. This is why the branch is released as a whole (open question 7).
 
 | # | Slice | Criteria | Outer test | Human check | State |
 |---|-------|----------|------------|-------------|-------|
-| 1 | A user moves through Deskizr in the new frame: theme, navigation, search, project switch, language, user menu | AC-1, AC-2, AC-3, AC-4, AC-5, AC-6 | The layout rendered for a visitor, a user and an administrator shows each their entries, in the three languages; in a browser each menu opens and closes by keyboard and the drawer works at 390 pixels | Sign in as each demo user, use every menu, change project and language, sign out. Old pages still work inside the frame | todo |
-| 2 | A visitor reads the public pages in the new look: home, about, access denied, not found, error | AC-7, AC-28 (its pages) | Each page rendered with its texts; with the API failing, the error view inside the frame | Open the five pages; stop the API and open the home page | todo |
-| 3 | ⚠️ A user signs in and registers on the new forms | AC-8, AC-9 | The sign-in page on the real view model: every case of AC-8, with a return address to another site among them; registration on and off | Sign in right and wrong, lock an account, open a ticket's address signed out | todo |
-| 4 | ⚠️ A user manages the own account | AC-10 | Change password and profile: saved, and each refusal with its message | Change a password with a wrong old one, then right | todo |
-| 5 | A user works with the ticket lists | AC-11, AC-12, AC-13 (lists) | The page with sorted, due and overdue tickets: sort, add a sort column by keyboard, filter, page and reset each send the request of today | Sort by two columns, filter, change the page size, reset; look at an overdue ticket and at an empty list | todo |
-| 6 | A user reads a ticket | AC-14 | A ticket with files, history, tags and a name that holds markup shows all of it, the name as text; watch and unwatch | Open tickets with coloured text and with files, also on a phone | todo |
-| 7 | A user searches | AC-13 (search), AC-15 | Results shown, a click opens the ticket, no result shows the empty state | Search for a word with and without results | todo |
-| 8 | A user fills in a new ticket: lists, dates, tags | AC-16, AC-17 | The form filled in in each language sends the request of today, tags in their order; empty, it shows each message | Create a ticket with dates and three tags in a chosen order | todo |
-| 9 | A user adds and removes files, on a new ticket and on an existing one | AC-18 | A file added, sent, shown and removed; a refused one says so; demo mode shows the notice | Add a picture and a document, remove one, save | todo |
-| 10 | A user writes text in both editors without Bootstrap | AC-19 | The details and a comment written in each editor are read back as before; untouched, they are empty | Write formatted text and Markdown, look at the preview, save | todo |
-| 11 | A user works on a ticket: every activity, edit included | AC-20 | Each activity opened, refused without its comment, then sent with the request of today | Take over, comment, ask for information, resolve, reopen, edit | todo |
-| 12 | An administrator manages projects | AC-21 | List, add, change, delete with a project to move the tickets to; Escape deletes nothing | Add, change and delete a project | todo |
-| 13 | ⚠️ An administrator manages users | AC-22 | List, add, change roles, lock, delete; a demo account refused; a user without the right refused on every page | Add a user, give roles, lock, delete | todo |
-| 14 | An administrator changes the application settings | AC-23 | The three lists reordered and saved in that order; the pending role cannot be removed | Reorder the priorities, save, see them on a new ticket | todo |
-| 15 | ⚠️ An administrator sets up notifications | AC-24 | Settings and provider saved; the stored password nowhere in the page; the empty field keeps it | Out of demo mode: open a provider with a stored password, save without touching it | todo |
-| 16 | An administrator runs the demo data and search index actions | AC-25 | Each action called once and its result shown; no create outside demo mode | Remove and rebuild the search index | todo |
-| 17 | ⚠️ The first administrator sets Deskizr up | AC-26 | An empty database: refused with a short password, then created, completion shown, then the home page in the frame; no server named once ready | On an empty database, run the setup | todo |
-| 18 | A user chooses light or dark, on every page, and the old libraries are gone | AC-27, AC-28, AC-29, AC-30, AC-31, AC-32, AC-33 | Every page scanned in both modes and widths; stored dark is painted first; the published client holds none of the old libraries | Walk through all pages in dark, on a computer and on a phone; compare with the photographs | todo |
+| 1 | A user sees Deskizr in the new frame: theme, top bar with logo, the old menu still inside | AC-1, AC-34 | The frame rendered around an old page, and without the bar while the setup is needed; in a browser with a dark system the page is light | Open Deskizr: new font, colours and top bar, the old menu under it, every old page still works | todo |
+| 2 | ⚠️ A user moves through Deskizr with the new navigation and user menu, and signs out | AC-2, AC-3, AC-4, AC-5 | The frame rendered for each of the five kinds of visitor shows exactly their entries; Log Off signs out and goes home; in a browser the menu opens and closes by keyboard and the drawer works at 390 pixels | Sign in as each demo user, use every entry, sign out, also on a phone | todo |
+| 3 | A user searches, changes project and language from the top bar, and the old menu is gone | AC-4, AC-5, AC-6 | The top bar rendered in each language with one and with two projects; choosing sends the request of today; no English word of a part in German or Portuguese | Change project and language, search from the top bar, also on a phone | todo |
+| 4 | A visitor reads the public pages in the new look: home, about, access denied, not found, error | AC-7 | Each page rendered with its texts; with the API failing, the error view inside the frame | Open the five pages; stop the API and open the home page | todo |
+| 5 | ⚠️ A user signs in and registers on the new forms | AC-8, AC-9 | The sign-in page on the real view model: every case of AC-8 and every address of BR-14; registration on and off | Sign in right and wrong, lock an account, open a ticket's address signed out | todo |
+| 6 | ⚠️ A user manages the own account | AC-10 | Change password and profile: saved, and each refusal with its message | Change a password with a wrong old one, then right | todo |
+| 7 | A user works with the ticket lists | AC-11, AC-12, AC-13 (lists), AC-35, AC-38 | The page with sorted, due and overdue tickets: sort, add a sort column by keyboard, filter, page and reset each send the request of today | Sort by two columns, filter, change the page size, reset; look at an overdue ticket and at an empty list | todo |
+| 8 | A user reads a ticket | AC-14, AC-38 | A ticket with files, history and tags shows all of it, with markup in a name, a tag, the title and a file name shown as text; watch and unwatch | Open tickets with coloured text and with files, also on a phone | todo |
+| 9 | A user searches | AC-13 (search), AC-15, AC-38 | Results shown, a click opens the ticket, no result shows the empty state | Search for a word with and without results | todo |
+| 10 | A user fills in a new ticket: lists, dates, tags | AC-16, AC-17 | The form filled in in each language sends the request of today, tags in their order; empty, it shows each message | Create a ticket with dates and three tags in a chosen order | todo |
+| 11 | A user adds and removes files, on a new ticket and on an existing one | AC-18 | A file added, sent, shown and removed; a refused one says so; demo mode shows the notice | Add a picture and a document, remove one, save | todo |
+| 12 | A user writes text in both editors without Bootstrap | AC-19 | The details and a comment written in each editor are read back as before; untouched, they are empty | Write formatted text and Markdown, look at the preview, save | todo |
+| 13 | A user works on a ticket: every activity, edit included | AC-20 | Each activity opened, refused without its comment, then sent with the request of today | Take over, comment, ask for information, resolve, reopen, edit | todo |
+| 14 | An administrator manages projects | AC-21, AC-35 | List, add, change, delete with a project to move the tickets to; Escape deletes nothing | Add, change and delete a project | todo |
+| 15 | ⚠️ An administrator manages users | AC-22, AC-35 | List, add, change roles, lock, delete; a demo account refused; every address opened by each of the five kinds of visitor | Add a user, give roles, lock, delete | todo |
+| 16 | An administrator changes the application settings | AC-23 | The three lists reordered and saved in that order; the pending role cannot be removed | Reorder the priorities, save, see them on a new ticket | todo |
+| 17 | ⚠️ An administrator sets up notifications | AC-24 | Settings and provider saved; the stored password nowhere in the page in the four states of AC-24; the empty field keeps it | Out of demo mode: open a provider with a stored password, save without touching it | todo |
+| 18 | An administrator runs the demo data and search index actions | AC-25 | Each action called once and its result shown; no create outside demo mode | Remove and rebuild the search index | todo |
+| 19 | ⚠️ The first administrator sets Deskizr up | AC-26 | An empty database: refused with a short password, then created, completion shown, then the home page in the frame; no server named once ready | On an empty database, run the setup | todo |
+| 20 | A user downloads only the new look: the old libraries and stylesheets are gone | AC-29, AC-30, AC-31, AC-32 | The published client holds none of the old files, and no page asks for one; every page still passes its scan | Walk through all pages once more, light, on a computer and on a phone | todo |
+| 21 | A user chooses light or dark | AC-27, AC-39, and AC-28 for the written text | Stored dark is painted first; the system's change is followed while a form is half filled and nothing typed is lost; the toggle in the three languages | Walk through all pages in dark, on a computer and on a phone | todo |
 
-Slices 8 to 11 are the largest. Slice 18 waits for the new version of the design system (open question 2).
+Slices 10 to 13 are the largest. Until slice 13 the ticket pages hold old and new controls side by side: slice 8 converts what is read, slice 10 the fields of a new ticket, slice 11 the files on both pages, slice 12 the editors on both, slice 13 the activity forms.
+
+**If the new version of the design system does not come** (open question 2): slices 1 to 20 are complete without it, and Deskizr ships light only. Slice 21, with AC-27, AC-39, LD-7 and the dark part of AC-28 on Deskizr's own setting, then becomes a spec of its own.
 
 ## Scaffold
 
@@ -331,9 +360,10 @@ Per slice: the files to create, modify or delete, and the DI registrations and w
 - converted files leave `_docs/design-system/legacy.txt`, and `_docs/design-system/pages.json` gets the address of each converted page in place of its reason for being skipped;
 - `Parity/ParitySelectors.cs` (Deskizr's side only) and, for steps that depend on a control, `Parity/ParitySteps.cs`;
 - new texts in the three files of `DesignSystem/Strings`;
+- `DesignSystem/KeyboardBrowserTests.cs` (created in slice 4) gets the page's walk of the focus and its dialogs;
 - the page's style, only where a part does not give it, in a `.razor.css` file beside the page, on tokens.
 
-### Slice 1: the frame
+### Slice 1: theme and frame
 
 | File | Change | What changes and why |
 |------|--------|----------------------|
@@ -344,45 +374,69 @@ Per slice: the files to create, modify or delete, and the DI registrations and w
 | `_Imports.razor` | modify | the three usings |
 | `ClientRegistration.cs` | modify | see wiring |
 | `App.razor` | modify | the frame around the setup gate and the router, so the one theme provider never moves |
-| `Layout/AppFrame.razor`, `Layout/AppFrame.razor.cs` | create | the theme provider around the shell: navigation, top bar, user menu, footer; without the shell while the setup is needed |
-| `Layout/MainLayout.razor` | modify | only the page, its error boundary and the check of the right |
-| `Layout/MainLayout.razor.cs` | create | its code, the project menu's loading included |
+| `Layout/AppFrame.razor`, `Layout/AppFrame.razor.cs` | create | the theme provider around the shell with the logo and the footer; without the shell while the setup is needed |
+| `Layout/MainLayout.razor` | modify | the brand and the footer move to the frame; the old menu stays until slice 3 |
+| `Layout/MainLayout.razor.cs` | create | its code |
 | `Shared/SetupGate.razor` | modify | markup only |
 | `Shared/SetupGate.razor.cs` | create | its code; tells the frame whether the setup is needed |
-| `Shared/ProjectSwitch.razor`, `Shared/ProjectSwitch.razor.cs` | create | the project menu of the top bar |
-| `Shared/LanguageMenu.razor`, `Shared/LanguageMenu.razor.cs` | create | the language menu of the top bar |
-| `Shared/QuickSearch.razor` | modify | a text field and a button; the same address and term |
-| `Shared/QuickSearch.razor.cs` | create | its code |
-| `Shared/ILayoutViewModel.cs`, `Shared/LayoutViewModel.cs` | modify | gives the navigation entries for the current user; no longer keeps which menu is open |
-| `Shared/DeskizrMudLocalizer.cs` | create | MudBlazor's words from Deskizr's texts |
-| `Shared/IBrowserDocument.cs`, `Shared/BrowserDocument.cs`, `wwwroot/js/document.js` | modify | sets the page's language attribute |
-| `Program.cs` | modify | sets that attribute once the language is known |
-| `wwwroot/js/layout.js` | delete | the design system closes its own menus |
-| `DesignSystem/Strings.resx`, `DesignSystem/Strings.de-DE.resx`, `DesignSystem/Strings.pt-BR.resx` and its designer file | create | the new texts |
+| `DesignSystem/Strings.resx`, `DesignSystem/Strings.de-DE.resx`, `DesignSystem/Strings.pt-BR.resx`, `DesignSystem/Strings.Designer.cs` | create | the new texts, first the shell's hidden ones |
 | `_docs/design-system/adoption-guide.md`, `_docs/design-system/CHANGELOG.md` (root) | create | copied by the design script |
 | `_docs/design-system/legacy.txt`, `_docs/design-system/gaps.md`, `_docs/design-system/pages.json` (root) | create | the old files still to convert, the gaps, the pages list |
-| `.claude/spec-driven.json`, `CLAUDE.md` (root) | modify | the design check after the build in the gates; the design pages test's project |
+| `.claude/spec-driven.json`, `CLAUDE.md` (root) | modify | the design check after the build in the gates; the Test levels gain the design and browser tests of Deskizr; the value Design pages test names the integration test project |
 | `_port/deviations.md` (root) | modify | the approved differences added at the end (open question 5) |
-| `DesignPagesTests.cs` | create | from the kit's template: every listed page scanned and photographed |
-| `DesignSystem/FrameBrowserTests.cs` | create | menus by keyboard, the drawer at 390 pixels |
+| `DesignSystem/DesignPagesTests.cs` | create | from the kit's template: every listed page scanned and photographed |
+| `DesignSystem/FrameBrowserTests.cs` | create | light with a dark system; from slice 2 the menus by keyboard and the drawer |
 | `DesignSystemContext.cs` | create | what page tests share: the providers and the asynchronous clean-up MudBlazor needs |
 | `Deskizr.Test.Integration.csproj` | modify | the scanner |
-| `Parity/ParitySteps.cs` | create | one way per application to choose, pick, add and confirm |
-| `Home/TicketDeskLayoutTests.cs`, `Tickets/TicketDeskProjectMenuTests.cs`, `Parity/AnonymousPagesParityTests.cs`, `Parity/ProjectSelectionParityTests.cs`, `Parity/LanguageParityTests.cs`, `Parity/SignInParityTests.cs` | modify | the frame's new elements; LD-1 and LD-2 named where they apply |
-| `src/Test/Unit/Home/LayoutViewModelTests.cs` (root) | modify | the entries per role in place of the open menus |
+| `Home/TicketDeskFrameTests.cs` | create | the frame around a page and without the shell |
+| `Home/TicketDeskLayoutTests.cs`, `Parity/AnonymousPagesParityTests.cs` | modify | the brand and the footer in their new place; LD-1 named for the logo |
 
-- **DI registrations and wiring**: in the client's one registration method the design system's registration with the product name of open question 3 and light as the start mode, and the MudBlazor localizer. The shell is told not to show the mode toggle. The adoption is made with the kit's skill `apply-design`.
+- **DI registrations and wiring**: in the client's one registration method the design system's registration, with the product name of open question 3 and light as the start mode. The shell is told not to show the mode toggle. The adoption is made with the kit's skill `apply-design`.
 
-### Slice 2: the public pages
+### Slice 2: ⚠️ navigation and user menu
+
+| File | Change | What changes and why |
+|------|--------|----------------------|
+| `Layout/AppFrame.razor`, `Layout/AppFrame.razor.cs` | modify | the navigation entries, the user menu with Log Off, the links of a visitor |
+| `Layout/MainLayout.razor`, `Layout/MainLayout.razor.cs` | modify | the old menu keeps only search, project and language |
+| `Shared/ILayoutViewModel.cs`, `Shared/LayoutViewModel.cs` | modify | gives the navigation entries for the current user |
+| `Parity/ParitySteps.cs` | create | one way per application to open a menu; later slices add how to choose, pick, add and confirm |
+| `Home/TicketDeskFrameTests.cs`, `Home/TicketDeskLayoutTests.cs`, `DesignSystem/FrameBrowserTests.cs`, `Parity/AnonymousPagesParityTests.cs`, `Parity/SignInParityTests.cs` | modify | the entries per kind of visitor; LD-1 and LD-2 named where they apply |
+| `src/Test/Unit/Home/LayoutViewModelTests.cs` (root) | modify | the entries per role |
+
+- **DI registrations and wiring**: none.
+
+### Slice 3: the top bar
+
+| File | Change | What changes and why |
+|------|--------|----------------------|
+| `Shared/ProjectSwitch.razor`, `Shared/ProjectSwitch.razor.cs` | create | the project menu |
+| `Shared/LanguageMenu.razor`, `Shared/LanguageMenu.razor.cs` | create | the language menu |
+| `Shared/QuickSearch.razor` | modify | a text field and a button; the same address and term |
+| `Shared/QuickSearch.razor.cs` | create | its code |
+| `Layout/AppFrame.razor`, `Layout/AppFrame.razor.cs` | modify | the three in the top bar |
+| `Layout/MainLayout.razor`, `Layout/MainLayout.razor.cs` | modify | only the page, its error boundary, the check of the right and the project menu's loading |
+| `Shared/ILayoutViewModel.cs`, `Shared/LayoutViewModel.cs` | modify | no longer keeps which menu is open |
+| `Shared/DeskizrMudLocalizer.cs` | create | MudBlazor's words from Deskizr's texts |
+| `Shared/IBrowserDocument.cs`, `Shared/BrowserDocument.cs`, `wwwroot/js/document.js`, `Program.cs` | modify | the page's language attribute, set once the language is known |
+| `wwwroot/js/layout.js` | delete | the design system closes its own menus |
+| `Home/TicketDeskFrameTests.cs`, `Home/TicketDeskLayoutTests.cs`, `Home/TicketDeskLanguagePageTests.cs`, `Tickets/TicketDeskProjectMenuTests.cs`, `DesignSystem/FrameBrowserTests.cs`, `Parity/ProjectSelectionParityTests.cs`, `Parity/LanguageParityTests.cs`, `Parity/SearchParityTests.cs` | modify | the new elements |
+| `DesignSystem/TextTests.cs` | create | every key in the three languages, every key of MudBlazor the pages use |
+| `src/Test/Unit/Home/LayoutViewModelTests.cs` (root) | modify | the open menus leave |
+
+- **DI registrations and wiring**: the MudBlazor localizer, in the client's one registration method.
+
+### Slice 4: the public pages
 
 | File | Change | What changes and why |
 |------|--------|----------------------|
 | `Home/Pages/HomePage.razor`, `Home/Pages/AboutPage.razor`, `Home/Pages/AccessDeniedPage.razor`, `Pages/NotFound.razor`, `Shared/ErrorView.razor` | modify | on the parts of the Pages table |
+| `DesignSystem/KeyboardBrowserTests.cs` | create | the walk of the focus over each converted page |
 | `Home/TicketDeskHomePageTests.cs`, `Home/TicketDeskNotFoundTests.cs`, `Parity/AboutParityTests.cs`, `Parity/AnonymousPagesParityTests.cs` | modify | the new elements |
 
 - **DI registrations and wiring**: none.
 
-### Slice 3: ⚠️ sign-in and registration
+### Slice 5: ⚠️ sign-in and registration
 
 | File | Change | What changes and why |
 |------|--------|----------------------|
@@ -393,7 +447,7 @@ Per slice: the files to create, modify or delete, and the DI registrations and w
 
 - **DI registrations and wiring**: none.
 
-### Slice 4: ⚠️ own account
+### Slice 6: ⚠️ own account
 
 | File | Change | What changes and why |
 |------|--------|----------------------|
@@ -402,7 +456,7 @@ Per slice: the files to create, modify or delete, and the DI registrations and w
 
 - **DI registrations and wiring**: none.
 
-### Slice 5: the ticket lists
+### Slice 7: the ticket lists
 
 | File | Change | What changes and why |
 |------|--------|----------------------|
@@ -413,19 +467,19 @@ Per slice: the files to create, modify or delete, and the DI registrations and w
 
 - **DI registrations and wiring**: none.
 
-### Slice 6: reading a ticket
+### Slice 8: reading a ticket
 
 | File | Change | What changes and why |
 |------|--------|----------------------|
-| `Tickets/Pages/TicketPage.razor` | modify | the ticket, its files and its history on the parts; the activity form stays old until slice 11 |
+| `Tickets/Pages/TicketPage.razor` | modify | the ticket, its files and its history on the parts; the activity form stays old until slice 13 |
 | `Tickets/Pages/TicketPage.razor.cs` | create | its code |
 | `Shared/Design/DetailList.razor`, `Shared/Design/DetailList.razor.cs` | create | labels and values; also for the first-run setup |
-| `Shared/Design/WrittenText.razor`, `Shared/Design/WrittenText.razor.cs` | create | the place written text is shown in, light in both modes from slice 18 |
+| `Shared/Design/WrittenText.razor`, `Shared/Design/WrittenText.razor.cs` | create | the place written text is shown in, light in both modes from slice 21 |
 | `Tickets/TicketDeskTicketPageTests.cs`, `Parity/TicketViewParityTests.cs`, `Parity/AttachmentParityTests.cs` | modify | the new elements; LD-4 named |
 
 - **DI registrations and wiring**: none.
 
-### Slice 7: search
+### Slice 9: search
 
 | File | Change | What changes and why |
 |------|--------|----------------------|
@@ -434,7 +488,7 @@ Per slice: the files to create, modify or delete, and the DI registrations and w
 
 - **DI registrations and wiring**: none.
 
-### Slice 8: a new ticket's fields
+### Slice 10: a new ticket's fields
 
 | File | Change | What changes and why |
 |------|--------|----------------------|
@@ -442,13 +496,13 @@ Per slice: the files to create, modify or delete, and the DI registrations and w
 | `Tickets/Pages/NewTicketPage.razor.cs` | create | its code |
 | `Shared/Design/TagInput.razor`, `Shared/Design/TagInput.razor.cs`, `Shared/Design/TagInput.razor.css` | create | the tag field with order |
 | `Tickets/INewTicketViewModel.cs`, `Tickets/NewTicketViewModel.cs` | modify | dates and tags as bound values, sent as the texts of today in the chosen language's format |
-| `Tickets/ITicketEditor.cs`, `Tickets/TicketEditor.cs`, `Tickets/TicketEditorValues.cs` | modify | the new form no longer reads tags and dates from the script; the edit form does until slice 11 |
+| `Tickets/ITicketEditor.cs`, `Tickets/TicketEditor.cs`, `Tickets/TicketEditorValues.cs` | modify | the new form no longer reads tags and dates from the script; the edit form does until slice 13 |
 | `Tickets/TicketDeskNewTicketPageTests.cs`, `Tickets/TicketDeskTicketEditorTests.cs`, `Parity/NewTicketParityTests.cs`, `Parity/TagAutoCompleteParityTests.cs` | modify | the new elements; LD-6 and LD-8 named |
 | `Tickets/TicketDeskTicketDatesTests.cs` | create | the dates of the two days, per language, from the request to the stored ticket |
 
 - **DI registrations and wiring**: none.
 
-### Slice 9: files
+### Slice 11: files
 
 | File | Change | What changes and why |
 |------|--------|----------------------|
@@ -462,7 +516,7 @@ Per slice: the files to create, modify or delete, and the DI registrations and w
 
 - **DI registrations and wiring**: the uploader's registration stays.
 
-### Slice 10: the text editors
+### Slice 12: the text editors
 
 | File | Change | What changes and why |
 |------|--------|----------------------|
@@ -475,7 +529,7 @@ Per slice: the files to create, modify or delete, and the DI registrations and w
 
 - **DI registrations and wiring**: the editors' registrations stay.
 
-### Slice 11: working on a ticket
+### Slice 13: working on a ticket
 
 | File | Change | What changes and why |
 |------|--------|----------------------|
@@ -489,7 +543,7 @@ Per slice: the files to create, modify or delete, and the DI registrations and w
 
 - **DI registrations and wiring**: none.
 
-### Slice 12: projects
+### Slice 14: projects
 
 | File | Change | What changes and why |
 |------|--------|----------------------|
@@ -500,7 +554,7 @@ Per slice: the files to create, modify or delete, and the DI registrations and w
 
 - **DI registrations and wiring**: none.
 
-### Slice 13: ⚠️ users
+### Slice 15: ⚠️ users
 
 | File | Change | What changes and why |
 |------|--------|----------------------|
@@ -509,13 +563,14 @@ Per slice: the files to create, modify or delete, and the DI registrations and w
 | `Users/IUserRolesEditor.cs`, `Users/UserRolesEditor.cs`, `wwwroot/js/admin-edit-user.js` | delete | the roles need no script |
 | `Users/AccountInputText.cs` | delete | its last page is converted |
 | `ClientRegistration.cs` | modify | see wiring |
+| `Users/TicketDeskPageRightsTests.cs` | create | every address by each kind of visitor (BR-15) |
 | `Users/TicketDeskUserAdministrationPageTests.cs`, `Parity/UserAdministrationPages.cs`, `Parity/UserAdministrationParityTests.cs`, `Parity/UserAdministrationOutOfDemoParityTests.cs` | modify | the new elements; LD-1 named for the lock |
 | `src/Test/Unit/Users/UserRolesEditorTests.cs` (root) | delete | the script is gone; the rule is tested on the view model |
 | `src/Test/Unit/Users/EditUserRolesTests.cs` (root) | create | the rule of the pending role |
 
 - **DI registrations and wiring**: the roles editor's registration is removed.
 
-### Slice 14: application settings
+### Slice 16: application settings
 
 | File | Change | What changes and why |
 |------|--------|----------------------|
@@ -530,7 +585,7 @@ Per slice: the files to create, modify or delete, and the DI registrations and w
 
 - **DI registrations and wiring**: the settings editor's registration is removed.
 
-### Slice 15: ⚠️ notifications
+### Slice 17: ⚠️ notifications
 
 | File | Change | What changes and why |
 |------|--------|----------------------|
@@ -539,7 +594,7 @@ Per slice: the files to create, modify or delete, and the DI registrations and w
 
 - **DI registrations and wiring**: none.
 
-### Slice 16: demo data and search index
+### Slice 18: demo data and search index
 
 | File | Change | What changes and why |
 |------|--------|----------------------|
@@ -548,7 +603,7 @@ Per slice: the files to create, modify or delete, and the DI registrations and w
 
 - **DI registrations and wiring**: none.
 
-### Slice 17: ⚠️ first-run setup
+### Slice 19: ⚠️ first-run setup
 
 | File | Change | What changes and why |
 |------|--------|----------------------|
@@ -557,20 +612,30 @@ Per slice: the files to create, modify or delete, and the DI registrations and w
 
 - **DI registrations and wiring**: none.
 
-### Slice 18: light and dark, the old libraries gone
+### Slice 20: the old libraries gone
+
+| File | Change | What changes and why |
+|------|--------|----------------------|
+| `wwwroot/index.html` | modify | the old stylesheets' links go |
+| `wwwroot/Content/bootstrap.css`, `wwwroot/Content/Site.css`, `wwwroot/Content/font-awesome.css`, `wwwroot/Content/Images/`, `wwwroot/fonts/`, `wwwroot/lib/bootstrap/` | delete | no page uses them |
+| `wwwroot/manifest.webmanifest` | modify | the name and colours of the installed application |
+| `_docs/design-system/legacy.txt` (root) | delete | the list is empty |
+| `DesignSystem/OldLibrariesTests.cs` | create | the published files and the requests of each page |
+| `_tools/client-size.mjs` (root) | create | measures the published client |
+
+- **DI registrations and wiring**: none.
+
+### Slice 21: light and dark
 
 | File | Change | What changes and why |
 |------|--------|----------------------|
 | `Directory.Packages.props` (root), `_docs/design-system/adoption-guide.md` (root), `_docs/design-system/CHANGELOG.md` (root) | modify | the design system's new version, by the upgrade step of `apply-design` |
+| `_docs/design-system/gaps.md` (root) | modify | the gaps the new version closes |
 | `Layout/AppFrame.razor` | modify | the mode toggle shown |
 | `ClientRegistration.cs` | modify | see wiring |
 | `Shared/Design/WrittenText.razor`, `Shared/Design/TextEditor.razor` | modify | light in both modes |
-| `wwwroot/index.html` | modify | the old stylesheets' links go |
-| `wwwroot/Content/bootstrap.css`, `wwwroot/Content/Site.css`, `wwwroot/Content/font-awesome.css`, `wwwroot/Content/Images/`, `wwwroot/fonts/`, `wwwroot/lib/bootstrap/` | delete | no page uses them |
-| `wwwroot/manifest.webmanifest` | modify | the name and colours of the installed application |
-| `_docs/design-system/legacy.txt` (root), `_docs/design-system/gaps.md` (root) | modify | the list empty and removed; the gaps the new version closes |
-| `DesignSystem/ModeBrowserTests.cs`, `DesignSystem/KeyboardBrowserTests.cs`, `DesignSystem/OldLibrariesTests.cs` | create | the mode, the keyboard on every page, the published files |
-| `_tools/client-size.mjs` (root) | create | measures the published client |
+| `DesignSystem/ModeBrowserTests.cs` | create | first paint, the system's change, no storage |
+| `DesignSystem/FrameBrowserTests.cs`, `DesignSystem/DesignPagesTests.cs` | modify | AC-34 leaves; the surface of written text read in the dark |
 
 - **DI registrations and wiring**: the start mode follows the system.
 
@@ -579,13 +644,13 @@ Per slice: the files to create, modify or delete, and the DI registrations and w
 | Risk | What is done about it |
 |---|---|
 | Old and new styles disturb each other between slices | The design system's styles load last; a page that breaks is converted, not patched; nothing is released before the end |
-| The parity tests take the most work: nearly all of them click through pages | The steps that depend on a control are written once per application, in slice 1 |
+| The parity tests take the most work: nearly all of them click through pages | The steps that depend on a control are written once per application, from slice 2 on |
 | A comparison test is bent until it is green | A changed test must first be green on the original; the case count is checked; the reviewer reads every changed assertion |
 | A page test passes but the real control behaves differently | Every page is also driven in a real browser |
 | The first visit becomes slower | Measured in slice 1, before the other slices are paid for |
-| The new design system version comes late | Only slice 18 waits. Without it Deskizr could still ship in light only |
+| The new design system version comes late | Only slice 21 waits. Without it Deskizr ships light only |
 | A new version of MudBlazor inside the design system changes a control | The version moves only on the owner's request, with photographs before and after |
-| The formatted editor's variant saves other markup | Slice 10 compares what is stored with today's, before anything else is built on it |
+| The formatted editor's variant saves other markup | Slice 12 compares what is stored with today's, before anything else is built on it |
 
 ## Out of scope
 
@@ -602,15 +667,15 @@ Per slice: the files to create, modify or delete, and the DI registrations and w
 
 1. The owner approves this spec, with the answers to the open questions.
 2. The owner checks each slice with its human check and accepts it before the next one starts.
-3. After slice 18: all tests green on Deskizr, the parity tests green on the original too, the mutation check once over the whole branch, an independent review against the acceptance criteria, and one security review, because slices are marked ⚠️.
+3. After the last slice: all tests green on Deskizr, the parity tests green on the original too, the mutation check once over the whole branch, an independent review against the acceptance criteria, and one security review, because slices are marked ⚠️.
 4. The owner walks through Deskizr in light and dark, on a computer and on a phone. Then the branch goes to `dev`, and from there to `main` by pull request.
 
 ## Open questions
 
 - [ ] **1. The way of working.** The port is closed, but the project's settings still say that the porting process leads, and the kit is installed at level 2, without the feature workflow. May the project move to level 3 (manual start) before slice 1? **Recommended: yes.** Otherwise the slices have no workflow rule to follow.
-- [ ] **2. A new version of the design system.** It needs German and Portuguese texts, replaceable words in the light and dark menu, "Sign in" and "Sign out" passed on by the shell, and a light part inside a dark page. May this be ordered in the design system's repository, to be ready before slice 18? **Recommended: yes.** Without it Deskizr stays light only, or shows English words in German and Portuguese pages.
+- [ ] **2. A new version of the design system.** It needs German and Portuguese texts, replaceable words in the light and dark menu, "Sign in" and "Sign out" passed on by the shell, and a light part inside a dark page. May this be ordered in the design system's repository, to be ready before slice 21? **Recommended: yes.** Without it Deskizr stays light only; everything else is not touched by it.
 - [ ] **3. Name and logo in the top bar.** "Deskizr" with the Digiverse mark, or "TicketDesk" with its old logo? **Recommended: "Deskizr" with the Digiverse mark**, until Deskizr has a logo. The page texts and the footer, which credits TicketDesk and its authors, stay.
-- [ ] **4. The differences LD-2 to LD-6 and LD-8.** Settings for administrators only on a phone, "Due" and "Overdue" in words, the ticket's side panel on a phone, empty states, small keyboard differences, and dates that are right in German and Portuguese. **Recommended: approve all six.** A rejected one keeps today's behaviour, and its slice says so.
+- [ ] **4. The differences LD-2 to LD-6 and LD-8.** Settings for administrators only on a phone, "Due" and "Overdue" in words, the ticket's side panel on a phone, empty states, small keyboard differences, and dates that are right in German and Portuguese. **Recommended: approve all six.** What a rejection means for each stands in that table.
 - [ ] **5. Recording the new look in the port's list.** The port's records are closed. May rows be added at the end of the deviation list, without changing an existing one? **Recommended: yes**, because the comparison tests must name an approved row. The alternative is a list of its own in this folder, which the port's rule does not know.
-- [ ] **6. Download limit.** How much may the first visit grow? **Recommended: at most 1.5 MB compressed.** If slice 1 measures more, the owner decides before slice 2.
-- [ ] **7. When users get it.** Everything at once after slice 18, or as slices are accepted? **Recommended: at once**, because in between Deskizr shows two looks.
+- [ ] **6. Download limit.** How much may the first visit grow? **Recommended: at most 1.5 MB compressed.** If slice 1 already measures more, the owner decides before slice 2.
+- [ ] **7. When users get it.** Everything at once after the last slice, or as slices are accepted? **Recommended: at once**, because in between Deskizr shows two looks.
