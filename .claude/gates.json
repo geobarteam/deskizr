@@ -41,6 +41,16 @@
       "tree": "5b676071448700013ce70a80973049b4fe806583",
       "commit": "40d2ca4f8886d3f6e5fea2af9bbe3640c59749de",
       "date": "2026-12-30T19:05:27.876Z"
+    },
+    {
+      "gate": "slice",
+      "args": [
+        "TicketDeskFrameTests",
+        "FrameBrowserTests"
+      ],
+      "tree": "5b676071448700013ce70a80973049b4fe806583",
+      "commit": "0c4984531984cba8e0d2998ac0c2fc857f211823",
+      "date": "2026-12-30T19:25:16.628Z"
     }
   ]
 }
