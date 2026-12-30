@@ -17,7 +17,7 @@ namespace Deskizr.Test.Integration.Home;
 /// P-001: the home page and the layout rendered with bUnit on the client's real registrations (BR-13), only the API client and
 /// the clock faked: what the parity tests cannot show, because the reference run is never on Azure and never fails.
 /// </summary>
-public sealed class TicketDeskHomePageTests : BunitContext
+public sealed class TicketDeskHomePageTests : DesignSystemContext
 {
     private readonly IHomeApi _api = Substitute.For<IHomeApi>();
 
@@ -72,16 +72,23 @@ public sealed class TicketDeskHomePageTests : BunitContext
     [Trait("Deviation", "DEV-3")]
     public void A_page_that_throws_shows_the_error_page_inside_the_layout_without_the_exception()
     {
-        var cut = Render<MainLayout>(parameters => parameters.Add(layout => layout.Body, (RenderFragment)(builder =>
-        {
-            builder.OpenComponent<Throwing>(0);
-            builder.CloseComponent();
-        })));
+        AddFakeSetupApi(ReadyDatabase);
 
-        cut.Find("hgroup h1").TextContent.ShouldBe("Error.");
+        var cut = RenderInFrame(frame =>
+        {
+            frame.OpenComponent<MainLayout>(0);
+            frame.AddAttribute(1, nameof(MainLayout.Body), (RenderFragment)(builder =>
+            {
+                builder.OpenComponent<Throwing>(0);
+                builder.CloseComponent();
+            }));
+            frame.CloseComponent();
+        });
+
+        cut.WaitForAssertion(() => cut.FindAll("[data-dv-part=main] hgroup h1").Select(heading => heading.TextContent).ShouldBe(["Error."]));
         cut.Find("hgroup h2").TextContent.ShouldBe("An error occurred while processing your request.");
         cut.Markup.ShouldNotContain("s3cr3t");
-        cut.Find("footer p").TextContent.ShouldContain("2008 - 2026");
+        cut.Find("[data-dv-part=footer] p").TextContent.ShouldContain("2008 - 2026");
     }
 
     /// <summary>A page that fails while it renders.</summary>

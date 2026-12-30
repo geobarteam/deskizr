@@ -23,6 +23,7 @@
     "failPattern": null,
     "commands": [
       "dotnet build -v q -nologo",
+      "node scripts/design-system.mjs check",
       "dotnet test src/Test/Unit --no-build -v q --nologo",
       "dotnet test src/Test/Architecture --no-build -v q --nologo",
       "dotnet test src/Test/Integration --no-build -v q --nologo",

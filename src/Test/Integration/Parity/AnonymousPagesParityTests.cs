@@ -200,19 +200,19 @@ public sealed partial class AnonymousPagesParityTests(ParityFixture fixture)
 
     /// <summary>
     /// The header's brand link shows the TicketDesk logo: the style sheet sets it as the link's background
-    /// (<c>Content/Site.css:47-52</c>, <c>url('Images/TicketDesk-2.5-mobile.png')</c>), and that image loads.
+    /// (<c>Content/Site.css:47-52</c>, <c>url('Images/TicketDesk-2.5-mobile.png')</c>), and that image loads. On the port the top bar
+    /// shows the name Deskizr beside the Digiverse mark, and that image loads (DEV-55).
     /// </summary>
     [Fact]
     [Trait("Item", "P-001")]
+    [Trait("Deviation", "DEV-55")]
     public async Task The_header_brand_shows_the_logo_and_the_logo_loads()
     {
         var page = await fixture.NewPageAsync();
         await page.GotoAsync("");
-        var brand = page.Locator(fixture.Selectors.BrandLink);
-        await Assertions.Expect(brand).ToHaveCSSAsync("background-image", LogoBackground());
 
-        var background = await brand.EvaluateAsync<string>("element => getComputedStyle(element).backgroundImage");
-        var response = await page.APIRequest.GetAsync(LogoBackground().Match(background).Groups["url"].Value);
+        var logo = await LogoAddressAsync(page.Locator(fixture.Selectors.BrandLink));
+        var response = await page.APIRequest.GetAsync(logo);
 
         response.Status.ShouldBe(200);
         response.Headers["content-type"].ShouldStartWith("image/");
@@ -238,6 +238,21 @@ public sealed partial class AnonymousPagesParityTests(ParityFixture fixture)
 
     [GeneratedRegex("""url\("(?<url>[^"]*/Images/TicketDesk-2\.5-mobile\.png)"\)""", RegexOptions.IgnoreCase)]
     private static partial Regex LogoBackground();
+
+    /// <summary>The address of the logo's image, once the brand shows it: the original's background picture, the port's mark beside its name.</summary>
+    private async Task<string> LogoAddressAsync(ILocator brand)
+    {
+        if (fixture.Application == ParityApplication.Port)
+        {
+            await Assertions.Expect(brand).ToHaveTextAsync("Deskizr");
+            await Assertions.Expect(brand.Locator("img")).ToBeVisibleAsync();
+            return await brand.Locator("img").EvaluateAsync<string>("image => image.src");
+        }
+
+        await Assertions.Expect(brand).ToHaveCSSAsync("background-image", LogoBackground());
+        var background = await brand.EvaluateAsync<string>("element => getComputedStyle(element).backgroundImage");
+        return LogoBackground().Match(background).Groups["url"].Value;
+    }
 
     /// <summary>The menu link whose whole text, an icon aside, is <paramref name="text"/>.</summary>
     private ILocator MenuLink(IPage page, string text) =>

@@ -15,7 +15,7 @@ namespace Deskizr.Test.Integration.Home;
 /// P-001: the shared layout rendered with bUnit on the client's real registrations, nothing faked: the in-process twin of what
 /// the parity tests show in a browser out of process, for the mutation check (roadmap Q-6).
 /// </summary>
-public sealed class TicketDeskLayoutTests : BunitContext
+public sealed class TicketDeskLayoutTests : DesignSystemContext
 {
     private readonly IAuthApi _authApi;
 
@@ -93,9 +93,12 @@ public sealed class TicketDeskLayoutTests : BunitContext
     [Trait("Item", "P-001")]
     public void The_footer_runs_to_the_current_year_of_the_browser_s_clock()
     {
-        var cut = Render<MainLayout>(parameters => parameters.Add(layout => layout.Body, (RenderFragment)(_ => { })));
+        AddFakeSetupApi(ReadyDatabase);
+
+        var cut = RenderInFrame(_ => { });
 
         var year = TimeProvider.System.GetLocalNow().Year.ToString(CultureInfo.InvariantCulture);
-        cut.Find("footer p").TextContent.ShouldContain($"2008 - {year} |");
+        cut.WaitForAssertion(() => cut.FindAll("[data-dv-part=footer] p").Select(line => line.TextContent.Trim())
+            .ShouldBe([$"TicketDesk v2.5 | © 2008 - {year} | NullDesk Solutions (Stephen M. Redd)"]));
     }
 }

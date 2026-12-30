@@ -22,8 +22,8 @@ The porting process leads within the port folder `_port/` and a reopened roadmap
 
 - **Outer test**: for a slice of a spec, the integration test below that its row in the spec names; for a reopened roadmap item, the parity tests, `src/Test/Integration/Parity/`: a headless browser (Playwright for .NET, Chromium) drives the same page on the original and on the port through one `ParityFixture`, which resets and starts the application named by `PARITY_TARGET` (`original` for the reference gate, the port otherwise) and stops it afterwards; one selector map per application (`ParitySelectors`, roadmap Q-3)
 - **Integration test**: `src/Test/Integration/`: the parity tests above for what both applications show; for an endpoint or data access the API through its real entry point and container (`ApiFixture`) on a real SQL Server brought to the current schema by the migration runner; for a page the client's page rendered with bUnit on the client's real registrations, only the API clients, the clock and the browser faked (architecture BR-13)
-- **Integration test location**: `src/Test/Integration/Parity/` for the parity tests, `src/Test/Integration/<Module>/` for the others
-- **End-to-end browser test** (optional): the parity tests are browser tests; none beyond them
+- **Integration test location**: `src/Test/Integration/Parity/` for the parity tests, `src/Test/Integration/DesignSystem/` for the design and browser tests of Deskizr alone, `src/Test/Integration/<Module>/` for the others
+- **End-to-end browser test** (optional): the parity tests are browser tests; beyond them, for the spec DesignSystem, the design and browser tests of Deskizr alone, `src/Test/Integration/DesignSystem/`: `DesignPagesTests` opens every page of `_docs/design-system/pages.json` in light and dark at 1440 and 390 pixels, scans it for WCAG 2.2 A and AA and photographs it under `artifacts/design/`; the browser tests there each check one behaviour that has no counterpart in the original. They run on Deskizr only, in the parity tests' shared collection, so it is started once for all of them
 - **UI test**: bUnit, in `src/Test/Integration/`, for what the parity tests cannot observe
 - **Unit test**: `src/Test/Unit/` (xUnit, Shouldly, NSubstitute); the architecture tests in `src/Test/Architecture/`
 - **Human check**: after `dotnet build`, `node _tools/port.mjs reset` (the local database `Deskizr` at the current schema) and `node _tools/port.mjs start` (with `--demo`, `node _tools/port.mjs start --demo`, for the demo users to exist on the port): the client answers at `https://localhost:7070/`, the API at `https://localhost:7028/` (`/health`), each also on http (`5178`, `5037`); `node _tools/port.mjs stop` ends both. The original beside it: `node _port/reference/reset.mjs --demo`, `node _port/reference/start.mjs` (`http://localhost:44771/`), `node _port/reference/stop.mjs`
@@ -43,7 +43,7 @@ The porting process leads within the port folder `_port/` and a reopened roadmap
 - **Mutation threshold**: `80`
 - **UI projects**: `src/Host/TicketDesk/Client/Deskizr.Host.TicketDesk.Client.csproj`
 - **Tenant theming**: `no`
-- **Design pages test**: `none` (the design system is not adopted yet: `node scripts/design-system.mjs check` is in no gate and stays red until the spec `_specs/DesignSystem/spec.md` is approved and built)
+- **Design pages test**: `src/Test/Integration/Deskizr.Test.Integration.csproj`
 - **Reference source**: `D:/source/Ports/Deskizr/ticketdesk @ 110dfedb3a819ea056d466181575a7fc55f9b9a9`
 - **Port folder**: `_port/`
 - **Port branch**: `port/<item id>-<short-name>` from `main`; the reference run, the analysis and the roadmap share `port/reference-run` from the same base

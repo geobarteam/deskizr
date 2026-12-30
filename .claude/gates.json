@@ -18,6 +18,29 @@
       "tree": "3cbbdd7101f3f01a265d2d15f884ddfb73b86e7c",
       "commit": "e854f64e2388c6710950c6c9093b70bfd3ec7878",
       "date": "2026-12-30T17:37:07.178Z"
+    },
+    {
+      "gate": "slice",
+      "args": [
+        "TicketDeskFrameTests",
+        "TicketDeskLayoutTests",
+        "TicketDeskHomePageTests",
+        "TicketDeskNotFoundTests",
+        "TicketDeskFirstRunSetupPageTests",
+        "Integration.DesignSystem.",
+        "AnonymousPagesParityTests",
+        "SignInParityTests",
+        "FirstRunSetupParityTests",
+        "ProjectSelectionParityTests",
+        "LanguageParityTests",
+        "RegisterParityTests",
+        "AccountParityTests",
+        "TicketCenterParityTests",
+        "NotificationSettingsDemoParityTests"
+      ],
+      "tree": "5b676071448700013ce70a80973049b4fe806583",
+      "commit": "40d2ca4f8886d3f6e5fea2af9bbe3640c59749de",
+      "date": "2026-12-30T19:05:27.876Z"
     }
   ]
 }

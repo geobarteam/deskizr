@@ -1,0 +1,25 @@
+@using Deskizr.Contracts.Localization.DesignSystem
+@using Deskizr.Contracts.Localization.Views.Shared
+
+@* The one frame of the application (spec DesignSystem, BR-1): the design system's theme around everything, and its shell around every
+   page but the first-run setup. The footer credits TicketDesk and its authors, as the original's does. *@
+
+<DigiverseThemeProvider>
+    <CascadingValue Value="this" IsFixed="true">
+        @if (ShellShown)
+        {
+            <DvAppShell ShowModeToggle="false" SkipLinkText="@Strings.SkipLink" NavigationLabel="@Strings.NavigationLabel" NavToggleLabel="@_Layout.Toggle">
+                <ChildContent>@ChildContent</ChildContent>
+                <Footer>
+                    <p>
+                        <a href="https://github.com/NullDesk/TicketDesk">TicketDesk</a> v2.5 | &copy; 2008 - @Layout.Year | NullDesk Solutions (Stephen M. Redd)
+                    </p>
+                </Footer>
+            </DvAppShell>
+        }
+        else
+        {
+            @ChildContent
+        }
+    </CascadingValue>
+</DigiverseThemeProvider>

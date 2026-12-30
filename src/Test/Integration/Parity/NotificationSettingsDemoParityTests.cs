@@ -25,6 +25,6 @@ public sealed class NotificationSettingsDemoParityTests(ParityFixture fixture)
         await Assertions.Expect(page.Locator("main .alert-warning")).ToHaveTextAsync(
             new Regex(@"^\s*TicketDesk is running demo mode\. Push notifications are disabled\.\s*To turn off demo mode, please change the setting in application configuration\.\s*$"));
         await Assertions.Expect(page.Locator("main legend")).ToHaveTextAsync(new Regex(@"^\s*Push notification settings\s*$"));
-        await Assertions.Expect(page.Locator("main form")).ToHaveCountAsync(0);
+        await Assertions.Expect(page.Locator(".body-content main form")).ToHaveCountAsync(0);
     }
 }

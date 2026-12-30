@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="en">
+<!-- Light until every page is converted (spec DesignSystem, BR-10), the loading screen included; a stored mode replaces it. -->
+<html lang="en" data-dv-mode="light">
 
 <head>
     <meta charset="utf-8" />
@@ -12,6 +13,12 @@
     <link rel="stylesheet" href="Content/bootstrap.css" />
     <link rel="stylesheet" href="Content/Site.css" />
     <link rel="stylesheet" href="Content/font-awesome.css" />
+    <!-- The design system, after the old stylesheets, in its guide's order (_docs/design-system/adoption-guide.md, section 1). -->
+    <script src="_content/Digiverse.DesignSystem.Theme/js/digiverse-theme-boot.js"></script>
+    <link href="_content/MudBlazor/MudBlazor.min.css" rel="stylesheet" />
+    <link href="_content/Digiverse.DesignSystem.Theme/css/digiverse.css" rel="stylesheet" />
+    <link href="_content/Digiverse.DesignSystem.Components/css/digiverse-components.css" rel="stylesheet" />
+    <script src="_content/MudBlazor/MudBlazor.min.js"></script>
     <link rel="stylesheet" href="css/app.css" />
     <!-- If you add any scoped CSS files, uncomment the following to load them
     <link href="Deskizr.Host.TicketDesk.Client.styles.css" rel="stylesheet" /> -->

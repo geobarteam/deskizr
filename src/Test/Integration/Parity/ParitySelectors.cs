@@ -142,6 +142,12 @@ public sealed record ParitySelectors(
     string SettingsInput,
     string ErrorPageMarker)
 {
+    /// <summary>A form of the port's page, not the quick search in the old menu above it.</summary>
+    private const string PageForm = ".body-content main form";
+
+    /// <summary>The submit button of the port's page, not the quick search's.</summary>
+    private const string PageSubmit = ".body-content main button[type=submit]";
+
     /// <summary>
     /// The original's markup: <c>TicketDesk.Web.Client/Views/Home/About.cshtml</c>, <c>Index.cshtml</c>, <c>AccessDenied.cshtml</c>,
     /// <c>Views/User/Signin.cshtml</c>, <c>Views/User/Lockout.cshtml</c>, <c>Views/TicketCenter/</c> and <c>Views/Shared/_Layout.cshtml</c> with its partials;
@@ -288,12 +294,19 @@ public sealed record ParitySelectors(
 
     /// <summary>
     /// The port's markup, which keeps the original's but for a field's validation message (Blazor's <c>ValidationMessage</c>) and the
-    /// tag picker's input (select2 4, P-011 Q-1); the session cookie is the API's (DEV-6).
+    /// tag picker's input (select2 4, P-011 Q-1); the session cookie is the API's (DEV-6); the brand is the design system's logo
+    /// (DEV-55). The frame has a <c>main</c> of its own around the old menu, so a form's labels and button are looked for in the page only.
     /// </summary>
     private static readonly ParitySelectors s_port = s_original with
     {
         FieldValidationErrors = "main .validation-message",
         SessionCookie = "TicketDesk.Session",
+        BrandLink = "[data-dv-part=top-bar] [data-dv=logo]",
+        SignInLabels = PageForm + " label",
+        SignInSubmit = PageSubmit,
+        AccountLabels = PageForm + " label",
+        AccountSubmit = PageSubmit,
+        NewTicketSubmit = PageSubmit,
         TicketWatchTitleAttribute = "title",
         NewTicketTagInput = "#ticketTags + .select2-container .select2-search__field",
         ActivityCommentError = "#activityPanel .validation-message",

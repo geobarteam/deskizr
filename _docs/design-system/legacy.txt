@@ -1,0 +1,12 @@
+src/Host/TicketDesk/Client/Home/Pages/HomePage.razor
+src/Host/TicketDesk/Client/Layout/MainLayout.razor
+src/Host/TicketDesk/Client/Tickets/Pages/NewTicketPage.razor
+src/Host/TicketDesk/Client/Tickets/Pages/NotificationSettingsPage.razor
+src/Host/TicketDesk/Client/Tickets/Pages/SearchPage.razor
+src/Host/TicketDesk/Client/Tickets/Pages/TicketCenterPage.razor
+src/Host/TicketDesk/Client/Tickets/Pages/TicketPage.razor
+src/Host/TicketDesk/Client/Users/AccountValidationSummary.razor
+src/Host/TicketDesk/Client/Users/Pages/EditUserPage.razor
+src/Host/TicketDesk/Client/wwwroot/Content/Site.css
+src/Host/TicketDesk/Client/wwwroot/Content/bootstrap.css
+src/Host/TicketDesk/Client/wwwroot/Content/font-awesome.css

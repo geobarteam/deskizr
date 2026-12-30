@@ -197,10 +197,13 @@ public class ParityFixture : IAsyncLifetime
     /// A page of a new browser context: no cookie, no storage, an anonymous visitor; relative URLs go to <see cref="BaseUrl"/>.
     /// The port's development certificate is accepted; the context is disposed when the run ends.
     /// </summary>
-    public async Task<IPage> NewPageAsync()
+    public Task<IPage> NewPageAsync() => NewPageAsync(new BrowserNewContextOptions());
+
+    /// <summary>The same with a browser set up by <paramref name="options"/>, such as a dark system or a phone's width (spec DesignSystem).</summary>
+    public async Task<IPage> NewPageAsync(BrowserNewContextOptions options)
     {
         var context = await (_browser ?? throw new InvalidOperationException("The parity fixture is not initialized."))
-            .NewContextAsync(new BrowserNewContextOptions { BaseURL = BaseUrl.ToString(), IgnoreHTTPSErrors = true });
+            .NewContextAsync(new BrowserNewContextOptions(options) { BaseURL = BaseUrl.ToString(), IgnoreHTTPSErrors = true });
         _contexts.Add(context);
         return await context.NewPageAsync();
     }
