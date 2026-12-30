@@ -23,6 +23,9 @@ public sealed class TicketDeskNewTicketApiTests(ApiFixture<Deskizr.Host.TicketDe
     private const string Regular = "user@example.com";
     private const string TitlePrefix = "P011 ";
 
+    /// <summary>A number the page's check takes and no decimal holds.</summary>
+    private static readonly string s_tooLarge = new('9', 30);
+
     private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program>? _host;
 
     private WebApplicationFactory<Deskizr.Host.TicketDesk.Api.Program> Host => _host!;
@@ -132,7 +135,7 @@ public sealed class TicketDeskNewTicketApiTests(ApiFixture<Deskizr.Host.TicketDe
             DueDate = "12/24/2026",
             TargetDate = "not a date",
             EstimatedDuration = "2.5",
-            ActualDuration = "1,000",
+            ActualDuration = "1000",
             TagList = "printer,fire",
             Owner = DemoData.RegularUser,
             AssignedTo = DemoData.AdminUser,
@@ -247,8 +250,10 @@ public sealed class TicketDeskNewTicketApiTests(ApiFixture<Deskizr.Host.TicketDe
         { "en-US", Ticket("x") with { ActualDuration = "x1" }, "ActualDuration", "The field Actual Duration must be a number." },
         { "en-US", Ticket("x") with { TagList = new string('t', 101) }, "TagList", "The field Tags must be a string with a maximum length of 100." },
         { "en-US", Ticket("x") with { Details = "<p><br></p>" }, "Details", "This field is required." },
-        { "pt-BR", Ticket("x") with { EstimatedDuration = "1,000.5" }, "EstimatedDuration", "The value '1,000.5' is not valid for Duração estimada." },
-        { "pt-BR", Ticket("x") with { ActualDuration = "1,000.5" }, "ActualDuration", "The value '1,000.5' is not valid for Duração real." },
+        { "pt-BR", Ticket("x") with { EstimatedDuration = "1,000.5" }, "EstimatedDuration", "The field Duração estimada must be a number." },
+        { "pt-BR", Ticket("x") with { ActualDuration = "1,000.5" }, "ActualDuration", "The field Duração real must be a number." },
+        { "pt-BR", Ticket("x") with { EstimatedDuration = s_tooLarge }, "EstimatedDuration", $"The value '{s_tooLarge}' is not valid for Duração estimada." },
+        { "pt-BR", Ticket("x") with { ActualDuration = s_tooLarge }, "ActualDuration", $"The value '{s_tooLarge}' is not valid for Duração real." },
     };
 
     private static NewTicket Ticket(string title) => new()

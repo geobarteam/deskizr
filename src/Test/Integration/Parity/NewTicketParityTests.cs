@@ -307,6 +307,57 @@ public sealed class NewTicketParityTests(ParityFixture fixture) : IAsyncLifetime
     private static string OfTheYear(string pattern) => pattern.Replace("{0}", $"{CalendarParity.Year}", StringComparison.Ordinal);
 
     /// <summary>
+    /// A duration typed on a new ticket, in each language: the port reads it in the visitor's language and refuses a thousands separator
+    /// (DEV-54); the original reads it in its server's own culture.
+    /// </summary>
+    [Theory]
+    [Trait("Item", "P-011")]
+    [Trait("Deviation", "DEV-54")]
+    [InlineData("en-US", "2.5", "2.50")]
+    [InlineData("en-US", "2,5", DurationParity.Refused)]
+    [InlineData("en-US", "1.250", "1.25")]
+    [InlineData("en-US", "1,250", DurationParity.Refused)]
+    [InlineData("de-DE", "2.5", DurationParity.Refused)]
+    [InlineData("de-DE", "2,5", "2.50")]
+    [InlineData("de-DE", "1.250", DurationParity.Refused)]
+    [InlineData("de-DE", "1,250", "1.25")]
+    [InlineData("pt-BR", "2.5", DurationParity.Refused)]
+    [InlineData("pt-BR", "2,5", "2.50")]
+    [InlineData("pt-BR", "1.250", DurationParity.Refused)]
+    [InlineData("pt-BR", "1,250", "1.25")]
+    public async Task A_duration_is_read_in_the_visitor_s_language(string culture, string typed, string onThePort)
+    {
+        var title = $"{TitlePrefix}Duration {culture} {typed}";
+        var page = await SignedInPageAsync(Staff);
+        await CalendarParity.SetLanguageAsync(page, fixture.BaseUrl, culture);
+        await page.GotoAsync("ticket/new");
+        await Assertions.Expect(page.Locator(S.NewTicketHtmlEditor)).ToBeVisibleAsync();
+        await page.Locator(S.NewTicketProject).SelectOptionAsync(new SelectOptionValue { Label = "Default" });
+        await page.Locator(S.NewTicketTitle).FillAsync(title);
+        await page.Locator(S.NewTicketType).SelectOptionAsync("Request");
+        await page.Locator(S.NewTicketCategory).SelectOptionAsync("Hardware");
+        await page.Locator(S.NewTicketHtmlEditor).ClickAsync();
+        await page.Locator(S.NewTicketHtmlEditor).PressSequentiallyAsync("With a duration");
+
+        await page.Locator(S.NewTicketEstimatedDuration).FillAsync(typed);
+        await page.Locator(S.NewTicketSubmit).ClickAsync();
+
+        (await DurationOutcomeAsync(page, title)).ShouldBe(fixture.Application == ParityApplication.Port ? onThePort : DurationParity.OnTheOriginal(typed));
+    }
+
+    /// <summary>The duration saved with the ticket of this title, or refused once the page shows a field's message.</summary>
+    private async Task<string> DurationOutcomeAsync(IPage page, string title)
+    {
+        string? outcome = null;
+        await Eventually.UntilAsync(
+            async () => (outcome = await ScalarAsync("SELECT CONVERT(nvarchar(20), EstimatedDuration) FROM dbo.Tickets WHERE Title = @value;", title) as string
+                ?? (await page.Locator(S.FieldValidationErrors).CountAsync() == 1 ? DurationParity.Refused : null)) is not null,
+            TimeSpan.FromSeconds(30),
+            TimeSpan.FromMilliseconds(500));
+        return outcome ?? "neither saved nor refused";
+    }
+
+    /// <summary>
     /// Leaving the New Ticket page by Back to List, with its editors started, raises no script error and shows no error: the ticket
     /// center opens as on any other navigation.
     /// </summary>

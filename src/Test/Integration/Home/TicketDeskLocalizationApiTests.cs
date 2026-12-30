@@ -1,4 +1,7 @@
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Shouldly;
 
 namespace Deskizr.Test.Integration.Home;
@@ -31,5 +34,19 @@ public sealed class TicketDeskLocalizationApiTests(ApiFixture<Deskizr.Host.Ticke
         using var response = await client.SendAsync(request);
 
         response.Content.Headers.ContentLanguage.ShouldBe([culture]);
+    }
+
+    /// <summary>
+    /// The languages' formats are their own, never the ones a server's Windows account set for its language: the client's are always the
+    /// language's own, and what a page shows must read back (DEV-54).
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-002")]
+    [Trait("Deviation", "DEV-54")]
+    public void The_languages_formats_do_not_follow_the_server_s_own_settings()
+    {
+        var options = api.Services.GetRequiredService<IOptions<RequestLocalizationOptions>>().Value;
+
+        options.SupportedCultures!.Append(options.DefaultRequestCulture.Culture).ShouldAllBe(culture => !culture.UseUserOverride);
     }
 }
