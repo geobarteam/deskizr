@@ -3,7 +3,17 @@
 ## Status
 
 - 2026-12-30: branch `feature/design-system` from `main` at 17fe21c (the finished port, merged by pull request 12; `dev` holds the same files).
-- 2026-12-30: investigation done and spec written, in a job without an interview: every question for the owner stands under Open questions. Critic run: 7 blocking findings, corrected. **Draft. Not approved.**
+- 2026-12-30: investigation done and spec written, in a job without an interview: every question for the owner stood under Open questions. Critic run: 7 blocking findings, corrected. Not approved yet.
+- 2026-12-30: the owner, Geoffrey, answered the seven open questions, each as recommended:
+  1. **The way of working**: Deskizr moves to the kit's full feature workflow (level 3, started by hand) before slice 1. Done the same day.
+  2. **A new version of the design system** is ordered before slice 21: German and Portuguese texts, replaceable words in the light and dark menu, and a light area inside dark pages.
+  3. **Name and logo**: "Deskizr" with the Digiverse mark in the top bar.
+  4. **The six small differences** LD-2 to LD-6 and LD-8 are approved.
+  5. **The port's list**: new rows may be added at the end of the closed port's deviation list.
+  6. **Download limit**: the first download may grow by at most 1.5 MB, compressed.
+  7. **When users get it**: all at once. Nothing goes to `dev` before every page is converted, except what the owner approves separately.
+- 2026-12-30: corrections before the approval was recorded, none of which changes the behavior: the two parity cases of the visitor's account menu, which rule BR-2 already changes, added to the table of cases that break on purpose; five test files added to the rows of slices 1 and 2; how the new rows of the port's list are written; when the link to the pages' own styles is added; how slice 1 measures the download; what may not run at the same time.
+- 2026-12-30: **spec approved by the owner**, its Scaffold included.
 
 This is F-001 of `_port/roadmap-features.md`.
 
@@ -57,6 +67,7 @@ The few places where a user would notice more than the look are listed under Dif
 - ⚠️ **E-mail and notifications**: only the settings pages change. A stored mail password is never written into a page, as today.
 - **What must not change**: no file of the API, the application layer or the migrations. In the contracts project only texts are added. No rule, right, message, address, request or answer changes, apart from what the owner approves under Differences to decide. No security header is loosened: the design system's files are served from Deskizr's own address, and nothing is loaded from another site.
 - MudBlazor comes with the design system; Deskizr never names its version. The design system's version stands in one place and changes only on the owner's request.
+- Nothing of this feature goes to `dev` before every page is converted, except what the owner approves separately.
 - Deskizr has no tenants yet: the design system's tenant colours are not used (feature F-002).
 - The original application is never changed, and the parity tests keep running against it.
 - The repository is public: no secret and no personal data in a test, a screenshot or this spec.
@@ -100,7 +111,7 @@ What each part of the client becomes. "MB" is a MudBlazor control under the desi
 | Page or part | Address | Becomes |
 |---|---|---|
 | Layout: menu bar, bar under it, footer | every page | `DvAppShell` with navigation, top bar content, `DvUserMenu`, footer |
-| Brand | every page | `DvLogo`, name as open question 3 decides |
+| Brand | every page | `DvLogo`, "Deskizr" with the Digiverse mark; the page texts and the footer, which credits TicketDesk and its authors, stay |
 | Quick search | every page | MB text field with a search button in the top bar; on a phone too |
 | Project switch, language menu | every page | MB menu in the top bar |
 | Setup gate, empty setup layout | first run | kept; the theme stands around both |
@@ -164,7 +175,7 @@ Not converted: the notification e-mail, which the API draws. It is a mail, not a
 | The shell's hidden texts (skip link, navigation name, menu button) and the table's, the form buttons' and the summary's | German and Portuguese | Deskizr passes its own texts, which these parts accept. Texts Deskizr has are reused; new ones are added in the three languages |
 | "Sign in" and "Sign out" in the shell | German and Portuguese, and the shell takes no replacement | Log Off is an entry of the user menu, and Sign In and Register are links in the top bar, all with Deskizr's own texts |
 | Breadcrumb name | German and Portuguese, no replacement possible | Deskizr shows no breadcrumbs |
-| Light and dark menu | every language but English, no replacement possible | Needs a new version of the design system (open question 2). It is needed only in the last slice |
+| Light and dark menu | every language but English, no replacement possible | A new version of the design system, ordered before slice 21. It is needed only in that last slice |
 | MudBlazor's own words | German and Portuguese | Deskizr registers a MudBlazor localizer with its own texts for every key its pages show |
 
 Texts the original shows in English in every language (the first-run setup, "Project:", the demo accounts, a few labels) stay as they are: translating them is not this feature.
@@ -180,25 +191,25 @@ Texts the original shows in English in every language (the first-run setup, "Pro
 - Today a first visit downloads and stores 3.45 MB compressed (measured on the published client of 2026-12-30).
 - The design system and MudBlazor add at most about 1.4 MB compressed. That is their full size; publishing leaves out unused code, and how much is not known before slice 1.
 - What goes at the end (old stylesheets, icon fonts, four browser libraries) gives back about 0.25 MB. Until then both are loaded.
-- So at the end a first visit has grown by about 1.2 MB at most, from 3.45 to about 4.6 MB. The recommended limit, 1.5 MB, leaves room for the time in between, when old and new are both loaded.
+- So at the end a first visit has grown by about 1.2 MB at most, from 3.45 to about 4.6 MB. The limit the owner set, 1.5 MB, leaves room for the time in between, when old and new are both loaded.
 
 - The app is stored in the browser after the first visit, so this cost comes once and again after an update.
-- Slice 1 measures the published client before and after and records both in Status; slice 20 measures it again.
+- Slice 1 measures the published client before and after, counted as `inventory.md` counts today's: the Brotli files of a release publish that a first visit stores. Its record gives both figures, and they go into Status with the slice's commit. The kept script comes in slice 20, which measures again. If slice 1 already measures more than the limit, the owner decides before slice 2.
 
 ### Differences to decide
 
-Everything else is look only. These are the places where a user can do or learn something else than today. The owner's approval of this spec, or a correction to it, decides them. Approved without a remark, the recommendation holds.
+Everything else is look only. These are the places where a user can do or learn something else than today. The owner approved all eight on 2026-12-30: the six small ones by name, LD-1 and LD-7 with this spec. The last column is kept for the record.
 
-| # | Today | With this spec | Why | Recommendation | If rejected |
+| # | Today | With this spec | Why | Decision | If rejected |
 |---|---|---|---|---|---|
-| LD-1 | The TicketDesk look: Bootstrap 3, its logo, colours and icons | The Digiverse look on every page | The purpose of this feature | Approve | No feature |
-| LD-2 | On a phone, everybody sees the Settings menu, also a visitor who is not signed in; the pages then refuse them | Settings shows for administrators only, on every screen | A menu that leads to a refusal helps nobody. The refusal itself stays | Approve | On a narrow screen Settings shows for everybody |
-| LD-3 | A due or overdue ticket has a coloured row, without a word | The word "Due" or "Overdue" beside the title, in the three languages | Colour alone cannot be read by everyone | Approve | The word is only read out, and an icon is shown |
-| LD-4 | On a phone the ticket's panel with dates and subscribers is hidden | It stands below the details | The information is there; hiding it was a matter of space | Approve | The panel is hidden below 768 pixels |
-| LD-5 | An empty list or search shows nothing | An empty state says there is nothing here | An empty page looks broken | Approve | The empty state's text is empty: only its icon shows |
-| LD-6 | The tag, role and date fields answer the keyboard as their old libraries do | Arrow down opens, Enter chooses, Backspace in an empty field or the tag's button removes, Escape closes. In the tag fields Alt with the left or right arrow moves a tag. The values that can be chosen and what is saved stay the same | The old libraries go | Approve | Not possible: the old libraries would have to stay |
-| LD-7 | Light only | Light, dark or as the system says | The purpose of this feature | Approve | Slice 21 is dropped |
-| LD-8 | In German and Portuguese a date picked in the calendar is lost or read with day and month exchanged. Typed text that is no date is dropped without a message | The picked date is the saved date in every language. Text that is no date is refused at its field with a message in the three languages | The new date field cannot copy the fault, and should not | Approve | The date is right in every language all the same; text that is no date is dropped without a message |
+| LD-1 | The TicketDesk look: Bootstrap 3, its logo, colours and icons | The Digiverse look on every page | The purpose of this feature | Approved | No feature |
+| LD-2 | On a phone, everybody sees the Settings menu, also a visitor who is not signed in; the pages then refuse them | Settings shows for administrators only, on every screen | A menu that leads to a refusal helps nobody. The refusal itself stays | Approved | On a narrow screen Settings shows for everybody |
+| LD-3 | A due or overdue ticket has a coloured row, without a word | The word "Due" or "Overdue" beside the title, in the three languages | Colour alone cannot be read by everyone | Approved | The word is only read out, and an icon is shown |
+| LD-4 | On a phone the ticket's panel with dates and subscribers is hidden | It stands below the details | The information is there; hiding it was a matter of space | Approved | The panel is hidden below 768 pixels |
+| LD-5 | An empty list or search shows nothing | An empty state says there is nothing here | An empty page looks broken | Approved | The empty state's text is empty: only its icon shows |
+| LD-6 | The tag, role and date fields answer the keyboard as their old libraries do | Arrow down opens, Enter chooses, Backspace in an empty field or the tag's button removes, Escape closes. In the tag fields Alt with the left or right arrow moves a tag. The values that can be chosen and what is saved stay the same | The old libraries go | Approved | Not possible: the old libraries would have to stay |
+| LD-7 | Light only | Light, dark or as the system says | The purpose of this feature | Approved | Slice 21 is dropped |
+| LD-8 | In German and Portuguese a date picked in the calendar is lost or read with day and month exchanged. Typed text that is no date is dropped without a message | The picked date is the saved date in every language. Text that is no date is refused at its field with a message in the three languages | The new date field cannot copy the fault, and should not | Approved | The date is right in every language all the same; text that is no date is dropped without a message |
 
 ### Comparison tests with the original
 
@@ -208,12 +219,12 @@ The parity tests check that Deskizr does what TicketDesk did. They find elements
 |---|---|---|
 | Never open a page | The database comparison (47 cases) | Untouched, stays green |
 | Check behaviour through a page | Nearly all other cases: sign-in and rights, account, registration, lists, sorting, filters, ticket, activities, edit, tags, attachments, projects, users, settings, notifications, search, language | What they assert stays, word for word. Only the way to an element changes: Deskizr's side of the map, and steps that depend on the kind of control (choose from a list, pick a date, add a tag, add a file, open a menu, confirm a dialog) |
-| Check looks or page structure | The logo as a style sheet's picture (1 case); the marked menu entry (3 cases and one that none is marked); the lock shown by its icon's name (in the user administration classes); the settings links offered to a visitor (6 of the menu link cases) | Break on purpose. The original's side stays. Deskizr's side asserts what the page now says, and the test names the approved difference |
+| Check looks or page structure | The logo as a style sheet's picture (1 case); the marked menu entry (3 cases and one that none is marked); the lock shown by its icon's name (in the user administration classes); the settings links offered to a visitor (6 of the menu link cases); the visitor's account menu, which goes because Sign In is a link in the top bar (2 cases: it opens and offers Sign In, it closes on a click outside; on Deskizr the first says that the link is there, the second is asserted on the language menu; both under LD-1) | Break on purpose. The original's side stays. Deskizr's side asserts what the page now says, and the test names the approved difference |
 | Page tests of Deskizr alone, rendered in memory | 266 cases, of which those that drive a page's markup | Move with their page in the same slice. The few that assert a style class (row colour, disabled look, folded filter bar, lock icon) assert the word or state instead |
 | API, unit and architecture tests | All others | Untouched, but for the layout's own unit tests of which menu is open, which the design system now does |
 
 - No parity case is removed or skipped, and no assertion is weakened. A changed test must be green on the original before it is used on Deskizr.
-- **How the records show it**: the port is closed and its records are history, so nothing in them is rewritten. New rows are added at the end of the deviation list, with the next free numbers: one row for the whole application (LD-1, with LD-7), and one for each other approved difference. Each row has the owner's decision and date and points to this spec. A test that asserts something else on Deskizr than on the original carries that number, as the port's rule asks (open question 5).
+- **How the records show it**: the port is closed and its records are history, so nothing in them is rewritten. New rows are added at the end of the deviation list, with the next free numbers: one row for the whole application (LD-1, with LD-7), and one for each other approved difference. Each names `all` in its Item column: a row that names one item would ask for a change in the closed roadmap, and the port's check would be red. Each row has the owner's decision and date and points to this spec. A test that asserts something else on Deskizr than on the original carries that number, as the port's rule asks.
 
 ### Gaps
 
@@ -305,7 +316,7 @@ flowchart TD
 | AC-27 | Without a choice Deskizr follows the system and follows its change; a choice is kept after a reload and is there before the first paint; the toggle's words are in the three languages | Browser test: stored dark, reload, the page's first painted background is dark; the system's setting switched while a form is half filled; page test per language |
 | AC-28 | Every page passes the scan for WCAG 2.2 A and AA in light and in dark, at 1440 and at 390 pixels, a ticket with coloured text included; written text and the formatted editor have a light surface in the dark | Design pages test: any violation is red, with its page and element; the surface's colour is read in the dark |
 | AC-29 | Bootstrap, jQuery UI, select2, the date picker, dropzone, Font Awesome, Glyphicons and the original's stylesheet are gone from the client; the list of old files is empty and removed; jQuery is loaded only with the formatted text editor | A test that reads the published files and the requests a page makes |
-| AC-30 | At the end a first visit downloads at most 1.5 MB more, compressed, than the 3.45 MB of today, or the limit the owner sets in open question 6 | A script that measures the published, compressed client, its two figures recorded in Status |
+| AC-30 | At the end a first visit downloads at most 1.5 MB more, compressed, than the 3.45 MB of today | A script that measures the published, compressed client, its two figures recorded in Status |
 | AC-31 | No file of the API, the application layer or the migrations changed, and in the contracts only texts were added | A comparison with the branch's base, listing changed files; all API tests green and unchanged |
 | AC-32 | Every parity case of today still exists and is green on the original and on Deskizr; one that asserts something else on Deskizr carries the number of an approved difference | The feature gate and the reference gate; a count of the cases before and after; in each slice's record, every assertion of a parity class that differs from the branch's base, with the difference it names |
 | AC-33 | On every page, everything the mouse can do can be done with the keyboard, and the focus is visible | Browser test per page that walks the focus over every control; the human check |
@@ -320,9 +331,11 @@ flowchart TD
 
 - Every slice is one slice without a stub: the pages, the API and the demo data already exist, so the owner judges each page on real data. A stub would show less.
 - Every slice's gate runs the build, the design check, all unit and page tests, and the parity classes of its pages on Deskizr; the parity classes it touched also run on the original.
+- **One at a time on a computer**: the parity tests, the design pages test, the browser tests, the feature gate, the reference gate and the human check use fixed addresses and one database each for Deskizr and the original, and a reset drops that database under whoever uses it. Only one of them runs at a time, in whatever job or folder. The build, the design check, the unit, architecture and page tests, and the API tests (each on databases of its own) may run beside them.
+- The browser tests and the design pages test join the parity tests' shared collection, so Deskizr is started once for all of them and never twice.
 - **Human check of every slice**, besides its own steps: `node _tools/port.mjs reset`, `node _tools/port.mjs start --demo`, open the pages at 1440 and 390 pixels wide, use only the keyboard once, and switch to German and Portuguese once. The dark look is judged on the photographs the design pages test makes, until the last slice.
 - A view model whose public members change keeps its unit tests in step in the same slice, so the one mutation check at the end finds no surprise.
-- Between slices some pages have the new look and some the old, inside the new frame. This is why the branch is released as a whole (open question 7).
+- Between slices some pages have the new look and some the old, inside the new frame. This is why the branch is released as a whole.
 
 | # | Slice | Criteria | Outer test | Human check | State |
 |---|-------|----------|------------|-------------|-------|
@@ -350,7 +363,7 @@ flowchart TD
 
 Slices 10 to 13 are the largest. Until slice 13 the ticket pages hold old and new controls side by side: slice 8 converts what is read, slice 10 the fields of a new ticket, slice 11 the files on both pages, slice 12 the editors on both, slice 13 the activity forms.
 
-**If the new version of the design system does not come** (open question 2): slices 1 to 20 are complete without it, and Deskizr ships light only. Slice 21, with AC-27, AC-39, LD-7 and the dark part of AC-28 on Deskizr's own setting, then becomes a spec of its own.
+**If the new version of the design system**, ordered before slice 21, **does not come**: slices 1 to 20 are complete without it, and Deskizr ships light only. Slice 21, with AC-27, AC-39, LD-7 and the dark part of AC-28 on Deskizr's own setting, then becomes a spec of its own.
 
 ## Scaffold
 
@@ -361,7 +374,7 @@ Per slice: the files to create, modify or delete, and the DI registrations and w
 - `Parity/ParitySelectors.cs` (Deskizr's side only) and, for steps that depend on a control, `Parity/ParitySteps.cs`;
 - new texts in the three files of `DesignSystem/Strings`;
 - `DesignSystem/KeyboardBrowserTests.cs` (created in slice 4) gets the page's walk of the focus and its dialogs;
-- the page's style, only where a part does not give it, in a `.razor.css` file beside the page, on tokens.
+- the page's style, only where a part does not give it, in a `.razor.css` file beside the page, on tokens; the slice that adds the first such file also adds the link to the client's bundled styles in `wwwroot/index.html`, where it stands in a comment today.
 
 ### Slice 1: theme and frame
 
@@ -383,15 +396,15 @@ Per slice: the files to create, modify or delete, and the DI registrations and w
 | `_docs/design-system/adoption-guide.md`, `_docs/design-system/CHANGELOG.md` (root) | create | copied by the design script |
 | `_docs/design-system/legacy.txt`, `_docs/design-system/gaps.md`, `_docs/design-system/pages.json` (root) | create | the old files still to convert, the gaps, the pages list |
 | `.claude/spec-driven.json`, `CLAUDE.md` (root) | modify | the design check after the build in the gates; the Test levels gain the design and browser tests of Deskizr; the value Design pages test names the integration test project |
-| `_port/deviations.md` (root) | modify | the approved differences added at the end (open question 5) |
+| `_port/deviations.md` (root) | modify | the approved differences added at the end, each for `all` |
 | `DesignSystem/DesignPagesTests.cs` | create | from the kit's template: every listed page scanned and photographed |
 | `DesignSystem/FrameBrowserTests.cs` | create | light with a dark system; from slice 2 the menus by keyboard and the drawer |
 | `DesignSystemContext.cs` | create | what page tests share: the providers and the asynchronous clean-up MudBlazor needs |
 | `Deskizr.Test.Integration.csproj` | modify | the scanner |
 | `Home/TicketDeskFrameTests.cs` | create | the frame around a page and without the shell |
-| `Home/TicketDeskLayoutTests.cs`, `Parity/AnonymousPagesParityTests.cs` | modify | the brand and the footer in their new place; LD-1 named for the logo |
+| `Home/TicketDeskLayoutTests.cs`, `Home/TicketDeskHomePageTests.cs`, `Home/TicketDeskNotFoundTests.cs`, `Parity/AnonymousPagesParityTests.cs` | modify | the brand and the footer in their new place; LD-1 named for the logo |
 
-- **DI registrations and wiring**: in the client's one registration method the design system's registration, with the product name of open question 3 and light as the start mode. The shell is told not to show the mode toggle. The adoption is made with the kit's skill `apply-design`.
+- **DI registrations and wiring**: in the client's one registration method the design system's registration, with the product name "Deskizr" and light as the start mode. The shell is told not to show the mode toggle. The adoption is made with the kit's skill `apply-design`.
 
 ### Slice 2: ⚠️ navigation and user menu
 
@@ -401,7 +414,7 @@ Per slice: the files to create, modify or delete, and the DI registrations and w
 | `Layout/MainLayout.razor`, `Layout/MainLayout.razor.cs` | modify | the old menu keeps only search, project and language |
 | `Shared/ILayoutViewModel.cs`, `Shared/LayoutViewModel.cs` | modify | gives the navigation entries for the current user |
 | `Parity/ParitySteps.cs` | create | one way per application to open a menu; later slices add how to choose, pick, add and confirm |
-| `Home/TicketDeskFrameTests.cs`, `Home/TicketDeskLayoutTests.cs`, `DesignSystem/FrameBrowserTests.cs`, `Parity/AnonymousPagesParityTests.cs`, `Parity/SignInParityTests.cs` | modify | the entries per kind of visitor; LD-1 and LD-2 named where they apply |
+| `Home/TicketDeskFrameTests.cs`, `Home/TicketDeskLayoutTests.cs`, `DesignSystem/FrameBrowserTests.cs`, `Users/TicketDeskSignInPageTests.cs`, `Users/TicketDeskRegisterPageTests.cs`, `Parity/AnonymousPagesParityTests.cs`, `Parity/SignInParityTests.cs`, `Parity/RegisterParityTests.cs` | modify | the entries per kind of visitor; LD-1 and LD-2 named where they apply |
 | `src/Test/Unit/Home/LayoutViewModelTests.cs` (root) | modify | the entries per role |
 
 - **DI registrations and wiring**: none.
@@ -660,22 +673,16 @@ Per slice: the files to create, modify or delete, and the DI registrations and w
 - Any change of behaviour not listed under Differences to decide, and new features.
 - The look of the notification e-mails.
 - Translating texts that are English in every language today.
-- Changes in the design system's repository: they are work of that repository, which open question 2 asks for.
+- Changes in the design system's repository: they are work of that repository, where the new version is ordered.
 - Replacing the two text editors.
 
 ## How it is accepted
 
-1. The owner approves this spec, with the answers to the open questions.
+1. The owner approves this spec, with the answers to the open questions. Done on 2026-12-30.
 2. The owner checks each slice with its human check and accepts it before the next one starts.
 3. After the last slice: all tests green on Deskizr, the parity tests green on the original too, the mutation check once over the whole branch, an independent review against the acceptance criteria, and one security review, because slices are marked ⚠️.
-4. The owner walks through Deskizr in light and dark, on a computer and on a phone. Then the branch goes to `dev`, and from there to `main` by pull request.
+4. The owner walks through Deskizr in light and dark, on a computer and on a phone. Then the branch goes to `dev`, not before, and from there to `main` by pull request. What the owner approves separately may go earlier.
 
 ## Open questions
 
-- [ ] **1. The way of working.** The port is closed, but the project's settings still say that the porting process leads, and the kit is installed at level 2, without the feature workflow. May the project move to level 3 (manual start) before slice 1? **Recommended: yes.** Otherwise the slices have no workflow rule to follow.
-- [ ] **2. A new version of the design system.** It needs German and Portuguese texts, replaceable words in the light and dark menu, "Sign in" and "Sign out" passed on by the shell, and a light part inside a dark page. May this be ordered in the design system's repository, to be ready before slice 21? **Recommended: yes.** Without it Deskizr stays light only; everything else is not touched by it.
-- [ ] **3. Name and logo in the top bar.** "Deskizr" with the Digiverse mark, or "TicketDesk" with its old logo? **Recommended: "Deskizr" with the Digiverse mark**, until Deskizr has a logo. The page texts and the footer, which credits TicketDesk and its authors, stay.
-- [ ] **4. The differences LD-2 to LD-6 and LD-8.** Settings for administrators only on a phone, "Due" and "Overdue" in words, the ticket's side panel on a phone, empty states, small keyboard differences, and dates that are right in German and Portuguese. **Recommended: approve all six.** What a rejection means for each stands in that table.
-- [ ] **5. Recording the new look in the port's list.** The port's records are closed. May rows be added at the end of the deviation list, without changing an existing one? **Recommended: yes**, because the comparison tests must name an approved row. The alternative is a list of its own in this folder, which the port's rule does not know.
-- [ ] **6. Download limit.** How much may the first visit grow? **Recommended: at most 1.5 MB compressed.** If slice 1 already measures more, the owner decides before slice 2.
-- [ ] **7. When users get it.** Everything at once after the last slice, or as slices are accepted? **Recommended: at once**, because in between Deskizr shows two looks.
+None. The owner answered all seven on 2026-12-30; the answers stand in Status and in the parts they touch.
