@@ -10,6 +10,9 @@ namespace Deskizr.Test.Unit.Users;
 /// <summary>P-004: the sign-in page's view model, its layout's sign-in state and page guard, and who is signed in, on fakes at the API's edge.</summary>
 public sealed class SignInViewModelTests
 {
+    /// <summary>The project menu's name, the layout's own; it stands beside the language menu until slice 3 of the spec DesignSystem.</summary>
+    private const string ProjectMenu = "project";
+
     private static readonly SessionDto s_session = new("token", new DateTimeOffset(2026, 3, 15, 9, 0, 0, TimeSpan.Zero), false);
     private static readonly CurrentUserDto s_admin = new("admin@example.com", "Admin User", [TicketDeskRoles.Administrators]);
     private readonly IAuthServiceDelegate _auth = Substitute.For<IAuthServiceDelegate>();
@@ -163,14 +166,14 @@ public sealed class SignInViewModelTests
         await layout.AuthorizeAsync("", CancellationToken.None);
         var changes = 0;
         layout.UserChanged += () => changes++;
-        layout.Toggle(LayoutViewModel.AccountMenu);
+        layout.Toggle(ProjectMenu);
 
         await layout.SignOutAsync(CancellationToken.None);
 
         await _auth.Received(1).SignOutAsync(Arg.Any<CancellationToken>());
         await _tokens.Received(1).ClearAsync();
         layout.User.ShouldBeNull();
-        layout.IsOpen(LayoutViewModel.AccountMenu).ShouldBeFalse();
+        layout.IsOpen(ProjectMenu).ShouldBeFalse();
         changes.ShouldBe(1);
         _navigation.Navigated.ShouldBe([("/", false)]);
     }

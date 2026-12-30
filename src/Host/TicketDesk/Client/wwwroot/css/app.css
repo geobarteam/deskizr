@@ -5,6 +5,16 @@ html {
     font-size: 100%;
 }
 
+/* The user menu's button has no box of its own in MudBlazor (display: contents), so the keyboard cannot reach it (GAP-9). */
+[data-dv=user-menu] div[role=button][aria-haspopup] {
+    display: inline-flex;
+}
+
+/* MudBlazor centres the content of every button; the Settings group stands in line with the navigation's links (GAP-9). */
+[data-dv-part=nav] li > button {
+    justify-content: flex-start;
+}
+
 .valid.modified:not([type=checkbox]) {
     outline: 1px solid var(--dv-color-success-text);
 }

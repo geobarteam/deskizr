@@ -35,6 +35,28 @@ public abstract class DesignSystemContext : BunitContext, IAsyncLifetime
     protected IRenderedComponent<AppFrame> RenderInFrame(RenderFragment page) =>
         Render<AppFrame>(frame => frame.AddChildContent<SetupGate>(gate => gate.Add(component => component.ChildContent, page)));
 
+    /// <summary>The page in the shared layout inside the frame, as a routed page stands: the layout learns who is signed in, the frame shows it.</summary>
+    protected IRenderedComponent<AppFrame> RenderInLayout(RenderFragment page) =>
+        RenderInFrame(builder =>
+        {
+            builder.OpenComponent<MainLayout>(0);
+            builder.AddAttribute(1, nameof(MainLayout.Body), page);
+            builder.CloseComponent();
+        });
+
+    /// <summary>The project menu's API faked with fewer than two projects: a signed-in user's page shows without the menu.</summary>
+    protected void AddFakeProjectMenuApi()
+    {
+        var navigation = Substitute.For<INavigationApi>();
+        navigation.GetProjectMenuAsync(Arg.Any<CancellationToken>()).Returns(new ProjectMenuDto(0, []));
+        Services.RemoveAll<INavigationApi>();
+        Services.AddSingleton(navigation);
+    }
+
+    /// <summary>The texts and addresses of the links <paramref name="selector"/> finds, in the page's order.</summary>
+    protected static string[] Links(IRenderedComponent<IComponent> cut, string selector) =>
+        [.. cut.FindAll(selector).Select(link => $"{link.TextContent.Trim()} {link.GetAttribute("href")}")];
+
     Task IAsyncLifetime.InitializeAsync() => Task.CompletedTask;
 
     async Task IAsyncLifetime.DisposeAsync() => await DisposeAsync();

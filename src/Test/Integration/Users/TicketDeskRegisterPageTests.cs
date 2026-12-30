@@ -3,7 +3,6 @@ using System.Text;
 using Bunit;
 using Deskizr.Contracts.Users;
 using Deskizr.Host.TicketDesk.Client;
-using Deskizr.Host.TicketDesk.Client.Layout;
 using Deskizr.Host.TicketDesk.Client.Users.Pages;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Configuration;
@@ -19,7 +18,7 @@ namespace Deskizr.Test.Integration.Users;
 /// registrations (BR-13), only the sign-in API and the browser faked: the in-process twins of the parity tests, for the mutation check.
 /// Whether registration is on is the API's setting, as it is the original's server's.
 /// </summary>
-public sealed class TicketDeskRegisterPageTests : BunitContext
+public sealed class TicketDeskRegisterPageTests : DesignSystemContext
 {
     private readonly IAuthApi _api;
 
@@ -151,16 +150,17 @@ public sealed class TicketDeskRegisterPageTests : BunitContext
 
     [Theory]
     [Trait("Item", "P-006")]
-    [InlineData(true, new[] { "Register", "Sign In" })]
-    [InlineData(false, new[] { "Sign In" })]
-    public void The_account_menu_of_an_anonymous_visitor_links_to_the_register_page_while_registration_is_on(bool on, string[] expected)
+    [Trait("AC", "AC-2")]
+    [InlineData(true, new[] { "Register /user/register", "Sign In /user/sign-in" })]
+    [InlineData(false, new[] { "Sign In /user/sign-in" })]
+    public void The_top_bar_of_an_anonymous_visitor_links_to_the_register_page_while_registration_is_on(bool on, string[] expected)
     {
         _api.GetSignInOptionsAsync(Arg.Any<CancellationToken>()).Returns(new SignInOptionsDto(DemoMode: false, RegisterEnabled: on));
+        AddFakeSetupApi(ReadyDatabase);
 
-        var cut = Render<MainLayout>(parameters => parameters.Add(layout => layout.Body, (RenderFragment)(_ => { })));
+        var cut = RenderInLayout(_ => { });
 
-        cut.WaitForAssertion(() => cut.FindAll("#main-menu-collapse li.dropdown:has(.fa-user) .dropdown-menu a").Select(link => link.TextContent).ShouldBe(expected));
-        cut.FindAll("#registerLink").Select(link => link.GetAttribute("href")).ShouldBe(on ? ["/user/register"] : []);
+        cut.WaitForAssertion(() => Links(cut, "[data-dv-part=top-bar] a").ShouldBe(expected));
     }
 
     private void RegistrationOn() =>

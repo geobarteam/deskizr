@@ -1,3 +1,4 @@
+using Deskizr.Contracts.Users;
 using Deskizr.Host.TicketDesk.Client.Shared;
 using Deskizr.Host.TicketDesk.Client.Users;
 using Deskizr.Test.Unit.Users;
@@ -9,6 +10,9 @@ namespace Deskizr.Test.Unit.Home;
 /// <summary>P-001: the layout's menus open one at a time, as Bootstrap's dropdowns do in the original, and the footer runs to the local year.</summary>
 public sealed class LayoutViewModelTests
 {
+    /// <summary>The project menu's name, the layout's own; it stands beside the language menu until slice 3 of the spec DesignSystem.</summary>
+    private const string ProjectMenu = "project";
+
     private readonly LayoutViewModel _layout = new(
         new TicketDeskSettings(HomeEnabled: true), TimeProvider.System, Substitute.For<ICurrentUserService>(), Substitute.For<IAuthServiceDelegate>(), new FakeNavigationManager());
 
@@ -16,23 +20,23 @@ public sealed class LayoutViewModelTests
     [Trait("Item", "P-001")]
     public void A_menu_opens_on_its_toggle_and_closes_on_the_next()
     {
-        _layout.Toggle(LayoutViewModel.AccountMenu);
-        _layout.IsOpen(LayoutViewModel.AccountMenu).ShouldBeTrue();
+        _layout.Toggle(ProjectMenu);
+        _layout.IsOpen(ProjectMenu).ShouldBeTrue();
 
-        _layout.Toggle(LayoutViewModel.AccountMenu);
-        _layout.IsOpen(LayoutViewModel.AccountMenu).ShouldBeFalse();
+        _layout.Toggle(ProjectMenu);
+        _layout.IsOpen(ProjectMenu).ShouldBeFalse();
     }
 
     [Fact]
     [Trait("Item", "P-001")]
     public void Opening_a_menu_closes_the_one_that_was_open()
     {
-        _layout.Toggle(LayoutViewModel.AccountMenu);
+        _layout.Toggle(ProjectMenu);
 
         _layout.Toggle(LayoutViewModel.LanguageMenu);
 
         _layout.IsOpen(LayoutViewModel.LanguageMenu).ShouldBeTrue();
-        _layout.IsOpen(LayoutViewModel.AccountMenu).ShouldBeFalse();
+        _layout.IsOpen(ProjectMenu).ShouldBeFalse();
     }
 
     [Fact]
@@ -40,12 +44,12 @@ public sealed class LayoutViewModelTests
     public void A_link_closes_every_menu_and_the_small_screen_menu()
     {
         _layout.ToggleExpanded();
-        _layout.Toggle(LayoutViewModel.SettingsMenu);
+        _layout.Toggle(ProjectMenu);
         _layout.Expanded.ShouldBeTrue();
 
         _layout.CloseAll();
 
-        _layout.IsOpen(LayoutViewModel.SettingsMenu).ShouldBeFalse();
+        _layout.IsOpen(ProjectMenu).ShouldBeFalse();
         _layout.Expanded.ShouldBeFalse();
     }
 
@@ -54,11 +58,11 @@ public sealed class LayoutViewModelTests
     public void A_click_outside_closes_the_open_menu_but_leaves_the_small_screen_menu_shown()
     {
         _layout.ToggleExpanded();
-        _layout.Toggle(LayoutViewModel.AccountMenu);
+        _layout.Toggle(ProjectMenu);
 
         _layout.CloseMenus();
 
-        _layout.IsOpen(LayoutViewModel.AccountMenu).ShouldBeFalse();
+        _layout.IsOpen(ProjectMenu).ShouldBeFalse();
         _layout.Expanded.ShouldBeTrue();
     }
 
@@ -97,14 +101,34 @@ public sealed class LayoutViewModelTests
     [InlineData("an-entry-the-layout-does-not-have", "", false)]
     public void A_menu_entry_is_active_only_on_the_addresses_of_its_action(string entry, string path, bool active)
     {
-        _layout.IsActive(entry, path).ShouldBe(active);
+        LayoutViewModel.IsActive(entry, path).ShouldBe(active);
+    }
+
+    /// <summary>The entries of BR-2 per role, a user with several roles included, Home while the home page is on, Settings for an administrator only (DEV-56).</summary>
+    [Theory]
+    [Trait("AC", "AC-2")]
+    [InlineData(true, new string[0], new[] { "Home", "Ticket Center", "New Ticket", "About" })]
+    [InlineData(false, new string[0], new[] { "Ticket Center", "New Ticket", "About" })]
+    [InlineData(true, new[] { TicketDeskRoles.PendingUsers }, new[] { "Home", "Ticket Center", "New Ticket", "About" })]
+    [InlineData(true, new[] { TicketDeskRoles.InternalUsers, TicketDeskRoles.HelpDeskUsers }, new[] { "Home", "Ticket Center", "New Ticket", "About" })]
+    [InlineData(true, new[] { TicketDeskRoles.InternalUsers, TicketDeskRoles.Administrators }, new[] { "Home", "Ticket Center", "New Ticket", "Settings", "About" })]
+    public void The_navigation_has_the_entries_of_the_user_s_roles(bool homeEnabled, string[] roles, string[] expected)
+    {
+        var currentUser = Substitute.For<ICurrentUserService>();
+        currentUser.User.Returns(new CurrentUserDto("pat@example.com", "Pat Doe", roles));
+        var layout = new LayoutViewModel(
+            new TicketDeskSettings(homeEnabled), TimeProvider.System, currentUser, Substitute.For<IAuthServiceDelegate>(), new FakeNavigationManager());
+
+        var entries = layout.NavigationEntries(string.Empty);
+
+        entries.Select(entry => entry.Text).ShouldBe(expected);
     }
 
     [Fact]
     [Trait("Item", "P-001")]
     public void A_missing_path_is_refused_as_an_argument_not_a_null_reference()
     {
-        Should.Throw<ArgumentNullException>(() => _layout.IsActive(LayoutViewModel.HomeEntry, null!));
+        Should.Throw<ArgumentNullException>(() => LayoutViewModel.IsActive(LayoutViewModel.HomeEntry, null!));
     }
 
     [Fact]

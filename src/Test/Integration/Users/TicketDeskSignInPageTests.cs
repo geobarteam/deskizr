@@ -16,8 +16,20 @@ namespace Deskizr.Test.Integration.Users;
 /// P-004: the sign-in page and the signed-in layout rendered with bUnit on the client's real registrations (BR-13), only the sign-in
 /// API and the browser faked: the in-process twins of the parity tests, for the mutation check (roadmap Q-6).
 /// </summary>
-public sealed class TicketDeskSignInPageTests : BunitContext
+public sealed class TicketDeskSignInPageTests : DesignSystemContext
 {
+    private const string UserName = "[data-dv=user-menu] [data-dv-part=trigger] > :not([aria-hidden])";
+    private const string UserMenuEntries = "[data-testid=menu-wrapper] [tabindex]";
+    private const string SettingsToggle = "[data-dv-part=nav] li > button";
+    private const string VisitorLinks = "[data-dv-part=top-bar] a";
+
+    private static readonly RenderFragment s_secretPage = builder =>
+    {
+        builder.OpenElement(0, "div");
+        builder.AddAttribute(1, "id", "secret-page");
+        builder.CloseElement();
+    };
+
     private readonly IAuthApi _api;
 
     public TicketDeskSignInPageTests()
@@ -27,6 +39,8 @@ public sealed class TicketDeskSignInPageTests : BunitContext
             .Build();
         Services.AddClient(configuration);
         _api = Services.AddFakeAuthApi();
+        AddFakeSetupApi(ReadyDatabase);
+        AddFakeProjectMenuApi();
         JSInterop.Mode = JSRuntimeMode.Loose;
     }
 
@@ -105,29 +119,34 @@ public sealed class TicketDeskSignInPageTests : BunitContext
 
     [Fact]
     [Trait("Item", "P-004")]
+    [Trait("AC", "AC-2")]
     public void The_signed_in_layout_names_the_user_and_gives_an_administrator_the_settings_menu()
     {
         _api.SignedIn(new CurrentUserDto("admin@example.com", "Admin User", [TicketDeskRoles.Administrators]));
 
         var cut = RenderLayout();
 
-        cut.WaitForAssertion(() => cut.Find("#main-menu-collapse li.dropdown:has(.fa-user) > a").TextContent.Trim().ShouldBe("Admin User"));
-        cut.FindAll("#main-menu-collapse li.dropdown:has(.fa-user) .dropdown-menu a").Select(link => link.TextContent).ShouldBe(["My Account", "Log Off"]);
-        cut.FindAll("#mainNav > .container-fluid .dropdown-menu-right a").Select(link => link.GetAttribute("href")).ShouldBe([
-            "/admin/users", "/admin/projects", "/admin/application-settings", "/admin/push-notification-settings", "/admin/data-management/demo", "/admin/search-manager"]);
+        cut.WaitForAssertion(() => cut.FindAll(UserName).Select(name => name.TextContent).ShouldBe(["Admin User"]));
+        cut.Find(UserName).Click();
+        cut.WaitForAssertion(() => Links(cut, UserMenuEntries).ShouldBe(["My Account /account/manage", "Log Off "]));
+        cut.FindAll(SettingsToggle).Select(toggle => toggle.TextContent.Trim()).ShouldBe(["Settings"]);
     }
 
     [Fact]
     [Trait("Item", "P-004")]
-    public void The_settings_menu_of_the_bar_opens_on_its_toggle()
+    [Trait("AC", "AC-2")]
+    public void Settings_opens_on_its_toggle_and_lists_its_six_entries()
     {
         _api.SignedIn(new CurrentUserDto("admin@example.com", "Admin User", [TicketDeskRoles.Administrators]));
         var cut = RenderLayout();
-        cut.WaitForAssertion(() => cut.Find("#mainNav > .container-fluid button.dropdown-toggle"));
+        cut.WaitForAssertion(() => cut.FindAll(SettingsToggle).Select(toggle => toggle.GetAttribute("aria-expanded")).ShouldBe(["false"]));
 
-        cut.Find("#mainNav > .container-fluid button.dropdown-toggle").Click();
+        cut.Find(SettingsToggle).Click();
 
-        cut.Find("#mainNav > .container-fluid span.dropdown").ClassList.ShouldContain("open");
+        cut.Find(SettingsToggle).GetAttribute("aria-expanded").ShouldBe("true");
+        Links(cut, "[data-dv-part=nav] li li a").ShouldBe([
+            "Manage Users /admin/users", "Manage Projects /admin/projects", "Application Settings /admin/application-settings",
+            "Push Notification Settings /admin/push-notification-settings", "Demo Data Management /admin/data-management/demo", "Search Management /admin/search-manager"]);
     }
 
     [Fact]
@@ -141,7 +160,8 @@ public sealed class TicketDeskSignInPageTests : BunitContext
 
         cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/user/sign-in?ReturnUrl=%2Fadmin%2Fusers"));
         cut.FindAll("#mainNav > .container-fluid").ShouldBeEmpty();
-        cut.Find("#main-menu-collapse li.dropdown:has(.fa-user) > a").TextContent.Trim().ShouldBe("Account");
+        cut.WaitForAssertion(() => Links(cut, VisitorLinks).ShouldBe(["Sign In /user/sign-in"]));
+        cut.FindAll(UserName).ShouldBeEmpty();
     }
 
     [Fact]
@@ -152,7 +172,8 @@ public sealed class TicketDeskSignInPageTests : BunitContext
         var navigation = Services.GetRequiredService<NavigationManager>();
         navigation.NavigateTo("/admin/users");
 
-        var cut = RenderLayout();
+        // The layout alone, without the frame: without the router its page would stay the same at the new address.
+        var cut = Render<MainLayout>(parameters => parameters.Add(layout => layout.Body, s_secretPage));
 
         cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/access-denied"));
         cut.FindAll("#secret-page").ShouldBeEmpty();
@@ -160,26 +181,27 @@ public sealed class TicketDeskSignInPageTests : BunitContext
 
     [Fact]
     [Trait("Item", "P-004")]
-    public void Log_off_signs_out_on_the_api_and_shows_the_anonymous_menu()
+    [Trait("AC", "AC-2")]
+    public void Log_off_signs_out_on_the_api_goes_home_and_shows_the_links_of_a_visitor()
     {
         _api.SignedIn(new CurrentUserDto("user@example.com", "Regular User", [TicketDeskRoles.InternalUsers]));
+        var navigation = Services.GetRequiredService<NavigationManager>();
+        navigation.NavigateTo("/about");
         var cut = RenderLayout();
-        cut.WaitForAssertion(() => cut.Find("#main-menu-collapse li.dropdown:has(.fa-user) > a").TextContent.Trim().ShouldBe("Regular User"));
+        cut.WaitForAssertion(() => cut.FindAll(UserName).Select(name => name.TextContent).ShouldBe(["Regular User"]));
+        cut.Find(UserName).Click();
+        cut.WaitForAssertion(() => cut.FindAll(UserMenuEntries).Count.ShouldBe(2));
 
-        cut.FindAll("#main-menu-collapse li.dropdown:has(.fa-user) .dropdown-menu a").Single(link => link.TextContent == "Log Off").Click();
+        cut.FindAll(UserMenuEntries).Single(entry => entry.TextContent.Trim() == "Log Off").Click();
 
-        cut.WaitForAssertion(() => cut.Find("#main-menu-collapse li.dropdown:has(.fa-user) > a").TextContent.Trim().ShouldBe("Account"));
+        cut.WaitForAssertion(() => Links(cut, VisitorLinks).ShouldBe(["Sign In /user/sign-in"]));
+        navigation.Uri.ShouldBe("http://localhost/");
+        cut.FindAll(UserName).ShouldBeEmpty();
         _api.Received(1).SignOutAsync(Arg.Any<CancellationToken>());
         cut.FindAll("#mainNav > .container-fluid").ShouldBeEmpty();
     }
 
-    private IRenderedComponent<MainLayout> RenderLayout() =>
-        Render<MainLayout>(parameters => parameters.Add(layout => layout.Body, (RenderFragment)(builder =>
-        {
-            builder.OpenElement(0, "div");
-            builder.AddAttribute(1, "id", "secret-page");
-            builder.CloseElement();
-        })));
+    private IRenderedComponent<AppFrame> RenderLayout() => RenderInLayout(s_secretPage);
 
     private static void Submit(IRenderedComponent<SignInPage> cut, string userName, string password, bool rememberMe = false)
     {

@@ -1,12 +1,16 @@
+using Deskizr.Contracts.Localization.Views.Shared;
 using Deskizr.Host.TicketDesk.Client.Shared;
+using Digiverse.DesignSystem.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Routing;
+using MudBlazor;
 
 namespace Deskizr.Host.TicketDesk.Client.Layout;
 
 public sealed partial class AppFrame : IDisposable
 {
     private bool _atSetup;
+    private IReadOnlyList<DvMenuItem> _userMenu = [];
 
     [Parameter]
     public RenderFragment? ChildContent { get; set; }
@@ -23,6 +27,8 @@ public sealed partial class AppFrame : IDisposable
     [Inject]
     private NavigationManager Navigation { get; set; } = default!; // set by the injection
 
+    private DvUser? SignedInUser => Layout.User is { } user ? new DvUser { DisplayName = user.DisplayName } : null;
+
     private bool ShellShown => NeedsSetup is false && !_atSetup;
 
     /// <summary>The gate's answer: the shell shows once the setup is not needed.</summary>
@@ -37,22 +43,31 @@ public sealed partial class AppFrame : IDisposable
         StateHasChanged();
     }
 
-    public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= OnLocationChanged;
+        Layout.UserChanged -= OnUserChanged;
+    }
 
     protected override void OnInitialized()
     {
         _atSetup = SetupGate.IsSetupAddress(Navigation);
+        _userMenu =
+        [
+            new DvMenuItem { Text = _Layout.MyAccount, Icon = Icons.Material.Outlined.Person, Href = "/account/manage" },
+            // A link that signed out with a GET on the original, now a JSON request to the API (DEV-7).
+            new DvMenuItem { Text = _Layout.LogOff, Icon = Icons.Material.Outlined.Logout, OnClick = () => Layout.SignOutAsync(CancellationToken.None) },
+        ];
         Navigation.LocationChanged += OnLocationChanged;
+        Layout.UserChanged += OnUserChanged;
     }
 
-    // Rendered again only when the shell comes or goes: the router renders its own navigations.
+    // The entry of the new page is marked, and the shell comes or goes; the gate inside does not render again with the frame.
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => _ = InvokeAsync(() =>
     {
-        var atSetup = SetupGate.IsSetupAddress(Navigation);
-        if (atSetup != _atSetup)
-        {
-            _atSetup = atSetup;
-            StateHasChanged();
-        }
+        _atSetup = SetupGate.IsSetupAddress(Navigation);
+        StateHasChanged();
     });
+
+    private void OnUserChanged() => _ = InvokeAsync(StateHasChanged);
 }

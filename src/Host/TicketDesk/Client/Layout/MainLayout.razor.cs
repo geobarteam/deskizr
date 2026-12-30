@@ -88,9 +88,5 @@ public sealed partial class MainLayout : IAsyncDisposable
 
     private void OnUserChanged() => _ = InvokeAsync(StateHasChanged);
 
-    private Task SignOutAsync() => Layout.SignOutAsync(CancellationToken.None);
-
     private string Open(string menu) => Layout.IsOpen(menu) ? "open" : string.Empty;
-
-    private string Active(string entry) => Layout.IsActive(entry, Navigation.ToBaseRelativePath(Navigation.Uri)) ? "active" : string.Empty;
 }

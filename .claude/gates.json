@@ -51,6 +51,33 @@
       "tree": "5b676071448700013ce70a80973049b4fe806583",
       "commit": "0c4984531984cba8e0d2998ac0c2fc857f211823",
       "date": "2026-12-30T19:25:16.628Z"
+    },
+    {
+      "gate": "slice",
+      "args": [
+        "TicketDeskFrameTests",
+        "TicketDeskLayoutTests",
+        "TicketDeskSignInPageTests",
+        "TicketDeskRegisterPageTests",
+        "Integration.DesignSystem.",
+        "AnonymousPagesParityTests",
+        "SignInParityTests",
+        "RegisterParityTests",
+        "LanguageParityTests",
+        "ProjectSelectionParityTests",
+        "FirstRunSetupParityTests",
+        "ApplicationSettingsParityTests",
+        "DemoDataParityTests",
+        "NotificationSettingsParityTests",
+        "ProjectSettingsParityTests",
+        "SearchManagerParityTests",
+        "SearchParityTests",
+        "UserAdministrationParityTests",
+        "AccountParityTests"
+      ],
+      "tree": "1dafb9181df67c7e236a5ce4edf02fbbb9b7485d",
+      "commit": "95b0218ce96f10f5b0e2300d22fe66a7822230eb",
+      "date": "2026-12-30T21:08:53.326Z"
     }
   ]
 }

@@ -295,13 +295,21 @@ public sealed record ParitySelectors(
     /// <summary>
     /// The port's markup, which keeps the original's but for a field's validation message (Blazor's <c>ValidationMessage</c>) and the
     /// tag picker's input (select2 4, P-011 Q-1); the session cookie is the API's (DEV-6); the brand is the design system's logo
-    /// (DEV-55). The frame has a <c>main</c> of its own around the old menu, so a form's labels and button are looked for in the page only.
+    /// (DEV-55), and so are the navigation, with Settings in it for an administrator only (DEV-56), and the user's menu; a visitor's
+    /// Sign In and Register are links in the top bar, so what stands for the account menu's toggle there is the link Sign In. The frame has a <c>main</c> of its own around the old menu, so a form's labels and button are looked for in the page only.
     /// </summary>
     private static readonly ParitySelectors s_port = s_original with
     {
         FieldValidationErrors = "main .validation-message",
         SessionCookie = "TicketDesk.Session",
         BrandLink = "[data-dv-part=top-bar] [data-dv=logo]",
+        MenuLinks = "[data-dv-part=nav] a, [data-dv-part=top-bar] a, #main-menu-collapse a",
+        AccountMenuToggle = "#loginLink",
+        ActiveMenuEntries = "[data-dv-part=nav] [aria-current=page]",
+        UserMenuToggle = "[data-dv=user-menu] [data-dv-part=trigger] > :not([aria-hidden])",
+        UserMenuLinks = "[data-testid=menu-wrapper] [tabindex]",
+        AdminMenuToggle = "[data-dv-part=nav] li > button",
+        AdminMenuLinks = "[data-dv-part=nav] li li a",
         SignInLabels = PageForm + " label",
         SignInSubmit = PageSubmit,
         AccountLabels = PageForm + " label",

@@ -2,13 +2,27 @@
 @using Deskizr.Contracts.Localization.Views.Shared
 
 @* The one frame of the application (spec DesignSystem, BR-1): the design system's theme around everything, and its shell around every
-   page but the first-run setup. The footer credits TicketDesk and its authors, as the original's does. *@
+   page but the first-run setup, with the navigation, the user's menu and, for a visitor, the links to sign in and to register (BR-2).
+   The shell's own words for signing in and out know no German and no Portuguese, so these are Deskizr's texts.
+   The footer credits TicketDesk and its authors, as the original's does. *@
 
 <DigiverseThemeProvider>
     <CascadingValue Value="this" IsFixed="true">
         @if (ShellShown)
         {
-            <DvAppShell ShowModeToggle="false" SkipLinkText="@Strings.SkipLink" NavigationLabel="@Strings.NavigationLabel" NavToggleLabel="@_Layout.Toggle">
+            <DvAppShell NavItems="Layout.NavigationEntries(Navigation.ToBaseRelativePath(Navigation.Uri))" User="SignedInUser" UserMenuItems="_userMenu"
+                        ShowModeToggle="false" SkipLinkText="@Strings.SkipLink" NavigationLabel="@Strings.NavigationLabel" NavToggleLabel="@_Layout.Toggle">
+                <TopBarContent>
+                    <MudSpacer />
+                    @if (Layout.IsVisitor)
+                    {
+                        @if (Layout.RegisterEnabled)
+                        {
+                            <MudButton id="registerLink" Href="/user/register" Variant="Variant.Text" Color="Color.Primary">@_Layout.Register</MudButton>
+                        }
+                        <MudButton id="loginLink" Href="/user/sign-in" Variant="Variant.Text" Color="Color.Primary">@_Layout.SignIn</MudButton>
+                    }
+                </TopBarContent>
                 <ChildContent>@ChildContent</ChildContent>
                 <Footer>
                     <p>
