@@ -1,8 +1,8 @@
 {
   "kitVersion": "3.46.0",
   "updatedFrom": "3.33.0",
-  "level": 2,
-  "manualSkills": false,
+  "level": 3,
+  "manualSkills": true,
   "packs": [
     "porting",
     "porting-dotnet",
@@ -164,7 +164,15 @@
     ".claude/templates/dotnet-shared/design-pages.json": "12abf0d807c56de6840afa4a4ae9564f5ba4e5701bcafe1878d48246a0f62f56",
     ".claude/templates/dotnet-shared/design-system.json": "e395739dc293681c037dcde9567b3ff40caf0d836ebe8e8a886c81562f09a46a",
     ".claude/templates/dotnet-shared/DesignPagesTests.cs.txt": "9a782a39add5745c066b011af1d22af144752ebfdb438f9b42089349c71715b7",
-    "scripts/design-system.mjs": "42b1a7051b1eb840a4e2af866c4ed249b72998cdb46c4cfb1b57f41a2cc68bd3"
+    "scripts/design-system.mjs": "42b1a7051b1eb840a4e2af866c4ed249b72998cdb46c4cfb1b57f41a2cc68bd3",
+    ".claude/skills/amend-spec/SKILL.md": "3d1bcafb38c1bbdc266f7461069a526b875a5abf7808167e981cf3d2fe71aa62",
+    ".claude/skills/bugfix/SKILL.md": "2eade49c37de467169b992770aa3a250948805b492f916155f2df49cb3e09452",
+    ".claude/skills/investigate/SKILL.md": "81dfdbfcd586561efbe4922080bc67252e3f5cc4f3e4934012beb49f8edc953a",
+    ".claude/skills/new-feature/SKILL.md": "228502ac766f9885b33bba4516c32d1aa52d5b0f69da31f9e6c0475d0f108562",
+    ".claude/skills/write-spec/SKILL.md": "382c45170c090e0ac6649e118a1a7dc0790eeb28034ad3e42133da1feab337f6",
+    ".claude/templates/project-settings.md": "428ebad23e3165d4f4ac50d371556965591ce2a0883d17544566e643debf69d2",
+    ".claude/templates/spec-template.md": "b203016ce0744bf93c56b89943112e4ef07380807ba1de27cef6c77c0265731c",
+    ".claude/rules/spec-driven.md": "3121b9caae48bb9c312c9de4045b18111c7d4c4c0c8835ff82d13f8c59de080b"
   },
   "addedAsk": [],
   "addedTools": {
