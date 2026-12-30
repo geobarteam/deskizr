@@ -1,0 +1,27 @@
+@page "/account/manage"
+@using Deskizr.Contracts.Localization.Views.Account
+
+@* The original's manage page (TicketDesk.Web.Client/Controllers/AccountController.cs:34-43, Views/Account/Manage.cshtml). *@
+
+<PageTitle>@Manage.Title</PageTitle>
+<main>
+    <div class="container">
+        <fieldset>
+            <legend class="col-lg-8 col-lg-offset-2 col-md-9 col-md-offset-1 col-sm-12">@Manage.Legend</legend>
+            <div class="col-lg-7 col-lg-offset-2 col-md-8 col-md-offset-1 col-sm-12">
+                <div class="container-fluid">
+                    @if (ViewModel.StatusMessage(Message) is { } status)
+                    {
+                        <p class="alert alert-success">@status</p>
+                    }
+                    <a href="/account/edit-profile" class="btn btn-primary btn-block btn-lg">
+                        <i class="fa fa-user"></i> @Manage.EditProfile
+                    </a>
+                    <a href="/account/change-password" class="btn btn-primary btn-block btn-lg">
+                        <i class="fa fa-lock"></i> @Manage.ChangePassword
+                    </a>
+                </div>
+            </div>
+        </fieldset>
+    </div>
+</main>

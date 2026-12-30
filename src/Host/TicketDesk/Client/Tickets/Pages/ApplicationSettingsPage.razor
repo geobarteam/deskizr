@@ -1,0 +1,130 @@
+@page "/admin/application-settings"
+@implements IAsyncDisposable
+@using Texts = Deskizr.Contracts.Localization.Views.ApplicationSettings.Index
+@using DomainStrings = Deskizr.Contracts.Localization.Domain.Strings
+
+@* The original's application settings page (TicketDesk.Web.Client/Views/ApplicationSettings/Index.cshtml): the permissions, the text
+   editor, the three lists and the default new user roles; the default logon domain is not on it (DEV-8). The four selects are taken over
+   by select2 (wwwroot/js/application-settings.js), so they hold no binding and are read when the form is sent. *@
+
+<PageTitle>@Texts.Title</PageTitle>
+<main>
+    <div class="container">
+        <fieldset>
+            <legend class="col-lg-9 col-lg-offset-1 col-sm-12">@Texts.Legend</legend>
+            <EditForm Model="ViewModel.Model" OnSubmit="ViewModel.SubmitAsync" class="form-horizontal">
+                <div class="col-lg-9 col-lg-offset-1  col-sm-12">
+                    <div class="panel panel-info">
+                        <div class="panel-heading">
+                            <h2 class="panel-title">@Texts.Global_Header</h2>
+                        </div>
+                        <div class="panel-body ">
+                            <div class="form-group">
+                                <label class="col-md-4 col-sm-4 control-label">@Texts.Global_Priority</label>
+                                <div class="col-md-8 col-sm-8">
+                                    <label class="checkbox-inline">
+                                        <InputCheckbox id="Permissions_AllowInternalUsersToEditPriority" @bind-Value="ViewModel.Model.AllowInternalUsersToEditPriority" />
+                                        @DomainStrings.AllowInternalUsersToEditPriority
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label class="col-md-4 col-sm-4 control-label">@Texts.Global_Tags</label>
+                                <div class="col-md-8 col-sm-8">
+                                    <label class="checkbox-inline">
+                                        <InputCheckbox id="Permissions_AllowInternalUsersToEditTags" @bind-Value="ViewModel.Model.AllowInternalUsersToEditTags" />
+                                        @DomainStrings.AllowInternalUsersToEditTags
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label class="col-md-4 col-sm-4 control-label">Owner</label>
+                                <div class="col-md-8 col-sm-8">
+                                    <label class="checkbox-inline">
+                                        <InputCheckbox id="Permissions_AllowInternalUsersToSetOwner" @bind-Value="ViewModel.Model.AllowInternalUsersToSetOwner" />
+                                        @DomainStrings.AllowInternalUsersToSetOwner
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label class="col-md-4 col-sm-4 control-label">Assigned To</label>
+                                <div class="col-md-8 col-sm-8">
+                                    <label class="checkbox-inline">
+                                        <InputCheckbox id="Permissions_AllowInternalUsersToSetAssigned" @bind-Value="ViewModel.Model.AllowInternalUsersToSetAssigned" />
+                                        @DomainStrings.AllowInternalUsersToSetAssigned
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="panel-heading">
+                            <h2 class="panel-title">@Texts.Settings_Header</h2>
+                        </div>
+                        <div class="panel-body ">
+                            <div class="form-group">
+                                <label class="col-md-4 col-sm-4 control-label">@Texts.Settings_Editor</label>
+                                <div class="col-md-8 col-sm-8">
+                                    <InputRadioGroup Name="DefaultTextEditorType" @bind-Value="ViewModel.Model.DefaultTextEditorType">
+                                        <div class="radio">
+                                            <label class="checkbox-inline">
+                                                <InputRadio id="IsSummernote" Value="@("summernote")" />
+                                                @Texts.Settings_Editor_HTML
+                                            </label>
+                                        </div>
+                                        <div class="radio">
+                                            <label class="checkbox-inline">
+                                                <InputRadio id="IsPagedown" Value="@("pagedown")" />
+                                                @Texts.Settings_Editor_Markdown
+                                            </label>
+                                        </div>
+                                    </InputRadioGroup>
+                                    <div class="help-block">
+                                        @((MarkupString)Texts.Settings_Editor_Help)
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="panel-heading">
+                            <h2 class="panel-title">@Texts.List_Header</h2>
+                        </div>
+                        <div class="panel-body ">
+                            <div class="form-group">
+                                <label class="col-md-4 col-sm-4 control-label" for="tickettypes">@DomainStrings.SelectList_TicketTypes</label>
+                                <div class="col-md-8 col-sm-8">
+                                    <select id="tickettypes" multiple="multiple" class="form-control input-sm"></select>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label class="col-md-4 col-sm-4 control-label" for="categories">@DomainStrings.SelectList_Categories</label>
+                                <div class="col-md-8 col-sm-8">
+                                    <select id="categories" multiple="multiple" class="form-control input-sm"></select>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label class="col-md-4 col-sm-4 control-label" for="priorities">@DomainStrings.SelectList_Priorities</label>
+                                <div class="col-md-8 col-sm-8">
+                                    <select id="priorities" multiple="multiple" class="form-control input-sm"></select>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="panel-heading">
+                            <h2 class="panel-title">@Texts.Security_Header</h2>
+                        </div>
+                        <div class="panel-body ">
+                            <div class="form-group">
+                                <label class="col-md-4 col-sm-4 control-label" for="defaultroles">@DomainStrings.DefaultNewUserRoles</label>
+                                <div class="col-md-8 col-sm-8">
+                                    <select id="defaultroles" multiple="multiple" class="form-control input-sm"></select>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="panel-footer">
+                            <div class="">
+                                <button type="submit" class="btn btn-success" tabindex="10"><i class="fa fa-save"></i>&nbsp;&nbsp;@Texts.SaveOption</button>&nbsp;&nbsp;
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </EditForm>
+        </fieldset>
+    </div>
+</main>

@@ -1,0 +1,23 @@
+{
+  "gates": [
+    {
+      "gate": "slice",
+      "args": [
+        "ProjectSettingsParityTests",
+        "TicketDeskProjectSettingsApiTests",
+        "TicketDeskProjectSettingsPageTests",
+        "TicketDeskProjectSettingsClientTests"
+      ],
+      "tree": "2bdc9595e33ddf4ef71442daf24e662c89d33f92",
+      "commit": "477125ac4940f401cb5f2f12f3df3ad2b32f3775",
+      "date": "2026-12-25T13:04:33.126Z"
+    },
+    {
+      "gate": "feature",
+      "args": [],
+      "tree": "a164f4cb2fea22b338435bff0dccbe4f75755272",
+      "commit": "deb6224a8d0ac569d8ee36ce678e01406a81a7f5",
+      "date": "2026-12-30T07:36:20.895Z"
+    }
+  ]
+}

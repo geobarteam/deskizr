@@ -43,26 +43,26 @@ public sealed class ParityFixture : IAsyncLifetime
     private const int ExpectTimeoutMilliseconds = 30_000;
 
     /// <summary>How long one reset, start or stop command may take; a command that takes longer is killed.</summary>
-    private static readonly TimeSpan CommandTimeout = TimeSpan.FromMinutes(15);
+    private static readonly TimeSpan s_commandTimeout = TimeSpan.FromMinutes(15);
 
     /// <summary>The reference run's Reset, Start and Stop: the program and its arguments, one element each.</summary>
-    private static readonly string[] OriginalReset = ["<Reference.Reset.Arguments>"];
+    private static readonly string[] s_originalReset = ["<Reference.Reset.Arguments>"];
 
-    private static readonly string[] OriginalStart = ["<Reference.Start.Arguments>"];
+    private static readonly string[] s_originalStart = ["<Reference.Start.Arguments>"];
 
-    private static readonly string[] OriginalStop = ["<Reference.Stop.Arguments>"];
+    private static readonly string[] s_originalStop = ["<Reference.Stop.Arguments>"];
 
     /// <summary>The port's run script, `_tools/port.mjs`.</summary>
-    private static readonly string[] PortReset = ["node", "_tools/port.mjs", "reset"];
+    private static readonly string[] s_portReset = ["node", "_tools/port.mjs", "reset"];
 
-    private static readonly string[] PortStart = ["node", "_tools/port.mjs", "start"];
+    private static readonly string[] s_portStart = ["node", "_tools/port.mjs", "start"];
 
-    private static readonly string[] PortStop = ["node", "_tools/port.mjs", "stop"];
+    private static readonly string[] s_portStop = ["node", "_tools/port.mjs", "stop"];
 
-    private IPlaywright? playwright;
-    private IBrowser? browser;
-    private bool startRequested;
-    private bool stopped;
+    private IPlaywright? _playwright;
+    private IBrowser? _browser;
+    private bool _startRequested;
+    private bool _stopped;
 
     /// <summary>True when the parity tests run against the original (the reference gate).</summary>
     public bool IsOriginal { get; } = string.Equals(Environment.GetEnvironmentVariable(TargetVariable), OriginalTarget, StringComparison.OrdinalIgnoreCase);
@@ -74,15 +74,15 @@ public sealed class ParityFixture : IAsyncLifetime
     public ParitySelectors Selectors => IsOriginal ? ParitySelectors.Original : ParitySelectors.Port;
 
     /// <summary>The headless Chromium the tests open their pages in.</summary>
-    public IBrowser Browser => browser ?? throw new InvalidOperationException("The parity fixture has not started.");
+    public IBrowser Browser => _browser ?? throw new InvalidOperationException("The parity fixture has not started.");
 
     public async Task InitializeAsync()
     {
         try
         {
-            await RunAsync(IsOriginal ? OriginalReset : PortReset);
-            startRequested = true;
-            await RunAsync(IsOriginal ? OriginalStart : PortStart);
+            await RunAsync(IsOriginal ? s_originalReset : s_portReset);
+            _startRequested = true;
+            await RunAsync(IsOriginal ? s_originalStart : s_portStart);
 
             var installed = Microsoft.Playwright.Program.Main(["install", "chromium"]);
             if (installed != 0)
@@ -91,8 +91,8 @@ public sealed class ParityFixture : IAsyncLifetime
             }
 
             Assertions.SetDefaultExpectTimeout(ExpectTimeoutMilliseconds);
-            playwright = await Playwright.CreateAsync();
-            browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = true });
+            _playwright = await Playwright.CreateAsync();
+            _browser = await _playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = true });
         }
         catch (Exception startError)
         {
@@ -113,12 +113,12 @@ public sealed class ParityFixture : IAsyncLifetime
     {
         try
         {
-            if (browser is not null)
+            if (_browser is not null)
             {
-                await browser.DisposeAsync();
+                await _browser.DisposeAsync();
             }
 
-            playwright?.Dispose();
+            _playwright?.Dispose();
         }
         finally
         {
@@ -129,13 +129,13 @@ public sealed class ParityFixture : IAsyncLifetime
     /// <summary>Stops what this fixture started, once; a start that failed halfway is stopped too.</summary>
     private async Task StopAsync()
     {
-        if (!startRequested || stopped)
+        if (!_startRequested || _stopped)
         {
             return;
         }
 
-        stopped = true;
-        await RunAsync(IsOriginal ? OriginalStop : PortStop);
+        _stopped = true;
+        await RunAsync(IsOriginal ? s_originalStop : s_portStop);
     }
 
     /// <summary>
@@ -161,7 +161,7 @@ public sealed class ParityFixture : IAsyncLifetime
         using var process = Process.Start(start) ?? throw new InvalidOperationException($"{commandLine} did not start.");
         var output = process.StandardOutput.ReadToEndAsync();
         var error = process.StandardError.ReadToEndAsync();
-        using var timeout = new CancellationTokenSource(CommandTimeout);
+        using var timeout = new CancellationTokenSource(s_commandTimeout);
         try
         {
             await process.WaitForExitAsync(timeout.Token);
@@ -169,7 +169,7 @@ public sealed class ParityFixture : IAsyncLifetime
         catch (OperationCanceledException)
         {
             process.Kill(entireProcessTree: true);
-            throw new TimeoutException($"{commandLine} did not end within {CommandTimeout.TotalMinutes} minutes and was killed:{Environment.NewLine}{await output}{await error}");
+            throw new TimeoutException($"{commandLine} did not end within {s_commandTimeout.TotalMinutes} minutes and was killed:{Environment.NewLine}{await output}{await error}");
         }
 
         if (process.ExitCode != 0)

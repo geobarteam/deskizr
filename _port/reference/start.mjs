@@ -16,6 +16,26 @@ try {
   console.error(`start: ${BASE_URL} already answers; run node _port/reference/stop.mjs, or end the IIS Express that serves it`);
   process.exit(1);
 } catch { /* nothing answers: start */ }
+// --register (roadmap item P-006): the copy's Web.config gets ticketdesk:RegisterEnabled=true before IIS Express starts, so the
+// original offers self-registration. Only the copy changes; the next Reset puts its Web.config back to the recorded commit.
+if (process.argv.includes('--register')) {
+  const webConfig = join(WEB, 'Web.config');
+  const re = /(<add key="ticketdesk:RegisterEnabled" value=")[^"]*(")/;
+  const xml = readFileSync(webConfig, 'utf8');
+  if (!re.test(xml)) throw new Error("the copy's Web.config has no ticketdesk:RegisterEnabled");
+  writeFileSync(webConfig, xml.replace(re, '$1true$2'));
+  console.log('start: Web.config RegisterEnabled=true');
+}
+// --no-demo (roadmap item P-015): the copy's Web.config gets ticketdesk:DemoModeEnabled=false after Reset --demo seeded the demo data,
+// so the original accepts uploads (FileController.cs:34-38). Only the copy changes; the next Reset writes its own value again.
+if (process.argv.includes('--no-demo')) {
+  const webConfig = join(WEB, 'Web.config');
+  const re = /(<add key="ticketdesk:DemoModeEnabled" value=")[^"]*(")/;
+  const xml = readFileSync(webConfig, 'utf8');
+  if (!re.test(xml)) throw new Error("the copy's Web.config has no ticketdesk:DemoModeEnabled");
+  writeFileSync(webConfig, xml.replace(re, '$1false$2'));
+  console.log('start: Web.config DemoModeEnabled=false');
+}
 mkdirSync(STATE, { recursive: true });
 const logFile = join(STATE, 'iisexpress.log');
 const log = openSync(logFile, 'w');

@@ -30,12 +30,12 @@ public sealed class <SubSystem>SignInApiTests(ApiFixture<<Api.Namespace>.Program
 {
     private const string ProblemJson = "application/problem+json";
 
-    private static readonly Uri RequestCodeRoute = new("/api/auth/request-code", UriKind.Relative);
-    private static readonly Uri VerifyCodeRoute = new("/api/auth/verify-code", UriKind.Relative);
-    private static readonly Uri VerifyLinkRoute = new("/api/auth/verify-link", UriKind.Relative);
-    private static readonly Uri SignOutRoute = new("/api/auth/sign-out", UriKind.Relative);
-    private static readonly Uri SignOutEverywhereRoute = new("/api/auth/sign-out-everywhere", UriKind.Relative);
-    private static readonly Uri MeRoute = new("/api/auth/me", UriKind.Relative);
+    private static readonly Uri s_requestCodeRoute = new("/api/auth/request-code", UriKind.Relative);
+    private static readonly Uri s_verifyCodeRoute = new("/api/auth/verify-code", UriKind.Relative);
+    private static readonly Uri s_verifyLinkRoute = new("/api/auth/verify-link", UriKind.Relative);
+    private static readonly Uri s_signOutRoute = new("/api/auth/sign-out", UriKind.Relative);
+    private static readonly Uri s_signOutEverywhereRoute = new("/api/auth/sign-out-everywhere", UriKind.Relative);
+    private static readonly Uri s_meRoute = new("/api/auth/me", UriKind.Relative);
 
     // ---- BR-15: the challenge (AC-16) ----
 
@@ -49,8 +49,8 @@ public sealed class <SubSystem>SignInApiTests(ApiFixture<<Api.Namespace>.Program
         var known = await KnownAddressAsync("Alice");
         var unknown = UnknownAddress();
 
-        var forKnown = await client.PostAsJsonAsync(RequestCodeRoute, new RequestSignInCodeCommand(known));
-        var forUnknown = await client.PostAsJsonAsync(RequestCodeRoute, new RequestSignInCodeCommand(unknown));
+        var forKnown = await client.PostAsJsonAsync(s_requestCodeRoute, new RequestSignInCodeCommand(known));
+        var forUnknown = await client.PostAsJsonAsync(s_requestCodeRoute, new RequestSignInCodeCommand(unknown));
 
         forKnown.StatusCode.ShouldBe(HttpStatusCode.Accepted);
         forUnknown.StatusCode.ShouldBe(HttpStatusCode.Accepted);
@@ -71,8 +71,8 @@ public sealed class <SubSystem>SignInApiTests(ApiFixture<<Api.Namespace>.Program
         var (client, signedIn, address) = await SignedInAsync(host);
         using var bearer = BearerClientOf(host, signedIn.SessionToken);
 
-        var byCookie = await client.GetAsync(MeRoute);
-        var byToken = await bearer.GetAsync(MeRoute);
+        var byCookie = await client.GetAsync(s_meRoute);
+        var byToken = await bearer.GetAsync(s_meRoute);
 
         byCookie.StatusCode.ShouldBe(HttpStatusCode.OK);
         byToken.StatusCode.ShouldBe(HttpStatusCode.OK);
@@ -96,7 +96,7 @@ public sealed class <SubSystem>SignInApiTests(ApiFixture<<Api.Namespace>.Program
         var address = await KnownAddressAsync("Alice");
         var code = await RequestCodeAsync(client, address);
 
-        var response = await client.PostAsJsonAsync(VerifyCodeRoute, new VerifySignInCodeCommand(address, WrongCodeFor(code)));
+        var response = await client.PostAsJsonAsync(s_verifyCodeRoute, new VerifySignInCodeCommand(address, WrongCodeFor(code)));
 
         await ShouldBeTheOneAnswerAsync(response);
     }
@@ -112,10 +112,10 @@ public sealed class <SubSystem>SignInApiTests(ApiFixture<<Api.Namespace>.Program
         var code = await RequestCodeAsync(client, address);
         for (var attempt = 0; attempt < SignInChallenge.MaximumAttempts; attempt += 1)
         {
-            await ShouldBeTheOneAnswerAsync(await client.PostAsJsonAsync(VerifyCodeRoute, new VerifySignInCodeCommand(address, WrongCodeFor(code))));
+            await ShouldBeTheOneAnswerAsync(await client.PostAsJsonAsync(s_verifyCodeRoute, new VerifySignInCodeCommand(address, WrongCodeFor(code))));
         }
 
-        var response = await client.PostAsJsonAsync(VerifyCodeRoute, new VerifySignInCodeCommand(address, code));
+        var response = await client.PostAsJsonAsync(s_verifyCodeRoute, new VerifySignInCodeCommand(address, code));
 
         await ShouldBeTheOneAnswerAsync(response);
     }
@@ -131,7 +131,7 @@ public sealed class <SubSystem>SignInApiTests(ApiFixture<<Api.Namespace>.Program
         var code = await RequestCodeAsync(client, address);
         api.Clock.Advance(SignInChallenge.Lifetime + TimeSpan.FromMinutes(1));
 
-        var response = await client.PostAsJsonAsync(VerifyCodeRoute, new VerifySignInCodeCommand(address, code));
+        var response = await client.PostAsJsonAsync(s_verifyCodeRoute, new VerifySignInCodeCommand(address, code));
 
         await ShouldBeTheOneAnswerAsync(response);
     }
@@ -145,9 +145,9 @@ public sealed class <SubSystem>SignInApiTests(ApiFixture<<Api.Namespace>.Program
         using var client = ClientOf(host);
         var address = await KnownAddressAsync("Alice");
         var code = await RequestCodeAsync(client, address);
-        (await client.PostAsJsonAsync(VerifyCodeRoute, new VerifySignInCodeCommand(address, code))).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await client.PostAsJsonAsync(s_verifyCodeRoute, new VerifySignInCodeCommand(address, code))).StatusCode.ShouldBe(HttpStatusCode.OK);
 
-        var again = await client.PostAsJsonAsync(VerifyCodeRoute, new VerifySignInCodeCommand(address, code));
+        var again = await client.PostAsJsonAsync(s_verifyCodeRoute, new VerifySignInCodeCommand(address, code));
 
         await ShouldBeTheOneAnswerAsync(again);
     }
@@ -163,8 +163,8 @@ public sealed class <SubSystem>SignInApiTests(ApiFixture<<Api.Namespace>.Program
         var first = await RequestCodeAsync(client, address);
         var second = await RequestCodeAsync(client, address);
 
-        var withFirst = await client.PostAsJsonAsync(VerifyCodeRoute, new VerifySignInCodeCommand(address, first));
-        var withSecond = await client.PostAsJsonAsync(VerifyCodeRoute, new VerifySignInCodeCommand(address, second));
+        var withFirst = await client.PostAsJsonAsync(s_verifyCodeRoute, new VerifySignInCodeCommand(address, first));
+        var withSecond = await client.PostAsJsonAsync(s_verifyCodeRoute, new VerifySignInCodeCommand(address, second));
 
         await ShouldBeTheOneAnswerAsync(withFirst);
         withSecond.StatusCode.ShouldBe(HttpStatusCode.OK);
@@ -181,13 +181,13 @@ public sealed class <SubSystem>SignInApiTests(ApiFixture<<Api.Namespace>.Program
         await RequestCodeAsync(client, address);
         var token = TokenOf(LastMailTo(address));
 
-        var first = await client.PostAsJsonAsync(VerifyLinkRoute, new VerifySignInLinkCommand(token));
-        var again = await client.PostAsJsonAsync(VerifyLinkRoute, new VerifySignInLinkCommand(token));
+        var first = await client.PostAsJsonAsync(s_verifyLinkRoute, new VerifySignInLinkCommand(token));
+        var again = await client.PostAsJsonAsync(s_verifyLinkRoute, new VerifySignInLinkCommand(token));
 
         first.StatusCode.ShouldBe(HttpStatusCode.OK);
         var signedIn = await first.Content.ReadFromJsonAsync<SignedInDto>();
         signedIn.ShouldNotBeNull();
-        (await client.GetAsync(MeRoute)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await client.GetAsync(s_meRoute)).StatusCode.ShouldBe(HttpStatusCode.OK);
         await ShouldBeTheOneAnswerAsync(again);
     }
 
@@ -199,9 +199,9 @@ public sealed class <SubSystem>SignInApiTests(ApiFixture<<Api.Namespace>.Program
         using var host = Host();
         using var client = ClientOf(host);
         var unknown = UnknownAddress();
-        (await client.PostAsJsonAsync(RequestCodeRoute, new RequestSignInCodeCommand(unknown))).StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        (await client.PostAsJsonAsync(s_requestCodeRoute, new RequestSignInCodeCommand(unknown))).StatusCode.ShouldBe(HttpStatusCode.Accepted);
 
-        var response = await client.PostAsJsonAsync(VerifyCodeRoute, new VerifySignInCodeCommand(unknown, "000000"));
+        var response = await client.PostAsJsonAsync(s_verifyCodeRoute, new VerifySignInCodeCommand(unknown, "000000"));
 
         await ShouldBeTheOneAnswerAsync(response);
     }
@@ -240,10 +240,10 @@ public sealed class <SubSystem>SignInApiTests(ApiFixture<<Api.Namespace>.Program
         using var client = ClientOf(host);
         for (var call = 0; call < ApiIdentitySetup.AnonymousCallsPerHour; call += 1)
         {
-            (await client.PostAsJsonAsync(RequestCodeRoute, new RequestSignInCodeCommand(UnknownAddress()))).StatusCode.ShouldBe(HttpStatusCode.Accepted, $"call {call + 1}");
+            (await client.PostAsJsonAsync(s_requestCodeRoute, new RequestSignInCodeCommand(UnknownAddress()))).StatusCode.ShouldBe(HttpStatusCode.Accepted, $"call {call + 1}");
         }
 
-        var overTheLimit = await client.PostAsJsonAsync(VerifyCodeRoute, new VerifySignInCodeCommand(UnknownAddress(), "000000"));
+        var overTheLimit = await client.PostAsJsonAsync(s_verifyCodeRoute, new VerifySignInCodeCommand(UnknownAddress(), "000000"));
 
         overTheLimit.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
         (await ProblemOf(overTheLimit)).Status.ShouldBe(StatusCodes.Status429TooManyRequests);
@@ -259,13 +259,13 @@ public sealed class <SubSystem>SignInApiTests(ApiFixture<<Api.Namespace>.Program
         using var host = Host();
         var (client, signedIn, _) = await SignedInAsync(host);
         using var bearer = BearerClientOf(host, signedIn.SessionToken);
-        (await client.GetAsync(MeRoute)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await client.GetAsync(s_meRoute)).StatusCode.ShouldBe(HttpStatusCode.OK);
 
         // Signed out through the token's path, so the cookie's jar still holds its cookie: the row is what refuses it.
-        (await bearer.PostAsync(SignOutRoute, null)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await bearer.PostAsync(s_signOutRoute, null)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
-        (await client.GetAsync(MeRoute)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
-        (await bearer.GetAsync(MeRoute)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await client.GetAsync(s_meRoute)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await bearer.GetAsync(s_meRoute)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         client.Dispose();
     }
 
@@ -280,14 +280,14 @@ public sealed class <SubSystem>SignInApiTests(ApiFixture<<Api.Namespace>.Program
         using var second = ClientOf(host);
         var secondSignedIn = await SignInAsync(second, address, await RequestCodeAsync(second, address));
         using var secondBearer = BearerClientOf(host, secondSignedIn.SessionToken);
-        (await first.GetAsync(MeRoute)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await first.GetAsync(s_meRoute)).StatusCode.ShouldBe(HttpStatusCode.OK);
 
-        (await second.PostAsync(SignOutEverywhereRoute, null)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await second.PostAsync(s_signOutEverywhereRoute, null)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
-        (await first.GetAsync(MeRoute)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
-        (await firstBearer.GetAsync(MeRoute)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
-        (await second.GetAsync(MeRoute)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
-        (await secondBearer.GetAsync(MeRoute)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await first.GetAsync(s_meRoute)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await firstBearer.GetAsync(s_meRoute)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await second.GetAsync(s_meRoute)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await secondBearer.GetAsync(s_meRoute)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         first.Dispose();
     }
 
@@ -302,8 +302,8 @@ public sealed class <SubSystem>SignInApiTests(ApiFixture<<Api.Namespace>.Program
 
         api.Clock.Advance(Session.IdleLifetime + TimeSpan.FromMinutes(1));
 
-        (await client.GetAsync(MeRoute)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
-        (await bearer.GetAsync(MeRoute)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await client.GetAsync(s_meRoute)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await bearer.GetAsync(s_meRoute)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         client.Dispose();
     }
 
@@ -324,14 +324,14 @@ public sealed class <SubSystem>SignInApiTests(ApiFixture<<Api.Namespace>.Program
             var step = TimeSpan.FromTicks(Math.Min((Session.IdleLifetime - TimeSpan.FromDays(1)).Ticks, (dayBefore - elapsed).Ticks));
             api.Clock.Advance(step);
             elapsed += step;
-            (await client.GetAsync(MeRoute)).StatusCode.ShouldBe(HttpStatusCode.OK, $"after {elapsed.TotalDays} days");
-            (await bearer.GetAsync(MeRoute)).StatusCode.ShouldBe(HttpStatusCode.OK, $"after {elapsed.TotalDays} days");
+            (await client.GetAsync(s_meRoute)).StatusCode.ShouldBe(HttpStatusCode.OK, $"after {elapsed.TotalDays} days");
+            (await bearer.GetAsync(s_meRoute)).StatusCode.ShouldBe(HttpStatusCode.OK, $"after {elapsed.TotalDays} days");
         }
 
         api.Clock.Advance(TimeSpan.FromDays(1) + TimeSpan.FromMinutes(1));
 
-        (await client.GetAsync(MeRoute)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
-        (await bearer.GetAsync(MeRoute)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await client.GetAsync(s_meRoute)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await bearer.GetAsync(s_meRoute)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         client.Dispose();
     }
 
@@ -343,7 +343,7 @@ public sealed class <SubSystem>SignInApiTests(ApiFixture<<Api.Namespace>.Program
         using var host = Host();
         using var client = ClientOf(host);
 
-        var response = await client.GetAsync(MeRoute);
+        var response = await client.GetAsync(s_meRoute);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
@@ -357,7 +357,7 @@ public sealed class <SubSystem>SignInApiTests(ApiFixture<<Api.Namespace>.Program
         using var client = ClientOf(host);
 
         // sign-out carries no attribute: the fallback policy is what refuses the anonymous call.
-        var response = await client.PostAsync(SignOutRoute, null);
+        var response = await client.PostAsync(s_signOutRoute, null);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         var fallback = await host.Services.GetRequiredService<IAuthorizationPolicyProvider>().GetFallbackPolicyAsync();
@@ -410,13 +410,13 @@ public sealed class <SubSystem>SignInApiTests(ApiFixture<<Api.Namespace>.Program
 
     private async Task<string> RequestCodeAsync(HttpClient client, string address)
     {
-        (await client.PostAsJsonAsync(RequestCodeRoute, new RequestSignInCodeCommand(address))).StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        (await client.PostAsJsonAsync(s_requestCodeRoute, new RequestSignInCodeCommand(address))).StatusCode.ShouldBe(HttpStatusCode.Accepted);
         return CodeOf(LastMailTo(address));
     }
 
     private static async Task<SignedInDto> SignInAsync(HttpClient client, string address, string code)
     {
-        var response = await client.PostAsJsonAsync(VerifyCodeRoute, new VerifySignInCodeCommand(address, code));
+        var response = await client.PostAsJsonAsync(s_verifyCodeRoute, new VerifySignInCodeCommand(address, code));
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var signedIn = await response.Content.ReadFromJsonAsync<SignedInDto>();
         return signedIn.ShouldNotBeNull();
@@ -435,15 +435,15 @@ public sealed class <SubSystem>SignInApiTests(ApiFixture<<Api.Namespace>.Program
     {
         for (var request = 0; request < SignInRequestEntry.RequestsPerWindow; request += 1)
         {
-            (await client.PostAsJsonAsync(RequestCodeRoute, new RequestSignInCodeCommand(address))).StatusCode.ShouldBe(HttpStatusCode.Accepted, $"request {request + 1}");
+            (await client.PostAsJsonAsync(s_requestCodeRoute, new RequestSignInCodeCommand(address))).StatusCode.ShouldBe(HttpStatusCode.Accepted, $"request {request + 1}");
         }
 
-        var sixth = await client.PostAsJsonAsync(RequestCodeRoute, new RequestSignInCodeCommand(address));
+        var sixth = await client.PostAsJsonAsync(s_requestCodeRoute, new RequestSignInCodeCommand(address));
 
         sixth.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
         (await ProblemOf(sixth)).Status.ShouldBe(StatusCodes.Status429TooManyRequests);
         api.Clock.Advance(SignInRequestEntry.Window + TimeSpan.FromMinutes(1));
-        (await client.PostAsJsonAsync(RequestCodeRoute, new RequestSignInCodeCommand(address))).StatusCode.ShouldBe(HttpStatusCode.Accepted, "after the window");
+        (await client.PostAsJsonAsync(s_requestCodeRoute, new RequestSignInCodeCommand(address))).StatusCode.ShouldBe(HttpStatusCode.Accepted, "after the window");
     }
 
     /// <summary>The one answer of a failed verification (BR-15): 400 as problem details with the one title, whatever the cause.</summary>

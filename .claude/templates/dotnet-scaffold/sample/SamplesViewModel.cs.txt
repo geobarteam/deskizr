@@ -3,25 +3,9 @@
 // registered scoped in the client's one registration method. It holds what the page shows and calls the service delegate,
 // never a Refit client or an HttpClient; the delegate's message is shown as it is.
 
-using <Client.Namespace>.Shared.Services;
 using <Solution>.Contracts.Samples;
 
 namespace <Client.Namespace>.Samples;
-
-public interface ISamplesViewModel
-{
-    IReadOnlyList<SampleDto> Samples { get; }
-
-    string NewName { get; set; }
-
-    string? Message { get; }
-
-    bool IsBusy { get; }
-
-    Task LoadAsync(CancellationToken cancellationToken);
-
-    Task AddAsync(CancellationToken cancellationToken);
-}
 
 public sealed class SamplesViewModel(ISamplesServiceDelegate samples) : ISamplesViewModel
 {

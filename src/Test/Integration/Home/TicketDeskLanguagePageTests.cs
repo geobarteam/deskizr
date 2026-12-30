@@ -6,7 +6,6 @@ using Bunit.TestDoubles;
 using Deskizr.Host.TicketDesk.Client;
 using Deskizr.Host.TicketDesk.Client.Home.Pages;
 using Deskizr.Host.TicketDesk.Client.Shared;
-using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http;
@@ -21,8 +20,8 @@ namespace Deskizr.Test.Integration.Home;
 /// </summary>
 public sealed class TicketDeskLanguagePageTests : BunitContext
 {
-    private readonly BunitJSModuleInterop document;
-    private readonly RecordingHandler network = new();
+    private readonly BunitJSModuleInterop _document;
+    private readonly RecordingHandler _network = new();
 
     public TicketDeskLanguagePageTests()
     {
@@ -30,11 +29,12 @@ public sealed class TicketDeskLanguagePageTests : BunitContext
             .AddInMemoryCollection(new Dictionary<string, string?> { ["Api:BaseAddress"] = "https://localhost:7028/", ["ticketdesk:HomeEnabled"] = "true" })
             .Build();
         Services.AddClient(configuration);
-        Services.ConfigureAll<HttpClientFactoryOptions>(options => options.HttpMessageHandlerBuilderActions.Add(builder => builder.PrimaryHandler = network));
+        Services.AddFakeAuthApi();
+        Services.ConfigureAll<HttpClientFactoryOptions>(options => options.HttpMessageHandlerBuilderActions.Add(builder => builder.PrimaryHandler = _network));
 
         // The browser's document is faked (BR-13): it keeps the cookie written and answers the Referer a test sets.
-        document = JSInterop.SetupModule("./js/document.js");
-        document.SetupVoid("setCookie", _ => true).SetVoidResult();
+        _document = JSInterop.SetupModule("./js/document.js");
+        _document.SetupVoid("setCookie", _ => true).SetVoidResult();
     }
 
     [Fact]
@@ -48,7 +48,7 @@ public sealed class TicketDeskLanguagePageTests : BunitContext
 
         Render<LanguagePage>();
 
-        document.Invocations["setCookie"].Single().Arguments.Single().ShouldBeOfType<string>().ShouldStartWith("_culture=de-DE; expires=");
+        _document.Invocations["setCookie"].Single().Arguments.Single().ShouldBeOfType<string>().ShouldStartWith("_culture=de-DE; expires=");
         var last = navigation.History.First();
         last.Uri.ShouldBe("http://localhost/about");
         last.Options.ForceLoad.ShouldBeTrue();
@@ -64,11 +64,11 @@ public sealed class TicketDeskLanguagePageTests : BunitContext
         // The language address is the first page the client opens: the referrer starts following the navigations there.
         Services.GetRequiredService<BunitNavigationManager>().NavigateTo("/language?name=pt-BR");
         Services.GetRequiredService<NavigationReferrer>();
-        document.Setup<string>("getReferrer").SetResult(referer);
+        _document.Setup<string>("getReferrer").SetResult(referer);
 
         Render<LanguagePage>();
 
-        document.Invocations["setCookie"].Single().Arguments.Single().ShouldBeOfType<string>().ShouldStartWith("_culture=pt-BR; expires=");
+        _document.Invocations["setCookie"].Single().Arguments.Single().ShouldBeOfType<string>().ShouldStartWith("_culture=pt-BR; expires=");
         Services.GetRequiredService<BunitNavigationManager>().History.First().Uri.ShouldBe(address);
     }
 
@@ -80,7 +80,7 @@ public sealed class TicketDeskLanguagePageTests : BunitContext
 
         var cut = Render<HomePage>();
 
-        await cut.WaitForAssertionAsync(() => network.Languages.ShouldBe(["pt-BR"]));
+        await cut.WaitForAssertionAsync(() => _network.Languages.ShouldBe(["pt-BR"]));
     }
 
     /// <summary>At its start the client reads the cookie through the browser's document, its script module imported once.</summary>
@@ -88,7 +88,7 @@ public sealed class TicketDeskLanguagePageTests : BunitContext
     [Trait("Item", "P-002")]
     public async Task At_its_start_the_client_takes_the_implemented_culture_of_the_cookie()
     {
-        document.Setup<string>("getCookies").SetResult("theme=dark; _culture=pt-PT");
+        _document.Setup<string>("getCookies").SetResult("theme=dark; _culture=pt-PT");
         var browser = Services.GetRequiredService<IBrowserDocument>();
 
         var culture = await ClientCulture.ReadAsync(browser);
@@ -108,7 +108,7 @@ public sealed class TicketDeskLanguagePageTests : BunitContext
 
         using var response = await client.GetAsync(new Uri("api/home/hosting", UriKind.Relative));
 
-        network.Languages.ShouldBe(["de-DE"]);
+        _network.Languages.ShouldBe(["de-DE"]);
     }
 
     /// <summary>The network: it answers the hosting call and keeps each request's Accept-Language.</summary>

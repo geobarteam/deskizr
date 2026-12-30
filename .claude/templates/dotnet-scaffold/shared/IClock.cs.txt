@@ -1,0 +1,9 @@
+// Goes to: src/Application/Shared/Domain/IClock.cs (drop the .txt), written by scripts/scaffold.mjs. Replace: <Application.Namespace>.
+
+namespace <Application.Namespace>.Shared.Domain;
+
+/// <summary>The time, so that a test can move it (BR-4). The only place that reads the system clock is its implementation.</summary>
+public interface IClock
+{
+    DateTimeOffset Now { get; }
+}

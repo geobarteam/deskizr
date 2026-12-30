@@ -1,0 +1,15 @@
+// Goes to: <api-project>/CrossSite/ISessionTokenValidator.cs (drop the .txt). Replace: <Api.Namespace>. The project's session store, as the handler asks it. Written only with the sign-in (the dotnet-scaffold
+// pack's script leaves it out with --no-auth).
+
+using System.Security.Claims;
+
+namespace <Api.Namespace>.CrossSite;
+
+/// <summary>
+/// The project's session store. The implementation looks the session up by SessionTokens.Hash(sessionToken) and
+/// returns the user's claims, or null when no session has that hash, it has expired or it was revoked.
+/// </summary>
+public interface ISessionTokenValidator
+{
+    Task<IReadOnlyCollection<Claim>?> ValidateAsync(string sessionToken, CancellationToken cancellationToken);
+}

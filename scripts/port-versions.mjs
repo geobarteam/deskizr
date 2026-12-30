@@ -27,10 +27,26 @@
 //   { "checked": false, "reason": "<one line>" } when the SDK is missing, or the restore or the feed does not answer.
 // PORT_DOTNET names another dotnet to start (a .mjs or .js file runs with node: the kit's tests). PORT_NUGET names the
 // package base address to read instead of the sources' (a URL, or a folder laid out the same way: the kit's tests).
+//
+//   node scripts/port-versions.mjs --trial <package>=<version> [<package>=<version> ...]
+//
+// The trial of an upgrade (LessonsLearnedDeskizr BR-20, slice 8): `node scripts/port.mjs upgrade` starts it. It sets each
+// package's version where the solution keeps it (Directory.Packages.props at the root, central package management;
+// without it, the Version of the package's PackageReference in each project file under the root), runs
+// `dotnet build <solution>` and, when the build is green, the feature gate (`node .claude/hooks/verify.mjs --feature`;
+// PORT_GATE names another command, a .mjs or .js file runs with node: the kit's tests). It prints one JSON object:
+//   { "tried": true, "green": true | false, "errors": <n>, "files": ["<path>"], "failing": ["<test>"],
+//     "changed": [{ "file", "before" }] }
+//     errors: the distinct build errors (MSBuild writes each one twice); files: the distinct files they are in, relative
+//     to the root; failing: the tests `dotnet test` names as Failed; changed: each file it changed, with its text before;
+//   { "tried": false, "reason": "<one line>" } when the trial cannot run: no solution, a package whose version is found
+//     nowhere, no SDK, or a restore that cannot reach a package source (NU1301).
+// On red, and when the trial cannot run, every file it changed is written back as it was; on green the new versions
+// stay, and changed lets the caller undo them (port.mjs does when its port check is red).
 // Exit codes: 0 answered; 2 a usage error.
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -264,12 +280,142 @@ export function findSolution(root) {
   return names[0] ?? null;
 }
 
-function dotnet(args, cwd) {
-  const command = process.env.PORT_DOTNET || 'dotnet';
-  const [exe, all] = /\.m?js$/.test(command) ? [process.execPath, [command, ...args]] : [command, args];
-  const run = spawnSync(exe, all, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 10 * 60 * 1000 });
+/** Runs a command (a .mjs or .js file with node) in cwd: { status, stdout, output, missing }. */
+function command(file, args, cwd, timeout) {
+  const [exe, all] = /\.m?js$/.test(file) ? [process.execPath, [file, ...args]] : [file, args];
+  const run = spawnSync(exe, all, { cwd, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, timeout });
   const missing = Boolean(run.error && /ENOENT/.test(`${run.error.code ?? ''} ${run.error.message ?? ''}`));
   return { status: run.error ? -1 : run.status, stdout: run.stdout ?? '', output: `${run.stdout ?? ''}${run.stderr ?? ''}${run.error ? run.error.message : ''}`, missing };
+}
+
+const dotnet = (args, cwd, timeout = 10 * 60 * 1000) => command(process.env.PORT_DOTNET || 'dotnet', args, cwd, timeout);
+
+const escaped = (text) => String(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * The text with the version of every PackageVersion or PackageReference of the package set to `version` (the package's
+ * name in any case, the attributes in either order), or null when the text holds none with a Version.
+ */
+export function setVersion(text, id, version) {
+  const name = `\\bInclude\\s*=\\s*"${escaped(id)}"`;
+  const patterns = [
+    new RegExp(`(<Package(?:Version|Reference)\\b[^>]*?${name}[^>]*?\\bVersion\\s*=\\s*")[^"]*(")`, 'gi'),
+    new RegExp(`(<Package(?:Version|Reference)\\b[^>]*?\\bVersion\\s*=\\s*")[^"]*("[^>]*?${name})`, 'gi'),
+  ];
+  let found = false;
+  let result = String(text);
+  for (const pattern of patterns) {
+    result = result.replace(pattern, (_, head, tail) => {
+      found = true;
+      return `${head}${version}${tail}`;
+    });
+  }
+  return found ? result : null;
+}
+
+/** The distinct build errors of an MSBuild output and the files they are in, relative to the root: { errors, files }. */
+export function buildErrors(output, root = '.') {
+  const errors = new Set();
+  const files = new Set();
+  for (const line of String(output ?? '').split(/\r?\n/)) {
+    const match = /^\s*(.+?)(?:\((\d+)(?:,(\d+))?(?:,\d+,\d+)?\))?\s*:\s*error\s+([A-Za-z]+\d+)\s*:\s*(.*?)\s*(?:\[[^\]]*\])?\s*$/.exec(line);
+    if (!match) continue;
+    const file = relativeTo(root, match[1].trim());
+    errors.add([file, match[2], match[3], match[4], match[5]].join('\0'));
+    files.add(file);
+  }
+  return { errors: errors.size, files: [...files].sort() };
+}
+
+/**
+ * The tests a trial's output names as failed, each once: the complete list the feature gate prints under
+ * `Failing tests (<n>):` (read from the runner's full output, not from its 30-line excerpt), and every `Failed <name> [`
+ * line of a raw `dotnet test` output (verify B-3).
+ */
+export function failingTests(output) {
+  const lines = String(output ?? '').split(/\r?\n/);
+  const names = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    if (!/^Failing tests \(\d+\):\s*$/.test(lines[i])) continue;
+    for (let j = i + 1; j < lines.length && /^ {2}/.test(lines[j]); j += 1) {
+      if (/^ {2}\S/.test(lines[j])) names.push(lines[j].trim());
+    }
+  }
+  for (const line of lines) {
+    const match = /^\s*Failed\s+(\S+)\s+\[/.exec(line);
+    if (match) names.push(match[1]);
+  }
+  return [...new Set(names)];
+}
+
+const SKIPPED_FOLDERS = new Set(['bin', 'obj', 'node_modules', '.git', '.vs', 'artifacts']);
+
+/** The project files under the root, build output and tool folders left out. */
+function projectFiles(root) {
+  const found = [];
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (entry.isDirectory()) {
+        if (!SKIPPED_FOLDERS.has(entry.name.toLowerCase())) walk(join(dir, entry.name));
+      } else if (/\.(cs|fs|vb)proj$/i.test(entry.name)) found.push(join(dir, entry.name));
+    }
+  };
+  walk(root);
+  return found.sort();
+}
+
+/**
+ * LessonsLearnedDeskizr BR-20: the trial of an upgrade of the given packages, [{ id, version }], from the root of the
+ * project: the object `--trial` prints. On red, and when it cannot run, it writes back every file it changed.
+ */
+export function trial(root, packages) {
+  const notTried = (reason) => ({ tried: false, reason });
+  const solution = findSolution(root);
+  if (solution === null) return notTried('no solution (.sln or .slnx) at the root');
+  const props = join(root, 'Directory.Packages.props');
+  const central = existsSync(props);
+  const files = central ? [props] : projectFiles(root);
+  const before = new Map(files.map((file) => [file, readFileSync(file, 'utf8')]));
+  const after = new Map(before);
+  for (const { id, version } of packages) {
+    let found = false;
+    for (const [file, text] of after) {
+      const set = setVersion(text, id, version);
+      if (set !== null) {
+        after.set(file, set);
+        found = true;
+      }
+    }
+    if (!found) return notTried(`${id}: no version of it in ${central ? 'Directory.Packages.props' : 'a project file'}`);
+  }
+  const changed = [...after].filter(([file, text]) => text !== before.get(file)).map(([file, text]) => ({ path: file, file: relativeTo(root, file), before: before.get(file), text }));
+  const undo = () => { for (const change of changed) writeFileSync(change.path, change.before); };
+  for (const change of changed) writeFileSync(change.path, change.text);
+  const answer = (fields) => ({ tried: true, ...fields, changed: changed.map(({ file, before: text }) => ({ file, before: text })) });
+  const build = dotnet(['build', solution], root, 60 * 60 * 1000);
+  if (build.missing) {
+    undo();
+    return notTried('dotnet was not found (PORT_DOTNET names another dotnet)');
+  }
+  const offline = build.output.split(/\r?\n/).find((line) => /\berror NU1301\b/.test(line));
+  if (offline) {
+    undo();
+    return notTried(`dotnet build: ${offline.trim()}`);
+  }
+  if (build.status !== 0) {
+    undo();
+    return answer({ green: false, ...buildErrors(build.output, root), failing: [] });
+  }
+  const gate = command(process.env.PORT_GATE || join(root, '.claude/hooks/verify.mjs'), ['--feature'], root, 3 * 60 * 60 * 1000);
+  if (gate.missing) {
+    undo();
+    return notTried(`the feature gate was not found (${process.env.PORT_GATE || '.claude/hooks/verify.mjs'})`);
+  }
+  if (gate.status !== 0) {
+    undo();
+    return answer({ green: false, ...buildErrors(gate.output, root), failing: failingTests(gate.output) });
+  }
+  return answer({ green: true, errors: 0, files: [], failing: [] });
 }
 
 /** The whole check, from the root of the project: the object this script prints. */
@@ -308,11 +454,18 @@ export async function versionCheck(root) {
 }
 
 async function main(args) {
-  if (args.length) {
-    console.error('usage: node scripts/port-versions.mjs');
-    return 2;
-  }
   const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+  const usage = () => {
+    console.error('usage: node scripts/port-versions.mjs [--trial <package>=<version> ...]');
+    return 2;
+  };
+  if (args[0] === '--trial') {
+    const packages = args.slice(1).map((arg) => /^([^=\s]+)=([^=\s]+)$/.exec(arg)).map((match) => match && { id: match[1], version: match[2] });
+    if (!packages.length || packages.includes(null)) return usage();
+    console.log(JSON.stringify(trial(root, packages)));
+    return 0;
+  }
+  if (args.length) return usage();
   console.log(JSON.stringify(await versionCheck(root)));
   return 0;
 }

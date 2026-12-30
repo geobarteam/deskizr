@@ -1,4 +1,6 @@
 using Deskizr.Host.TicketDesk.Client.Shared;
+using Deskizr.Host.TicketDesk.Client.Users;
+using Deskizr.Test.Unit.Users;
 using NSubstitute;
 using Shouldly;
 
@@ -7,56 +9,57 @@ namespace Deskizr.Test.Unit.Home;
 /// <summary>P-001: the layout's menus open one at a time, as Bootstrap's dropdowns do in the original, and the footer runs to the local year.</summary>
 public sealed class LayoutViewModelTests
 {
-    private readonly LayoutViewModel layout = new(new TicketDeskSettings(HomeEnabled: true, RegisterEnabled: false), TimeProvider.System);
+    private readonly LayoutViewModel _layout = new(
+        new TicketDeskSettings(HomeEnabled: true), TimeProvider.System, Substitute.For<ICurrentUserService>(), Substitute.For<IAuthServiceDelegate>(), new FakeNavigationManager());
 
     [Fact]
     [Trait("Item", "P-001")]
     public void A_menu_opens_on_its_toggle_and_closes_on_the_next()
     {
-        layout.Toggle(LayoutViewModel.AccountMenu);
-        layout.IsOpen(LayoutViewModel.AccountMenu).ShouldBeTrue();
+        _layout.Toggle(LayoutViewModel.AccountMenu);
+        _layout.IsOpen(LayoutViewModel.AccountMenu).ShouldBeTrue();
 
-        layout.Toggle(LayoutViewModel.AccountMenu);
-        layout.IsOpen(LayoutViewModel.AccountMenu).ShouldBeFalse();
+        _layout.Toggle(LayoutViewModel.AccountMenu);
+        _layout.IsOpen(LayoutViewModel.AccountMenu).ShouldBeFalse();
     }
 
     [Fact]
     [Trait("Item", "P-001")]
     public void Opening_a_menu_closes_the_one_that_was_open()
     {
-        layout.Toggle(LayoutViewModel.AccountMenu);
+        _layout.Toggle(LayoutViewModel.AccountMenu);
 
-        layout.Toggle(LayoutViewModel.LanguageMenu);
+        _layout.Toggle(LayoutViewModel.LanguageMenu);
 
-        layout.IsOpen(LayoutViewModel.LanguageMenu).ShouldBeTrue();
-        layout.IsOpen(LayoutViewModel.AccountMenu).ShouldBeFalse();
+        _layout.IsOpen(LayoutViewModel.LanguageMenu).ShouldBeTrue();
+        _layout.IsOpen(LayoutViewModel.AccountMenu).ShouldBeFalse();
     }
 
     [Fact]
     [Trait("Item", "P-001")]
     public void A_link_closes_every_menu_and_the_small_screen_menu()
     {
-        layout.ToggleExpanded();
-        layout.Toggle(LayoutViewModel.SettingsMenu);
-        layout.Expanded.ShouldBeTrue();
+        _layout.ToggleExpanded();
+        _layout.Toggle(LayoutViewModel.SettingsMenu);
+        _layout.Expanded.ShouldBeTrue();
 
-        layout.CloseAll();
+        _layout.CloseAll();
 
-        layout.IsOpen(LayoutViewModel.SettingsMenu).ShouldBeFalse();
-        layout.Expanded.ShouldBeFalse();
+        _layout.IsOpen(LayoutViewModel.SettingsMenu).ShouldBeFalse();
+        _layout.Expanded.ShouldBeFalse();
     }
 
     [Fact]
     [Trait("Item", "P-001")]
     public void A_click_outside_closes_the_open_menu_but_leaves_the_small_screen_menu_shown()
     {
-        layout.ToggleExpanded();
-        layout.Toggle(LayoutViewModel.AccountMenu);
+        _layout.ToggleExpanded();
+        _layout.Toggle(LayoutViewModel.AccountMenu);
 
-        layout.CloseMenus();
+        _layout.CloseMenus();
 
-        layout.IsOpen(LayoutViewModel.AccountMenu).ShouldBeFalse();
-        layout.Expanded.ShouldBeTrue();
+        _layout.IsOpen(LayoutViewModel.AccountMenu).ShouldBeFalse();
+        _layout.Expanded.ShouldBeTrue();
     }
 
     /// <summary>
@@ -94,24 +97,24 @@ public sealed class LayoutViewModelTests
     [InlineData("an-entry-the-layout-does-not-have", "", false)]
     public void A_menu_entry_is_active_only_on_the_addresses_of_its_action(string entry, string path, bool active)
     {
-        layout.IsActive(entry, path).ShouldBe(active);
+        _layout.IsActive(entry, path).ShouldBe(active);
     }
 
     [Fact]
     [Trait("Item", "P-001")]
     public void A_missing_path_is_refused_as_an_argument_not_a_null_reference()
     {
-        Should.Throw<ArgumentNullException>(() => layout.IsActive(LayoutViewModel.HomeEntry, null!));
+        Should.Throw<ArgumentNullException>(() => _layout.IsActive(LayoutViewModel.HomeEntry, null!));
     }
 
     [Fact]
     [Trait("Item", "P-001")]
     public void The_small_screen_menu_collapses_on_its_second_toggle()
     {
-        layout.ToggleExpanded();
-        layout.ToggleExpanded();
+        _layout.ToggleExpanded();
+        _layout.ToggleExpanded();
 
-        layout.Expanded.ShouldBeFalse();
+        _layout.Expanded.ShouldBeFalse();
     }
 
     [Fact]
@@ -122,6 +125,6 @@ public sealed class LayoutViewModelTests
         time.GetUtcNow().Returns(new DateTimeOffset(2030, 12, 31, 23, 30, 0, TimeSpan.Zero));
         time.LocalTimeZone.Returns(TimeZoneInfo.CreateCustomTimeZone("UTC+1", TimeSpan.FromHours(1), "UTC+1", "UTC+1"));
 
-        new LayoutViewModel(new TicketDeskSettings(true, false), time).Year.ShouldBe(2031);
+        new LayoutViewModel(new TicketDeskSettings(true), time, Substitute.For<ICurrentUserService>(), Substitute.For<IAuthServiceDelegate>(), new FakeNavigationManager()).Year.ShouldBe(2031);
     }
 }

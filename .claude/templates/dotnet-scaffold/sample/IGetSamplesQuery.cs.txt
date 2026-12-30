@@ -1,0 +1,12 @@
+// Goes to: src/Application/Samples/Queries/GetSamples/IGetSamplesQuery.cs (drop the .txt), written by scripts/scaffold.mjs unless --no-sample. Replace: <Application.Namespace>, <Solution>.
+
+using LanguageExt;
+using <Application.Namespace>.Shared.Domain;
+using <Solution>.Contracts.Samples;
+
+namespace <Application.Namespace>.Samples.Queries.GetSamples;
+
+public interface IGetSamplesQuery
+{
+    Task<Either<Error, IReadOnlyList<SampleDto>>> Execute(CancellationToken cancellationToken);
+}

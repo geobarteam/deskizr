@@ -5,12 +5,6 @@ using LanguageExt;
 
 namespace Deskizr.Application.Tickets.Handlers.SeedTicketData;
 
-/// <summary>Seeds the domain data at a start of the API (roadmap item P-003).</summary>
-public interface ISeedTicketDataHandler
-{
-    Task<Either<Error, Unit>> Handle(Contracts.Tickets.SeedTicketData command, CancellationToken cancellationToken);
-}
-
 /// <summary>
 /// As the original at its start: its migrations, which run on a new database only, seed the Default project and, in demo mode, the
 /// demo data (<c>TicketDesk.Domain/Migrations/Configuration.cs:31-44</c>); with ResetDemoDataOnStartup the demo data is set up

@@ -1,19 +1,14 @@
-using System.Text.Json.Serialization;
 using Deskizr.Contracts.Home;
+using Deskizr.Contracts.Tickets;
+using Deskizr.Contracts.Users;
 using Deskizr.Host.TicketDesk.Client.Home;
 using Deskizr.Host.TicketDesk.Client.Shared;
 using Deskizr.Host.TicketDesk.Client.Shared.Services;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
+using Deskizr.Host.TicketDesk.Client.Tickets;
+using Deskizr.Host.TicketDesk.Client.Users;
 using Refit;
 
 namespace Deskizr.Host.TicketDesk.Client;
-
-/// <summary>The JSON of every type that crosses the API, source-generated: each command, each DTO and the problem details of a failure. A type not listed here cannot be sent or read.</summary>
-[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, PropertyNameCaseInsensitive = true)]
-[JsonSerializable(typeof(ProblemDetails))]
-[JsonSerializable(typeof(HostingDto))]
-public sealed partial class ApiJsonContext : JsonSerializerContext;
 
 public static class ClientRegistration
 {
@@ -45,11 +40,99 @@ public static class ClientRegistration
         services.AddSingleton<IBrowserDocument, BrowserDocument>();
         services.AddSingleton<NavigationReferrer>();
 
+        services.AddRefitGeneratedClient<IAuthApi>(ApiJsonContext.Default).ConfigureHttpClient(client => client.BaseAddress = api)
+            .AddHttpMessageHandler<CookieHandler>().AddHttpMessageHandler<CultureHandler>();
+
+        services.AddRefitGeneratedClient<IAccountApi>(ApiJsonContext.Default).ConfigureHttpClient(client => client.BaseAddress = api)
+            .AddHttpMessageHandler<CookieHandler>().AddHttpMessageHandler<CultureHandler>();
+
+        services.AddRefitGeneratedClient<ITicketsApi>(ApiJsonContext.Default).ConfigureHttpClient(client => client.BaseAddress = api)
+            .AddHttpMessageHandler<CookieHandler>().AddHttpMessageHandler<CultureHandler>();
+
+        services.AddRefitGeneratedClient<INavigationApi>(ApiJsonContext.Default).ConfigureHttpClient(client => client.BaseAddress = api)
+            .AddHttpMessageHandler<CookieHandler>().AddHttpMessageHandler<CultureHandler>();
+
+        services.AddRefitGeneratedClient<ITicketApi>(ApiJsonContext.Default).ConfigureHttpClient(client => client.BaseAddress = api)
+            .AddHttpMessageHandler<CookieHandler>().AddHttpMessageHandler<CultureHandler>();
+
+        services.AddRefitGeneratedClient<IFileApi>(ApiJsonContext.Default).ConfigureHttpClient(client => client.BaseAddress = api)
+            .AddHttpMessageHandler<CookieHandler>().AddHttpMessageHandler<CultureHandler>();
+
+        services.AddRefitGeneratedClient<ISearchApi>(ApiJsonContext.Default).ConfigureHttpClient(client => client.BaseAddress = api)
+            .AddHttpMessageHandler<CookieHandler>().AddHttpMessageHandler<CultureHandler>();
+
+        services.AddRefitGeneratedClient<ISearchManagerApi>(ApiJsonContext.Default).ConfigureHttpClient(client => client.BaseAddress = api)
+            .AddHttpMessageHandler<CookieHandler>().AddHttpMessageHandler<CultureHandler>();
+
+        services.AddRefitGeneratedClient<IDataManagementApi>(ApiJsonContext.Default).ConfigureHttpClient(client => client.BaseAddress = api)
+            .AddHttpMessageHandler<CookieHandler>().AddHttpMessageHandler<CultureHandler>();
+
+        services.AddRefitGeneratedClient<IProjectSettingsApi>(ApiJsonContext.Default).ConfigureHttpClient(client => client.BaseAddress = api)
+            .AddHttpMessageHandler<CookieHandler>().AddHttpMessageHandler<CultureHandler>();
+
+        services.AddRefitGeneratedClient<IApplicationSettingsApi>(ApiJsonContext.Default).ConfigureHttpClient(client => client.BaseAddress = api)
+            .AddHttpMessageHandler<CookieHandler>().AddHttpMessageHandler<CultureHandler>();
+
+        services.AddRefitGeneratedClient<IUserAdministrationApi>(ApiJsonContext.Default).ConfigureHttpClient(client => client.BaseAddress = api)
+            .AddHttpMessageHandler<CookieHandler>().AddHttpMessageHandler<CultureHandler>();
+
+        services.AddRefitGeneratedClient<INotificationSettingsApi>(ApiJsonContext.Default).ConfigureHttpClient(client => client.BaseAddress = api)
+            .AddHttpMessageHandler<CookieHandler>().AddHttpMessageHandler<CultureHandler>();
+
+        services.AddRefitGeneratedClient<IFirstRunSetupApi>(ApiJsonContext.Default).ConfigureHttpClient(client => client.BaseAddress = api)
+            .AddHttpMessageHandler<CookieHandler>().AddHttpMessageHandler<CultureHandler>();
+
+        // The session token is one for the client's life: the cookie handler of every client reads it.
+        services.AddSingleton<ISessionTokenStore, SessionTokenStore>();
+        services.AddScoped<ICurrentUserService, CurrentUserService>();
+
         services.AddScoped<IHomeServiceDelegate, HomeServiceDelegate>();
+        services.AddScoped<IAuthServiceDelegate, AuthServiceDelegate>();
+        services.AddScoped<IAccountServiceDelegate, AccountServiceDelegate>();
+        services.AddScoped<ITicketsServiceDelegate, TicketsServiceDelegate>();
+        services.AddScoped<INavigationServiceDelegate, NavigationServiceDelegate>();
+        services.AddScoped<ITicketServiceDelegate, TicketServiceDelegate>();
+        services.AddScoped<ISearchServiceDelegate, SearchServiceDelegate>();
+        services.AddScoped<ISearchManagerServiceDelegate, SearchManagerServiceDelegate>();
+        services.AddScoped<IDataManagementServiceDelegate, DataManagementServiceDelegate>();
+        services.AddScoped<IProjectSettingsServiceDelegate, ProjectSettingsServiceDelegate>();
+        services.AddScoped<IAttachmentServiceDelegate>(provider => new AttachmentServiceDelegate(provider.GetRequiredService<IFileApi>(), api));
 
         services.AddScoped<ILayoutViewModel, LayoutViewModel>();
+        services.AddScoped<ISignInViewModel, SignInViewModel>();
         services.AddScoped<IHomeViewModel, HomeViewModel>();
         services.AddScoped<ILanguageViewModel, LanguageViewModel>();
+        services.AddScoped<IManageViewModel, ManageViewModel>();
+        services.AddScoped<IChangePasswordViewModel, ChangePasswordViewModel>();
+        services.AddScoped<IEditProfileViewModel, EditProfileViewModel>();
+        services.AddScoped<IRegisterViewModel, RegisterViewModel>();
+        services.AddScoped<ITicketCenterViewModel, TicketCenterViewModel>();
+        services.AddScoped<IProjectMenuViewModel, ProjectMenuViewModel>();
+        services.AddScoped<ITicketViewModel, TicketViewModel>();
+        services.AddScoped<ITicketEditor, TicketEditor>();
+        services.AddScoped<ICommentEditor, CommentEditor>();
+        services.AddScoped<IAttachmentUploader, AttachmentUploader>();
+        services.AddScoped<INewTicketViewModel, NewTicketViewModel>();
+        services.AddScoped<ISearchViewModel, SearchViewModel>();
+        services.AddScoped<ISearchManagerViewModel, SearchManagerViewModel>();
+        services.AddScoped<IDataManagementViewModel, DataManagementViewModel>();
+        services.AddScoped<IProjectListViewModel, ProjectListViewModel>();
+        services.AddScoped<INewProjectViewModel, NewProjectViewModel>();
+        services.AddScoped<IEditProjectViewModel, EditProjectViewModel>();
+        services.AddScoped<IApplicationSettingsServiceDelegate, ApplicationSettingsServiceDelegate>();
+        services.AddScoped<IApplicationSettingsEditor, ApplicationSettingsEditor>();
+        services.AddScoped<IApplicationSettingsViewModel, ApplicationSettingsViewModel>();
+        services.AddScoped<IUserAdministrationServiceDelegate, UserAdministrationServiceDelegate>();
+        services.AddScoped<IUserListViewModel, UserListViewModel>();
+        services.AddScoped<INewUserViewModel, NewUserViewModel>();
+        services.AddScoped<IUserRolesEditor, UserRolesEditor>();
+        services.AddScoped<IEditUserViewModel, EditUserViewModel>();
+        services.AddScoped<INotificationSettingsServiceDelegate, NotificationSettingsServiceDelegate>();
+        services.AddScoped<IFirstRunSetupServiceDelegate, FirstRunSetupServiceDelegate>();
+        services.AddScoped<ISetupGateViewModel, SetupGateViewModel>();
+        services.AddScoped<IFirstRunSetupViewModel, FirstRunSetupViewModel>();
+        services.AddScoped<INotificationSettingsViewModel, NotificationSettingsViewModel>();
+        services.AddScoped<IConfigureDeliveryProviderViewModel, ConfigureDeliveryProviderViewModel>();
         return services;
     }
 }

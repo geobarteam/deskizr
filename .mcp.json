@@ -5,7 +5,9 @@
       "args": [
         "@playwright/mcp@latest",
         "--headless",
-        "--isolated"
+        "--isolated",
+        "--config",
+        ".claude/browser-server.json"
       ]
     }
   }

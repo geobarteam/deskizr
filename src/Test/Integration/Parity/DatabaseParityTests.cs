@@ -12,8 +12,8 @@ namespace Deskizr.Test.Integration.Parity;
 /// what <c>TicketDesk.Domain/Migrations/Configuration.cs:31-44</c>, <c>DemoDataManager.cs:24-119</c> and
 /// <c>TicketDesk.Web.Identity/Migrations/DemoIdentityDataManager.cs:52-101</c> write on a new database in demo mode.
 /// </summary>
-[Collection(ParityGroup.Name)]
-public sealed class DatabaseParityTests(ParityFixture fixture)
+[Collection(DatabaseParityGroup.Name)]
+public sealed class DatabaseParityTests(DatabaseParityFixture fixture)
 {
     private const string User = "17f78f38-fa68-445f-90de-38896140db28";
     private const string Admin = "64165817-9cb5-472f-8bfb-6a35ca54be6a";

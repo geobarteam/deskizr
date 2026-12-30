@@ -4,6 +4,31 @@
 //
 //   node scripts/mutation-check.mjs --slice <name> --base <commit> [--feature <FeatureName> | --evidence <folder>] [--files <path>...]
 //          [--test-project <csproj>...] [--test-filter <expression>] [--runner vstest|mtp] [--parallel <n>]
+//          [--verify] [--reuse]
+//
+// LessonsLearnedDeskizr slice 1 (Unreleased, the owner's approval of 2026-12-17):
+// - Run-to-run variation (BR-1): the evidence keeps, per mutant, the runs that killed it and the content hash of its
+//   production file (## Kills, - Run: <n>). A survivor an earlier run killed on a file with the same hash is recorded
+//   `variation: killed in run <n> on the same code`; one classified `aimed test <Test>`, a test that exists in a test
+//   project, `variation: aimed test <Test>`. A variation counts as killed: the score line then reads
+//   "mutation: score <adjusted>% (raw <raw>%) (killed k, survived v, variation x, no coverage n, timeout t)".
+// - The kit's classes, for every C# project (BR-2, Q-4): `class: null-guard`, `class: ef-mapping`, `class: log-message`,
+//   `class: exception-message`, `class: not-in-process: <case>`, `equivalent: <reason>`, `accepted: <reason>` (a bare
+//   `equivalent` or `accepted` takes its reason from the Why cell). The first four the check fills itself from the
+//   mutant's line, in that order. Any other text leaves the survivor unclassified, printed as
+//   "unclassified: `<mutant>`: `<text>` is not an accepted classification".
+// - --verify judges on score and classes (BR-3): red only below the threshold (adjusted), on no coverage or on a killed
+//   equivalent; a survivor the builder's evidence does not list that is in a class or is variation is a notice.
+// - result.json and --reuse (BR-4): every finished run writes artifacts/mutation/<slice>/result.json (commit, tree, score
+//   line, exit, start, end); with --reuse a result of the same tree (git write-tree of the working tree, the evidence
+//   file left out) is printed and its exit code returned, and Stryker.NET does not run.
+// - A test project whose code names its databases after Environment.ProcessId (the scaffold's ApiFixture since this
+//   slice, BR-5) counts as safe side by side, like one that reads TEST_DATABASE_LANE.
+//
+// Kit 3.31.0 (PortLessons BR-60): --verify, for an independent verify of committed evidence: the check runs as usual but
+//   leaves the evidence as written, and each survivor the evidence classifies 'equivalent' that this run kills is printed
+//   as "misclassified: `<mutant>` is classified equivalent, but this run killed it" and makes the check red (exit 1).
+//   Without --verify the line is printed too, and the evidence is rewritten as before.
 //
 // Kit 3.27.0 (PortLessons BR-43, from Deskizr's fast gates):
 // --parallel <n>: the Stryker.NET runs, one per production project, run n at a time; without it one per project, at most
@@ -55,7 +80,9 @@
 // MUTATION_CHECK_DOTNET names another dotnet executable (a .mjs or .js file runs with node: the kit's own tests).
 
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -229,14 +256,148 @@ export function score(mutants) {
   return { ...counts, valid, value };
 }
 
+/** BR-1: the score with the variation survivors counted as killed; the raw score stays in `raw`. */
+export function adjusted(s, variation) {
+  if (!variation || s.valid === 0) return { ...s, variation: 0, raw: s.value };
+  return { ...s, variation, raw: s.value, value: ((s.killed + s.timeout + variation) * 100) / s.valid };
+}
+
 export function scoreLine(s) {
-  const value = s.value === null ? 'n/a' : `${Number(s.value.toFixed(1))}%`;
-  return `mutation: score ${value} (killed ${s.killed}, survived ${s.survived}, no coverage ${s.noCoverage}, timeout ${s.timeout})`;
+  const pct = (v) => (v === null ? 'n/a' : `${Number(v.toFixed(1))}%`);
+  if (s.variation) {
+    return `mutation: score ${pct(s.value)} (raw ${pct(s.raw)}) (killed ${s.killed}, survived ${s.survived}, variation ${s.variation}, no coverage ${s.noCoverage}, timeout ${s.timeout})`;
+  }
+  return `mutation: score ${pct(s.value)} (killed ${s.killed}, survived ${s.survived}, no coverage ${s.noCoverage}, timeout ${s.timeout})`;
 }
 
 const key = (m) => `${m.file}:${m.line} ${m.mutator}`;
 const STATUS = { Survived: 'survived', NoCoverage: 'no coverage' };
 const ROW = /^\| `([^`]+)` \| ([^|]+?) \| ([^|]+?) \| (.*?) \|$/;
+const KILL_ROW = /^\| `([^`]+)` \| (\d+(?:, \d+)*) \| ([0-9a-f]+) \|$/;
+const RUN_LINE = /^- Run: (\d+)$/m;
+
+/** The kit's classes the check fills by itself (BR-2), in the order it tries them. */
+export const SHIPPED_CLASSES = ['null-guard', 'ef-mapping', 'log-message', 'exception-message'];
+const CLASS_WHY = {
+  'null-guard': 'the check: an argument null guard (the kit\'s class)',
+  'ef-mapping': 'the check: an EF Core mapping line (the kit\'s class)',
+  'log-message': 'the check: a log message text (the kit\'s class)',
+  'exception-message': 'the check: an exception message text (the kit\'s class)',
+};
+const NULL_GUARD = /ArgumentNullException\.ThrowIfNull\s*\(|\?\?\s*throw\s+new\s+(?:System\.)?ArgumentNullException\b/;
+const EF_MAPPING = /\bIEntityTypeConfiguration\s*</;
+const LOG_CALL = /\bLog(?:Trace|Debug|Information|Warning|Error|Critical)?\s*\(|\[LoggerMessage\b/;
+const THROW_NEW = /\bthrow\s+new\s+[\w.]*Exception\s*\(/;
+
+/**
+ * BR-2: the kit's class of a mutant from its line and its file, or null: an argument null guard (any mutator), a line of an
+ * IEntityTypeConfiguration<T> file, a string mutation in a logging call, a string mutation in a `throw new ...Exception(`.
+ * The first that matches, in that order.
+ */
+export function shippedClass(mutator, lineText, fileText) {
+  const text = /string/i.test(String(mutator));
+  if (NULL_GUARD.test(lineText ?? '')) return 'null-guard';
+  if (EF_MAPPING.test(fileText ?? '')) return 'ef-mapping';
+  if (text && LOG_CALL.test(lineText ?? '')) return 'log-message';
+  if (text && THROW_NEW.test(lineText ?? '')) return 'exception-message';
+  return null;
+}
+
+/**
+ * BR-2: a classification in an accepted form, or null. `class: <one of the four>`, `class: not-in-process: <case>`,
+ * `equivalent: <reason>`, `accepted: <reason>` (a bare word takes its reason from the Why cell), and `aimed test <Test>`
+ * (BR-1, variation when the test exists). An empty reason or an unknown word is null.
+ */
+export function acceptedForm(classification, why = '') {
+  const c = String(classification ?? '').trim();
+  let m = /^class: (\S+)$/.exec(c);
+  if (m && SHIPPED_CLASSES.includes(m[1])) return { kind: 'class', name: m[1] };
+  m = /^class: not-in-process: (.*\S.*)$/.exec(c);
+  if (m) return { kind: 'class', name: `not-in-process: ${m[1].trim()}` };
+  m = /^(equivalent|accepted)(?::(.*))?$/i.exec(c);
+  if (m) {
+    const reason = (m[2] ?? '').trim() || String(why ?? '').trim();
+    return reason ? { kind: m[1].toLowerCase(), reason } : null;
+  }
+  m = /^(?:variation: )?aimed test (\S+)$/.exec(c);
+  if (m) return { kind: 'aimed', test: m[1] };
+  return null;
+}
+
+/** BR-1: the runs that killed each mutant in an evidence file, by mutant: [{ runs, hash }]. */
+export function kills(text) {
+  const found = new Map();
+  for (const line of String(text ?? '').split(/\r?\n/)) {
+    const m = KILL_ROW.exec(line);
+    if (m) {
+      if (!found.has(m[1])) found.set(m[1], []);
+      found.get(m[1]).push({ runs: m[2].split(', ').map(Number), hash: m[3] });
+    }
+  }
+  return found;
+}
+
+/** BR-1: the number of the last run an evidence file records (0 when none). */
+export const lastRun = (text) => Number(RUN_LINE.exec(String(text ?? ''))?.[1] ?? 0);
+
+/** BR-1: a production file's content hash, line ends normalised, so two checkouts of the same code agree. */
+export const contentHash = (text) => createHash('sha256').update(String(text ?? '').replace(/\r\n/g, '\n')).digest('hex').slice(0, 12);
+
+/**
+ * BR-1 and BR-2: the judgement of each survivor (and mutant without coverage) of a run, by mutant:
+ * { classification, why, variation, accepted, invalid } where invalid is a builder's text in no accepted form.
+ * previous: the evidence; hashOf(file): the file's hash now; lineOf(file, line), fileOf(file): its text;
+ * testExists(name): whether a test project holds that test.
+ */
+export function judge({ mutants, previous, hashOf, lineOf, fileOf, testExists }) {
+  const kept = classifications(previous);
+  const killedBefore = kills(previous);
+  const judged = new Map();
+  for (const m of mutants.filter((x) => x.status in STATUS)) {
+    const k = key(m);
+    const before = kept.get(k) ?? { classification: 'unclassified', why: '' };
+    const form = acceptedForm(before.classification, before.why);
+    const kill = m.status === 'Survived' ? (killedBefore.get(k) ?? []).find((e) => e.hash === hashOf(m.file)) : null;
+    if (kill) {
+      judged.set(k, { classification: `variation: killed in run ${kill.runs.at(-1)} on the same code`, why: before.why || 'run-to-run variation', variation: true });
+    } else if (form?.kind === 'aimed' && m.status === 'Survived' && testExists(form.test)) {
+      judged.set(k, { classification: `variation: aimed test ${form.test}`, why: before.why, variation: true });
+    } else if (form && form.kind !== 'aimed') {
+      judged.set(k, { ...before, accepted: true });
+    } else {
+      const cls = shippedClass(m.mutator, lineOf(m.file, m.line), fileOf(m.file));
+      if (cls) judged.set(k, { classification: `class: ${cls}`, why: before.why || CLASS_WHY[cls], accepted: true });
+      else {
+        const text = before.classification;
+        const stale = /^variation: killed in run/.test(text);
+        const invalid = text && text !== 'unclassified' && !stale ? text : null;
+        judged.set(k, { classification: stale ? 'unclassified' : text || 'unclassified', why: before.why, invalid });
+      }
+    }
+  }
+  return judged;
+}
+
+/**
+ * BR-1: the kills of the evidence with this run's killed mutants added (run number `run`, the file's hash now). A key is
+ * file, line and mutator, so one line may hold two mutants of one key: a key is recorded killed only when every mutant of
+ * it in this run was killed, never when one of them survived (the kill would then be its sibling's).
+ */
+export function withKills(previous, mutants, run, hashOf) {
+  const all = kills(previous);
+  const isKilled = (x) => x.status === 'Killed' || x.status === 'Timeout';
+  const alive = new Set(mutants.filter((x) => x.status in STATUS).map(key));
+  for (const m of mutants.filter(isKilled)) {
+    const k = key(m);
+    if (alive.has(k)) continue;
+    const hash = hashOf(m.file);
+    if (!all.has(k)) all.set(k, []);
+    const entry = all.get(k).find((e) => e.hash === hash);
+    if (!entry) all.get(k).push({ runs: [run], hash });
+    else if (!entry.runs.includes(run)) entry.runs.push(run);
+  }
+  return all;
+}
 
 /** The classifications already written in an evidence file, by mutant: { classification, why }. */
 export function classifications(text) {
@@ -249,8 +410,10 @@ export function classifications(text) {
 }
 
 /** The committed evidence of a slice: the score line, the files mutated and each survivor with its classification. */
-export function evidence({ slice, base, threshold, files, line, mutants, previous, ranges = new Map(), outside = 0 }) {
-  const kept = classifications(previous);
+export function evidence({ slice, base, threshold, files, line, mutants, previous, ranges = new Map(), outside = 0, judged = null, run = null, killed = null }) {
+  const kept = judged ?? classifications(previous);
+  const killRows = [...(killed ?? kills(previous)).entries()].sort(([a], [b]) => a.localeCompare(b))
+    .flatMap(([k, entries]) => entries.map((e) => `| \`${k}\` | ${e.runs.join(', ')} | ${e.hash} |`));
   const lines = (f) => {
     const r = ranges.get(f);
     if (r === undefined) return '';
@@ -273,6 +436,7 @@ export function evidence({ slice, base, threshold, files, line, mutants, previou
     '',
     `- Base: \`${base.slice(0, 12)}\``,
     `- Threshold: ${threshold}%`,
+    ...(run ? [`- Run: ${run}`] : []),
     `- Report: \`artifacts/mutation/${slice}/\` (not committed)`,
     '',
     '## Files mutated',
@@ -285,10 +449,35 @@ export function evidence({ slice, base, threshold, files, line, mutants, previou
     '',
     ...(rows.length ? ['| Mutant | Status | Classification | Why |', '|---|---|---|---|', ...rows] : ['None.']),
     '',
+    ...(killRows.length ? [
+      '## Kills',
+      '',
+      '<!-- Per mutant the runs that killed it and the content hash of its production file then: a later run that leaves it alive',
+      '     on the same code records it as run-to-run variation. Written by the check; not edited by hand. -->',
+      '',
+      '| Mutant | Runs | File hash |',
+      '|---|---|---|',
+      ...killRows,
+      '',
+    ] : []),
   ].join('\n');
 }
 
+/**
+ * Kit 3.31.0 (PortLessons BR-60): the survivors the evidence classifies 'equivalent' that this run kills (Killed or
+ * Timeout): no test could observe an equivalent mutant, so a killed one was misclassified. Their keys, in the run's order.
+ */
+export function misclassified(previous, mutants) {
+  const kept = classifications(previous);
+  return mutants.filter((m) => (m.status === 'Killed' || m.status === 'Timeout') && /^equivalent(?::|$)/i.test(kept.get(key(m))?.classification ?? '')).map(key);
+}
+
 export const RUNNERS = ['vstest', 'mtp'];
+
+/** Where verify mode writes its evidence, relative to the project root: under artifacts/, never the committed file. */
+export function verifyEvidencePath(slice) {
+  return `artifacts/mutation/${slice}/mutation-${slice}.md`;
+}
 
 export function parseArgs(argv) {
   const options = { files: null, testProjects: null };
@@ -300,6 +489,8 @@ export function parseArgs(argv) {
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--slice' || arg === '--base' || arg === '--feature' || arg === '--runner') options[arg.slice(2)] = argv[++i];
+    else if (arg === '--verify') options.verify = true;
+    else if (arg === '--reuse') options.reuse = true;
     else if (arg === '--evidence') {
       options.evidence = argv[++i];
       if (!options.evidence || options.evidence.startsWith('--')) throw new Error('--evidence takes the folder the evidence goes to, relative to the project root');
@@ -390,6 +581,38 @@ function git(root, args) {
   return execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
 }
 
+/**
+ * BR-4: the tree of the working tree as it is: git write-tree of HEAD with every change and untracked file added (what
+ * .gitignore ignores, artifacts/ among it, left out), in an index of its own, so the project's index is never touched;
+ * the paths in `leftOut` (the evidence file) are left as HEAD has them. null when it cannot be computed.
+ */
+function treeOf(root, leftOut) {
+  const index = join(tmpdir(), `mutation-check-index-${process.pid}-${Date.now()}`);
+  const env = { ...process.env, GIT_INDEX_FILE: index };
+  const run = (args) => execFileSync('git', args, { cwd: root, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  try {
+    run(['read-tree', 'HEAD']);
+    run(['add', '-A', '--', '.', ...leftOut.map((p) => `:(exclude)${p}`)]);
+    return run(['write-tree']).trim();
+  } catch {
+    return null;
+  } finally {
+    rmSync(index, { force: true });
+  }
+}
+
+/** BR-1: whether a C# file under a test project's folder declares the test `name` (its last dotted part, as a method). */
+function testExistsIn(root, testProjects, name) {
+  const method = String(name).split('.').at(-1).replace(/\(\)$/, '');
+  if (!/^\w+$/.test(method)) return false;
+  const declared = new RegExp(`\\b${method}\\s*\\(`);
+  const found = (dir) => existsSync(dir) && readdirSync(dir, { withFileTypes: true }).some((entry) => {
+    if (entry.isDirectory()) return !NOT_COPIED.has(entry.name) && found(join(dir, entry.name));
+    return entry.name.endsWith('.cs') && declared.test(readFileSync(join(dir, entry.name), 'utf8'));
+  });
+  return testProjects.some((p) => found(join(root, dirname(p))));
+}
+
 /** The paths changed since the base: committed, staged, unstaged and untracked, deleted ones left out. */
 function changedPaths(root, base) {
   const diff = git(root, ['diff', '--name-only', '--no-renames', '--diff-filter=d', '--relative', base, '--']);
@@ -467,11 +690,14 @@ export function lanesFor(parallel, projects, laneAware) {
   return Math.max(1, Math.min(parallel ?? (laneAware ? MAX_PARALLEL : 1), projects));
 }
 
-/** True when a C# file of a test project's folder names TEST_DATABASE_LANE: its tests name their databases after the lane. */
+/**
+ * True when a C# file of a test project's folder names TEST_DATABASE_LANE or Environment.ProcessId: its tests name their
+ * databases after the lane or after the test process (BR-5), so two runs never share one.
+ */
 function readsLane(root, testProjects) {
   const found = (dir) => existsSync(dir) && readdirSync(dir, { withFileTypes: true }).some((entry) => {
     if (entry.isDirectory()) return !NOT_COPIED.has(entry.name) && found(join(dir, entry.name));
-    return entry.name.endsWith('.cs') && readFileSync(join(dir, entry.name), 'utf8').includes('TEST_DATABASE_LANE');
+    return entry.name.endsWith('.cs') && /TEST_DATABASE_LANE|\bEnvironment\.ProcessId\b/.test(readFileSync(join(dir, entry.name), 'utf8'));
   });
   return testProjects.some((p) => found(join(root, dirname(p))));
 }
@@ -533,7 +759,7 @@ async function main() {
   try {
     options = parseArgs(process.argv.slice(2));
   } catch (error) {
-    fail(EXIT.usage, `mutation-check: ${error.message}\nUsage: node scripts/mutation-check.mjs --slice <name> --base <commit> [--feature <FeatureName> | --evidence <folder>] [--files <path>...] [--test-project <csproj>...] [--test-filter <expression>] [--runner vstest|mtp] [--parallel <n>]`);
+    fail(EXIT.usage, `mutation-check: ${error.message}\nUsage: node scripts/mutation-check.mjs --slice <name> --base <commit> [--feature <FeatureName> | --evidence <folder>] [--files <path>...] [--test-project <csproj>...] [--test-filter <expression>] [--runner vstest|mtp] [--parallel <n>] [--verify]`);
   }
   const claude = join(root, 'CLAUDE.md');
   const settings = readSettings(existsSync(claude) ? readFileSync(claude, 'utf8') : '');
@@ -550,23 +776,59 @@ async function main() {
   if (!location) {
     fail(EXIT.usage, `mutation-check: name the feature whose spec the slice builds: --feature <FeatureName> (${settings.specsDir}/<FeatureName>/spec.md or ${settings.specsDir}/<FeatureName>.md must exist)`);
   }
-  mkdirSync(join(root, location.evidenceDir), { recursive: true });
-  const evidenceFile = join(root, location.evidenceDir, `mutation-${options.slice}.md`);
-  const previous = existsSync(evidenceFile) ? readFileSync(evidenceFile, 'utf8') : '';
+  // Verify mode (Deskizr, the owner's ruling of 2026-12-12, porting BR-40): the committed evidence is read for its
+  // classifications but never written; the result goes to artifacts/mutation/<slice>/ only.
+  const committedFile = join(root, location.evidenceDir, `mutation-${options.slice}.md`);
+  const evidenceFile = options.verify ? join(root, verifyEvidencePath(options.slice)) : committedFile;
+  mkdirSync(dirname(evidenceFile), { recursive: true });
+  const previous = existsSync(committedFile) ? readFileSync(committedFile, 'utf8') : '';
+  // BR-4: the result of a run on this tree, reused with --reuse; every finished run records its own.
+  const started = new Date().toISOString();
+  const resultFile = join(root, 'artifacts', 'mutation', options.slice, 'result.json');
+  const tree = treeOf(root, [slash(relative(root, evidenceFile))]);
+  if (options.reuse && tree && existsSync(resultFile)) {
+    let recorded = null;
+    try {
+      recorded = JSON.parse(readFileSync(resultFile, 'utf8'));
+    } catch {
+      recorded = null;
+    }
+    if (recorded?.tree === tree && Number.isInteger(recorded.exit)) {
+      console.log(`mutation-check: reused the result of ${recorded.end} on this tree (commit ${String(recorded.commit).slice(0, 12)}); Stryker.NET not run (drop --reuse to run it)`);
+      console.log(recorded.line);
+      process.exit(recorded.exit);
+    }
+  }
+  const finish = (code, line) => {
+    if (tree) {
+      let commit = '';
+      try {
+        commit = git(root, ['rev-parse', 'HEAD']).trim();
+      } catch {
+        commit = '';
+      }
+      mkdirSync(dirname(resultFile), { recursive: true });
+      writeFileSync(resultFile, `${JSON.stringify({ slice: options.slice, commit, tree, line, exit: code, start: started, end: new Date().toISOString() }, null, 2)}\n`);
+    }
+    process.exit(code);
+  };
   const read = (path) => readFileSync(join(root, path), 'utf8');
   const candidates = productionFiles(options.files ?? changedPaths(root, options.base), read);
   const ranges = lineRanges(root, options.base, candidates);
   const files = candidates.filter((f) => ranges.has(f));
-  const write = (line, mutants, outside = 0) => {
-    writeFileSync(evidenceFile, evidence({ slice: options.slice, base: options.base, threshold: settings.threshold, files, line, mutants, previous, ranges, outside }));
-    console.log(`Evidence: ${slash(relative(root, evidenceFile))} (commit it with the slice; classify each survivor there).`);
+  const run = lastRun(previous) + 1;
+  const write = (line, mutants, outside = 0, judged = null, killed = null) => {
+    writeFileSync(evidenceFile, evidence({ slice: options.slice, base: options.base, threshold: settings.threshold, files, line, mutants, previous, ranges, outside, judged, run, killed }));
+    console.log(options.verify
+      ? `Evidence (verify mode, not committed; the committed evidence is unchanged): ${slash(relative(root, evidenceFile))}`
+      : `Evidence: ${slash(relative(root, evidenceFile))} (commit it with the slice; classify each survivor there).`);
   };
 
   if (files.length === 0) {
     const line = 'mutation: no production file or line changed since the base; nothing to mutate';
     console.log(line);
     write(line, []);
-    process.exit(EXIT.green);
+    finish(EXIT.green, line);
   }
   const testProjects = options.testProjects ?? settings.testProjects;
   if (testProjects.length === 0) {
@@ -660,22 +922,48 @@ async function main() {
   if (failed) fail(EXIT.stryker, failed.error);
 
   const { inside: mutants, outside } = sliceMutants(reportMutants(reports), ranges);
-  const s = score(mutants);
+  // BR-1, BR-2: variation from the evidence's kills on the same code or an aimed test; the kit's classes from the line.
+  const texts = new Map();
+  const fileOf = (f) => {
+    if (!texts.has(f)) {
+      try {
+        texts.set(f, read(f));
+      } catch {
+        texts.set(f, '');
+      }
+    }
+    return texts.get(f);
+  };
+  const hashOf = (f) => contentHash(fileOf(f));
+  const lineOf = (f, n) => fileOf(f).split(/\r?\n/)[n - 1] ?? '';
+  const judged = judge({ mutants, previous, hashOf, lineOf, fileOf, testExists: (name) => testExistsIn(root, testProjects, name) });
+  const variation = [...judged.values()].filter((j) => j.variation).length;
+  const s = adjusted(score(mutants), variation);
   const line = scoreLine(s);
   console.log(line);
   console.log(outsideLine(outside.length));
   for (const m of mutants.filter((x) => x.status in STATUS)) console.log(`  ${key(m)} (${STATUS[m.status]})`);
   console.log(`Report: ${slash(relative(root, out))}/ (JSON and HTML)`);
-  write(line, mutants, outside.length);
+  for (const [k, j] of judged) if (j.invalid) console.log(`unclassified: \`${k}\`: \`${j.invalid}\` is not an accepted classification`);
+  // BR-3: a verify notes a survivor the builder's evidence does not list when it is in a class or is variation.
+  if (options.verify) {
+    const builder = classifications(previous);
+    for (const [k, j] of judged) if (!builder.has(k) && (j.variation || j.accepted)) console.log(`notice: \`${k}\` survived this run, not the builder's: ${j.classification}`);
+  }
+  // BR-60: --verify judges the committed evidence and leaves it as written; an equivalent survivor killed is misclassified.
+  const wrong = misclassified(previous, mutants);
+  for (const k of wrong) console.log(`misclassified: \`${k}\` is classified equivalent, but this run killed it`);
+  write(line, mutants, outside.length, judged, withKills(previous, mutants, run, hashOf));
   const reasons = [];
+  if (options.verify && wrong.length) reasons.push(`${wrong.length} survivor${wrong.length === 1 ? ' is' : 's are'} misclassified as equivalent`);
   if (s.value !== null && s.value < settings.threshold) reasons.push(`the score is below the threshold ${settings.threshold}%`);
   if (s.noCoverage > 0) reasons.push(`${s.noCoverage} mutant${s.noCoverage === 1 ? ' has' : 's have'} no coverage`);
   if (reasons.length) {
     console.log(`Mutation check red: ${reasons.join('; ')}. Add or strengthen a test (seen red first); never weaken code or delete a line to raise the score.`);
-    process.exit(EXIT.red);
+    finish(EXIT.red, line);
   }
   console.log('Mutation check green.');
-  process.exit(EXIT.green);
+  finish(EXIT.green, line);
 }
 
 const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);

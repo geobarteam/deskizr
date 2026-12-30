@@ -1,0 +1,14 @@
+// Goes to: <client-project>/Shared/Services/ISessionTokenStore.cs (drop the .txt). Replace: <Client.Namespace>; implement it over the
+// browser's storage. Written only with the sign-in (the dotnet-scaffold pack's script leaves it out with --no-auth).
+
+namespace <Client.Namespace>.Shared.Services;
+
+/// <summary>
+/// What the browser's storage holds of the session: the session token and its expiry, and nothing else. No name, no
+/// e-mail address, no other personal data: those come from the API (GET /api/auth/me) and live in memory.
+/// </summary>
+public interface ISessionTokenStore
+{
+    /// <summary>The session token, or null when there is none, it has expired, or the browser refuses storage.</summary>
+    ValueTask<string?> GetTokenAsync(CancellationToken cancellationToken);
+}

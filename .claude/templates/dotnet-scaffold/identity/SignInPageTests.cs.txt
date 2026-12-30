@@ -28,29 +28,29 @@ public sealed class <SubSystem>SignInPageTests : BunitContext
 {
     private const string Address = "alice@demo.test";
 
-    private static readonly DateTimeOffset Now = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset s_now = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
 
-    private readonly IAuthApi api = Substitute.For<IAuthApi>();
-    private readonly IClientSession session = Substitute.For<IClientSession>();
-    private readonly CurrentUserDto user = new(Guid.CreateVersion7(Now), "Alice", Address);
-    private readonly SignedInDto signedIn;
+    private readonly IAuthApi _api = Substitute.For<IAuthApi>();
+    private readonly IClientSession _session = Substitute.For<IClientSession>();
+    private readonly CurrentUserDto _user = new(Guid.CreateVersion7(s_now), "Alice", Address);
+    private readonly SignedInDto _signedIn;
 
     /// <summary>What the API answers to me: null for an anonymous visitor (the call fails with 401), the user once signed in.</summary>
-    private CurrentUserDto? me;
+    private CurrentUserDto? _me;
 
     public <SubSystem>SignInPageTests()
     {
-        signedIn = new SignedInDto(user.Id, Guid.CreateVersion7(Now), "a-session-token", Now + Session.MaximumLifetime);
+        _signedIn = new SignedInDto(_user.Id, Guid.CreateVersion7(s_now), "a-session-token", s_now + Session.MaximumLifetime);
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { ["Api:BaseAddress"] = "https://localhost:5001/" })
             .Build();
         Services.AddClient(configuration);
         Services.RemoveAll<IAuthApi>();
-        Services.AddSingleton(api);
+        Services.AddSingleton(_api);
         Services.RemoveAll<IClientSession>();
         Services.RemoveAll<ISessionTokenStore>();
-        Services.AddSingleton(session);
-        Services.AddSingleton<ISessionTokenStore>(session);
+        Services.AddSingleton(_session);
+        Services.AddSingleton<ISessionTokenStore>(_session);
     }
 
     [Fact]
@@ -58,7 +58,7 @@ public sealed class <SubSystem>SignInPageTests : BunitContext
     public async Task The_page_asks_the_address_and_after_sending_it_asks_the_code()
     {
         await AnonymousUntilSignedInAsync();
-        api.RequestCodeAsync(Arg.Is<RequestSignInCodeCommand>(command => command.Email == Address), Arg.Any<CancellationToken>()).Returns(new SignInRequestedDto("If the address has an account, a mail with a code is on its way."));
+        _api.RequestCodeAsync(Arg.Is<RequestSignInCodeCommand>(command => command.Email == Address), Arg.Any<CancellationToken>()).Returns(new SignInRequestedDto("If the address has an account, a mail with a code is on its way."));
         var cut = Render<SignInPage>();
 
         cut.Find("input[type=email]").Change(Address);
@@ -74,12 +74,12 @@ public sealed class <SubSystem>SignInPageTests : BunitContext
     public async Task A_right_code_signs_in_keeps_the_token_in_the_browser_and_shows_the_user()
     {
         await AnonymousUntilSignedInAsync();
-        api.RequestCodeAsync(Arg.Any<RequestSignInCodeCommand>(), Arg.Any<CancellationToken>()).Returns(new SignInRequestedDto("sent"));
-        api.VerifyCodeAsync(Arg.Is<VerifySignInCodeCommand>(command => command.Email == Address && command.Code == "123456"), Arg.Any<CancellationToken>())
+        _api.RequestCodeAsync(Arg.Any<RequestSignInCodeCommand>(), Arg.Any<CancellationToken>()).Returns(new SignInRequestedDto("sent"));
+        _api.VerifyCodeAsync(Arg.Is<VerifySignInCodeCommand>(command => command.Email == Address && command.Code == "123456"), Arg.Any<CancellationToken>())
             .Returns(_ =>
             {
-                me = user;
-                return signedIn;
+                _me = _user;
+                return _signedIn;
             });
         var cut = Render<SignInPage>();
         cut.Find("input[type=email]").Change(Address);
@@ -90,7 +90,7 @@ public sealed class <SubSystem>SignInPageTests : BunitContext
         cut.FindAll("button").Single(button => button.TextContent == "Sign in").Click();
 
         cut.WaitForAssertion(() => cut.Find("strong").TextContent.ShouldBe("Alice"));
-        await session.Received(1).SaveAsync(signedIn.SessionToken, signedIn.ExpiresAt, Arg.Any<CancellationToken>());
+        await _session.Received(1).SaveAsync(_signedIn.SessionToken, _signedIn.ExpiresAt, Arg.Any<CancellationToken>());
         cut.FindAll("[role=alert]").ShouldBeEmpty();
     }
 
@@ -99,8 +99,8 @@ public sealed class <SubSystem>SignInPageTests : BunitContext
     public async Task A_refused_code_shows_the_one_answer_and_stays_on_the_code_step()
     {
         await AnonymousUntilSignedInAsync();
-        api.RequestCodeAsync(Arg.Any<RequestSignInCodeCommand>(), Arg.Any<CancellationToken>()).Returns(new SignInRequestedDto("sent"));
-        api.VerifyCodeAsync(Arg.Any<VerifySignInCodeCommand>(), Arg.Any<CancellationToken>()).ThrowsAsync(await Refused(HttpStatusCode.BadRequest, HttpMethod.Post, "verify-code", SignInChallenge.FailureMessage));
+        _api.RequestCodeAsync(Arg.Any<RequestSignInCodeCommand>(), Arg.Any<CancellationToken>()).Returns(new SignInRequestedDto("sent"));
+        _api.VerifyCodeAsync(Arg.Any<VerifySignInCodeCommand>(), Arg.Any<CancellationToken>()).ThrowsAsync(await Refused(HttpStatusCode.BadRequest, HttpMethod.Post, "verify-code", SignInChallenge.FailureMessage));
         var cut = Render<SignInPage>();
         cut.Find("input[type=email]").Change(Address);
         cut.Find("button").Click();
@@ -111,7 +111,7 @@ public sealed class <SubSystem>SignInPageTests : BunitContext
 
         cut.WaitForAssertion(() => cut.Find("[role=alert]").TextContent.ShouldBe(SignInChallenge.FailureMessage));
         cut.FindAll("input[autocomplete=one-time-code]").ShouldHaveSingleItem();
-        await session.DidNotReceive().SaveAsync(Arg.Any<string>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>());
+        await _session.DidNotReceive().SaveAsync(Arg.Any<string>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -119,11 +119,11 @@ public sealed class <SubSystem>SignInPageTests : BunitContext
     public async Task A_link_token_in_the_fragment_signs_in_on_load_and_leaves_to_the_home_page()
     {
         await AnonymousUntilSignedInAsync();
-        api.VerifyLinkAsync(Arg.Is<VerifySignInLinkCommand>(command => command.Token == "the-link-token"), Arg.Any<CancellationToken>())
+        _api.VerifyLinkAsync(Arg.Is<VerifySignInLinkCommand>(command => command.Token == "the-link-token"), Arg.Any<CancellationToken>())
             .Returns(_ =>
             {
-                me = user;
-                return signedIn;
+                _me = _user;
+                return _signedIn;
             });
         var navigation = Services.GetRequiredService<NavigationManager>();
         navigation.NavigateTo("/sign-in#token=the-link-token");
@@ -131,7 +131,7 @@ public sealed class <SubSystem>SignInPageTests : BunitContext
         var cut = Render<SignInPage>();
 
         cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/"));
-        await session.Received(1).SaveAsync(signedIn.SessionToken, signedIn.ExpiresAt, Arg.Any<CancellationToken>());
+        await _session.Received(1).SaveAsync(_signedIn.SessionToken, _signedIn.ExpiresAt, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -139,10 +139,10 @@ public sealed class <SubSystem>SignInPageTests : BunitContext
     public async Task Sign_out_clears_the_browser_session_and_asks_the_address_again()
     {
         await AnonymousUntilSignedInAsync();
-        me = user;
-        api.SignOutAsync(Arg.Any<CancellationToken>()).Returns(_ =>
+        _me = _user;
+        _api.SignOutAsync(Arg.Any<CancellationToken>()).Returns(_ =>
         {
-            me = null;
+            _me = null;
             return Task.CompletedTask;
         });
         var cut = Render<SignInPage>();
@@ -151,7 +151,7 @@ public sealed class <SubSystem>SignInPageTests : BunitContext
         cut.FindAll("button").Single(button => button.TextContent == "Sign out").Click();
 
         cut.WaitForAssertion(() => cut.Find("input[type=email]"));
-        await session.Received(1).ClearAsync(Arg.Any<CancellationToken>());
+        await _session.Received(1).ClearAsync(Arg.Any<CancellationToken>());
         cut.FindAll("strong").ShouldBeEmpty();
     }
 
@@ -159,7 +159,7 @@ public sealed class <SubSystem>SignInPageTests : BunitContext
     private async Task AnonymousUntilSignedInAsync()
     {
         var unauthorized = await Refused(HttpStatusCode.Unauthorized, HttpMethod.Get, "me", null);
-        api.MeAsync(Arg.Any<CancellationToken>()).Returns(_ => me ?? throw unauthorized);
+        _api.MeAsync(Arg.Any<CancellationToken>()).Returns(_ => _me ?? throw unauthorized);
     }
 
     /// <summary>The failure the Refit client throws for an answer of the API, as problem details (BR-9) or without a body, on the client's own JSON context.</summary>

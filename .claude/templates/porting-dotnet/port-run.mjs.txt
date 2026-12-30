@@ -3,12 +3,18 @@
 // <Api.Project> and <Client.Project> (the paths of the API's and the client's .csproj, such as src/<Solution>.Api/<Solution>.Api.csproj);
 // <Api.Address> and <Client.Address> (their https addresses, from their launch settings' https profiles);
 // <Client.Http.Address> (the client's http address, the http URL of the same https profile); <Api.Health> (the API's
-// health address on its http listener, such as `http://localhost:<port>/health/live`, the blazor-wasm-azure setup's).
+// health address on its http listener, such as `http://localhost:<port>/health/live`, the blazor-wasm-azure setup's);
+// <Original.Address> (the original's address as the reference run's Start serves it, the parity fixture's).
 //
-//   node _tools/port.mjs reset   stops the port, drops and creates its database, then runs the migration runner on it;
-//                                later resets restore a backup of that state while the migration project is unchanged
-//   node _tools/port.mjs start   starts the API and the client on their https launch profiles, waits until both answer
-//   node _tools/port.mjs stop    stops what start began
+//   node _tools/port.mjs reset        stops the port, drops and creates its database, then runs the migration runner on it;
+//                                     later resets restore a backup of that state while the migration project is unchanged
+//   node _tools/port.mjs start        starts the API and the client on their https launch profiles, waits until both answer
+//   node _tools/port.mjs stop         stops what start began
+//   node _tools/port.mjs check-free   starts nothing: tests every address of the original and the port; exit 1 on a busy one
+//
+// The walk's first check (LessonsLearnedDeskizr BR-12): check-free tests every address the original and the port use
+// before a walk starts anything, and for each busy one names the process that holds it and the exact command to end it;
+// exit 0 when all are free, 1 when one is busy. It writes nothing.
 //
 // The reset's backup (kit 3.27.0, PortLessons BR-44, from Deskizr's fast gates): after a migration run, reset writes a backup
 // of the freshly migrated database into SQL Server's default backup folder (outside the project; the server's own account
@@ -25,7 +31,8 @@
 // error ends it non-zero). The database is dropped with a plain DROP first; only when that fails (open connections) is it
 // put in single-user mode and dropped again, so a database whose files are gone (ALTER fails with Msg 5120) still drops.
 // The schema is the DbUp migration runner's (src/Migrations); EF Core creates nothing. Start refuses when something
-// already answers on one of the port's addresses (the tests would run against a stale instance), writes a pid file and a
+// already answers on one of the port's addresses (the tests would run against a stale instance), naming the process that
+// holds it (pid and command line, where the platform tells) and the exact command to end it (kit 3.31.0), writes a pid file and a
 // log per application under artifacts/port-run/, and waits for a real HTTP answer on each application's http listener
 // (not a TCP connect, which a starting process answers before it serves); an application that ends before it answers
 // fails the start at once. Stop ends each process tree by the recorded pid (PortLessons BR-25).
@@ -56,6 +63,8 @@ const APPS = [
   { name: 'api', project: '<Api.Project>', addresses: ['<Api.Address>', '<Api.Health>'], ready: '<Api.Health>' },
   { name: 'client', project: '<Client.Project>', addresses: ['<Client.Address>', '<Client.Http.Address>'], ready: '<Client.Http.Address>' },
 ];
+/** The original's address, as the reference run's Start serves it: check-free tests it with the port's (BR-12). */
+const ORIGINAL = { name: 'original', addresses: ['<Original.Address>'] };
 /** How long start waits for an application to answer, in milliseconds. */
 const START_TIMEOUT = 120_000;
 /** The migration project: its scripts and the runner's build decide the migrated schema (the reset's stamp). */
@@ -180,11 +189,56 @@ async function ready(address) {
   }
 }
 
+/**
+ * Kit 3.31.0 (PortLessons BR-58): which process holds a busy address, and the exact command to end it, so that a run of
+ * the owner's own (or one left from an earlier job) is named at the very start: the listening pid from
+ * Get-NetTCPConnection on Windows, lsof elsewhere, then its name and command line (processOf). PID 4 is http.sys: never
+ * ended by its pid. Where the platform does not tell, it says how to find the process by hand.
+ */
+function holderOf(address) {
+  const { port } = new URL(address);
+  let pid = 0;
+  if (process.platform === 'win32') {
+    const query = `(Get-NetTCPConnection -LocalPort ${port} -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1).OwningProcess`;
+    const result = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', query], { encoding: 'utf8', windowsHide: true });
+    pid = Number(String(result.stdout ?? '').trim()) || 0;
+  } else {
+    const result = spawnSync('lsof', ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-t'], { encoding: 'utf8', windowsHide: true });
+    pid = Number(String(result.stdout ?? '').trim().split(/\s+/)[0]) || 0;
+  }
+  const find = process.platform === 'win32' ? `netstat -ano | findstr :${port}` : `lsof -nP -iTCP:${port} -sTCP:LISTEN`;
+  if (!pid) return `held by a process that could not be found here (port ${port}); find it with: ${find}`;
+  if (pid === 4) return `held through http.sys (pid 4, System, port ${port}): find the program by its name and command line, never end pid 4`;
+  const found = processOf(pid);
+  const what = found.name ? `${found.name}: ${found.commandLine || 'no command line readable'}` : 'its name and command line not readable';
+  const end = process.platform === 'win32' ? `taskkill /PID ${pid} /T /F` : `kill ${pid}`;
+  return `held by pid ${pid} (${what}); end it with: ${end}`;
+}
+
+/**
+ * LessonsLearnedDeskizr BR-12: every address of the original and the port tested before a walk starts anything; each busy
+ * one named with its holder and the command to end it. Starts nothing, writes nothing. Returns true when all are free.
+ */
+async function checkFree() {
+  let free = true;
+  for (const app of [ORIGINAL, ...APPS]) {
+    for (const address of app.addresses) {
+      if (await listening(address)) {
+        console.error(`port: address ${address} is ${holderOf(address)} (the ${app.name}'s address)`);
+        free = false;
+      } else console.log(`port: address ${address} (${app.name}) is free`);
+    }
+  }
+  if (free) console.log('port: every address of the original and the port is free');
+  return free;
+}
+
 async function start() {
   for (const app of APPS) {
     for (const address of app.addresses) {
       if (await listening(address)) {
         console.error(`port: something already answers at ${address}; end it (node _tools/port.mjs stop) before a start`);
+        console.error(`port: ${holderOf(address)}`);
         process.exit(1);
       }
     }
@@ -288,7 +342,8 @@ switch (process.argv[2]) {
   case 'reset': reset(); break;
   case 'start': await start(); break;
   case 'stop': if (!stop()) process.exit(1); break;
+  case 'check-free': if (!(await checkFree())) process.exit(1); break;
   default:
-    console.error('Usage: node _tools/port.mjs reset|start|stop');
+    console.error('Usage: node _tools/port.mjs reset|start|stop|check-free');
     process.exit(2);
 }

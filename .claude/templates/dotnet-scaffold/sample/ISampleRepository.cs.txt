@@ -1,0 +1,9 @@
+// Goes to: src/Application/Samples/Domain/ISampleRepository.cs (drop the .txt), written by scripts/scaffold.mjs unless --no-sample. Replace: <Application.Namespace>.
+
+namespace <Application.Namespace>.Samples.Domain;
+
+/// <summary>What the module needs from outside to add a sample; Infrastructure implements it (BR-4). It never saves: the handler saves once (BR-6).</summary>
+public interface ISampleRepository
+{
+    Task AddAsync(Sample sample, CancellationToken cancellationToken);
+}

@@ -11,11 +11,11 @@ namespace Deskizr.Host.TicketDesk.Client.Shared;
 /// </summary>
 public sealed class NavigationReferrer
 {
-    private string current;
+    private string _current;
 
     public NavigationReferrer(NavigationManager navigation)
     {
-        current = navigation.Uri;
+        _current = navigation.Uri;
         navigation.LocationChanged += OnLocationChanged;
     }
 
@@ -24,7 +24,7 @@ public sealed class NavigationReferrer
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {
-        Previous = current;
-        current = e.Location;
+        Previous = _current;
+        _current = e.Location;
     }
 }

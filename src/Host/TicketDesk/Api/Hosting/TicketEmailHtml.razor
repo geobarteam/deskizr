@@ -1,0 +1,125 @@
+@* The ticket e-mail's HTML body (roadmap item P-022, DEV-16): the original's Views/Emails/Ticket.Html.cshtml, rendered by HtmlRenderer. *@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta name="viewport" content="width=device-width" />
+    <title>@Text("Title", Email.Ticket.TicketId)</title>
+    <style type="text/css">
+        * { font-family: Calibri, Tahoma, Verdana, Helvetica, Sans-Serif; font-size: 10pt; }
+        p { margin: 0.8ex 0 0.8ex 0; }
+        td { padding-left: 3px; padding-right: 3px; }
+        .tag { border: 1px solid #dcdcdc; background-color: #fcf8e3; font-size: 9pt; padding: 2px; }
+        dl { margin-left: 15px; }
+        dd { text-indent: 1em; font-family: monospace; font-size: smaller; }
+    </style>
+</head>
+<body>
+    <div style="border: 1px solid #dcdcdc;">
+        <table style="background-color: #B3CBDF;width: 100%;">
+            <tr>
+                <td style="width: 55px; font-weight: bold; border-right: 1px solid #dcdcdc; text-align: center;">
+                    <a href="@Link">@Email.Ticket.StatusName</a>
+                </td>
+                <td style="width: 40px; font-weight: bold; border-right: 1px solid #dcdcdc; text-align: center;">
+                    <a href="@Link">#@Email.Ticket.TicketId</a>
+                </td>
+                <td style="font-weight: bold; text-align: left;">
+                    <a href="@Link">@Email.Ticket.Title</a>
+                </td>
+            </tr>
+        </table>
+        <table style="border-bottom: 1px solid #e7e7e7; width: 100%; background-color: #F7F7F7;">
+            @if (Email.Ticket.Tags.Count > 0)
+            {
+                <tr>
+                    <td style="text-align: right;">
+                        @foreach (var tag in Email.Ticket.Tags)
+                        {
+                            <span class="tag">@tag</span>
+                        }
+                    </td>
+                </tr>
+            }
+            <tr>
+                <td>@TicketEmailText.PriorityLine(Email) @Email.Ticket.Category @Email.Ticket.TicketType</td>
+            </tr>
+            @if (Email.IsMultiProject)
+            {
+                <tr>
+                    <td>@Text("Project", Email.Ticket.ProjectName)</td>
+                </tr>
+            }
+            <tr>
+                <td>
+                    @if (string.IsNullOrEmpty(Email.Ticket.AssignedToName))
+                    {
+                        @((MarkupString)Text("AssignedTo", "<span class=\"tag\">" + System.Net.WebUtility.HtmlEncode(Text("Unassigned")) + "</span>"))
+                    }
+                    else
+                    {
+                        @Text("AssignedTo", Email.Ticket.AssignedToName)
+                    }
+                </td>
+            </tr>
+            <tr>
+                <td>@Text("Owner", Email.Ticket.OwnerName)</td>
+            </tr>
+            <tr>
+                <td>@TicketEmailText.UpdatedBy(Email)</td>
+            </tr>
+        </table>
+        <table style="width: 100%;">
+            <tr>
+                <td>
+                    <div style="overflow-y:scroll; max-height: 250px; min-height: 100px;">
+                        @((MarkupString)Email.Ticket.DetailsHtml)
+                    </div>
+                </td>
+            </tr>
+        </table>
+        <table style="background-color: #B3CBDF; width: 100%;">
+            <tr>
+                <td style="font-weight: bold;">@Text("Activity")</td>
+            </tr>
+        </table>
+        <div style="padding: 10px;">
+            @foreach (var ticketEvent in Email.Ticket.Events)
+            {
+                <div style="border: 1px solid #dfdfdf; margin-bottom: 10px;">
+                    <table style="background-color: #F7F7F7;width: 100%;">
+                        <tr>
+                            <td><strong>@ticketEvent.EventByName</strong> @ticketEvent.EventDescription</td>
+                        </tr>
+                        <tr>
+                            <td style="text-indent: 1em; font-size: smaller">
+                                @TicketEmailText.LongDate(Email, ticketEvent.EventDate)
+                                @TicketEmailText.MidnightTime(Email, ticketEvent.EventDate)
+                            </td>
+                        </tr>
+                    </table>
+                    @if (!string.IsNullOrEmpty(ticketEvent.CommentHtml))
+                    {
+                        <table style="width: 100%;">
+                            <tr>
+                                <td style="font-family: monospace; font-size: 9pt;">@((MarkupString)ticketEvent.CommentHtml)</td>
+                            </tr>
+                        </table>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</body>
+</html>
+
+@code {
+    /// <summary>What the mail is rendered from.</summary>
+    [Parameter]
+    [EditorRequired]
+    public Deskizr.Application.Tickets.Domain.TicketEmail Email { get; set; } = default!;
+
+    /// <summary>The ticket's page under the site root (<c>Url.Action("Index", "Ticket", new { Id })</c>, <c>/ticket/&lt;id&gt;</c>).</summary>
+    private string Link => TicketEmailText.Link(Email);
+
+    private string Text(string name, params object?[] values) => TicketEmailText.Format(Email, name, values);
+}

@@ -1,0 +1,18 @@
+// Goes to: src/Contracts/Samples/ISamplesApi.cs (drop the .txt), written by scripts/scaffold.mjs unless --no-sample. Replace: <Solution>.
+
+using Refit;
+
+namespace <Solution>.Contracts.Samples;
+
+/// <summary>The samples API as the client calls it; each route equals the controller's.</summary>
+public interface ISamplesApi
+{
+    [Get("/api/samples")]
+    Task<IReadOnlyList<SampleDto>> GetAsync(CancellationToken cancellationToken);
+
+    [Get("/api/samples/{id}")]
+    Task<SampleDto> GetByIdAsync(Guid id, CancellationToken cancellationToken);
+
+    [Post("/api/samples")]
+    Task<SampleDto> AddAsync([Body] AddSampleCommand command, CancellationToken cancellationToken);
+}

@@ -16,7 +16,7 @@ namespace Deskizr.Test.Integration.Home;
 /// </summary>
 public sealed class TicketDeskHomeClientTests : BunitContext
 {
-    private readonly RecordingHandler network = new();
+    private readonly RecordingHandler _network = new();
 
     public TicketDeskHomeClientTests()
     {
@@ -25,7 +25,7 @@ public sealed class TicketDeskHomeClientTests : BunitContext
             .Build();
         Services.AddClient(configuration);
         // The network stands in for every client's primary handler, after the client's own registrations configured theirs.
-        Services.ConfigureAll<HttpClientFactoryOptions>(options => options.HttpMessageHandlerBuilderActions.Add(builder => builder.PrimaryHandler = network));
+        Services.ConfigureAll<HttpClientFactoryOptions>(options => options.HttpMessageHandlerBuilderActions.Add(builder => builder.PrimaryHandler = _network));
     }
 
     [Fact]
@@ -35,7 +35,7 @@ public sealed class TicketDeskHomeClientTests : BunitContext
         var cut = Render<HomePage>();
 
         cut.WaitForAssertion(() => cut.Find(".alert-info h5").TextContent.ShouldBe("Congratulations! You appear to be running in Azure."));
-        network.Requested.ShouldBe([new Uri("https://localhost:7028/api/home/hosting")]);
+        _network.Requested.ShouldBe([new Uri("https://localhost:7028/api/home/hosting")]);
     }
 
     /// <summary>The network: it answers the API's JSON for an API on an Azure App Service and keeps what was asked.</summary>

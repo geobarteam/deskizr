@@ -1,0 +1,49 @@
+@page "/admin/project/new"
+@using Deskizr.Host.TicketDesk.Client.Users
+@using Texts = Deskizr.Contracts.Localization.Views.ProjectSettings.New
+@using DomainStrings = Deskizr.Contracts.Localization.Domain.Strings
+
+@* The original's new project page (TicketDesk.Web.Client/Views/ProjectSettings/New.cshtml): the name and description, every message in
+   the validation summary, the list after the project was created. *@
+
+<PageTitle>@Texts.Title</PageTitle>
+<main>
+    <div class="container">
+        <fieldset>
+            <legend class="col-lg-8 col-lg-offset-2 col-md-9 col-md-offset-1 col-sm-12">@Texts.Legend</legend>
+            <div class="col-lg-7 col-lg-offset-3 col-md-8 col-md-offset-2 col-sm-12">
+                <EditForm Model="ViewModel.Model" OnValidSubmit="ViewModel.SubmitAsync" OnInvalidSubmit="ViewModel.Refused" Context="form" class="form-horizontal" role="form">
+                    <DataAnnotationsValidator />
+                    <div class="panel panel-info">
+                        <div class="panel-heading">
+                            <h2 class="panel-title">@Texts.Header</h2>
+                        </div>
+                        <div class="panel-body">
+                            <AccountValidationSummary Form="form" Errors="ViewModel.Errors" />
+                            <div class="form-group">
+                                <label class="col-sm-3 control-label" for="ProjectName">@DomainStrings.Project_Name</label>
+                                <div class="col-sm-9">
+                                    <InputText id="ProjectName" class="form-control" @bind-Value="ViewModel.Model.ProjectName" />
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label class="col-sm-3 control-label" for="ProjectDescription">@DomainStrings.Project_Description</label>
+                                <div class="col-sm-9">
+                                    <InputText id="ProjectDescription" class="form-control" @bind-Value="ViewModel.Model.ProjectDescription" />
+                                </div>
+                            </div>
+                        </div>
+                        <div class="panel-footer">
+                            <div class="">
+                                <button type="submit" class="btn btn-success" tabindex="10">
+                                    <i class="fa fa-plus"></i>&nbsp;&nbsp;@Texts.SaveOption
+                                </button>&nbsp;&nbsp;
+                                <a href="@ProjectPages.List">@Texts.BackOption</a>
+                            </div>
+                        </div>
+                    </div>
+                </EditForm>
+            </div>
+        </fieldset>
+    </div>
+</main>

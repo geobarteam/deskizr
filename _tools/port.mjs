@@ -4,18 +4,26 @@
 //
 //   node _tools/port.mjs reset   the port's own data in its first state: the local database Deskizr dropped,
 //                                created again and brought to the current schema by the migration runner; later runs
-//                                restore a backup of that state while the scripts and the runner's build are unchanged
+//                                restore a backup of that state while the scripts and the runner's build are unchanged;
+//                                with --empty the database is only dropped: the first-run setup's first state (P-024)
 //   node _tools/port.mjs start   the API on https://localhost:7028/ and the client on https://localhost:7070/ (their launch
 //                                profile "https", which also listens on http://localhost:5037/ and http://localhost:5178/),
 //                                started from the build output, and waits until both answer; with --demo the API runs in
-//                                demo mode (TicketDesk:DemoModeEnabled), as the parity tests and the walk-through take it
+//                                demo mode (TicketDesk:DemoModeEnabled), as the parity tests and the walk-through take it;
+//                                with --register self-registration is on (roadmap item P-006); the API's attached
+//                                files stand in artifacts/port-run/filestore (P-010), which reset empties
 //   node _tools/port.mjs stop    ends both
+//   node _tools/port.mjs check-free   starts nothing: tests every address of the original and the port; exit 1 on a busy one
+//
+// The walk's first check (LessonsLearnedDeskizr BR-12): check-free tests every address the original and the port use
+// before a walk starts anything, and for each busy one names the process that holds it and the exact command to end it;
+// exit 0 when all are free, 1 when one is busy. It writes nothing.
 //
 // The SQL Server is the one TEST_SQLSERVER names, else the local instance `.` with Windows sign-in, as the integration
 // tests take it. Logs and process ids stand in artifacts/port-run/ (not committed). No secret stands here.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { connect } from 'node:net';
 
@@ -25,6 +33,8 @@ export const CLIENT_URL = 'https://localhost:7070/';
 const API_PROBE = 'http://localhost:5037/health/live';
 const CLIENT_PROBE = 'http://localhost:5178/';
 const STATE = join('artifacts', 'port-run');
+const FILE_STORE = join(STATE, 'filestore');
+const SEARCH_INDEX = join(STATE, 'searchindex');
 const SERVER = process.env.TEST_SQLSERVER || '.';
 const DATABASE = 'Deskizr';
 const SQLCMD = ['-S', SERVER, '-d', 'master', '-E', '-C', '-b'];
@@ -34,6 +44,8 @@ const apps = [
   { name: 'api', project: 'src/Host/TicketDesk/Api', probe: new URL(API_PROBE), addresses: [API_URL, API_PROBE] },
   { name: 'client', project: 'src/Host/TicketDesk/Client', probe: new URL(CLIENT_PROBE), addresses: [CLIENT_URL, CLIENT_PROBE] },
 ];
+/** The original's address, as the reference run's Start serves it: check-free tests it with the port's (BR-12). */
+const ORIGINAL = { name: 'original', addresses: ['http://localhost:44771/'] };
 
 /** True when the application answers an HTTP request below 500; a redirect to https is not followed and counts. */
 async function answers(url) {
@@ -87,9 +99,17 @@ function sqlcmd(query) {
   return spawnSync('sqlcmd', [...SQLCMD, '-Q', query], { stdio: 'inherit', windowsHide: true }).status ?? 1;
 }
 
-function reset() {
+function reset(empty) {
   if (!stop()) throw new Error('port reset: stopped before the drop: a process start began may still hold the database');
+  rmSync(FILE_STORE, { recursive: true, force: true });
   drop();
+  // --empty (roadmap item P-024): no database at all, as the reference run's Reset without --demo leaves the original; the
+  // API then shows its first-run setup, whose create-database makes the database and its schema.
+  if (empty) {
+    rmSync(SEARCH_INDEX, { recursive: true, force: true });
+    console.log(`port reset: no database ${DATABASE} on ${SERVER}, first-run setup`);
+    return;
+  }
   // The backup (kit 3.27.0, from Deskizr's fast gates): a freshly migrated database is backed up into SQL Server's default
   // backup folder (outside the project), stamped with the hash of the migration project. A matching stamp restores it in
   // place of the create and the migration run; any other stamp, or a failed restore, migrates as before and replaces it.
@@ -142,10 +162,54 @@ function migrate() {
   console.log(`port reset: ${DATABASE} on ${SERVER} at the current schema`);
 }
 
-async function start(demo) {
+/**
+ * Kit 3.31.0 (PortLessons BR-58): which process holds a busy address, and the exact command to end it, so that a run of
+ * the owner's own (or one left from an earlier job) is named at the very start: the listening pid from
+ * Get-NetTCPConnection on Windows, lsof elsewhere, then its name and command line (processOf). PID 4 is http.sys: never
+ * ended by its pid. Where the platform does not tell, it says how to find the process by hand.
+ */
+function holderOf(address) {
+  const { port } = new URL(address);
+  let pid = 0;
+  if (process.platform === 'win32') {
+    const query = `(Get-NetTCPConnection -LocalPort ${port} -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1).OwningProcess`;
+    const result = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', query], { encoding: 'utf8', windowsHide: true });
+    pid = Number(String(result.stdout ?? '').trim()) || 0;
+  } else {
+    const result = spawnSync('lsof', ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-t'], { encoding: 'utf8', windowsHide: true });
+    pid = Number(String(result.stdout ?? '').trim().split(/\s+/)[0]) || 0;
+  }
+  const find = process.platform === 'win32' ? `netstat -ano | findstr :${port}` : `lsof -nP -iTCP:${port} -sTCP:LISTEN`;
+  if (!pid) return `held by a process that could not be found here (port ${port}); find it with: ${find}`;
+  if (pid === 4) return `held through http.sys (pid 4, System, port ${port}): find the program by its name and command line, never end pid 4`;
+  const found = processOf(pid);
+  const what = found.name ? `${found.name}: ${found.commandLine || 'no command line readable'}` : 'its name and command line not readable';
+  const end = process.platform === 'win32' ? `taskkill /PID ${pid} /T /F` : `kill ${pid}`;
+  return `held by pid ${pid} (${what}); end it with: ${end}`;
+}
+
+/**
+ * LessonsLearnedDeskizr BR-12: every address of the original and the port tested before a walk starts anything; each busy
+ * one named with its holder and the command to end it. Starts nothing, writes nothing. Returns true when all are free.
+ */
+async function checkFree() {
+  let free = true;
+  for (const app of [ORIGINAL, ...apps]) {
+    for (const address of app.addresses) {
+      if (await listening(address)) {
+        console.error(`port: address ${address} is ${holderOf(address)} (the ${app.name}'s address)`);
+        free = false;
+      } else console.log(`port: address ${address} (${app.name}) is free`);
+    }
+  }
+  if (free) console.log('port: every address of the original and the port is free');
+  return free;
+}
+
+async function start(demo, register) {
   for (const app of apps) {
     for (const address of app.addresses) {
-      if (await listening(address)) throw new Error(`port start: something already listens at ${address}; stop what runs there first`);
+      if (await listening(address)) throw new Error(`port start: something already listens at ${address}; stop what runs there first; ${holderOf(address)}`);
     }
   }
   mkdirSync(STATE, { recursive: true });
@@ -153,7 +217,15 @@ async function start(demo) {
   for (const app of apps) {
     const log = openSync(join(STATE, `${app.name}.log`), 'w');
     // --demo: the API in demo mode, as the reference run's Reset --demo puts the original (roadmap Q-4, item P-003).
-    const env = demo ? { ...process.env, TicketDesk__DemoModeEnabled: 'true' } : process.env;
+    // --register (roadmap item P-006): registration on, as the reference run's Start --register puts the original: the API's
+    // TicketDesk:RegisterEnabled, which the client asks the API for.
+    // --demo also switches the first-run setup off, as the reference run's Reset --demo writes ticketdesk:SetupEnabled=false (roadmap Q-4, item P-024).
+    const env = demo ? { ...process.env, TicketDesk__DemoModeEnabled: 'true', TicketDesk__SetupEnabled: 'false' } : { ...process.env };
+    if (register) env.TicketDesk__RegisterEnabled = 'true';
+    // The API's attached files (roadmap item P-010, roadmap Q-5) stand in artifacts/port-run/filestore, emptied by reset.
+    env.TicketDesk__FileStorePath = resolve(FILE_STORE);
+    // The API's search index (roadmap item P-016, roadmap Q-5) stands in artifacts/port-run/searchindex; the API rebuilds it at start (DEV-12).
+    env.TicketDesk__SearchIndexPath = resolve(SEARCH_INDEX);
     const child = spawn('dotnet', ['run', '--project', app.project, '--no-build', '--launch-profile', 'https'],
       { detached: true, stdio: ['ignore', log, log], windowsHide: true, env });
     child.on('exit', (code) => ended.set(app.name, `exit code ${code}`));
@@ -241,10 +313,11 @@ function stop() {
 }
 
 const command = process.argv[2];
-if (command === 'reset') reset();
-else if (command === 'start') await start(process.argv.includes('--demo'));
+if (command === 'reset') reset(process.argv.includes('--empty'));
+else if (command === 'start') await start(process.argv.includes('--demo'), process.argv.includes('--register'));
 else if (command === 'stop') { if (!stop()) process.exit(1); }
+else if (command === 'check-free') { if (!(await checkFree())) process.exit(1); }
 else {
-  console.error('Usage: node _tools/port.mjs reset|start|stop');
+  console.error('Usage: node _tools/port.mjs reset|start|stop|check-free');
   process.exit(2);
 }
