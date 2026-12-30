@@ -85,6 +85,8 @@ DEV-7 (approved): Log Off is a JSON request to the API (`POST /api/auth/sign-out
 
 DEV-8 (approved): no LDAP fallback.
 
+After the item was accepted (2026-12-30, job 01MB3D2JREX67X8CADZ0BMX498): a stricter check of the return address, no deviation, pinned on both applications by `SignInParityTests.Signing_in_ends_on_a_page_of_this_application_whatever_the_return_address` (ten rows, six seen red on the port before the repair, green on the original) and in-process by `PageAuthorizationTests.Only_an_address_of_this_application_is_local` (seven rows seen red). The mutation check of the changed lines: 8 killed, 0 survived.
+
 ## Proof
 
 - **Reference gate**: Verification green: reference gate (against the original; tests: SignInParityTests).
