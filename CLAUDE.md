@@ -13,7 +13,7 @@ In this repository the porting process leads, as `.claude/rules/porting.md` says
 - **Working branch**: `dev`, created from the up-to-date main line when it does not exist; Claude commits, merges and pushes there without a pull request; `dev` reaches the main line (`main`) only through a pull request, and releases are made from the main line
 - **Spec branch**: optional, `feature/<short-title>` from `dev`, with a title, never only a job id; merged into `dev` by Claude, without a pull request
 - **Commit format**: `<type>(<scope>): <desc>`
-- **Guidelines**: testing, porting, architecture
+- **Guidelines**: testing, porting, architecture, design
 - **Models** (recommended since kit 3.27.2): `build-slice` and `port-item` on Opus 5.5 at low effort, as the kit recommends for building (the owner confirmed it on 2026-12-11; kit 2.6.5 had recommended `build-slice` on Sonnet 5.5); spec writing (`investigate`, `write-spec`, `amend-spec`) and review (`spec-critic`, `spec-reviewer`, the final review) stay on the stronger model, Opus 5.5
 
 ### Test levels
@@ -39,6 +39,9 @@ In this repository the porting process leads, as `.claude/rules/porting.md` says
 
 - **Test projects**: `src/Test/Unit/Deskizr.Test.Unit.csproj`, `src/Test/Integration/Deskizr.Test.Integration.csproj`, `src/Test/Architecture/Deskizr.Test.Architecture.csproj`
 - **Mutation threshold**: `80`
+- **UI projects**: `src/Host/TicketDesk/Client/Deskizr.Host.TicketDesk.Client.csproj`
+- **Tenant theming**: `no`
+- **Design pages test**: `none` (the design system is not adopted yet: `node scripts/design-system.mjs check` is in no gate and stays red until the spec `_specs/DesignSystem/spec.md` is approved and built)
 - **Reference source**: `D:/source/Ports/Deskizr/ticketdesk @ 110dfedb3a819ea056d466181575a7fc55f9b9a9`
 - **Port folder**: `_port/`
 - **Port branch**: `port/<item id>-<short-name>` from `main`; the reference run, the analysis and the roadmap share `port/reference-run` from the same base
@@ -53,7 +56,7 @@ The commands are in `.claude/spec-driven.json` under `verify.commands`, in the o
 Two gates run them, and for a port a third:
 
 - **Slice gate**, at the end of every item: `node .claude/hooks/verify.mjs --slice <test> [<test>...]`.
-- **Mutation check** (pack dotnet-shared), after the slice gate: for a roadmap item `node scripts/mutation-check.mjs --slice <item id> --base <base commit> --evidence _port/items/<item id>/`.
+- **Mutation check** (pack dotnet-shared): for a feature with a spec once, in the final review, after the feature gate and the code analysis, never per slice (no slice build, correct or verify job runs it or writes evidence): `node scripts/mutation-check.mjs --slice feature --base <the branch's base commit>`, its one evidence file `_specs/<FeatureName>/mutation-feature.md`. For a reopened roadmap item of the port, once per item after its item gate: `node scripts/mutation-check.mjs --slice <item id> --base <base commit> --evidence _port/items/<item id>/`.
 - **Feature gate**: `node .claude/hooks/verify.mjs --feature`.
 - **Reference gate** (pack porting): `node .claude/hooks/verify.mjs --reference <test> [<test>...]` runs `verify.reference` against the original: the reference run's Build, the solution's build, then the Integration project filtered as in the slice gate with `PARITY_TARGET=original`, whose `ParityFixture` runs the reference run's Reset (`--demo`, roadmap Q-4) and Start before the tests and its Stop after them.
 
