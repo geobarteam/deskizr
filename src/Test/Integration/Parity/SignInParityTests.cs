@@ -197,6 +197,34 @@ public sealed class SignInParityTests(ParityFixture fixture) : IAsyncLifetime
         await Assertions.Expect(page.Locator(fixture.Selectors.UserMenuToggle)).ToContainTextAsync("HelpDesk User");
     }
 
+    /// <summary>
+    /// The return address is checked strictly: whatever its spelling, a sign-in ends on a page of this application, on both. Which page
+    /// is not compared: the original shows its error page for such an address, the port its home page.
+    /// </summary>
+    [Theory]
+    [Trait("Item", "P-004")]
+    [InlineData("%2F%5Cexample.invalid%2Fa")]
+    [InlineData("%2F%09%2Fexample.invalid%2Fa")]
+    [InlineData("%2F%0D%2Fexample.invalid%2Fa")]
+    [InlineData("%2F%09%5Cexample.invalid%2Fa")]
+    [InlineData("~%2F%2Fexample.invalid%2Fa")]
+    [InlineData("~%2F%5Cexample.invalid%2Fa")]
+    [InlineData("~%2F%09%2Fexample.invalid%2Fa")]
+    [InlineData("%2F%2509%2Fexample.invalid%2Fa")]
+    [InlineData("%2F%255Cexample.invalid%2Fa")]
+    [InlineData("%2F.%2F%2Fexample.invalid%2Fa")]
+    public async Task Signing_in_ends_on_a_page_of_this_application_whatever_the_return_address(string returnUrl)
+    {
+        var page = await fixture.NewPageAsync();
+        await page.Context.RouteAsync(new Regex(@"^https?://example\.invalid/"), route => route.FulfillAsync(new() { Body = "another site" }));
+        await page.GotoAsync($"user/sign-in?ReturnUrl={returnUrl}");
+
+        await FillAndSubmitAsync(page, "staff@example.com", DemoPassword);
+
+        await Assertions.Expect(page).Not.ToHaveURLAsync(new Regex("/user/sign-in"));
+        new Uri(page.Url).Authority.ShouldBe(fixture.BaseUrl.Authority);
+    }
+
     [Theory]
     [Trait("Item", "P-004")]
     [InlineData(true)]

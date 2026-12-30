@@ -44,11 +44,12 @@ public static class PageAuthorization
     public static string SignInAddress(string path) => $"/user/sign-in?ReturnUrl={Uri.EscapeDataString("/" + path)}";
 
     /// <summary>
-    /// ASP.NET MVC's <c>Url.IsLocalUrl</c>: an address of this application, starting with one <c>/</c> not followed by another
-    /// <c>/</c> or a <c>\</c>, or with <c>~/</c>.
+    /// ASP.NET Core's <c>Url.IsLocalUrl</c>, stricter than MVC's: an address of this application, starting with one <c>/</c>, or with
+    /// <c>~/</c>, not followed by another <c>/</c> or a <c>\</c>, and without a control character.
     /// </summary>
-    public static bool IsLocalUrl(string? url) =>
-        !string.IsNullOrEmpty(url)
-        && ((url[0] == '/' && (url.Length == 1 || (url[1] != '/' && url[1] != '\\')))
-            || (url.Length > 1 && url[0] == '~' && url[1] == '/'));
+    public static bool IsLocalUrl(string? url)
+    {
+        var path = url is ['~', '/', ..] ? url[1..] : url;
+        return path is ['/'] or ['/', not ('/' or '\\'), ..] && !path.Any(char.IsControl);
+    }
 }

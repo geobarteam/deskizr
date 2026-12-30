@@ -104,6 +104,8 @@ DEV-27 (approved, port-wide): the form's post becomes the client page's JSON req
 
 DEV-31 (approved by the owner 2026-12-12, as proposed): the upgraded summernote 0.9.1 and select2 4.2.0 (roadmap Q-1) show their own toolbar extras (text and background colour, an Insert Video dialog), the default font Calibri 16 in place of Arial 11, and select2 4's own hint text ("...characters") after one typed character. The parity review of 2026-12-12 found these in W-1, W-3 and W-5. Nothing is implemented for it: the port keeps the libraries' own toolbar, font and hint text. No parity test asserts these three, so none carries DEV-31.
 
+DEV-53 (approved): the calendars of the three dates write the date in the order the chosen language reads it. Added after the item was accepted (2026-12-30, job 01MB3D2JREX67X8CADZ0BMX498), so not in the Tests table: `NewTicketParityTests.The_days_picked_in_the_calendars_are_the_ones_saved_in_every_language`, seen red on the port in German and Portuguese before the repair ("2027-03-04||2027-03-04" in place of "2027-04-03|2027-04-25|2027-04-03"). The original binds the form before its culture filter runs, so it reads these dates in the server's own culture in every language; the test expects that of it.
+
 ## Proof
 
 - **Reference gate**: Verification green: reference gate (against the original; tests: NewTicketParityTests, TicketViewParityTests, TicketCenterParityTests, DatabaseParityTests, ProjectSelectionParityTests).

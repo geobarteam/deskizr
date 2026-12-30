@@ -221,6 +221,66 @@ public sealed class TicketEditParityTests(ParityFixture fixture) : IAsyncLifetim
         (await ListAsync("SELECT CONCAT(Title, '|', Priority, '|', TagList) FROM dbo.Tickets WHERE TicketId = @id;", id)).ShouldBe(["My printer jams|Low|test,moretest,printer"]);
     }
 
+    /// <summary>
+    /// Edit with days picked in the calendars of the three dates, 3 April and 25 April, in each language: the port saves the days picked
+    /// (DEV-53); the original's calendar always writes month/day/year, which its server reads in the visitor's language.
+    /// </summary>
+    [Theory]
+    [Trait("Item", "P-013")]
+    [Trait("Deviation", "DEV-53")]
+    [InlineData("en-US", "{0}-04-03|{0}-04-25|{0}-04-03")]
+    [InlineData("de-DE", "{0}-03-04||{0}-03-04")]
+    [InlineData("pt-BR", "{0}-03-04||{0}-03-04")]
+    public async Task The_days_picked_in_the_calendars_are_the_ones_saved_in_every_language(string culture, string savedByTheOriginal)
+    {
+        var id = await TicketIdAsync("Test Ticket A");
+        await AssignAsync(id, Staff);
+        var page = await TicketPageAsync(Staff, id, culture);
+        await OpenEditAsync(page);
+
+        await CalendarParity.PickAprilDayAsync(page, "#activityPanel #DueDateAsString", 3);
+        await CalendarParity.PickAprilDayAsync(page, "#activityPanel #TargetDateAsString", 25);
+        await CalendarParity.PickAprilDayAsync(page, "#activityPanel #ResolutionDateAsString", 3);
+        await page.Locator(S.ActivitySubmit).ClickAsync();
+
+        await Assertions.Expect(page.Locator(S.ActivitySubmit)).ToHaveCountAsync(0);
+        (await DatesAsync(id)).ShouldBe([OfTheYear(fixture.Application == ParityApplication.Port ? "{0}-04-03|{0}-04-25|{0}-04-03" : savedByTheOriginal)]);
+    }
+
+    /// <summary>
+    /// A date the ticket already has, its calendar opened and left again without a choice, stays as it is in every language on the port
+    /// (DEV-53); the original's calendar writes the text again as month/day/year when it closes.
+    /// </summary>
+    [Theory]
+    [Trait("Item", "P-013")]
+    [Trait("Deviation", "DEV-53")]
+    [InlineData("en-US", "{0}-04-25||")]
+    [InlineData("de-DE", "{0}-04-01||")]
+    [InlineData("pt-BR", "{0}-04-01||")]
+    public async Task A_date_whose_calendar_is_only_opened_and_left_stays_as_it_is(string culture, string savedByTheOriginal)
+    {
+        var id = await TicketIdAsync("Test Ticket A");
+        await AssignAsync(id, Staff);
+        await ExecuteAsync($"UPDATE dbo.Tickets SET DueDate = '{CalendarParity.Year}-04-25T00:00:00+02:00' WHERE TicketId = {id};");
+        var page = await TicketPageAsync(Staff, id, culture);
+        await OpenEditAsync(page);
+
+        await page.Locator("#activityPanel #DueDateAsString").ClickAsync();
+        await Assertions.Expect(page.Locator(".datepicker.dropdown-menu")).ToBeVisibleAsync();
+        await page.Locator("#activityPanel #Title").ClickAsync();
+        await Assertions.Expect(page.Locator(".datepicker.dropdown-menu:visible")).ToHaveCountAsync(0);
+        await page.Locator(S.ActivitySubmit).ClickAsync();
+
+        await Assertions.Expect(page.Locator(S.ActivitySubmit)).ToHaveCountAsync(0);
+        (await DatesAsync(id)).ShouldBe([OfTheYear(fixture.Application == ParityApplication.Port ? "{0}-04-25||" : savedByTheOriginal)]);
+    }
+
+    private Task<List<string>> DatesAsync(int ticketId) => ListAsync(
+        "SELECT CONCAT(CONVERT(nvarchar(10), DueDate, 23), '|', CONVERT(nvarchar(10), TargetDate, 23), '|', CONVERT(nvarchar(10), ResolutionDate, 23)) FROM dbo.Tickets WHERE TicketId = @id;",
+        ticketId);
+
+    private static string OfTheYear(string pattern) => pattern.Replace("{0}", $"{CalendarParity.Year}", StringComparison.Ordinal);
+
     /// <summary>The words given, in their order, with any white space between them and around them.</summary>
     private static Regex Words(params string[] parts) => new($@"^\s*{string.Join(@"\s*", parts.Select(Regex.Escape))}\s*$");
 
@@ -231,9 +291,10 @@ public sealed class TicketEditParityTests(ParityFixture fixture) : IAsyncLifetim
         await Assertions.Expect(page.Locator(S.ActivityCommentEditor)).ToBeVisibleAsync();
     }
 
-    private async Task<IPage> TicketPageAsync(string userName, int ticketId)
+    private async Task<IPage> TicketPageAsync(string userName, int ticketId, string culture = "en-US")
     {
         var page = await fixture.NewPageAsync();
+        await CalendarParity.SetLanguageAsync(page, fixture.BaseUrl, culture);
         await page.GotoAsync("user/sign-in");
         await page.Locator(S.SignInUserNameOrEmail).FillAsync(userName);
         await page.Locator(S.SignInPassword).FillAsync(DemoPassword);
