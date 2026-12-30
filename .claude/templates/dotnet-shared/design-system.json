@@ -1,0 +1,33 @@
+{
+  "packages": {
+    "theme": "Digiverse.DesignSystem.Theme",
+    "components": "Digiverse.DesignSystem.Components"
+  },
+  "feed": {
+    "key": "nuget.org",
+    "address": "https://api.nuget.org/v3/index.json",
+    "retired": "digiverse"
+  },
+  "minimum": "1.0.1",
+  "knownUpTo": "1.0.1",
+  "wiring": {
+    "call": "AddDigiverseDesignSystem",
+    "head": [
+      { "element": "script", "src": "_content/Digiverse.DesignSystem.Theme/js/digiverse-theme-boot.js" },
+      { "element": "link", "href": "_content/MudBlazor/MudBlazor.min.css" },
+      { "element": "link", "href": "_content/Digiverse.DesignSystem.Theme/css/digiverse.css" },
+      { "element": "link", "href": "_content/Digiverse.DesignSystem.Components/css/digiverse-components.css" },
+      { "element": "script", "src": "_content/MudBlazor/MudBlazor.min.js" }
+    ],
+    "usings": ["MudBlazor", "Digiverse.DesignSystem.Theme", "Digiverse.DesignSystem.Components"],
+    "provider": "DigiverseThemeProvider",
+    "shell": "DvAppShell"
+  },
+  "parts": [
+    { "part": "DigiverseThemeProvider", "since": "0.1.0", "replaces": ["MudThemeProvider"], "guide": "Section 2, Not: an own theme or theme provider" },
+    { "part": "DigiverseThemeProvider", "since": "0.1.0", "replaces": ["MudPopoverProvider", "MudDialogProvider", "MudSnackbarProvider"], "guide": "Section 1 step 6 and section 4 step 4: the provider brings them, a second one doubles them" },
+    { "part": "DvAppShell", "since": "0.1.0", "replaces": ["MudLayout", "MudAppBar", "MudDrawer"], "guide": "Section 2, Not" },
+    { "part": "DvModeToggle", "since": "0.1.0", "replaces": ["IsDarkMode"], "guide": "Section 2, Not: a mode set by the application" },
+    { "part": "DvDataTable", "since": "0.1.0", "replaces": ["MudTable", "MudDataGrid"], "guide": "Section 2, Not" }
+  ]
+}

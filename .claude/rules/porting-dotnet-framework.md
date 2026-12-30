@@ -58,6 +58,7 @@ The usual Replace candidates on modern .NET. Each is still a proposal of `plan-r
 | Background jobs in the web process | A hosted service (`BackgroundService`) |
 | `HttpRuntime.Cache` | `IMemoryCache` |
 | `System.Web` session, `HttpContext.Current` | ASP.NET Core session and `IHttpContextAccessor`, or a Redesign that passes the value |
+| The original's styling framework and widget scripts (a CSS framework, jQuery plug-ins, the site's own stylesheets) | The target's component library under the installed design skill (`apply-design`, when it is installed), whose adoption guide maps the markup: one port-wide deviation, as `plan-roadmap` proposes it |
 
 A dependency with no successor is a question for the owner, with the recommended answer first (BR-8).
 

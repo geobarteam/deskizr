@@ -1,0 +1,5 @@
+[
+  { "route": "/", "address": "/" },
+  { "route": "/items/{Id:int}", "address": "/items/1", "signIn": true },
+  { "route": "/signin-redirect", "skip": "the page only redirects to the sign-in page and shows nothing of its own" }
+]
