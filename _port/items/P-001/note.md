@@ -40,7 +40,9 @@ The original as it runs: the reference run's Reset with demo data and its Start,
 
 `src/Test/Integration/Parity/AnonymousPagesParityTests.cs`, `src/Test/Integration/Parity/ParitySelectors.cs`, `src/Test/Integration/Parity/ParityFixture.cs` (the kit 3.20.0 template's Stop on a failed start, Stop in a finally block, HTTPS errors ignored for the development certificate, disposed browser contexts)
 
-`src/Host/TicketDesk/Client/wwwroot/js/layout.js` (the click outside the menus, after the parity review)
+`src/Host/TicketDesk/Client/Layout/AppFrame.razor` (the click outside the menus, after the parity review: the design system's shell, which stands in this file, closes its own menus)
+
+2026-12-31: path corrected by slice 3 of the spec DesignSystem, which removed the client's script layout.js under wwwroot/js; the behaviour now stands in the file named above. Nothing else in this note was changed.
 
 `src/Host/TicketDesk/Client/wwwroot/Content/Images/TicketDesk-2.5-mobile.png` (the one image a carried style sheet names, Site.css's brand background) and `src/Host/TicketDesk/Client/wwwroot/favicon.ico`, both copied from the original as they are (after the third parity review)
 
