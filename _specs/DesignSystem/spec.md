@@ -15,6 +15,12 @@
 - 2026-12-30: corrections before the approval was recorded, none of which changes the behavior: the two parity cases of the visitor's account menu, which rule BR-2 already changes, added to the table of cases that break on purpose; five test files added to the rows of slices 1 and 2; how the new rows of the port's list are written; when the link to the pages' own styles is added; how slice 1 measures the download; what may not run at the same time.
 - 2026-12-30: **spec approved by the owner**, its Scaffold included.
 - 2026-12-30: amended: facts brought up to date after the repairs DEV-53 (dates) and DEV-54 (durations) and the return address check, all three now in this branch. No scope, criterion, slice or order changed. The spec stays approved: the owner gave the go for finishing this work, these corrections included, on 2026-12-30 in the conversation with Central.
+- 2026-12-31: **slices 1, 2 and 3 are built** and accepted by Central on independent checks, on 2026-12-30 and 2026-12-31. The owner's own look at them is still to come.
+- 2026-12-31: **download measured in slice 1**, as its build job reported it: from 3.50 to 4.06 MB, in this spec's way of counting (Download size), a growth of 0.56 MB, below the owner's limit of 1.5 MB. AC-30 keeps its own starting figure, 3.45 MB.
+- 2026-12-31: decided by Central for the owner, who may overrule:
+  - The final review compares this feature's changes from `b2f3f14`, not from `17fe21c`. What changed in the API and the application layer between the two are repairs, which reach `main` separately; the rest is the kit's update and this spec's own documents.
+  - A visitor who is not signed in sees the search on every screen, as BR-2 has it.
+  - GAP-8, GAP-9 and GAP-10 of `_docs/design-system/gaps.md` go on the list for the design system version ordered before slice 21, if they are faults of the design system.
 
 This is F-001 of `_port/roadmap-features.md`.
 
@@ -55,7 +61,7 @@ The few places where a user would notice more than the look are listed under Dif
 - **Dates today**: the calendar on the ticket forms writes a date in the order the chosen language reads it, and the API reads it in that language, so the day picked is the day saved, on a new ticket and on Edit (repaired on 2026-12-30, DEV-53; tried in a browser on both applications). Only the original still has the fault: its calendar always writes month/day/year, whatever the language. Typed text that is no date is still dropped without a message.
 - **Durations today**: the estimated and the actual duration are read in the visitor's language, on a new ticket and on Edit, by the page's check and by the API, and a thousands separator is refused (repaired on 2026-12-30, DEV-54; tried in a browser on both applications). The original reads them in its server's own number format.
 - **MudBlazor's own words** (such as the date picker's and the pager's button names) are English and can be replaced by the application through MudBlazor's localizer. (The package's documentation file.)
-- **Tests**: 1,807 cases, as the feature gate of 2026-12-30 ran them after the repairs: 360 comparison ("parity") cases in 30 classes, 278 page cases in 45 classes that render the client in memory, 604 other integration cases, 544 unit cases, 21 architecture cases. (`inventory.md` keeps the counts from before the repairs.) Parity tests find elements through one map per application.
+- **Tests**: 1,807 cases, as the feature gate of 2026-12-30 ran them after the repairs: 360 comparison ("parity") cases in 30 classes, 278 page cases in 45 classes that render the client in memory, 604 other integration cases, 544 unit cases, 21 architecture cases. After slice 3, as both gates ran them on 2026-12-31: 1,850 cases, of which 1,285 integration (the same 360 parity cases among them), 544 unit and 21 architecture. (`inventory.md` keeps the counts from before the repairs.) Parity tests find elements through one map per application.
 - **Download**: see Download size.
 - **Risk areas touched**: authentication and identity (sign-in, registration, own account, user administration, first-run setup: their pages, not their rules), personal data (the same pages), e-mail and notifications (their settings pages). The database schema is not touched.
 - **Options considered**:
@@ -342,9 +348,9 @@ flowchart TD
 
 | # | Slice | Criteria | Outer test | Human check | State |
 |---|-------|----------|------------|-------------|-------|
-| 1 | A user sees Deskizr in the new frame: theme, top bar with logo, the old menu still inside | AC-1, AC-34 | The frame rendered around an old page, and without the bar while the setup is needed; in a browser with a dark system the page is light | Open Deskizr: new font, colours and top bar, the old menu under it, every old page still works | todo |
-| 2 | ⚠️ A user moves through Deskizr with the new navigation and user menu, and signs out | AC-2, AC-3, AC-4, AC-5 | The frame rendered for each of the five kinds of visitor shows exactly their entries; Log Off signs out and goes home; in a browser the menu opens and closes by keyboard and the drawer works at 390 pixels | Sign in as each demo user, use every entry, sign out, also on a phone | todo |
-| 3 | A user searches, changes project and language from the top bar, and the old menu is gone | AC-4, AC-5, AC-6 | The top bar rendered in each language with one and with two projects; choosing sends the request of today; no English word of a part in German or Portuguese | Change project and language, search from the top bar, also on a phone | todo |
+| 1 | A user sees Deskizr in the new frame: theme, top bar with logo, the old menu still inside | AC-1, AC-34 | The frame rendered around an old page, and without the bar while the setup is needed; in a browser with a dark system the page is light | Open Deskizr: new font, colours and top bar, the old menu under it, every old page still works | built, accepted by Central |
+| 2 | ⚠️ A user moves through Deskizr with the new navigation and user menu, and signs out | AC-2, AC-3, AC-4, AC-5 | The frame rendered for each of the five kinds of visitor shows exactly their entries; Log Off signs out and goes home; in a browser the menu opens and closes by keyboard and the drawer works at 390 pixels | Sign in as each demo user, use every entry, sign out, also on a phone | built, accepted by Central |
+| 3 | A user searches, changes project and language from the top bar, and the old menu is gone | AC-4, AC-5, AC-6 | The top bar rendered in each language with one and with two projects; choosing sends the request of today; no English word of a part in German or Portuguese | Change project and language, search from the top bar, also on a phone | built, accepted by Central |
 | 4 | A visitor reads the public pages in the new look: home, about, access denied, not found, error | AC-7 | Each page rendered with its texts; with the API failing, the error view inside the frame | Open the five pages; stop the API and open the home page | todo |
 | 5 | ⚠️ A user signs in and registers on the new forms | AC-8, AC-9 | The sign-in page on the real view model: every case of AC-8 and every address of BR-14; registration on and off | Sign in right and wrong, lock an account, open a ticket's address signed out | todo |
 | 6 | ⚠️ A user manages the own account | AC-10 | Change password and profile: saved, and each refusal with its message | Change a password with a wrong old one, then right | todo |
@@ -377,7 +383,7 @@ Per slice: the files to create, modify or delete, and the DI registrations and w
 - `Parity/ParitySelectors.cs` (Deskizr's side only) and, for steps that depend on a control, `Parity/ParitySteps.cs`;
 - new texts in the three files of `DesignSystem/Strings`;
 - `DesignSystem/KeyboardBrowserTests.cs` (created in slice 4) gets the page's walk of the focus and its dialogs;
-- the page's style, only where a part does not give it, in a `.razor.css` file beside the page, on tokens; the slice that adds the first such file also adds the link to the client's bundled styles in `wwwroot/index.html`, where it stands in a comment today.
+- the page's style, only where a part does not give it, in a `.razor.css` file beside the page, on tokens; the link to the client's bundled styles stands in `wwwroot/index.html` since slice 3, which added the first such files.
 
 ### Slice 1: theme and frame
 
