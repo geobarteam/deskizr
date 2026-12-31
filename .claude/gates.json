@@ -78,6 +78,25 @@
       "tree": "1dafb9181df67c7e236a5ce4edf02fbbb9b7485d",
       "commit": "5bf0d20d5f835527cd4f8abfe6bf5678f283ceb7",
       "date": "2026-12-30T22:24:09.898Z"
+    },
+    {
+      "gate": "slice",
+      "args": [
+        "TicketDeskFrameTests",
+        "TicketDeskLayoutTests",
+        "TicketDeskLanguagePageTests",
+        "TicketDeskProjectMenuTests",
+        "FrameBrowserTests",
+        "ProjectSelectionParityTests",
+        "LanguageParityTests",
+        "SearchParityTests",
+        "TextTests",
+        "TicketDeskSignInPageTests",
+        "AnonymousPagesParityTests"
+      ],
+      "tree": "152f3ac836b07f5d9db756647ebdd67df68c5aca",
+      "commit": "19ee399b38d38b544ec3afeac5c2a08ec83c3c10",
+      "date": "2026-12-31T00:00:49.416Z"
     }
   ]
 }
