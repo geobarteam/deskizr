@@ -16,7 +16,7 @@
   { "route": "/ticket/{TicketId:int}", "skip": "not converted yet: slice 8 of _specs/DesignSystem/spec.md" },
   { "route": "/search", "skip": "not converted yet: slice 9 of _specs/DesignSystem/spec.md" },
   { "route": "/search/{PathTerm}", "skip": "not converted yet: slice 9 of _specs/DesignSystem/spec.md" },
-  { "route": "/ticket/new", "skip": "not converted yet: slice 10 of _specs/DesignSystem/spec.md" },
+  { "route": "/ticket/new", "skip": "not converted yet: slice 10a of _specs/DesignSystem/spec.md" },
   { "route": "/admin/projects", "skip": "not converted yet: slice 14 of _specs/DesignSystem/spec.md" },
   { "route": "/admin/project/new", "skip": "not converted yet: slice 14 of _specs/DesignSystem/spec.md" },
   { "route": "/admin/project/{ProjectId:int}", "skip": "not converted yet: slice 14 of _specs/DesignSystem/spec.md" },
