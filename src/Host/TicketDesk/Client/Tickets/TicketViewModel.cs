@@ -22,6 +22,12 @@ public sealed class TicketViewModel(
 
     private bool _closing;
 
+    /// <summary>The start of the open form's editors, done once they can be read.</summary>
+    private Task _editorsStart = Task.CompletedTask;
+
+    /// <summary>The form that is sent as soon as its editors can be read.</summary>
+    private TicketActivityFormDto? _waiting;
+
     public TicketDto? Ticket { get; private set; }
 
     public TicketActivityFormDto? ActivityForm { get; private set; }
@@ -71,19 +77,43 @@ public sealed class TicketViewModel(
         if (ActivityForm is { } form && !_commentEditorStarted && !_closing)
         {
             _commentEditorStarted = true;
-            if (form.Edit is { } edit)
-            {
-                _ticketEditorStarted = true;
-                await ticketEditor.StartAsync(edit.IsHtml, edit.Tags is not null);
-            }
-
-            await commentEditor.StartAsync(form.IsHtml);
-            if (_attachmentsTempId is { } tempId)
-            {
-                _uploaderStarted = true;
-                await uploader.StartAsync(tempId, Ticket!.TicketId);
-            }
+            _editorsStart = StartAsync(form);
+            await _editorsStart;
         }
+    }
+
+    private async Task StartAsync(TicketActivityFormDto form)
+    {
+        if (form.Edit is { } edit)
+        {
+            _ticketEditorStarted = true;
+            await ticketEditor.StartAsync(edit.IsHtml, edit.Tags is not null);
+        }
+
+        await commentEditor.StartAsync(form.IsHtml);
+        if (_attachmentsTempId is { } tempId)
+        {
+            _uploaderStarted = true;
+            await uploader.StartAsync(tempId, Ticket!.TicketId);
+        }
+    }
+
+    /// <summary>
+    /// Waits until the form's editors can be read: the form stands before their scripts do, and a form sent then would otherwise fail and
+    /// take what was typed with it. False when it is not to be sent: it waits already, or it was closed meanwhile.
+    /// </summary>
+    private async Task<bool> EditorsReadyAsync(TicketActivityFormDto form)
+    {
+        if (ReferenceEquals(_waiting, form))
+        {
+            return false;
+        }
+
+        _waiting = form;
+        await _editorsStart;
+        var goesOn = ReferenceEquals(_waiting, form);
+        _waiting = goesOn ? null : _waiting;
+        return goesOn;
     }
 
     public Task CancelActivityAsync() => CloseActivityAsync();
@@ -91,6 +121,11 @@ public sealed class TicketViewModel(
     public async Task SubmitActivityAsync(CancellationToken cancellationToken)
     {
         var form = ActivityForm!;
+        if (!await EditorsReadyAsync(form))
+        {
+            return;
+        }
+
         var comment = await commentEditor.ReadAsync();
         if (form.CommentRequired && comment.Length == 0)
         {
@@ -162,6 +197,7 @@ public sealed class TicketViewModel(
     private async Task CloseActivityAsync()
     {
         _closing = true;
+        _waiting = null;
         if (_commentEditorStarted)
         {
             _commentEditorStarted = false;

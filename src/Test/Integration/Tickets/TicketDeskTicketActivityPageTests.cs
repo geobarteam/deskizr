@@ -197,6 +197,51 @@ public sealed class TicketDeskTicketActivityPageTests : DesignSystemContext
         cut.WaitForAssertion(() => _api.Received(1).PerformActivityAsync(4, "Assign", new TicketActivityValues(string.Empty, null, string.Empty, false), Arg.Any<CancellationToken>()));
     }
 
+    /// <summary>
+    /// A comment sent while its editor still starts, and sent again, is posted once, when the editor can be read: until then nothing is read
+    /// or posted. The HTML editor's bare text area does not show, so nothing is typed into it.
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-012")]
+    public void A_comment_sent_twice_while_its_editor_starts_is_posted_once_it_is_there()
+    {
+        var start = _editor.SetupVoid("startComment", _ => true);
+        _editor.Setup<string>("readComment").SetResult("Looked at it.");
+        var cut = Render<TicketPage>(parameters => parameters.Add(page => page.TicketId, 4));
+        cut.WaitForElement("#activityButtonsPanel button[data-ticket-activity='AddComment']").Click();
+        cut.WaitForElement("#activityPanel form");
+
+        cut.Find("#activityPanel #wmd-input-activity").HasAttribute("hidden").ShouldBeTrue();
+        cut.Find("#activityPanel form").Submit();
+        cut.Find("#activityPanel form").Submit();
+        _editor.VerifyNotInvoke("readComment");
+        start.SetVoidResult();
+
+        cut.WaitForAssertion(() => cut.FindAll("#activityPanel form").ShouldBeEmpty());
+        _api.Received(1).PerformActivityAsync(4, "AddComment", new TicketActivityValues("Looked at it.", null, null, false), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>Cancel while the activity still waits for its editor: nothing is posted when the editor comes.</summary>
+    [Fact]
+    [Trait("Item", "P-012")]
+    public void An_activity_cancelled_while_it_waits_for_its_editor_is_not_posted()
+    {
+        _api.GetActivityFormAsync(4, "ReOpen", Arg.Any<CancellationToken>()).Returns(new TicketActivityFormDto("ReOpen", "Re-open", false, true, null, null, null));
+        var start = _editor.SetupVoid("startComment", _ => true);
+        _editor.Setup<string>("readComment").SetResult(string.Empty);
+        var cut = Render<TicketPage>(parameters => parameters.Add(page => page.TicketId, 4));
+        cut.WaitForElement("#activityButtonsPanel button[data-ticket-activity='ReOpen']").Click();
+        cut.WaitForElement("#activityPanel form");
+
+        cut.Find("#activityPanel form").Submit();
+        cut.Find("#activityPanel .panel-footer a").Click();
+        cut.WaitForAssertion(() => cut.FindAll("#activityPanel form").ShouldBeEmpty());
+        start.SetVoidResult();
+
+        _editor.VerifyNotInvoke("readComment");
+        _api.DidNotReceiveWithAnyArgs().PerformActivityAsync(default, default!, default!, default);
+    }
+
     private static async Task<Refit.ApiException> ForbiddenAsync()
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "https://localhost:7028/api/ticket/4/activity/TakeOver");

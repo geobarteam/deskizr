@@ -271,6 +271,46 @@ public sealed class TicketDeskNewTicketPageTests : BunitContext
         _editor.VerifyInvoke("start", calledTimes: 1);
     }
 
+    /// <summary>
+    /// Create pressed while the editors still start, and pressed again, sends the form once, when the editors can be read: until then
+    /// nothing is read and nothing is sent.
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-011")]
+    public void Create_pressed_twice_while_the_editors_start_sends_the_form_once_they_are_there()
+    {
+        var start = _editor.SetupVoid("start", _ => true);
+        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("It **smokes**", string.Empty, string.Empty, string.Empty, string.Empty));
+        _api.CreateTicketAsync(Arg.Any<NewTicket>(), Arg.Any<CancellationToken>()).Returns(new CreatedTicketDto(42));
+        var navigation = Services.GetRequiredService<BunitNavigationManager>();
+        var cut = RenderFilledForm();
+
+        cut.Find("form").Submit();
+        cut.Find("form").Submit();
+        _editor.VerifyNotInvoke("read");
+        start.SetVoidResult();
+
+        cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/ticket/42"));
+        _api.Received(1).CreateTicketAsync(Arg.Is<NewTicket>(ticket => ticket.Title == "Printer on fire" && ticket.Details == "It **smokes**"), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>A page left while its Create still waits for the editors sends nothing afterwards.</summary>
+    [Fact]
+    [Trait("Item", "P-011")]
+    public async Task A_page_left_while_create_waits_for_the_editors_sends_nothing()
+    {
+        var start = _editor.SetupVoid("start", _ => true);
+        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("It **smokes**", string.Empty, string.Empty, string.Empty, string.Empty));
+        var cut = RenderFilledForm();
+
+        cut.Find("form").Submit();
+        await DisposeComponentsAsync();
+        start.SetVoidResult();
+
+        _editor.VerifyNotInvoke("read");
+        await _api.DidNotReceiveWithAnyArgs().CreateTicketAsync(default!, default);
+    }
+
     /// <summary>When the page goes, the editors are taken off its elements (written after the code, for the mutation check).</summary>
     [Fact]
     [Trait("Item", "P-011")]
@@ -291,6 +331,18 @@ public sealed class TicketDeskNewTicketPageTests : BunitContext
         _api.GetNewTicketFormAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("down"));
 
         Should.Throw<InvalidOperationException>(() => Render<NewTicketPage>());
+    }
+
+    /// <summary>The page with every required field chosen or typed but the details, which are the editor's.</summary>
+    private IRenderedComponent<NewTicketPage> RenderFilledForm()
+    {
+        var cut = Render<NewTicketPage>();
+        cut.WaitForAssertion(() => cut.FindAll("#Title").Count.ShouldBe(1));
+        cut.Find("#ProjectId").Change("2");
+        cut.Find("#Title").Change("Printer on fire");
+        cut.Find("#TicketType").Change("Problem");
+        cut.Find("#Category").Change("Software");
+        return cut;
     }
 
     private static async Task<ApiException> RefusedAsync(string errors = """{"Details":["This field is required."],"":["Something else."]}""")

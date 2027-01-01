@@ -10,6 +10,12 @@ public sealed class NewTicketViewModel(ITicketServiceDelegate tickets, ITicketEd
 
     private bool _uploaderStarted;
 
+    /// <summary>The start of the editors, done once they can be read.</summary>
+    private Task _editorsStart = Task.CompletedTask;
+
+    /// <summary>The form whose Create waits for the editors.</summary>
+    private NewTicketFormDto? _waiting;
+
     private ValidationMessageStore? _messages;
 
     public NewTicketFormDto? Form { get; private set; }
@@ -43,17 +49,42 @@ public sealed class NewTicketViewModel(ITicketServiceDelegate tickets, ITicketEd
         if (Form is { } form && !_editorsStarted)
         {
             _editorsStarted = true;
-            await editor.StartAsync(form.IsHtml, form.AllowEditTags);
-            if (Model.TempId is { } tempId)
-            {
-                _uploaderStarted = true;
-                await uploader.StartAsync(tempId, null);
-            }
+            _editorsStart = StartAsync(form);
+            await _editorsStart;
         }
+    }
+
+    private async Task StartAsync(NewTicketFormDto form)
+    {
+        await editor.StartAsync(form.IsHtml, form.AllowEditTags);
+        if (Model.TempId is { } tempId)
+        {
+            _uploaderStarted = true;
+            await uploader.StartAsync(tempId, null);
+        }
+    }
+
+    /// <summary>
+    /// Waits until the editors can be read: the form stands before their scripts do, and a Create pressed then would otherwise fail and take
+    /// what was typed with it. False when this Create is not to go on: another one waits already, or the page was left meanwhile.
+    /// </summary>
+    private async Task<bool> EditorsReadyAsync(NewTicketFormDto form)
+    {
+        if (ReferenceEquals(_waiting, form))
+        {
+            return false;
+        }
+
+        _waiting = form;
+        await _editorsStart;
+        var goesOn = ReferenceEquals(_waiting, form);
+        _waiting = goesOn ? null : _waiting;
+        return goesOn;
     }
 
     public async Task StopEditorsAsync()
     {
+        _waiting = null;
         if (_editorsStarted)
         {
             await editor.StopAsync();
@@ -69,6 +100,11 @@ public sealed class NewTicketViewModel(ITicketServiceDelegate tickets, ITicketEd
     {
         ArgumentNullException.ThrowIfNull(context);
         var form = Form!;
+        if (!await EditorsReadyAsync(form))
+        {
+            return;
+        }
+
         var values = await editor.ReadAsync();
         Model.Details = values.Details;
         Model.TagList = form.AllowEditTags ? values.TagList : null;

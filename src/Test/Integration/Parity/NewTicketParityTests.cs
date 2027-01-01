@@ -226,6 +226,74 @@ public sealed class NewTicketParityTests(ParityFixture fixture) : IAsyncLifetime
     }
 
     /// <summary>
+    /// Create pressed while the Markdown editor's scripts are still on their way: the ticket is saved with the details as typed. The form
+    /// and its text area stand before the scripts do, so a fast user, or a slow network, gets here.
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-011")]
+    public async Task Create_pressed_before_the_markdown_editor_is_there_keeps_what_was_typed()
+    {
+        await ExecuteAsync("""UPDATE dbo.ApplicationSettings SET ClientSettingsJson = N'{"Settings":{"DefaultTextEditorType":"markdown"}}';""");
+        try
+        {
+            var page = await SignedInPageAsync(Staff);
+            var scripts = await HoldEditorScriptsAsync(page);
+            await page.GotoAsync("ticket/new", new() { WaitUntil = WaitUntilState.Commit });
+            await page.Locator(S.NewTicketProject).SelectOptionAsync(new SelectOptionValue { Label = "Default" });
+            await page.Locator(S.NewTicketTitle).FillAsync($"{TitlePrefix}Early create");
+            await page.Locator(S.NewTicketType).SelectOptionAsync("Question");
+            await page.Locator(S.NewTicketCategory).SelectOptionAsync("Software");
+            await page.Locator(S.NewTicketMarkdownEditor).FillAsync("Some **bold** text");
+
+            await page.Locator(S.NewTicketSubmit).ClickAsync();
+            scripts.SetResult();
+
+            var id = await WaitForTicketIdAsync($"{TitlePrefix}Early create");
+            await Assertions.Expect(page).ToHaveURLAsync(new Uri(fixture.BaseUrl, $"ticket/{id}").ToString());
+            (await RowAsync(id)).ShouldEndWith("|0|Some **bold** text");
+        }
+        finally
+        {
+            await ExecuteAsync("""UPDATE dbo.ApplicationSettings SET ClientSettingsJson = N'{"Settings":{}}';""");
+        }
+    }
+
+    /// <summary>
+    /// While the HTML editor's scripts are still on their way, the port shows no box for the details (DEV-64); the original shows its bare
+    /// text area, whose text the editor then reads as HTML, so a line break and what stands between angle brackets are lost.
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-011")]
+    [Trait("Deviation", "DEV-64")]
+    public async Task The_html_details_take_no_text_before_their_editor_is_there()
+    {
+        var page = await SignedInPageAsync(Staff);
+        var scripts = await HoldEditorScriptsAsync(page);
+
+        await page.GotoAsync("ticket/new", new() { WaitUntil = WaitUntilState.Commit });
+        await Assertions.Expect(page.Locator(S.NewTicketSubmit)).ToBeVisibleAsync();
+        var bareTextArea = await page.Locator("#wmd-input-ticketDetails").IsVisibleAsync();
+        scripts.SetResult();
+
+        bareTextArea.ShouldBe(fixture.Application == ParityApplication.Original);
+        await Assertions.Expect(page.Locator(S.NewTicketHtmlEditor)).ToBeVisibleAsync();
+    }
+
+    /// <summary>
+    /// Holds the scripts of both editors back until the result is set: the port's module, the original's bundles or, unbundled, their files.
+    /// </summary>
+    private static async Task<TaskCompletionSource> HoldEditorScriptsAsync(IPage page)
+    {
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await page.RouteAsync(new Regex("/js/ticket-editor|/bundles/(markdown|summernote)|/Scripts/(pagedown|summernote)/", RegexOptions.IgnoreCase), async route =>
+        {
+            await release.Task;
+            await route.ContinueAsync();
+        });
+        return release;
+    }
+
+    /// <summary>
     /// The Due Date's calendar (<c>New.cshtml:59-61</c>: bootstrap-datepicker with <c>autoclose</c>, <c>clearBtn</c> and
     /// <c>todayBtn: "linked"</c>): it opens on a click, a day picked is written into the field and closes it, Clear empties the
     /// field, Today writes today's date. The browser is in US English, so the date reads month/day/year on both.

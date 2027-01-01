@@ -215,7 +215,8 @@
                                     @if (edit.IsHtml)
                                     {
                                         <div class="col-sm-8">
-                                            <textarea id="wmd-input-ticketDetails" name="Details" value="@edit.Details"></textarea>
+                                            @* Hidden until summernote stands in its place, as the comment's below: text typed before would be read as HTML (DEV-64). *@
+                                            <textarea id="wmd-input-ticketDetails" name="Details" value="@edit.Details" hidden></textarea>
                                         </div>
                                     }
                                     else
@@ -325,7 +326,7 @@
                                 @if (form.IsHtml)
                                 {
                                     <div class="col-sm-8">
-                                        <textarea id="wmd-input-activity" name="Comment"></textarea>
+                                        <textarea id="wmd-input-activity" name="Comment" hidden></textarea>
                                         @if (ViewModel.CommentError is { } error)
                                         {
                                             <div class="validation-message">@error</div>

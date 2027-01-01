@@ -223,6 +223,32 @@ public sealed class TicketDeskTicketEditPageTests : DesignSystemContext
         _editor.VerifyInvoke("stop", 1);
     }
 
+    /// <summary>
+    /// Edit sent while its first editor still starts is posted when both editors can be read, with what they hold. The bare text area of an
+    /// HTML ticket's details does not show meanwhile.
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-013")]
+    public void Edit_sent_while_its_editors_start_is_posted_once_they_are_there()
+    {
+        _api.GetActivityFormAsync(4, "EditTicketInfo", Arg.Any<CancellationToken>()).Returns(Form(HelpDesk() with { IsHtml = true }));
+        var start = _editor.SetupVoid("start", _ => true);
+        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("New details.", "test", string.Empty, string.Empty, string.Empty));
+        var cut = Render<TicketPage>(parameters => parameters.Add(page => page.TicketId, 4));
+        cut.WaitForElement("#activityButtonsPanel button[data-ticket-activity='EditTicketInfo']").Click();
+        cut.WaitForElement("#activityPanel form");
+
+        cut.Find("#activityPanel #wmd-input-ticketDetails").HasAttribute("hidden").ShouldBeTrue();
+        cut.Find("#activityPanel form").Submit();
+        _editor.VerifyNotInvoke("readComment");
+        _editor.VerifyNotInvoke("read");
+        start.SetVoidResult();
+
+        cut.WaitForAssertion(() => cut.FindAll("#activityPanel form").ShouldBeEmpty());
+        _api.Received(1).PerformActivityAsync(
+            4, "EditTicketInfo", Arg.Is<TicketActivityValues>(values => values.Comment == "Updated." && values.Edit!.Details == "New details."), Arg.Any<CancellationToken>());
+    }
+
     private static TicketActivityFormDto Form(TicketEditFormDto edit) => new("EditTicketInfo", "Edit", false, true, null, null, null, edit);
 
     private static TicketEditFormDto HelpDesk() => new(

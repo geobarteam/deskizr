@@ -152,7 +152,8 @@
                                     <label class="col-md-2 col-sm-1 control-label text-right" for="summernote">@New.Details</label>
                                     <div class="col-md-8 col-sm-11">
                                         <div>
-                                            <textarea id="wmd-input-ticketDetails" name="Details"></textarea>
+                                            @* Hidden until summernote stands in its place: text typed here before would be read as HTML (DEV-64). *@
+                                            <textarea id="wmd-input-ticketDetails" name="Details" hidden></textarea>
                                         </div>
                                         <ValidationMessage For="() => ViewModel.Model.Details" />
                                     </div>
