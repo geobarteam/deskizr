@@ -5,9 +5,21 @@ html {
     font-size: 100%;
 }
 
+/* Bootstrap 3 gives every legend its own grey, unreadable in the dark, and a line under it. Goes with bootstrap.css. */
+[data-dv=form-section] > legend {
+    border-bottom: 0;
+    color: inherit;
+}
+
 /* The user menu's button has no box of its own in MudBlazor (display: contents), so the keyboard cannot reach it (GAP-9). */
 [data-dv=user-menu] div[role=button][aria-haspopup] {
     display: inline-flex;
+}
+
+/* MudBlazor shows the focus of a check box by a faint grey alone (GAP-11). */
+label:has(> span > input[type=checkbox]:focus-visible) {
+    border-radius: var(--dv-radius-control);
+    outline: var(--dv-size-focus-ring-width) solid var(--dv-color-focus-ring);
 }
 
 /* Where the navigation is a drawer, the search and the menus stand on a second line of the top bar, which has one line of a fixed height (GAP-10). */

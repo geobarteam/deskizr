@@ -95,5 +95,14 @@ namespace Deskizr.Contracts.Localization.DesignSystem {
                 return ResourceManager.GetString("SkipLink", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Check the form.
+        /// </summary>
+        public static string ValidationSummaryTitle {
+            get {
+                return ResourceManager.GetString("ValidationSummaryTitle", resourceCulture);
+            }
+        }
     }
 }

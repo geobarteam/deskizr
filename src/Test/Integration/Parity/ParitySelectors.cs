@@ -295,7 +295,8 @@ public sealed record ParitySelectors(
     /// Sign In and Register are links in the top bar, so what stands for the account menu's toggle there is the link Sign In.
     /// The search, the project menu and the language menu stand in the top bar too, and a menu's entries are in the page only while it is
     /// open; what stands for the bar of a signed-in user is the user's menu (DEV-55).
-    /// The public pages and the error page are the design system's page header and empty state (DEV-55).
+    /// The public pages and the error page are the design system's page header and empty state, and the sign-in and register forms its form
+    /// parts, with their messages in its summary and in alerts (DEV-55).
     /// </summary>
     private static readonly ParitySelectors s_port = s_original with
     {
@@ -306,7 +307,18 @@ public sealed record ParitySelectors(
         AccessDeniedMessage = "main [data-dv=empty-state] [data-dv-part=title]",
         AccessDeniedHomeLink = "main [data-dv=empty-state] a",
         HomeForkLink = "main [data-dv=page-header] a[href='https://github.com/nulldesk/ticketdesk']",
-        FieldValidationErrors = "main .validation-message",
+        SignInLegend = "main [data-dv=page-header] h1",
+        SignInHeader = "main [data-dv=form-section] > [data-dv-part=title]",
+        SignInDemoAlert = "main [data-demo-users]",
+        SignInRegisterLink = "main [data-dv=form-actions] a",
+        LockoutLegend = "main [data-dv=page-header] h1",
+        LockoutMessage = "main [data-lockout]",
+        ValidationSummary = "main [data-dv=validation-summary] li, main [data-refusal]",
+        // Each names the converted form first and then the forms that are still old: the account pages until slice 6, the others until slices 10a and 15.
+        AccountLegend = "main [data-dv=page-header] h1, main .container > fieldset > legend",
+        AccountHeader = "main [data-dv=form-section] > [data-dv-part=title], main .panel-heading .panel-title",
+        AccountBackLink = "main [data-dv=form-actions] a, main .panel-footer a",
+        FieldValidationErrors = "main [id$=-error], main .validation-message",
         SessionCookie = "TicketDesk.Session",
         BrandLink = "[data-dv-part=top-bar] [data-dv=logo]",
         MenuLinks = "[data-dv-part=nav] a, [data-dv-part=top-bar] a, [data-language]",

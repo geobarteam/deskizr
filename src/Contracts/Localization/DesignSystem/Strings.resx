@@ -129,4 +129,7 @@
 	<data name="SkipLink" xml:space="preserve">
 		<value>Skip to content</value>
 	</data>
+	<data name="ValidationSummaryTitle" xml:space="preserve">
+		<value>Check the form</value>
+	</data>
 </root>

@@ -1,0 +1,8 @@
+.refusal {
+    margin-bottom: var(--dv-space-6);
+}
+
+    .refusal ul {
+        margin: 0;
+        padding-left: var(--dv-space-6);
+    }

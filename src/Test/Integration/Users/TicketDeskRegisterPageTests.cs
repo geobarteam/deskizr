@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text;
 using Bunit;
@@ -20,6 +21,9 @@ namespace Deskizr.Test.Integration.Users;
 /// </summary>
 public sealed class TicketDeskRegisterPageTests : DesignSystemContext
 {
+    private const string FieldErrors = "[id$=-error]";
+    private const string FormLinks = "[data-dv=form-actions] a";
+
     private readonly IAuthApi _api;
 
     public TicketDeskRegisterPageTests()
@@ -34,6 +38,7 @@ public sealed class TicketDeskRegisterPageTests : DesignSystemContext
 
     [Fact]
     [Trait("Item", "P-006")]
+    [Trait("AC", "AC-9")]
     public void With_registration_off_the_register_page_goes_home()
     {
         var navigation = Services.GetRequiredService<NavigationManager>();
@@ -47,23 +52,25 @@ public sealed class TicketDeskRegisterPageTests : DesignSystemContext
 
     [Fact]
     [Trait("Item", "P-006")]
+    [Trait("AC", "AC-9")]
     public void The_register_page_shows_its_form()
     {
         RegistrationOn();
 
         var cut = Render<RegisterPage>();
 
-        cut.WaitForAssertion(() => One(cut, "legend").TextContent.ShouldBe("Register for a new user account"));
-        One(cut, ".panel-title").TextContent.ShouldBe("Account Details");
+        cut.WaitForAssertion(() => One(cut, "[data-dv=page-header] h1").TextContent.ShouldBe("Register for a new user account"));
+        One(cut, "[data-dv=form-section] > [data-dv-part=title]").TextContent.ShouldBe("Account Details");
         cut.FindAll("form label").Select(label => label.TextContent.Trim()).ShouldBe(["Username", "Email", "Password", "Confirm password", "Display Name"]);
         cut.FindAll("input[type=password]").Select(input => input.Id).ShouldBe(["Password", "ConfirmPassword"]);
-        One(cut, "button[type=submit]").TextContent.ShouldBe("Register");
-        One(cut, ".panel-footer a").TextContent.ShouldBe("Login with an existing account");
-        One(cut, ".panel-footer a").GetAttribute("href").ShouldBe("/user/sign-in");
+        One(cut, "button[type=submit]").TextContent.Trim().ShouldBe("Register");
+        Links(cut, FormLinks).ShouldBe(["Login with an existing account /user/sign-in"]);
+        Summary(cut).ShouldBeEmpty();
     }
 
     [Fact]
     [Trait("Item", "P-006")]
+    [Trait("AC", "AC-9")]
     public void The_form_names_each_field_it_refuses_in_the_order_of_the_fields_and_sends_nothing()
     {
         RegistrationOn();
@@ -75,12 +82,56 @@ public sealed class TicketDeskRegisterPageTests : DesignSystemContext
         cut.WaitForAssertion(() => Summary(cut).ShouldBe([
             "The Email field is not a valid e-mail address.", "The Password must be at least 6 characters long.",
             "The password and confirmation password do not match.", "The Display Name field is required."]));
+        cut.FindAll(FieldErrors).Select(message => message.TextContent).ShouldBe(Summary(cut));
         _api.DidNotReceive().RegisterAsync(Arg.Any<Register>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>A field's message comes while the user types, under the field and in the summary, and not for a field left without a change (BR-6).</summary>
+    [Fact]
+    [Trait("AC", "AC-9")]
+    public void A_message_comes_as_the_field_is_typed_and_not_when_it_is_only_left()
+    {
+        RegistrationOn();
+        var cut = Render<RegisterPage>();
+        cut.WaitForAssertion(() => One(cut, "form"));
+        One(cut, "#UserName").Blur();
+
+        One(cut, "#Email").Input("x");
+
+        cut.WaitForAssertion(() => Summary(cut).ShouldBe(["The Email field is not a valid e-mail address."]));
+        cut.FindAll(FieldErrors).Select(message => message.TextContent).ShouldBe(["The Email field is not a valid e-mail address."]);
+    }
+
+    /// <summary>BR-12: the summary's own title is Deskizr's text, since the design system has no German and no Portuguese.</summary>
+    [Theory]
+    [Trait("AC", "AC-6")]
+    [InlineData("en-US", "Check the form")]
+    [InlineData("de-DE", "Bitte prüfen Sie das Formular")]
+    [InlineData("pt-BR", "Verifique o formulário")]
+    public void The_summary_is_titled_in_the_chosen_language(string culture, string title)
+    {
+        RegistrationOn();
+        var before = CultureInfo.CurrentUICulture;
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
+        try
+        {
+            var cut = Render<RegisterPage>();
+            cut.WaitForAssertion(() => One(cut, "form"));
+
+            One(cut, "form").Submit();
+
+            cut.WaitForAssertion(() => One(cut, "[data-dv=validation-summary] p").TextContent.ShouldBe(title));
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = before;
+        }
     }
 
     /// <summary>The API's refusal in the summary; the password fields emptied, the other fields kept (<c>UserController.cs:107-111</c>).</summary>
     [Fact]
     [Trait("Item", "P-006")]
+    [Trait("AC", "AC-9")]
     public void A_refusal_shows_the_apis_messages_empties_the_passwords_and_keeps_the_rest()
     {
         RegistrationOn();
@@ -96,6 +147,7 @@ public sealed class TicketDeskRegisterPageTests : DesignSystemContext
         One(cut, "#Email").GetAttribute("value").ShouldBe("pat@elsewhere.test");
         One(cut, "#DisplayName").GetAttribute("value").ShouldBe("Pat Doe");
         cut.FindAll("input[type=password]").Select(input => input.GetAttribute("value") ?? string.Empty).ShouldBe(["", ""]);
+        cut.FindAll(FieldErrors).ShouldBeEmpty();
         _api.Received(1).RegisterAsync(
             new Register { UserName = "pat", Email = "pat@elsewhere.test", Password = "abcdef", ConfirmPassword = "abcdef", DisplayName = "Pat Doe" },
             Arg.Any<CancellationToken>());
@@ -104,6 +156,7 @@ public sealed class TicketDeskRegisterPageTests : DesignSystemContext
     /// <summary>A registration keeps the new session, learns who is signed in, and goes home (<c>UserController.cs:81-105</c>).</summary>
     [Fact]
     [Trait("Item", "P-006")]
+    [Trait("AC", "AC-9")]
     public void A_registration_signs_the_new_user_in_and_goes_home()
     {
         RegistrationOn();
@@ -122,6 +175,7 @@ public sealed class TicketDeskRegisterPageTests : DesignSystemContext
 
     [Fact]
     [Trait("Item", "P-006")]
+    [Trait("AC", "AC-9")]
     public void An_api_that_cannot_be_reached_is_named_in_the_summary()
     {
         RegistrationOn();
@@ -136,16 +190,16 @@ public sealed class TicketDeskRegisterPageTests : DesignSystemContext
 
     [Theory]
     [Trait("Item", "P-006")]
-    [InlineData(true, 1)]
-    [InlineData(false, 0)]
-    public void The_sign_in_page_links_to_the_register_page_while_registration_is_on(bool on, int links)
+    [Trait("AC", "AC-9")]
+    [InlineData(true, new[] { "Register as a new user /user/register" })]
+    [InlineData(false, new string[0])]
+    public void The_sign_in_page_links_to_the_register_page_while_registration_is_on(bool on, string[] links)
     {
         _api.GetSignInOptionsAsync(Arg.Any<CancellationToken>()).Returns(new SignInOptionsDto(DemoMode: false, RegisterEnabled: on));
 
         var cut = Render<SignInPage>();
 
-        cut.WaitForAssertion(() => cut.FindAll(".panel-footer a[href='/user/register']").Count.ShouldBe(links));
-        cut.FindAll(".panel-footer a").Select(link => link.TextContent).ShouldBe(on ? ["Register as a new user"] : []);
+        cut.WaitForAssertion(() => Links(cut, FormLinks).ShouldBe(links));
     }
 
     [Theory]
@@ -173,7 +227,7 @@ public sealed class TicketDeskRegisterPageTests : DesignSystemContext
 
     private static string[] Summary<T>(IRenderedComponent<T> cut)
         where T : IComponent =>
-        [.. cut.FindAll(".validation-summary-errors li").Select(item => item.TextContent)];
+        [.. cut.FindAll("[data-dv=validation-summary] li, [data-refusal]").Select(item => item.TextContent)];
 
     private static void Fill(IRenderedComponent<RegisterPage> cut, string userName, string email, string password, string confirmPassword, string displayName)
     {

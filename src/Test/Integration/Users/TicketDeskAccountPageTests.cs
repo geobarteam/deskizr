@@ -105,7 +105,7 @@ public sealed class TicketDeskAccountPageTests : BunitContext
         cut.FindAll("input[type=password]").Select(input => input.Id).ShouldBe(["OldPassword", "NewPassword", "ConfirmPassword"]);
         One(cut, "button[type=submit]").TextContent.ShouldBe("Change Password");
         One(cut, ".panel-footer a").GetAttribute("href").ShouldBe("/account/manage");
-        cut.FindAll(".validation-summary-errors").ShouldBeEmpty();
+        Summary(cut).ShouldBeEmpty();
     }
 
     [Fact]
@@ -309,7 +309,7 @@ public sealed class TicketDeskAccountPageTests : BunitContext
 
     private static string[] Summary<T>(IRenderedComponent<T> cut)
         where T : IComponent =>
-        [.. cut.FindAll(".validation-summary-errors li").Select(item => item.TextContent)];
+        [.. cut.FindAll("[data-dv=validation-summary] li, [data-refusal]").Select(item => item.TextContent)];
 
     private static void FillPasswords(IRenderedComponent<ChangePasswordPage> cut, string oldPassword, string newPassword, string confirmPassword)
     {

@@ -146,7 +146,7 @@ public sealed class TicketDeskUserAdministrationPageTests : BunitContext
 
         cut.Find("form").Submit();
 
-        cut.WaitForAssertion(() => cut.FindAll("main .validation-summary-errors li").Select(item => item.TextContent)
+        cut.WaitForAssertion(() => cut.FindAll("main [data-dv=validation-summary] li, main [data-refusal]").Select(item => item.TextContent)
             .ShouldBe(["Name staff is already taken.", "Email 'staff@example.org' is already taken."]));
         cut.Find("#UserName").GetAttribute("value").ShouldBe("staff");
         cut.Find("#Password").GetAttribute("value").ShouldBeNullOrEmpty();
@@ -161,7 +161,7 @@ public sealed class TicketDeskUserAdministrationPageTests : BunitContext
 
         cut.Find("form").Submit();
 
-        cut.FindAll("main .validation-summary-errors li").Select(item => item.TextContent).ShouldContain("The Username field is required.");
+        cut.FindAll("main [data-dv=validation-summary] li, main [data-refusal]").Select(item => item.TextContent).ShouldContain("The Username field is required.");
         await _api.DidNotReceiveWithAnyArgs().CreateAsync(default!, default);
     }
 
@@ -241,7 +241,7 @@ public sealed class TicketDeskUserAdministrationPageTests : BunitContext
 
         cut.Find("form").Submit();
 
-        cut.WaitForAssertion(() => cut.FindAll("main .validation-summary-errors li").Select(item => item.TextContent).ShouldBe(["Unable to change profile details for demo user."]));
+        cut.WaitForAssertion(() => cut.FindAll("main [data-dv=validation-summary] li, main [data-refusal]").Select(item => item.TextContent).ShouldBe(["Unable to change profile details for demo user."]));
         cut.Find("#User_DisplayName").GetAttribute("value").ShouldBe("Changed Name");
         Navigation.Uri.ShouldEndWith("/");
     }
@@ -256,7 +256,7 @@ public sealed class TicketDeskUserAdministrationPageTests : BunitContext
 
         cut.Find("form").Submit();
 
-        cut.FindAll("main .validation-summary-errors li").Select(item => item.TextContent).ShouldBe(["The Display Name field is required."]);
+        cut.FindAll("main [data-dv=validation-summary] li, main [data-refusal]").Select(item => item.TextContent).ShouldBe(["The Display Name field is required."]);
         await _api.DidNotReceiveWithAnyArgs().UpdateAsync(default!, default!, default);
     }
 
@@ -289,7 +289,7 @@ public sealed class TicketDeskUserAdministrationPageTests : BunitContext
 
         cut.Find("#delete-confirm .modal-footer .btn-primary").Click();
 
-        cut.WaitForAssertion(() => cut.FindAll("main .validation-summary-errors li").Select(item => item.TextContent).ShouldBe(["Unable to change profile details for demo user."]));
+        cut.WaitForAssertion(() => cut.FindAll("main [data-dv=validation-summary] li, main [data-refusal]").Select(item => item.TextContent).ShouldBe(["Unable to change profile details for demo user."]));
         cut.Find("#delete-confirm").ClassList.ShouldNotContain("in");
         Navigation.Uri.ShouldEndWith("/");
     }

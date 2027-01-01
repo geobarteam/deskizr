@@ -95,7 +95,7 @@ public sealed class TicketDeskProjectSettingsPageTests : BunitContext
 
         cut.Find("form").Submit();
 
-        cut.FindAll("main .validation-summary-errors li").Select(item => item.TextContent).ShouldBe(["The Project Name field is required."]);
+        cut.FindAll("main [data-dv=validation-summary] li, main [data-refusal]").Select(item => item.TextContent).ShouldBe(["The Project Name field is required."]);
         await _api.DidNotReceiveWithAnyArgs().CreateAsync(default!, default);
         Navigation.Uri.ShouldEndWith("/");
     }
@@ -125,7 +125,7 @@ public sealed class TicketDeskProjectSettingsPageTests : BunitContext
 
         cut.Find("form").Submit();
 
-        cut.WaitForAssertion(() => cut.FindAll("main .validation-summary-errors li").Select(item => item.TextContent).ShouldBe(["Too long."]));
+        cut.WaitForAssertion(() => cut.FindAll("main [data-dv=validation-summary] li, main [data-refusal]").Select(item => item.TextContent).ShouldBe(["Too long."]));
         Navigation.Uri.ShouldEndWith("/");
     }
 
@@ -193,7 +193,7 @@ public sealed class TicketDeskProjectSettingsPageTests : BunitContext
         await _api.Received(1).UpdateAsync(2, Arg.Any<ProjectForm>(), Arg.Any<CancellationToken>());
         Navigation.Uri.ShouldEndWith("/");
         cut.Find("#ProjectName").GetAttribute("value").ShouldBe("NullSoft");
-        cut.FindAll("main .validation-summary-errors li").ShouldBeEmpty();
+        cut.FindAll("main [data-dv=validation-summary] li, main [data-refusal]").ShouldBeEmpty();
     }
 
     [Fact]
@@ -206,7 +206,7 @@ public sealed class TicketDeskProjectSettingsPageTests : BunitContext
 
         cut.Find("main form").Submit();
 
-        cut.WaitForAssertion(() => cut.FindAll("main .validation-summary-errors li").Select(item => item.TextContent).ShouldBe(["The API could not be reached."]));
+        cut.WaitForAssertion(() => cut.FindAll("main [data-dv=validation-summary] li, main [data-refusal]").Select(item => item.TextContent).ShouldBe(["The API could not be reached."]));
         Navigation.Uri.ShouldEndWith("/");
     }
 

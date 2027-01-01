@@ -1,0 +1,62 @@
+using System.Text.Json;
+using Deskizr.Test.Integration.Parity;
+using Microsoft.Playwright;
+
+namespace Deskizr.Test.Integration.DesignSystem;
+
+/// <summary>What the keyboard tests share, one class per start of Deskizr: the walk of the focus over each page listed for that start.</summary>
+public static class KeyboardWalk
+{
+    /// <summary>Numbers every control that is shown and remembers how each looks without the focus; a transparent one, such as a check box's input, shows it on its label.</summary>
+    private const string NumberControls = """
+        () => {
+            window.look = element => { const style = getComputedStyle(getComputedStyle(element).opacity === '0' ? element.closest('label') ?? element : element); return [style.outlineStyle, style.outlineWidth, style.outlineColor, style.boxShadow].join(); };
+            const controls = [...document.querySelectorAll('a[href], button, input, select, textarea, [tabindex]')]
+                .filter(element => element.tabIndex >= 0 && !element.disabled && element.checkVisibility({ visibilityProperty: true }));
+            window.looks = controls.map(window.look);
+            controls.forEach((element, index) => element.dataset.walk = index);
+            return controls.map(element => (element.getAttribute('aria-label') || element.innerText || element.id || element.tagName).trim());
+        }
+        """;
+
+    /// <summary>The number of the control that has the focus, -1 for none, and whether it looks otherwise than without it.</summary>
+    private const string ReadFocus = """
+        () => {
+            const number = Number(document.activeElement?.dataset.walk ?? -1);
+            return JSON.stringify([number, number >= 0 && window.look(document.activeElement) !== window.looks[number] ? 1 : 0]);
+        }
+        """;
+
+    /// <summary>Walks every page of <paramref name="state"/> and gives every fault, with its page and width.</summary>
+    public static async Task<IReadOnlyList<string>> FaultsAsync(ParityFixture fixture, string state, int width)
+    {
+        var faults = new List<string>();
+        foreach (var row in DesignPages.Opened(state))
+        {
+            var page = await new DesignPages(fixture).OpenAsync(row, width: width);
+            faults.AddRange((await WalkAsync(page)).Select(fault => $"{row.Address} ({width}): {fault}"));
+        }
+
+        return faults;
+    }
+
+    /// <summary>Walks the page with Tab from its start, once round, and gives the controls the focus never reached or did not show on.</summary>
+    private static async Task<IReadOnlyList<string>> WalkAsync(IPage page)
+    {
+        await page.EvaluateAsync("() => document.activeElement?.blur()");
+        var names = await page.EvaluateAsync<string[]>(NumberControls);
+        var reached = new HashSet<int>();
+        var faults = new List<string>();
+        for (var press = 0; press <= names.Length; press++)
+        {
+            await page.Keyboard.PressAsync("Tab");
+            var focus = JsonSerializer.Deserialize<int[]>(await page.EvaluateAsync<string>(ReadFocus))!; // the script always answers two numbers
+            if (focus[0] >= 0 && reached.Add(focus[0]) && focus[1] == 0)
+            {
+                faults.Add($"the focus does not show on {names[focus[0]]}");
+            }
+        }
+
+        return [.. faults, .. names.Where((_, number) => !reached.Contains(number)).Select(name => $"the keyboard does not reach {name}")];
+    }
+}

@@ -23,6 +23,8 @@ public sealed class TicketDeskSignInPageTests : DesignSystemContext
     private const string SettingsToggle = "[data-dv-part=nav] li > button";
     private const string VisitorLinks = "[data-dv-part=top-bar] a";
     private const string ProjectToggle = "#projectMenu button";
+    private const string Title = "[data-dv=page-header] h1";
+    private const string FieldErrors = "[id$=-error]";
     private const string AccessDenied = "[data-dv-part=main] [data-dv=empty-state]";
 
     private static readonly RenderFragment s_secretPage = builder =>
@@ -48,19 +50,21 @@ public sealed class TicketDeskSignInPageTests : DesignSystemContext
 
     [Fact]
     [Trait("Item", "P-004")]
+    [Trait("AC", "AC-8")]
     public void The_form_names_each_required_field_and_sends_nothing()
     {
         var cut = Render<SignInPage>();
 
         cut.Find("form").Submit();
 
-        cut.WaitForAssertion(() => cut.FindAll(".validation-message").Select(message => message.TextContent)
+        cut.WaitForAssertion(() => cut.FindAll(FieldErrors).Select(message => message.TextContent)
             .ShouldBe(["The Username / Email field is required.", "The Password field is required."]));
         _api.DidNotReceive().SignInAsync(Arg.Any<SignIn>(), Arg.Any<CancellationToken>());
     }
 
     [Theory]
     [Trait("Item", "P-004")]
+    [Trait("AC", "AC-8")]
     [InlineData(true, 1)]
     [InlineData(false, 0)]
     public void The_demo_users_show_in_demo_mode(bool demoMode, int alerts)
@@ -69,14 +73,15 @@ public sealed class TicketDeskSignInPageTests : DesignSystemContext
 
         var cut = Render<SignInPage>();
 
-        cut.FindAll(".alert-warning").Count.ShouldBe(alerts);
-        cut.Find("legend").TextContent.ShouldBe("Sign In");
-        cut.Find(".panel-title").TextContent.ShouldBe("Enter your Sign In Credentials");
+        cut.FindAll("[data-demo-users]").Count.ShouldBe(alerts);
+        cut.Find(Title).TextContent.ShouldBe("Sign In");
+        cut.Find("[data-dv=form-section] > [data-dv-part=title]").TextContent.ShouldBe("Enter your Sign In Credentials");
         cut.FindAll("label").Select(label => label.TextContent.Trim()).ShouldBe(["Username / Email", "Password", "Remember me?"]);
     }
 
     [Fact]
     [Trait("Item", "P-004")]
+    [Trait("AC", "AC-8")]
     public void A_wrong_password_shows_the_invalid_login_attempt_and_keeps_the_user_name()
     {
         _api.SignInAsync(Arg.Any<SignIn>(), Arg.Any<CancellationToken>()).Returns(FakeAuthApi.Response<SessionDto>(HttpStatusCode.BadRequest, null));
@@ -84,13 +89,15 @@ public sealed class TicketDeskSignInPageTests : DesignSystemContext
 
         Submit(cut, "pat", "wrong");
 
-        cut.WaitForAssertion(() => cut.Find(".validation-summary-errors li").TextContent.ShouldBe("Invalid login attempt."));
+        cut.WaitForAssertion(() => cut.Find("[data-refusal]").TextContent.ShouldBe("Invalid login attempt."));
         cut.Find("#UserNameOrEmail").GetAttribute("value").ShouldBe("pat");
         cut.Find("#Password").GetAttribute("value").ShouldBeNullOrEmpty();
+        cut.FindAll(FieldErrors).ShouldBeEmpty();
     }
 
     [Fact]
     [Trait("Item", "P-004")]
+    [Trait("AC", "AC-8")]
     public void A_locked_out_account_shows_the_lockout_view()
     {
         _api.SignInAsync(Arg.Any<SignIn>(), Arg.Any<CancellationToken>()).Returns(FakeAuthApi.Response<SessionDto>(HttpStatusCode.Forbidden, null));
@@ -98,13 +105,14 @@ public sealed class TicketDeskSignInPageTests : DesignSystemContext
 
         Submit(cut, "pat", "wrong");
 
-        cut.WaitForAssertion(() => cut.Find(".alert-danger").TextContent.ShouldBe("Your account has been locked out. Please wait a few minutes and try again."));
-        cut.Find("legend").TextContent.ShouldBe("Sign In");
+        cut.WaitForAssertion(() => cut.Find("[data-lockout]").TextContent.ShouldBe("Your account has been locked out. Please wait a few minutes and try again."));
+        cut.Find(Title).TextContent.ShouldBe("Sign In");
         cut.FindAll("form").ShouldBeEmpty();
     }
 
     [Fact]
     [Trait("Item", "P-004")]
+    [Trait("AC", "AC-8")]
     public void A_sign_in_sends_the_form_and_goes_to_the_return_url()
     {
         _api.SignInAsync(Arg.Any<SignIn>(), Arg.Any<CancellationToken>())
@@ -117,6 +125,47 @@ public sealed class TicketDeskSignInPageTests : DesignSystemContext
 
         cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/about"));
         _api.Received(1).SignInAsync(new SignIn { UserNameOrEmail = "pat", Password = "secret", RememberMe = true }, Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>BR-14: the address after sign-in. Every form it refuses leads home, every form it accepts stays on this site; the value is decoded once.</summary>
+    [Theory]
+    [Trait("AC", "AC-8")]
+    [InlineData("%2F", "")]
+    [InlineData("%2Fticket%2F5", "ticket/5")]
+    [InlineData("~%2Fabout", "about")]
+    [InlineData("", "")]
+    [InlineData("https%3A%2F%2Fexample.org", "")]
+    [InlineData("%2F%2Fexample.org", "")]
+    [InlineData("%2F%5Cexample.org", "")]
+    [InlineData("~%2F%2Fexample.org", "")]
+    [InlineData("~%2F%5Cexample.org", "")]
+    [InlineData("%2F%09%2Fexample.org", "")]
+    [InlineData("%2Fabout%0A", "")]
+    [InlineData("javascript%3Aalert(1)", "")]
+    [InlineData("about", "")]
+    public void A_sign_in_goes_only_to_an_address_of_this_site(string returnUrl, string expected)
+    {
+        _api.SignInAsync(Arg.Any<SignIn>(), Arg.Any<CancellationToken>())
+            .Returns(FakeAuthApi.Response<SessionDto>(HttpStatusCode.OK, new SessionDto("token", DateTimeOffset.UtcNow.AddDays(14), true)));
+        var navigation = Services.GetRequiredService<NavigationManager>();
+        navigation.NavigateTo($"/user/sign-in?ReturnUrl={returnUrl}");
+        var cut = Render<SignInPage>();
+
+        Submit(cut, "pat", "secret");
+
+        cut.WaitForAssertion(() => navigation.Uri.ShouldBe($"http://localhost/{expected}"));
+    }
+
+    /// <summary>A field the user passes through without a change says nothing (BR-6), so the page does not move under a click on the button.</summary>
+    [Fact]
+    [Trait("AC", "AC-8")]
+    public void A_field_left_without_a_change_shows_no_message()
+    {
+        var cut = Render<SignInPage>();
+
+        cut.Find("#UserNameOrEmail").Blur();
+
+        cut.FindAll(FieldErrors).ShouldBeEmpty();
     }
 
     [Fact]
