@@ -117,7 +117,7 @@ public sealed class TicketDeskProjectMenuTests : DesignSystemContext
 
         cut.FindAll(Entries)[0].Click();
 
-        cut.WaitForAssertion(() => cut.FindAll(".body-content hgroup h1").ShouldNotBeEmpty());
+        cut.WaitForAssertion(() => cut.FindAll("[data-dv-part=main] [data-dv=page-header] h1").Select(heading => heading.TextContent).ShouldBe(["Error."]));
         navigation.History.Count.ShouldBe(before);
     }
 

@@ -167,6 +167,24 @@ public sealed class FrameBrowserTests(ParityFixture fixture)
         await Assertions.Expect(page.Locator("[data-language]")).ToHaveCountAsync(0);
     }
 
+    /// <summary>The home page's picture came from another site, which learnt who visits (DEV-62); Deskizr's own addresses are the client's and the API's.</summary>
+    [Fact]
+    [Trait("AC", "AC-7")]
+    [Trait("Deviation", "DEV-62")]
+    public async Task The_home_page_asks_no_other_site_for_anything()
+    {
+        var page = await fixture.NewPageAsync();
+        var asked = new System.Collections.Concurrent.ConcurrentBag<string>();
+        page.Context.Request += (_, request) => asked.Add(request.Url);
+
+        await page.GotoAsync("");
+        await Assertions.Expect(page.Locator(fixture.Selectors.HomeChangeListHeading)).ToBeVisibleAsync();
+        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+
+        asked.ShouldContain(address => address.StartsWith(fixture.BaseUrl.ToString(), StringComparison.Ordinal));
+        asked.Where(address => address.StartsWith("http", StringComparison.Ordinal) && new Uri(address).Host != fixture.BaseUrl.Host).ShouldBeEmpty();
+    }
+
     /// <summary>The demo administrator signed in, on the page About.</summary>
     private async Task<IPage> SignedInAsync(BrowserNewContextOptions options)
     {

@@ -33,6 +33,11 @@ html {
     justify-content: flex-start;
 }
 
+/* The link stands in the footer's text: a line tells it, not colour alone. */
+[data-dv-part=footer] a {
+    text-decoration: underline;
+}
+
 .valid.modified:not([type=checkbox]) {
     outline: 1px solid var(--dv-color-success-text);
 }

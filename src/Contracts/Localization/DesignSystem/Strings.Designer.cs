@@ -61,6 +61,15 @@ namespace Deskizr.Contracts.Localization.DesignSystem {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Fork me on GitHub.
+        /// </summary>
+        public static string ForkMe {
+            get {
+                return ResourceManager.GetString("ForkMe", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Clear.
         /// </summary>
         public static string MudInput_Clear {

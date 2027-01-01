@@ -45,7 +45,7 @@ public sealed class TicketDeskFrameTests : DesignSystemContext
 
     [Fact]
     [Trait("AC", "AC-1")]
-    public void The_frame_stands_around_an_old_page_with_the_name_and_the_mark_and_without_the_old_menu()
+    public void The_frame_stands_around_a_page_with_the_name_and_the_mark_and_without_the_old_menu()
     {
         AddFakeSetupApi(ReadyDatabase);
         Services.GetRequiredService<NavigationManager>().NavigateTo("/about");
@@ -123,8 +123,8 @@ public sealed class TicketDeskFrameTests : DesignSystemContext
 
         navigation.NavigateTo("/about");
 
-        cut.WaitForAssertion(() => cut.FindAll($"{Shell} {Page}").Count.ShouldBe(1));
-        cut.FindAll("h1").ShouldBeEmpty();
+        cut.WaitForAssertion(() => cut.FindAll($"{Shell} {Page} h1").Select(heading => heading.TextContent).ShouldBe(["About TicketDesk 2.5"]));
+        cut.FindAll("h1").Count.ShouldBe(1);
     }
 
     /// <summary>The menu of BR-2 for each of the five kinds of visitor: Settings for an administrator only (DEV-56), whatever the screen.</summary>

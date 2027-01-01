@@ -1,0 +1,19 @@
+using Deskizr.Test.Integration.Parity;
+using Shouldly;
+
+namespace Deskizr.Test.Integration.DesignSystem;
+
+/// <summary>The design pages test (<see cref="DesignPagesTests"/>) for the pages that show out of demo mode only; until a row names that start it opens none.</summary>
+[Collection(UploadParityGroup.Name)]
+public sealed class OutOfDemoDesignPagesTests(UploadParityFixture fixture)
+{
+    [Fact]
+    [Trait("AC", "AC-28")]
+    [Trait("AC", "AC-40")]
+    public async Task Every_page_listed_for_this_start_passes_the_scan_and_the_rules()
+    {
+        var faults = await new DesignPages(fixture).FaultsAsync(DesignPageRules.OutOfDemo);
+
+        faults.ShouldBeEmpty();
+    }
+}

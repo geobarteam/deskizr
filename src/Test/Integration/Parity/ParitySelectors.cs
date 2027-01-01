@@ -10,6 +10,7 @@ public sealed record ParitySelectors(
     string HomeWelcome,
     string HomeChangeListHeading,
     string HomeAzureAlert,
+    string HomeForkLink,
     string AccessDeniedLegend,
     string AccessDeniedMessage,
     string AccessDeniedHomeLink,
@@ -153,6 +154,7 @@ public sealed record ParitySelectors(
         HomeWelcome: "main article fieldset legend",
         HomeChangeListHeading: "main aside h3",
         HomeAzureAlert: "main .alert-info",
+        HomeForkLink: "main a[href='https://github.com/nulldesk/ticketdesk']",
         AccessDeniedLegend: "main fieldset legend",
         AccessDeniedMessage: "main .panel-body",
         AccessDeniedHomeLink: "main .panel-footer a",
@@ -293,9 +295,17 @@ public sealed record ParitySelectors(
     /// Sign In and Register are links in the top bar, so what stands for the account menu's toggle there is the link Sign In.
     /// The search, the project menu and the language menu stand in the top bar too, and a menu's entries are in the page only while it is
     /// open; what stands for the bar of a signed-in user is the user's menu (DEV-55).
+    /// The public pages and the error page are the design system's page header and empty state (DEV-55).
     /// </summary>
     private static readonly ParitySelectors s_port = s_original with
     {
+        AboutHeading = "main [data-dv=page-header] h1",
+        HomeWelcome = "main [data-dv=page-header] h1",
+        HomeAzureAlert = "main [data-azure]",
+        AccessDeniedLegend = "main [data-dv=page-header] h1",
+        AccessDeniedMessage = "main [data-dv=empty-state] [data-dv-part=title]",
+        AccessDeniedHomeLink = "main [data-dv=empty-state] a",
+        HomeForkLink = "main [data-dv=page-header] a[href='https://github.com/nulldesk/ticketdesk']",
         FieldValidationErrors = "main .validation-message",
         SessionCookie = "TicketDesk.Session",
         BrandLink = "[data-dv-part=top-bar] [data-dv=logo]",
@@ -322,7 +332,7 @@ public sealed record ParitySelectors(
         SettingsChoices = "#{0} + .select2-container li.select2-selection__choice",
         SettingsChoiceTexts = "#{0} + .select2-container li.select2-selection__choice .select2-selection__choice__display",
         SettingsInput = "#{0} + .select2-container .select2-search__field",
-        ErrorPageMarker = "hgroup h1",
+        ErrorPageMarker = "main [data-dv=page-header] h1:text-is('Error.')",
     };
 
     public static ParitySelectors For(ParityApplication application) =>

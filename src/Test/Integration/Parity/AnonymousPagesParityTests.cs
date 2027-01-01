@@ -32,6 +32,26 @@ public sealed partial class AnonymousPagesParityTests(ParityFixture fixture)
         await Assertions.Expect(page.Locator(fixture.Selectors.HomeAzureAlert)).ToHaveCountAsync(0);
     }
 
+    /// <summary>
+    /// The home page leads to the project on GitHub, by a picture from another site on the original, in the page twice, for a wide screen and for a phone
+    /// (<c>Views/Home/Index.cshtml</c>, whose picture says the same words), once and by those words as a text on the port (DEV-62).
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-001")]
+    [Trait("AC", "AC-7")]
+    [Trait("Deviation", "DEV-62")]
+    public async Task Home_leads_to_the_project_on_GitHub()
+    {
+        var page = await fixture.NewPageAsync();
+        var (texts, pictures) = fixture.Application == ParityApplication.Original ? (new[] { "", "" }, 2) : (["Fork me on GitHub"], 0);
+
+        await page.GotoAsync("");
+
+        await Assertions.Expect(page.Locator(fixture.Selectors.HomeForkLink)).ToHaveTextAsync(texts);
+        await Assertions.Expect(page.Locator(fixture.Selectors.HomeForkLink).GetByAltText("Fork me on GitHub")).ToHaveCountAsync(pictures);
+        await Assertions.Expect(page.Locator("main img")).ToHaveCountAsync(pictures);
+    }
+
     [Fact]
     [Trait("Item", "P-001")]
     public async Task About_shows_its_title_and_its_description()

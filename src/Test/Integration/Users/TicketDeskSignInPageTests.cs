@@ -23,6 +23,7 @@ public sealed class TicketDeskSignInPageTests : DesignSystemContext
     private const string SettingsToggle = "[data-dv-part=nav] li > button";
     private const string VisitorLinks = "[data-dv-part=top-bar] a";
     private const string ProjectToggle = "#projectMenu button";
+    private const string AccessDenied = "[data-dv-part=main] [data-dv=empty-state]";
 
     private static readonly RenderFragment s_secretPage = builder =>
     {
@@ -177,6 +178,21 @@ public sealed class TicketDeskSignInPageTests : DesignSystemContext
 
         cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/access-denied"));
         cut.FindAll("#secret-page").ShouldBeEmpty();
+    }
+
+    /// <summary>Through the router: the access denied page stands in the frame with its two texts and the link home.</summary>
+    [Fact]
+    [Trait("AC", "AC-7")]
+    public void A_user_without_the_role_is_told_so_and_led_home()
+    {
+        _api.SignedIn(new CurrentUserDto("user@example.com", "Regular User", [TicketDeskRoles.InternalUsers]));
+        Services.GetRequiredService<NavigationManager>().NavigateTo("/admin/users");
+
+        var cut = Render<App>();
+
+        cut.WaitForAssertion(() => cut.FindAll("[data-dv-part=main] [data-dv=page-header] h1").Select(heading => heading.TextContent).ShouldBe(["Access Denied"]));
+        cut.Find($"{AccessDenied} [data-dv-part=title]").TextContent.Trim().ShouldBe("Your user account does not have access to the requested resource.");
+        Links(cut, $"{AccessDenied} a").ShouldBe(["Home /"]);
     }
 
     [Fact]

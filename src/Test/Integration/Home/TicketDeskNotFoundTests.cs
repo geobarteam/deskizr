@@ -42,6 +42,7 @@ public sealed class TicketDeskNotFoundTests : DesignSystemContext
 
     [Fact]
     [Trait("Item", "P-001")]
+    [Trait("AC", "AC-7")]
     [Trait("Deviation", "DEV-28")]
     public void An_address_no_route_matches_shows_the_clients_not_found_page_inside_the_layout()
     {
@@ -49,8 +50,8 @@ public sealed class TicketDeskNotFoundTests : DesignSystemContext
 
         var cut = Render<App>();
 
-        cut.WaitForAssertion(() => cut.FindAll("[data-dv-part=main] h3").Select(heading => heading.TextContent).ShouldBe(["Not Found"]));
-        cut.Find("h3 + p").TextContent.ShouldBe("Sorry, the content you are looking for does not exist.");
+        cut.WaitForAssertion(() => cut.FindAll("[data-dv-part=main] [data-dv=page-header] h1").Select(heading => heading.TextContent).ShouldBe(["Not Found"]));
+        cut.Find("[data-dv=empty-state] [data-dv-part=title]").TextContent.ShouldBe("Sorry, the content you are looking for does not exist.");
         cut.Find("[data-dv-part=footer] p").TextContent.ShouldContain("2008 - 2026");
         cut.Markup.ShouldNotContain("The resource cannot be found.");
         cut.Markup.ShouldNotContain("Server Error");

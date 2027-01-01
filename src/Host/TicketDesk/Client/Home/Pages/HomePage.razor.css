@@ -1,0 +1,35 @@
+.home {
+    align-items: start;
+    display: grid;
+    gap: var(--dv-space-6);
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+
+    .home ::deep .home-part {
+        padding: var(--dv-space-6);
+    }
+
+    /* The texts carry the original's markup: their classes and headings take the design system's tokens, their links a line, since colour alone does not tell them. */
+    .home ::deep h3 {
+        font-size: var(--dv-font-size-lg);
+        margin-top: 0;
+    }
+
+    .home ::deep ul {
+        padding-left: var(--dv-space-6);
+    }
+
+    .home ::deep .text-muted {
+        color: var(--dv-color-text-muted);
+    }
+
+    .home ::deep a {
+        color: var(--dv-color-primary-text);
+        text-decoration: underline;
+    }
+
+@media (max-width: 959.98px) {
+    .home {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
