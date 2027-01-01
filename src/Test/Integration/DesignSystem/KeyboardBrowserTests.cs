@@ -35,13 +35,36 @@ public sealed class KeyboardBrowserTests(ParityFixture fixture)
         var page = await fixture.NewPageAsync();
         await page.GotoAsync(from);
 
-        // The navigation stands before the page does, while the API is asked who the visitor is; until then no page has a heading to focus.
-        await Assertions.Expect(page.Locator("h1")).ToBeVisibleAsync();
-
         await page.Locator(link).PressAsync("Enter");
 
         await Assertions.Expect(page).ToHaveURLAsync(new Uri(fixture.BaseUrl, to).ToString());
         await Assertions.Expect(page.Locator("h1")).ToHaveTextAsync(heading);
+        await Assertions.Expect(page.Locator("h1")).ToBeFocusedAsync();
+    }
+
+    /// <summary>
+    /// The same for a user who is faster than the API: the navigation stands while the API is still asked who the visitor is, and a link
+    /// followed then opens its page, heading and all, only after the answer.
+    /// </summary>
+    [Fact]
+    [Trait("AC", "AC-36")]
+    public async Task The_main_heading_has_the_focus_after_a_navigation_before_the_first_page_stands()
+    {
+        var page = await fixture.NewPageAsync();
+        var answer = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await page.RouteAsync("**/api/auth/me", async route =>
+        {
+            await answer.Task;
+            await route.ContinueAsync();
+        });
+        await page.GotoAsync("");
+
+        await page.Locator("[data-dv-part=nav] a[href='/about']").PressAsync("Enter");
+        await Assertions.Expect(page).ToHaveURLAsync(new Uri(fixture.BaseUrl, "about").ToString());
+        await Assertions.Expect(page.Locator("h1")).ToHaveCountAsync(0);
+        answer.SetResult();
+
+        await Assertions.Expect(page.Locator("h1")).ToHaveTextAsync("About TicketDesk 2.5");
         await Assertions.Expect(page.Locator("h1")).ToBeFocusedAsync();
     }
 

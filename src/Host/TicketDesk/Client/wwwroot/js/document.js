@@ -15,3 +15,11 @@ export function getReferrer() {
 export function setLanguage(language) {
   document.documentElement.lang = language;
 }
+
+// As the framework's FocusOnNavigate focuses it: a heading takes the focus only with a tabindex, and the page does not scroll.
+export function focusMainHeading() {
+  const heading = document.querySelector('h1');
+  if (!heading) { return; }
+  if (!heading.hasAttribute('tabindex')) { heading.tabIndex = -1; }
+  heading.focus({ preventScroll: true });
+}

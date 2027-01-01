@@ -9,6 +9,11 @@ public sealed partial class MainLayout : IDisposable
 {
     private ErrorBoundary? _errorBoundary;
     private bool _authorized;
+    private bool _arrived;
+    private bool _focusHeading;
+
+    [Inject]
+    private IBrowserDocument Document { get; set; } = default!; // set by the injection
 
     [Inject]
     private ILayoutViewModel Layout { get; set; } = default!; // set by the injection
@@ -29,7 +34,13 @@ public sealed partial class MainLayout : IDisposable
     {
         _errorBoundary?.Recover();
         _authorized = false;
-        var redirect = await Layout.AuthorizeAsync(Navigation.ToBaseRelativePath(Navigation.Uri), CancellationToken.None);
+        var authorizing = Layout.AuthorizeAsync(Navigation.ToBaseRelativePath(Navigation.Uri), CancellationToken.None);
+
+        // The router's FocusOnNavigate looks for the heading once, straight after a navigation. A link followed while the API is still
+        // asked who the visitor is shows its page later, so the heading gets the focus then; the page a visitor arrives on does not.
+        _focusHeading = _arrived && !authorizing.IsCompleted;
+        _arrived = true;
+        var redirect = await authorizing;
         if (redirect is not null)
         {
             Navigation.NavigateTo(redirect, replace: true);
@@ -43,6 +54,15 @@ public sealed partial class MainLayout : IDisposable
         if (Layout.User is not null)
         {
             await ProjectMenu.LoadAsync(CancellationToken.None);
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusHeading && _authorized)
+        {
+            _focusHeading = false;
+            await Document.FocusMainHeadingAsync();
         }
     }
 
