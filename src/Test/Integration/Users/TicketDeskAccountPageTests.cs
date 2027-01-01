@@ -18,8 +18,14 @@ namespace Deskizr.Test.Integration.Users;
 /// P-005: the account pages rendered with bUnit on the client's real registrations (BR-13), only the API clients and the browser faked:
 /// the in-process twins of the parity tests, for the mutation check (roadmap Q-6).
 /// </summary>
-public sealed class TicketDeskAccountPageTests : BunitContext
+public sealed class TicketDeskAccountPageTests : DesignSystemContext
 {
+    private const string Heading = "[data-dv=page-header] h1";
+    private const string FormTitle = "[data-dv=form-section] > [data-dv-part=title]";
+    private const string FormLinks = "[data-dv=form-actions] a";
+    private const string FieldErrors = "[id$=-error]";
+    private const string Status = "[data-status]";
+
     private readonly IAccountApi _api = Substitute.For<IAccountApi>();
     private readonly IAuthApi _auth;
 
@@ -38,18 +44,19 @@ public sealed class TicketDeskAccountPageTests : BunitContext
 
     [Fact]
     [Trait("Item", "P-005")]
+    [Trait("AC", "AC-10")]
     public void The_manage_page_links_to_edit_profile_and_change_password_without_a_status_message()
     {
         var cut = Render<ManagePage>();
 
-        One(cut, "legend").TextContent.ShouldBe("Manage your account");
-        cut.FindAll("main .container-fluid a.btn").Select(link => $"{link.TextContent.Trim()} {link.GetAttribute("href")}")
-            .ShouldBe(["Edit Profile /account/edit-profile", "Change Password /account/change-password"]);
-        cut.FindAll(".alert-success").ShouldBeEmpty();
+        One(cut, Heading).TextContent.ShouldBe("Manage your account");
+        Links(cut, "[data-account-links] a").ShouldBe(["Edit Profile /account/edit-profile", "Change Password /account/change-password"]);
+        cut.FindAll(Status).ShouldBeEmpty();
     }
 
     [Theory]
     [Trait("Item", "P-005")]
+    [Trait("AC", "AC-10")]
     [InlineData("ChangePasswordSuccess", "Your password has been changed.")]
     [InlineData("profilesavesuccess", "Your profile has been updated.")]
     [InlineData("Error", "An error has occurred.")]
@@ -62,11 +69,12 @@ public sealed class TicketDeskAccountPageTests : BunitContext
 
         var cut = Render<ManagePage>();
 
-        One(cut, ".alert-success").TextContent.ShouldBe(expected);
+        One(cut, Status).TextContent.Trim().ShouldBe(expected);
     }
 
     [Theory]
     [Trait("Item", "P-005")]
+    [Trait("AC", "AC-10")]
     [InlineData("bogus")]
     [InlineData("7")]
     [InlineData("-1")]
@@ -77,12 +85,13 @@ public sealed class TicketDeskAccountPageTests : BunitContext
 
         var cut = Render<ManagePage>();
 
-        One(cut, "legend").TextContent.ShouldBe("Manage your account");
-        cut.FindAll(".alert-success").ShouldBeEmpty();
+        One(cut, Heading).TextContent.ShouldBe("Manage your account");
+        cut.FindAll(Status).ShouldBeEmpty();
     }
 
     [Fact]
     [Trait("Item", "P-005")]
+    [Trait("AC", "AC-10")]
     public void The_change_password_form_names_each_field_it_refuses_and_sends_nothing()
     {
         var cut = Render<ChangePasswordPage>();
@@ -90,26 +99,43 @@ public sealed class TicketDeskAccountPageTests : BunitContext
         One(cut, "form").Submit();
 
         cut.WaitForAssertion(() => Summary(cut).ShouldBe(["The Current password field is required.", "The New password field is required."]));
+        cut.FindAll(FieldErrors).Select(message => message.TextContent).ShouldBe(Summary(cut));
         _api.DidNotReceive().ChangePasswordAsync(Arg.Any<ChangePassword>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>A field's message comes while the user types, under the field and in the summary, and not for a field left without a change (BR-6).</summary>
+    [Fact]
+    [Trait("AC", "AC-10")]
+    public void A_password_message_comes_as_the_field_is_typed_and_not_when_it_is_only_left()
+    {
+        var cut = Render<ChangePasswordPage>();
+        One(cut, "#OldPassword").Blur();
+
+        One(cut, "#NewPassword").Input("abc");
+
+        cut.WaitForAssertion(() => Summary(cut).ShouldBe(["The New password must be at least 6 characters long."]));
+        cut.FindAll(FieldErrors).Select(message => message.TextContent).ShouldBe(Summary(cut));
     }
 
     [Fact]
     [Trait("Item", "P-005")]
+    [Trait("AC", "AC-10")]
     public void The_change_password_page_shows_its_form()
     {
         var cut = Render<ChangePasswordPage>();
 
-        One(cut, "legend").TextContent.ShouldBe("Manage your account");
-        One(cut, ".panel-title").TextContent.ShouldBe("Change Password");
+        One(cut, Heading).TextContent.ShouldBe("Manage your account");
+        One(cut, FormTitle).TextContent.ShouldBe("Change Password");
         cut.FindAll("form label").Select(label => label.TextContent.Trim()).ShouldBe(["Current password", "New password", "Confirm new password"]);
         cut.FindAll("input[type=password]").Select(input => input.Id).ShouldBe(["OldPassword", "NewPassword", "ConfirmPassword"]);
-        One(cut, "button[type=submit]").TextContent.ShouldBe("Change Password");
-        One(cut, ".panel-footer a").GetAttribute("href").ShouldBe("/account/manage");
+        One(cut, "button[type=submit]").TextContent.Trim().ShouldBe("Change Password");
+        Links(cut, FormLinks).ShouldBe(["Back to account options /account/manage"]);
         Summary(cut).ShouldBeEmpty();
     }
 
     [Fact]
     [Trait("Item", "P-005")]
+    [Trait("AC", "AC-10")]
     public void A_refused_password_change_shows_the_apis_message_and_empties_the_form()
     {
         _api.ChangePasswordAsync(Arg.Any<ChangePassword>(), Arg.Any<CancellationToken>())
@@ -120,11 +146,13 @@ public sealed class TicketDeskAccountPageTests : BunitContext
 
         cut.WaitForAssertion(() => Summary(cut).ShouldBe(["Unable to change profile details for demo user."]));
         cut.FindAll("input[type=password]").Select(input => input.GetAttribute("value") ?? string.Empty).ShouldBe(["", "", ""]);
+        cut.FindAll(FieldErrors).ShouldBeEmpty();
         _api.Received(1).ChangePasswordAsync(new ChangePassword { OldPassword = "123456", NewPassword = "abcdefg", ConfirmPassword = "abcdefg" }, Arg.Any<CancellationToken>());
     }
 
     [Fact]
     [Trait("Item", "P-005")]
+    [Trait("AC", "AC-10")]
     public void A_password_change_keeps_the_session_and_goes_to_the_manage_page_with_its_message()
     {
         _api.ChangePasswordAsync(Arg.Any<ChangePassword>(), Arg.Any<CancellationToken>())
@@ -141,22 +169,24 @@ public sealed class TicketDeskAccountPageTests : BunitContext
 
     [Fact]
     [Trait("Item", "P-005")]
+    [Trait("AC", "AC-10")]
     public void The_edit_profile_page_shows_the_users_email_and_display_name()
     {
         var cut = Render<EditProfilePage>();
 
         cut.WaitForAssertion(() => One(cut, "#Email").GetAttribute("value").ShouldBe("pat@elsewhere.test"));
         One(cut, "#DisplayName").GetAttribute("value").ShouldBe("Pat Doe");
-        One(cut, "legend").TextContent.ShouldBe("Manage your account");
-        One(cut, ".panel-title").TextContent.ShouldBe("Account Profile");
+        One(cut, Heading).TextContent.ShouldBe("Manage your account");
+        One(cut, FormTitle).TextContent.ShouldBe("Account Profile");
         cut.FindAll("form label").Select(label => label.TextContent.Trim()).ShouldBe(["Email", "Display Name"]);
-        One(cut, "button[type=submit]").TextContent.ShouldBe("Save");
-        One(cut, ".panel-footer a").GetAttribute("href").ShouldBe("/account/manage");
+        One(cut, "button[type=submit]").TextContent.Trim().ShouldBe("Save");
+        Links(cut, FormLinks).ShouldBe(["Back to account options /account/manage"]);
     }
 
     [Fact]
     [Trait("Item", "P-005")]
-    public void The_profile_form_names_each_field_it_refuses_under_the_email_and_in_the_summary_and_sends_nothing()
+    [Trait("AC", "AC-10")]
+    public void The_profile_form_names_each_field_it_refuses_under_the_field_and_in_the_summary_and_sends_nothing()
     {
         var cut = Render<EditProfilePage>();
         cut.WaitForAssertion(() => One(cut, "#Email").GetAttribute("value").ShouldBe("pat@elsewhere.test"));
@@ -164,7 +194,7 @@ public sealed class TicketDeskAccountPageTests : BunitContext
         FillProfile(cut, string.Empty, string.Empty);
 
         cut.WaitForAssertion(() => Summary(cut).ShouldBe(["The Email field is required.", "The Display Name field is required."]));
-        cut.FindAll(".validation-message").Select(message => message.TextContent).ShouldBe(["The Email field is required."]);
+        cut.FindAll(FieldErrors).Select(message => message.TextContent).ShouldBe(Summary(cut));
         _api.DidNotReceive().EditProfileAsync(Arg.Any<EditProfile>(), Arg.Any<CancellationToken>());
     }
 
@@ -174,6 +204,7 @@ public sealed class TicketDeskAccountPageTests : BunitContext
     /// </summary>
     [Fact]
     [Trait("Item", "P-005")]
+    [Trait("AC", "AC-10")]
     [Trait("Deviation", "DEV-29")]
     public void A_profile_post_sends_the_signed_in_users_user_name_and_shows_the_apis_refusal_with_the_values_kept()
     {
@@ -193,6 +224,7 @@ public sealed class TicketDeskAccountPageTests : BunitContext
     /// <summary>After the API's refusal, a post the form refuses shows only the form's messages, in the order of the fields.</summary>
     [Fact]
     [Trait("Item", "P-005")]
+    [Trait("AC", "AC-10")]
     public void A_second_save_the_form_refuses_shows_only_the_forms_messages_in_the_order_of_the_fields()
     {
         _api.EditProfileAsync(Arg.Any<EditProfile>(), Arg.Any<CancellationToken>())
@@ -215,6 +247,7 @@ public sealed class TicketDeskAccountPageTests : BunitContext
     /// </summary>
     [Fact]
     [Trait("Item", "P-005")]
+    [Trait("AC", "AC-10")]
     public void A_field_takes_what_is_typed_as_it_is_typed()
     {
         var cut = Render<EditProfilePage>();
@@ -222,11 +255,12 @@ public sealed class TicketDeskAccountPageTests : BunitContext
 
         Should.NotThrow(() => One(cut, "#Email").Input(string.Empty));
 
-        cut.WaitForAssertion(() => cut.FindAll(".validation-message").Select(message => message.TextContent).ShouldBe(["The Email field is required."]));
+        cut.WaitForAssertion(() => cut.FindAll(FieldErrors).Select(message => message.TextContent).ShouldBe(["The Email field is required."]));
     }
 
     [Fact]
     [Trait("Item", "P-005")]
+    [Trait("AC", "AC-10")]
     public void A_saved_profile_goes_to_the_manage_page_with_its_message_and_the_layout_learns_the_new_name()
     {
         _auth.SignedIn(new CurrentUserDto("pat", "New Name", [TicketDeskRoles.InternalUsers]));
@@ -242,6 +276,7 @@ public sealed class TicketDeskAccountPageTests : BunitContext
 
     [Fact]
     [Trait("Item", "P-005")]
+    [Trait("AC", "AC-10")]
     public void An_api_that_cannot_be_reached_is_named_in_the_summary()
     {
         _api.ChangePasswordAsync(Arg.Any<ChangePassword>(), Arg.Any<CancellationToken>())
@@ -261,6 +296,7 @@ public sealed class TicketDeskAccountPageTests : BunitContext
     /// <summary>A refusal that is no problem details names the API's answer, or says it answered with an error when that has no name.</summary>
     [Theory]
     [Trait("Item", "P-005")]
+    [Trait("AC", "AC-10")]
     [InlineData(500, "The API answered Internal Server Error.")]
     [InlineData(599, "The API answered with an error.")]
     public void A_refusal_without_problem_details_names_the_apis_answer(int status, string expected)
@@ -277,6 +313,7 @@ public sealed class TicketDeskAccountPageTests : BunitContext
     /// <summary>The original's form is empty at every visit: what was typed on an earlier visit of the page is gone.</summary>
     [Fact]
     [Trait("Item", "P-005")]
+    [Trait("AC", "AC-10")]
     public void A_new_visit_of_the_change_password_page_starts_with_an_empty_form()
     {
         var first = Render<ChangePasswordPage>();
@@ -292,6 +329,7 @@ public sealed class TicketDeskAccountPageTests : BunitContext
     /// <summary>The manage page comes only once the layout learnt the new name, so it never shows the old one there.</summary>
     [Fact]
     [Trait("Item", "P-005")]
+    [Trait("AC", "AC-10")]
     public void A_saved_profile_goes_to_the_manage_page_only_once_the_new_name_is_known()
     {
         var answer = new TaskCompletionSource<IApiResponse<CurrentUserDto>>();

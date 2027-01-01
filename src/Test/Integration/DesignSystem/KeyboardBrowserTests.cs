@@ -35,10 +35,30 @@ public sealed class KeyboardBrowserTests(ParityFixture fixture)
         var page = await fixture.NewPageAsync();
         await page.GotoAsync(from);
 
+        // The navigation stands before the page does, while the API is asked who the visitor is; until then no page has a heading to focus.
+        await Assertions.Expect(page.Locator("h1")).ToBeVisibleAsync();
+
         await page.Locator(link).PressAsync("Enter");
 
         await Assertions.Expect(page).ToHaveURLAsync(new Uri(fixture.BaseUrl, to).ToString());
         await Assertions.Expect(page.Locator("h1")).ToHaveTextAsync(heading);
+        await Assertions.Expect(page.Locator("h1")).ToBeFocusedAsync();
+    }
+
+    /// <summary>The same on the pages of the own account, which a signed-in user opens by the keyboard from the account's page.</summary>
+    [Theory]
+    [Trait("AC", "AC-36")]
+    [InlineData("account/manage", "main a[href='/account/change-password']", "account/change-password")]
+    [InlineData("account/manage", "main a[href='/account/edit-profile']", "account/edit-profile")]
+    [InlineData("account/edit-profile", "main a[href='/account/manage']", "account/manage")]
+    public async Task The_main_heading_has_the_focus_after_a_navigation_within_the_own_account(string from, string link, string to)
+    {
+        var page = await new DesignPages(fixture).OpenAsync(new DesignPageRow(from, from, SignIn: true));
+
+        await page.Locator(link).PressAsync("Enter");
+
+        await Assertions.Expect(page).ToHaveURLAsync(new Uri(fixture.BaseUrl, to).ToString());
+        await Assertions.Expect(page.Locator("h1")).ToHaveTextAsync("Manage your account");
         await Assertions.Expect(page.Locator("h1")).ToBeFocusedAsync();
     }
 }

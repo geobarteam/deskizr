@@ -236,7 +236,7 @@ public sealed class AccountParityTests(ParityFixture fixture) : IAsyncLifetime
         await FillProfileAsync(page, email, displayName);
 
         await Assertions.Expect(page.Locator(fixture.Selectors.ValidationSummary)).ToHaveTextAsync(expected);
-        await Assertions.Expect(page.Locator(fixture.Selectors.FieldValidationErrors)).ToHaveTextAsync([emailMessage]);
+        await Assertions.Expect(page.Locator(fixture.Selectors.AccountEmailError)).ToHaveTextAsync([emailMessage]);
         await Assertions.Expect(page).ToHaveURLAsync(new Uri(fixture.BaseUrl, "account/edit-profile").ToString());
     }
 

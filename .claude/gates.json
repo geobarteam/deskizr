@@ -161,6 +161,20 @@
       "tree": "8976add4c82c879531b9403ad22108f054768fcb",
       "commit": "c8b40a8536ed9ddb9a038a1bd73401ff7deed022",
       "date": "2027-01-01T13:23:42.992Z"
+    },
+    {
+      "gate": "slice",
+      "args": [
+        "DesignPagesTests",
+        "KeyboardBrowserTests",
+        "TextTests",
+        "TicketDeskAccountPageTests",
+        "AccountParityTests",
+        "RegisterParityTests"
+      ],
+      "tree": "82c66f4b4639c7d3103af8563c90757b24636b5c",
+      "commit": "cbb7220d9b7ff73c92fc3d992252ff996d646ae3",
+      "date": "2027-01-01T15:19:53.132Z"
     }
   ]
 }
