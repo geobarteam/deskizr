@@ -18,7 +18,7 @@ namespace Deskizr.Test.Integration.Tickets;
 /// faked: the in-process twin of <c>TicketEditParityTests</c> for what the page does (<c>_EditTicketInfo.cshtml</c>, <c>edit-ticket.js</c>'s
 /// <c>renderActivityPanel</c>: the fields with the ticket's values, the editors started, the values sent, a refusal kept on the form).
 /// </summary>
-public sealed class TicketDeskTicketEditPageTests : BunitContext
+public sealed class TicketDeskTicketEditPageTests : DesignSystemContext
 {
     private readonly ITicketApi _api = Substitute.For<ITicketApi>();
 

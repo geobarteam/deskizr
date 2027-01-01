@@ -20,7 +20,7 @@ namespace Deskizr.Test.Integration.Tickets;
 /// <c>AttachmentParityTests</c> and <c>AttachmentUploadParityTests</c> for what the pages do (<c>Views/Ticket/_TicketFiles.cshtml</c>,
 /// <c>Views/TicketActivity/_ModifyAttachments.cshtml</c>, <c>Views/Ticket/New.cshtml:230-247</c>, <c>Scripts/ticketdesk/ticket-file-uploader.js</c>).
 /// </summary>
-public sealed class TicketDeskAttachmentPageTests : BunitContext
+public sealed class TicketDeskAttachmentPageTests : DesignSystemContext
 {
     private readonly ITicketApi _api = Substitute.For<ITicketApi>();
 

@@ -1,0 +1,23 @@
+/* What a user wrote stays inside its place: a long word breaks, a picture shrinks, and what is still too wide scrolls in here. */
+.written-text {
+    overflow-wrap: anywhere;
+    overflow-x: auto;
+}
+
+    .written-text ::deep img {
+        height: auto;
+        max-width: 100%;
+    }
+
+    .written-text ::deep pre {
+        white-space: pre-wrap;
+    }
+
+    .written-text ::deep a {
+        text-decoration: underline;
+    }
+
+    /* The list of changes Edit writes into its comment. */
+    .written-text ::deep dd {
+        padding-left: var(--dv-space-4);
+    }

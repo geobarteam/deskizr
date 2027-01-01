@@ -17,7 +17,7 @@ namespace Deskizr.Test.Integration.Tickets;
 /// <c>Scripts/ticketdesk/edit-ticket.js</c>: the form opened under the buttons, its comment required where the activity says so, Cancel,
 /// and the ticket shown again after the post).
 /// </summary>
-public sealed class TicketDeskTicketActivityPageTests : BunitContext
+public sealed class TicketDeskTicketActivityPageTests : DesignSystemContext
 {
     private readonly ITicketApi _api = Substitute.For<ITicketApi>();
 
@@ -59,7 +59,7 @@ public sealed class TicketDeskTicketActivityPageTests : BunitContext
         cut.Find("#activityPanel form").Submit();
 
         cut.WaitForAssertion(() => cut.FindAll("#activityPanel button[type=submit]").ShouldBeEmpty());
-        Texts(cut, "#eventPanel .panel-heading > div:first-child").ShouldBe(["HelpDesk User added comment"]);
+        Texts(cut, "[data-ticket-event] [data-event-title]").ShouldBe(["HelpDesk User added comment"]);
         _api.Received(1).PerformActivityAsync(4, "AddComment", new TicketActivityValues("Looked at it.", null, null, false), Arg.Any<CancellationToken>());
         _editor.VerifyInvoke("stopComment");
     }
@@ -151,7 +151,7 @@ public sealed class TicketDeskTicketActivityPageTests : BunitContext
         cut.WaitForAssertion(() => Texts(cut, "#activityPanel button[type=submit]").ShouldBe(["Assign"]));
         _editor.VerifyInvoke("startComment", 2);
         _editor.VerifyInvoke("stopComment", 1);
-        JSInterop.VerifyInvoke("import", 1);
+        JSInterop.Invocations["import"].Count(import => ((string?)import.Arguments[0])!.Contains("ticket-editor", StringComparison.Ordinal)).ShouldBe(1); // an import always names its module
 
         cut.Render(parameters => parameters.Add(page => page.TicketId, 5));
 

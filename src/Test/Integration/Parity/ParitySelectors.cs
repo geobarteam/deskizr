@@ -303,7 +303,8 @@ public sealed record ParitySelectors(
     /// open; what stands for the bar of a signed-in user is the user's menu (DEV-55).
     /// The public pages and the error page are the design system's page header and empty state, and the sign-in, register and account forms its form
     /// parts, with their messages in its summary and in alerts (DEV-55). The ticket center is its table under Deskizr's own column titles and
-    /// above its own pager, with a word for a due ticket (DEV-57) and for a list without tickets (DEV-59).
+    /// above its own pager, with a word for a due ticket (DEV-57) and for a list without tickets (DEV-59). A ticket stands on its page header,
+    /// papers and Deskizr's own list of labels and values, which a phone shows too (DEV-58); its activity forms are still old until slice 13a.
     /// </summary>
     private static readonly ParitySelectors s_port = s_original with
     {
@@ -359,7 +360,19 @@ public sealed record ParitySelectors(
         TicketListPageSize = "main #PageSize",
         ResetListsLink = "main [data-reset-lists]",
         ResetListsConfirm = "[role=dialog] [data-reset-confirm]",
+        TicketHeader = "main [data-ticket] :is([data-ticket-status], [data-ticket-number], [data-dv=page-header] h1)",
+        TicketProject = "main [data-ticket-project]",
+        TicketTags = "main [data-ticket-tags] li",
+        TicketSummary = "main [data-ticket-summary] > div:not([data-ticket-updated])",
+        TicketSidebarLabels = "main [data-ticket-panel] dt",
+        TicketSidebarValues = "main [data-ticket-panel] dd",
         TicketWatchTitleAttribute = "title",
+        TicketFilesHeading = "#attachmentsPanel h2",
+        TicketEventsHeading = "main [data-ticket-events] h2",
+        TicketEventTitles = "main [data-ticket-event] [data-event-title]",
+        TicketEventDates = "main [data-ticket-event] [data-event-date]",
+        TicketEventComments = "main [data-ticket-event] [data-written-text]",
+        TicketBackLink = "main [data-ticket-back]",
         NewTicketTagInput = "#ticketTags + .select2-container .select2-search__field",
         ActivityCommentError = "#activityPanel .validation-message",
         EditTagChoices = "#activityPanel #ticketTags + .select2-container li.select2-selection__choice",

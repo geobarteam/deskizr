@@ -78,6 +78,23 @@ public sealed class TicketViewParityTests(ParityFixture fixture) : IAsyncLifetim
         await Assertions.Expect(page).ToHaveURLAsync(new Uri(fixture.BaseUrl, "tickets").ToString());
     }
 
+    /// <summary>DEV-58: on a phone the original hides the panel with the dates and the subscribers, Deskizr shows it below the details.</summary>
+    [Fact]
+    [Trait("Item", "P-010")]
+    [Trait("AC", "AC-14")]
+    public async Task DEV58_the_panel_with_the_dates_on_a_phone()
+    {
+        var id = await TicketIdAsync("Test Ticket A");
+        var page = await SignedInPageAsync(Staff);
+
+        await page.SetViewportSizeAsync(390, 900);
+        await page.GotoAsync($"ticket/{id}");
+
+        await Assertions.Expect(page.Locator(S.TicketDetailsText)).ToBeVisibleAsync();
+        await Assertions.Expect(page.Locator(S.TicketSidebarLabels).Filter(new() { Visible = true }))
+            .ToHaveCountAsync(fixture.Application == ParityApplication.Port ? 13 : 0);
+    }
+
     /// <summary>
     /// The activity buttons are the activities the ticket's state allows the user, within what the user's role permits, in the order of
     /// their flags; an administrator may also act as the ticket's owner (<c>TdDomainSecurityProviderBase.cs:63-114</c>, <c>Ticket.cs:311-393</c>).

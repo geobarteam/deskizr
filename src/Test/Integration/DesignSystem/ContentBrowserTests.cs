@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Deskizr.Test.Integration.Parity;
 using Microsoft.Playwright;
 using Shouldly;
@@ -74,6 +75,53 @@ public sealed class ContentBrowserTests(ParityFixture fixture) : IAsyncLifetime
 
         await Assertions.Expect(filter).ToBeVisibleAsync();
     }
+
+    /// <summary>
+    /// The ticket with the longest title; the tag, the names, the project and the file, as long as they may be, are put into the API's answer
+    /// on its way. Each stands there whole, and on a phone the panel with the dates and the subscribers stands below the details (DEV-58).
+    /// </summary>
+    [Fact]
+    [Trait("AC", "AC-14")]
+    [Trait("AC", "AC-38")]
+    public async Task The_longest_texts_do_not_widen_a_ticket_and_its_panel_stands_below_the_details()
+    {
+        var page = await OpenListAsync("/tickets/unassigned");
+        await page.RouteAsync(new Regex("/api/ticket/\\d+$"), async route =>
+        {
+            var answer = await route.FetchAsync();
+            var ticket = JsonNode.Parse(await answer.TextAsync())!; // the ticket's answer is an object
+            ticket["ownerName"] = s_name;
+            ticket["projectName"] = s_name;
+            ticket["tags"] = new JsonArray(s_name);
+            ticket["subscribers"] = new JsonArray(s_name);
+            ticket["files"] = new JsonArray(s_name);
+            ticket["events"]!.AsArray().Add(new JsonObject { ["eventByName"] = s_name, ["eventDescription"] = "commented", ["eventDate"] = "2026-12-24T09:30:00+00:00", ["commentHtml"] = $"<p>{s_title}</p>" });
+            await route.FulfillAsync(new() { Response = answer, Body = ticket.ToJsonString() });
+        });
+
+        await page.Locator(fixture.Selectors.TicketListRows).Filter(new() { HasText = s_title }).Locator("a").ClickAsync();
+
+        await Assertions.Expect(page.Locator("main h1")).ToHaveTextAsync(s_title);
+        (await DesignPages.ReadAsync(page)).DocumentWidth.ShouldBeLessThanOrEqualTo(Phone);
+        (await CutOffAsync(page)).ShouldBeEmpty();
+        var details = await page.Locator(fixture.Selectors.TicketDetailsText).BoundingBoxAsync();
+        var panel = await page.Locator("main [data-ticket-panel]").BoundingBoxAsync();
+        panel!.Y.ShouldBeGreaterThanOrEqualTo(details!.Y + details.Height); // both are shown: no box would fail here
+        await Assertions.Expect(page.Locator(fixture.Selectors.TicketSidebarValues).Last).ToHaveTextAsync(s_name);
+    }
+
+    /// <summary>The long texts that do not stand whole inside the window, by the element that holds them.</summary>
+    private static Task<string[]> CutOffAsync(IPage page) => page.EvaluateAsync<string[]>("""
+        () => [...document.querySelectorAll('main [data-ticket] *')]
+            .filter(element => [...element.childNodes].some(node => node.nodeType === Node.TEXT_NODE && /[WM]{100}/.test(node.data)))
+            .filter(element => {
+                const text = document.createRange();
+                text.selectNodeContents(element);
+                const box = text.getBoundingClientRect();
+                return box.width === 0 || box.left < 0 || box.right > window.innerWidth || element.scrollWidth > element.clientWidth && element.clientWidth > 0;
+            })
+            .map(element => element.outerHTML.slice(0, 80))
+        """);
 
     private Task<IPage> OpenListAsync(string list) => new DesignPages(fixture).OpenAsync(new DesignPageRow(list, list, SignIn: true), width: Phone);
 

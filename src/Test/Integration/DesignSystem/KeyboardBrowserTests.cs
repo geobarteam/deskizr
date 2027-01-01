@@ -107,6 +107,20 @@ public sealed class KeyboardBrowserTests(ParityFixture fixture) : IAsyncLifetime
         await Assertions.Expect(page.Locator("h1")).ToBeFocusedAsync();
     }
 
+    /// <summary>The same for a ticket, whose heading stands only after the API's answer.</summary>
+    [Fact]
+    [Trait("AC", "AC-36")]
+    public async Task The_main_heading_has_the_focus_after_a_navigation_to_a_ticket()
+    {
+        var page = await OpenAsync("tickets/opentickets");
+
+        await page.Locator("main [data-ticket-list] a[href='/ticket/2']").PressAsync("Enter");
+
+        await Assertions.Expect(page).ToHaveURLAsync(new Uri(fixture.BaseUrl, "ticket/2").ToString());
+        await Assertions.Expect(page.Locator("h1")).ToHaveTextAsync("Test Ticket A");
+        await Assertions.Expect(page.Locator("h1")).ToBeFocusedAsync();
+    }
+
     /// <summary>Enter on a column's title sorts by it, Shift and Enter adds a column, and the focus stays on the title.</summary>
     [Fact]
     [Trait("AC", "AC-11")]

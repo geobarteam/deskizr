@@ -47,6 +47,11 @@ public sealed partial class DesignPages(ParityFixture fixture)
         }
         """;
 
+    /// <summary>
+    /// The text users wrote, left out of the dark scan until slice 21 of the spec gives it its light surface: it may hold colours of its own.
+    /// </summary>
+    private static readonly AxeRunContext s_darkContext = new() { Exclude = [new AxeSelector("[data-written-text]")] };
+
     private static readonly string[] s_modes = ["light", "dark"];
     private static readonly int[] s_widths = [1440, 390];
     private static readonly List<string> s_tags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
@@ -77,11 +82,11 @@ public sealed partial class DesignPages(ParityFixture fixture)
         JsonSerializer.Deserialize<DesignPageFacts>(await page.Locator(root).EvaluateAsync<string>(ReadFacts), JsonSerializerOptions.Web)
         ?? throw new InvalidOperationException("The browser read nothing.");
 
-    /// <summary>Opens every page of <paramref name="state"/> in light and dark and gives every fault, with its page, mode and width.</summary>
-    public async Task<IReadOnlyList<string>> FaultsAsync(string state)
+    /// <summary>Opens every page of <paramref name="state"/>, and the pages only the test knows, in light and dark and gives every fault, with its page, mode and width.</summary>
+    public async Task<IReadOnlyList<string>> FaultsAsync(string state, params DesignPageRow[] others)
     {
         var faults = new List<string>();
-        foreach (var row in Opened(state))
+        foreach (var row in Opened(state).Concat(others))
         {
             foreach (var mode in s_modes)
             {
@@ -121,7 +126,8 @@ public sealed partial class DesignPages(ParityFixture fixture)
             // Opened anew at each width: a window made narrow afterwards keeps the navigation open over the page.
             var page = await OpenAsync(row, mode, width);
             await page.ScreenshotAsync(new PageScreenshotOptions { Path = Path.Combine(shots, $"{ShotName(row.Route, state)}-{mode}-{width}.png"), FullPage = true });
-            var result = await page.RunAxe(new AxeRunOptions { RunOnly = new RunOnlyOptions { Type = "tag", Values = s_tags } });
+            var options = new AxeRunOptions { RunOnly = new RunOnlyOptions { Type = "tag", Values = s_tags } };
+            var result = await (mode == "dark" ? page.RunAxe(s_darkContext, options) : page.RunAxe(options));
             var violations = result.Violations.Select(violation =>
                 $"{violation.Id}: {violation.Help}: {string.Join(", ", violation.Nodes.Select(node => node.Target.ToString()))}");
             faults.AddRange(DesignPageRules.OfPage(AddressOf(row), await ReadAsync(page)).Concat(violations)
