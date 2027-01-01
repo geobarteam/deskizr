@@ -63,6 +63,8 @@ public sealed record ParitySelectors(
     string TicketListRows,
     string TicketListTotal,
     string TicketListPager,
+    string TicketListCurrentPage,
+    string TicketListEmptyState,
     string TicketListStatusFilter,
     string TicketListOwnerFilter,
     string TicketListAssignedFilter,
@@ -208,6 +210,8 @@ public sealed record ParitySelectors(
         TicketListRows: "#ticketList tbody.ticketItems tr",
         TicketListTotal: "#ticketList #PageSize + label",
         TicketListPager: "#ticketList .pagination li",
+        TicketListCurrentPage: "#ticketList .pagination li.active",
+        TicketListEmptyState: "#ticketList [data-dv=empty-state]",
         TicketListStatusFilter: "#ticketList #TicketStatus",
         TicketListOwnerFilter: "#ticketList #Owner",
         TicketListAssignedFilter: "#ticketList #AssignedTo",
@@ -298,7 +302,8 @@ public sealed record ParitySelectors(
     /// The search, the project menu and the language menu stand in the top bar too, and a menu's entries are in the page only while it is
     /// open; what stands for the bar of a signed-in user is the user's menu (DEV-55).
     /// The public pages and the error page are the design system's page header and empty state, and the sign-in, register and account forms its form
-    /// parts, with their messages in its summary and in alerts (DEV-55).
+    /// parts, with their messages in its summary and in alerts (DEV-55). The ticket center is its table under Deskizr's own column titles and
+    /// above its own pager, with a word for a due ticket (DEV-57) and for a list without tickets (DEV-59).
     /// </summary>
     private static readonly ParitySelectors s_port = s_original with
     {
@@ -339,6 +344,21 @@ public sealed record ParitySelectors(
         ProjectMenuLinks = "[data-project]",
         QuickSearchInput = "[role=search] input[name=term]",
         SignedInBar = "[data-dv=user-menu]",
+        TicketListMenuLinks = "main [data-ticket-lists] a",
+        TicketListActiveMenuLink = "main [data-ticket-lists] a[aria-current=page]",
+        TicketListHeaders = "main [data-ticket-list] thead th button",
+        TicketListHeaderLinks = "main [data-ticket-list] thead th button",
+        TicketListRows = "main [data-ticket-list] tbody tr:has(a[href^='/ticket/'])",
+        TicketListTotal = "main [data-ticket-total]",
+        TicketListPager = "main [data-pager] li",
+        TicketListCurrentPage = "main [data-pager] [aria-current=page]",
+        TicketListEmptyState = "main [data-ticket-list] [data-dv=empty-state]",
+        TicketListStatusFilter = "main #TicketStatus",
+        TicketListOwnerFilter = "main #Owner",
+        TicketListAssignedFilter = "main #AssignedTo",
+        TicketListPageSize = "main #PageSize",
+        ResetListsLink = "main [data-reset-lists]",
+        ResetListsConfirm = "[role=dialog] [data-reset-confirm]",
         TicketWatchTitleAttribute = "title",
         NewTicketTagInput = "#ticketTags + .select2-container .select2-search__field",
         ActivityCommentError = "#activityPanel .validation-message",

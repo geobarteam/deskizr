@@ -117,6 +117,9 @@
 	<resheader name="writer">
 		<value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
 	</resheader>
+	<data name="Filters" xml:space="preserve">
+		<value>Filter</value>
+	</data>
 	<data name="ForkMe" xml:space="preserve">
 		<value>Fork me on GitHub</value>
 	</data>
@@ -126,8 +129,44 @@
 	<data name="NavigationLabel" xml:space="preserve">
 		<value>Hauptnavigation</value>
 	</data>
+	<data name="OpenTicket" xml:space="preserve">
+		<value>Ticket öffnen</value>
+	</data>
+	<data name="PagerFirst" xml:space="preserve">
+		<value>Erste Seite</value>
+	</data>
+	<data name="PagerLabel" xml:space="preserve">
+		<value>Seiten</value>
+	</data>
+	<data name="PagerLast" xml:space="preserve">
+		<value>Letzte Seite</value>
+	</data>
+	<data name="PagerNext" xml:space="preserve">
+		<value>Nächste Seite</value>
+	</data>
+	<data name="PagerPage" xml:space="preserve">
+		<value>Seite {0}</value>
+	</data>
+	<data name="PagerPrevious" xml:space="preserve">
+		<value>Vorherige Seite</value>
+	</data>
 	<data name="SkipLink" xml:space="preserve">
 		<value>Zum Inhalt springen</value>
+	</data>
+	<data name="SortAscending" xml:space="preserve">
+		<value>Aufsteigend</value>
+	</data>
+	<data name="SortDescending" xml:space="preserve">
+		<value>Absteigend</value>
+	</data>
+	<data name="TicketDue" xml:space="preserve">
+		<value>Fällig</value>
+	</data>
+	<data name="TicketListEmpty" xml:space="preserve">
+		<value>Keine Tickets in dieser Liste</value>
+	</data>
+	<data name="TicketOverdue" xml:space="preserve">
+		<value>Überfällig</value>
 	</data>
 	<data name="ValidationSummaryTitle" xml:space="preserve">
 		<value>Bitte prüfen Sie das Formular</value>

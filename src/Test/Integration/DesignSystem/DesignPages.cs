@@ -126,6 +126,9 @@ public sealed partial class DesignPages(ParityFixture fixture)
                 $"{violation.Id}: {violation.Help}: {string.Join(", ", violation.Nodes.Select(node => node.Target.ToString()))}");
             faults.AddRange(DesignPageRules.OfPage(AddressOf(row), await ReadAsync(page)).Concat(violations)
                 .Select(fault => $"{row.Address} ({state}, {mode}, {width}): {fault}"));
+
+            // Each open page keeps the whole client in memory: left open, the pages of one run use up the computer's.
+            await page.Context.CloseAsync();
         }
 
         return faults;

@@ -6,11 +6,17 @@ namespace Deskizr.Test.Integration.DesignSystem;
 
 /// <summary>
 /// Spec DesignSystem: the converted pages with the keyboard alone, on Deskizr only (DEV-55): the walk of the focus over each page of
-/// <c>_docs/design-system/pages.json</c> in the demo start, and where the focus stands after a navigation.
+/// <c>_docs/design-system/pages.json</c> in the demo start, where the focus stands after a navigation, and the dialogs.
 /// </summary>
 [Collection(ParityGroup.Name)]
-public sealed class KeyboardBrowserTests(ParityFixture fixture)
+public sealed class KeyboardBrowserTests(ParityFixture fixture) : IAsyncLifetime
 {
+    private const string ResetRequest = "/api/tickets/reset-user-lists";
+
+    public Task InitializeAsync() => DemoDatabase.ExecuteAsync(fixture, DemoDatabase.ForgetListSettings);
+
+    public Task DisposeAsync() => DemoDatabase.ExecuteAsync(fixture, DemoDatabase.ForgetListSettings);
+
     [Theory]
     [Trait("AC", "AC-33")]
     [InlineData(1440)]
@@ -84,4 +90,87 @@ public sealed class KeyboardBrowserTests(ParityFixture fixture)
         await Assertions.Expect(page.Locator("h1")).ToHaveTextAsync("Manage your account");
         await Assertions.Expect(page.Locator("h1")).ToBeFocusedAsync();
     }
+
+    /// <summary>The same for the ticket lists, from another page and from one list to the next.</summary>
+    [Theory]
+    [Trait("AC", "AC-36")]
+    [InlineData("about", "[data-dv-part=nav] a[href='/tickets']", "tickets")]
+    [InlineData("tickets", "main [data-ticket-lists] a[href='/tickets/opentickets']", "tickets/opentickets")]
+    public async Task The_main_heading_has_the_focus_after_a_navigation_to_a_ticket_list(string from, string link, string to)
+    {
+        var page = await OpenAsync(from);
+
+        await page.Locator(link).PressAsync("Enter");
+
+        await Assertions.Expect(page).ToHaveURLAsync(new Uri(fixture.BaseUrl, to).ToString());
+        await Assertions.Expect(page.Locator("h1")).ToHaveTextAsync("Ticket Center");
+        await Assertions.Expect(page.Locator("h1")).ToBeFocusedAsync();
+    }
+
+    /// <summary>Enter on a column's title sorts by it, Shift and Enter adds a column, and the focus stays on the title.</summary>
+    [Fact]
+    [Trait("AC", "AC-11")]
+    public async Task A_list_is_sorted_by_one_and_by_two_columns_with_the_keyboard()
+    {
+        var page = await OpenAsync("tickets/opentickets");
+        var titles = page.Locator(fixture.Selectors.TicketListHeaderLinks);
+
+        await titles.Nth(1).PressAsync("Enter");
+        await Assertions.Expect(titles)
+            .ToHaveTextAsync(["ID", "Title[1]", "Status", "Owner", "Assigned", "Type", "Category", "Priority", "Target", "Due", "Created", "Updated"]);
+        await Assertions.Expect(titles.Nth(1)).ToBeFocusedAsync();
+
+        await titles.Nth(2).PressAsync("Shift+Enter");
+        await Assertions.Expect(titles)
+            .ToHaveTextAsync(["ID", "Title[1]", "Status[2]", "Owner", "Assigned", "Type", "Category", "Priority", "Target", "Due", "Created", "Updated"]);
+        await Assertions.Expect(titles.Nth(2)).ToBeFocusedAsync();
+    }
+
+    /// <summary>The page chosen in the pager keeps the focus, though the items around it change.</summary>
+    [Fact]
+    [Trait("AC", "AC-11")]
+    [Trait("AC", "AC-33")]
+    public async Task The_page_chosen_with_the_keyboard_keeps_the_focus()
+    {
+        var page = await OpenAsync("tickets/opentickets");
+
+        await page.Locator(fixture.Selectors.TicketListPager).Locator("button", new() { HasTextRegex = new("^2$") }).PressAsync("Enter");
+
+        await Assertions.Expect(page.Locator(fixture.Selectors.TicketListPager)).ToHaveTextAsync(["«", "1", "2"]);
+        await Assertions.Expect(page.Locator(fixture.Selectors.TicketListCurrentPage)).ToHaveTextAsync("2");
+        await Assertions.Expect(page.Locator(fixture.Selectors.TicketListCurrentPage)).ToBeFocusedAsync();
+    }
+
+    /// <summary>
+    /// The reset's question: the focus goes in and stays in, Escape and Cancel send nothing, and the focus is back on the button that
+    /// opened it. The dialog keeps the rules of the buttons (AC-37).
+    /// </summary>
+    [Theory]
+    [Trait("AC", "AC-35")]
+    [Trait("AC", "AC-37")]
+    [InlineData(null)]
+    [InlineData("Cancel")]
+    public async Task The_reset_s_question_takes_the_focus_keeps_it_and_gives_it_back(string? button)
+    {
+        var page = await OpenAsync("tickets/opentickets");
+        var asked = new System.Collections.Concurrent.ConcurrentBag<string>();
+        page.Request += (_, request) => asked.Add(new Uri(request.Url).AbsolutePath);
+        var opener = page.Locator(fixture.Selectors.ResetListsLink);
+        var dialog = page.Locator("[role=dialog]");
+
+        await opener.PressAsync("Enter");
+        await Assertions.Expect(dialog).ToBeVisibleAsync();
+        await Assertions.Expect(page.Locator("[role=dialog] button:focus")).ToHaveCountAsync(1);
+        DesignPageRules.OfButtons(await DesignPages.ReadAsync(page, "[role=dialog]")).ShouldBeEmpty();
+        (await KeyboardWalk.OfDialogAsync(page)).ShouldBeEmpty();
+
+        await (button is null ? page.Keyboard.PressAsync("Escape") : dialog.GetByRole(AriaRole.Button, new() { Name = button }).PressAsync("Enter"));
+
+        await Assertions.Expect(dialog).ToHaveCountAsync(0);
+        await Assertions.Expect(opener).ToBeFocusedAsync();
+        asked.ShouldNotContain(ResetRequest);
+    }
+
+    /// <summary>The page at the address, opened by the demo administrator.</summary>
+    private Task<IPage> OpenAsync(string address) => new DesignPages(fixture).OpenAsync(new DesignPageRow(address, address, SignIn: true));
 }

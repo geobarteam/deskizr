@@ -1,6 +1,7 @@
 using System.Globalization;
 using Deskizr.Contracts.Tickets;
 using Microsoft.AspNetCore.Components;
+using DesignStrings = Deskizr.Contracts.Localization.DesignSystem.Strings;
 using DomainStrings = Deskizr.Contracts.Localization.Domain.Strings;
 
 namespace Deskizr.Host.TicketDesk.Client.Tickets;
@@ -17,13 +18,10 @@ public sealed class TicketCenterViewModel(ITicketsServiceDelegate tickets, Navig
 
     public IReadOnlyList<PagerItem> Pager => TicketListPager.Items(Shown.Page, Shown.PageCount);
 
-    public bool ConfirmingReset { get; private set; }
-
-    public bool FilterBarExpanded { get; private set; }
+    public bool Loading { get; private set; }
 
     public Task LoadAsync(string? listName, int page, CancellationToken cancellationToken)
     {
-        ConfirmingReset = false;
         _posted = null;
         return ShowAsync(tickets.GetTicketListAsync(listName, page, cancellationToken));
     }
@@ -48,18 +46,11 @@ public sealed class TicketCenterViewModel(ITicketsServiceDelegate tickets, Navig
         await ShowAsync(tickets.FilterTicketListAsync(command, cancellationToken));
     }
 
-    public void OpenReset() => ConfirmingReset = true;
-
-    public void CloseReset() => ConfirmingReset = false;
-
     public async Task ResetAsync(CancellationToken cancellationToken)
     {
         Value(await tickets.ResetTicketListsAsync(cancellationToken));
-        ConfirmingReset = false;
         navigation.NavigateTo("/tickets");
     }
-
-    public void ToggleFilterBar() => FilterBarExpanded = !FilterBarExpanded;
 
     public void OpenTicket(int ticketId) => navigation.NavigateTo($"/ticket/{ticketId}");
 
@@ -67,11 +58,11 @@ public sealed class TicketCenterViewModel(ITicketsServiceDelegate tickets, Navig
     public static string StatusName(string status) =>
         DomainStrings.ResourceManager.GetString("TicketStatus" + status, DomainStrings.Culture) ?? status;
 
-    /// <summary>A row's class: due today or overdue (<c>_TicketList.cshtml:76</c>).</summary>
-    public static string RowClass(TicketListItemDto ticket)
+    /// <summary>The word of a ticket that is due today or overdue, none for any other: the original colours its row (<c>_TicketList.cshtml:76</c>, DEV-57).</summary>
+    public static string? DueWord(TicketListItemDto ticket)
     {
         ArgumentNullException.ThrowIfNull(ticket);
-        return ticket.IsDue ? "clickable due" : ticket.IsOverDue ? "clickable overdue" : "clickable";
+        return ticket.IsDue ? DesignStrings.TicketDue : ticket.IsOverDue ? DesignStrings.TicketOverdue : null;
     }
 
     /// <summary>The list shown: the page offers the pager, a sort or a filter only once a list came.</summary>
@@ -81,10 +72,12 @@ public sealed class TicketCenterViewModel(ITicketsServiceDelegate tickets, Navig
     private async Task ShowAsync(Task<Shared.Services.ServiceResult<TicketListDto>> call)
     {
         var number = ++_calls;
+        Loading = true;
         var list = Value(await call);
         if (number == _calls)
         {
             List = list;
+            Loading = false;
         }
     }
 

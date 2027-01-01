@@ -61,6 +61,15 @@ namespace Deskizr.Contracts.Localization.DesignSystem {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Filters.
+        /// </summary>
+        public static string Filters {
+            get {
+                return ResourceManager.GetString("Filters", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Fork me on GitHub.
         /// </summary>
         public static string ForkMe {
@@ -88,11 +97,119 @@ namespace Deskizr.Contracts.Localization.DesignSystem {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Open ticket.
+        /// </summary>
+        public static string OpenTicket {
+            get {
+                return ResourceManager.GetString("OpenTicket", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to First page.
+        /// </summary>
+        public static string PagerFirst {
+            get {
+                return ResourceManager.GetString("PagerFirst", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Pages.
+        /// </summary>
+        public static string PagerLabel {
+            get {
+                return ResourceManager.GetString("PagerLabel", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Last page.
+        /// </summary>
+        public static string PagerLast {
+            get {
+                return ResourceManager.GetString("PagerLast", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Next page.
+        /// </summary>
+        public static string PagerNext {
+            get {
+                return ResourceManager.GetString("PagerNext", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Page {0}.
+        /// </summary>
+        public static string PagerPage {
+            get {
+                return ResourceManager.GetString("PagerPage", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Previous page.
+        /// </summary>
+        public static string PagerPrevious {
+            get {
+                return ResourceManager.GetString("PagerPrevious", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Skip to content.
         /// </summary>
         public static string SkipLink {
             get {
                 return ResourceManager.GetString("SkipLink", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Ascending.
+        /// </summary>
+        public static string SortAscending {
+            get {
+                return ResourceManager.GetString("SortAscending", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Descending.
+        /// </summary>
+        public static string SortDescending {
+            get {
+                return ResourceManager.GetString("SortDescending", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Due.
+        /// </summary>
+        public static string TicketDue {
+            get {
+                return ResourceManager.GetString("TicketDue", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to No tickets in this list.
+        /// </summary>
+        public static string TicketListEmpty {
+            get {
+                return ResourceManager.GetString("TicketListEmpty", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Overdue.
+        /// </summary>
+        public static string TicketOverdue {
+            get {
+                return ResourceManager.GetString("TicketOverdue", resourceCulture);
             }
         }
 

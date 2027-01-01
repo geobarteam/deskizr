@@ -6,11 +6,20 @@ namespace Deskizr.Test.Integration.DesignSystem;
 /// <summary>
 /// Design rule D-10 and spec DesignSystem, The design pages test: every page of <c>_docs/design-system/pages.json</c> with an address is
 /// opened, scanned, photographed and judged (<see cref="DesignPages"/>). This class opens those of the demo start; the other starts have
-/// a class of their own each. On Deskizr only, under DEV-55, which replaced the original's look.
+/// a class of their own each. On Deskizr only, under DEV-55, which replaced the original's look. The set-up makes one demo ticket due and
+/// one overdue, so the lists are judged with both words (DEV-57); no demo ticket has a due date, and the clean-up takes the two away.
 /// </summary>
 [Collection(ParityGroup.Name)]
-public sealed class DesignPagesTests(ParityFixture fixture)
+public sealed class DesignPagesTests(ParityFixture fixture) : IAsyncLifetime
 {
+    public Task InitializeAsync() => DemoDatabase.ExecuteAsync(fixture, $"""
+        {DemoDatabase.ForgetListSettings}
+        UPDATE dbo.Tickets SET DueDate = SYSDATETIMEOFFSET() WHERE TicketId = 1;
+        UPDATE dbo.Tickets SET DueDate = DATEADD(day, -3, SYSDATETIMEOFFSET()) WHERE TicketId = 2;
+        """);
+
+    public Task DisposeAsync() => DemoDatabase.ExecuteAsync(fixture, "UPDATE dbo.Tickets SET DueDate = NULL WHERE TicketId IN (1, 2);");
+
     [Fact]
     [Trait("AC", "AC-5")]
     [Trait("AC", "AC-28")]
