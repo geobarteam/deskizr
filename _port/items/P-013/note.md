@@ -88,7 +88,11 @@ DEV-27 (approved, port-wide): the form is part of the ticket's page and its post
 
 DEV-32 (approved): with this item Edit's form comes; the API's 404 row of P-012 for an activity it does not port now names Edit Attachments only (`TicketDeskTicketActivityApiTests.A_ticket_or_an_activity_that_does_not_exist_is_not_found`).
 
-No parity test carries a deviation.
+DEV-53 (approved): the calendars of the three dates write the date in the order the chosen language reads it. Added after the item was accepted (2026-12-30, job 01MB3D2JREX67X8CADZ0BMX498), so not in the Tests table: `TicketEditParityTests.The_days_picked_in_the_calendars_are_the_ones_saved_in_every_language` and `TicketEditParityTests.A_date_whose_calendar_is_only_opened_and_left_stays_as_it_is`, seen red on the port in German and Portuguese before the repair ("2027-03-04||2027-03-04" in place of "2027-04-03|2027-04-25|2027-04-03"; "2027-04-01||" in place of "2027-04-25||"), the original's own outcome asserted on the original.
+
+DEV-54 (approved): the durations are read in the visitor's language, as the form shows them, and a thousands separator is refused; the API's own culture at start (§ Source) no longer reads them. Added after the item was accepted (2026-12-30, job 01MB3R9Z1ZZ9MV0BVT09XP7NAF), so not in the Tests table: `TicketEditParityTests.A_duration_is_read_in_the_visitor_s_language` and `TicketEditParityTests.Edit_saved_untouched_keeps_the_duration`, seen red on the port before the repair ("250.00" in place of "2.50" for an untouched form in English), with their in-process twins `TicketDeskTicketDurationApiTests.Edit_s_duration_is_read_in_the_user_s_language` and `TicketDeskTicketDurationApiTests.Edit_saved_untouched_keeps_the_durations_and_lists_no_change`, each on an English and on a Belgian server.
+
+No other parity test carries a deviation.
 
 ## Proof
 

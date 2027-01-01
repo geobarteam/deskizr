@@ -13,6 +13,7 @@ public static class ApiLocalization
         services.Configure<RequestLocalizationOptions>(options =>
         {
             var cultures = CultureHelper.Cultures.Select(culture => culture.Key).ToArray();
+            options.CultureInfoUseUserOverride = false; // a language's own formats, as the client's, never the server account's (DEV-54)
             options.SetDefaultCulture(CultureHelper.DefaultCulture).AddSupportedCultures(cultures).AddSupportedUICultures(cultures);
             options.ApplyCurrentCultureToResponseHeaders = true;
             options.RequestCultureProviders = [new ImplementedCultureProvider()];

@@ -158,6 +158,9 @@ function tags($, suggestions, culture) {
   });
 }
 
+/** The order the calendars write a date in, by language, as the form shows it and the API reads it (DEV-53); month first in English. */
+const dateFormats = { 'de-DE': 'dd.mm.yyyy', 'pt-BR': 'dd/mm/yyyy' };
+
 /** Starts the editors on the form's elements: the details' editor, the tag picker when the form shows tags, the three date pickers. */
 export async function start(isHtml, allowTags, culture, suggestions) {
   await libraries(isHtml, allowTags, culture);
@@ -168,7 +171,7 @@ export async function start(isHtml, allowTags, culture, suggestions) {
     tags($, suggestions, culture);
   }
   for (const id of ['#DueDateAsString', '#TargetDateAsString', '#ResolutionDateAsString']) {
-    $(id).datepicker({ autoclose: true, clearBtn: true, todayBtn: 'linked' });
+    $(id).datepicker({ autoclose: true, clearBtn: true, todayBtn: 'linked', format: dateFormats[culture] ?? 'mm/dd/yyyy' });
   }
   current = { isHtml, allowTags };
 }

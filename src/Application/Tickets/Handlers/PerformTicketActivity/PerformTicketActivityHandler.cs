@@ -20,7 +20,6 @@ public sealed class PerformTicketActivityHandler(
     IUnitOfWork unitOfWork,
     IClock clock,
     IGetUserDisplayInfoQuery userDisplayInfo,
-    ServerCultureSetting serverCulture,
     IAttachmentStoreGateway attachments,
     ISearchIndexQueueGateway searchIndex,
     INotificationQueueGateway notifications) : IPerformTicketActivityHandler
@@ -105,7 +104,7 @@ public sealed class PerformTicketActivityHandler(
 
     /// <summary>
     /// Edit (roadmap item P-013, the original's <c>TicketActivityController.EditTicketInfo</c> and <c>PerformTicketAction</c>): the durations
-    /// read in the server's culture, each one that is no number refused at its field with the binding's message; the details none when their
+    /// read in the request's culture, as the form shows them (DEV-54), each one that is no number refused at its field with the binding's message; the details none when their
     /// HTML holds no text (<c>StripHtmlWhenEmpty</c>); the project's name looked up; then the domain's Edit, refused (403), or invalid where the
     /// original's save fails (400, no field: its form shows no message), or saved.
     /// </summary>
@@ -113,10 +112,10 @@ public sealed class PerformTicketActivityHandler(
         Ticket ticket, Contracts.Tickets.PerformTicketActivity command, Dictionary<string, string> names, CancellationToken cancellationToken)
     {
         var values = command.Values.Edit ?? new Contracts.Tickets.TicketEditValues(ticket.ProjectId, null, null, null, null, null, null, null, null, null, null, null, null);
-        var estimated = ReadNumber(values.EstimatedDuration);
-        var actual = ReadNumber(values.ActualDuration);
-        var refused = new[] { (Field: nameof(values.EstimatedDuration), Text: values.EstimatedDuration, Read: estimated), (Field: nameof(values.ActualDuration), Text: values.ActualDuration, Read: actual) }
-            .Where(duration => !duration.Read.Valid)
+        var estimatedValid = TicketDurations.TryRead(values.EstimatedDuration, CultureInfo.CurrentCulture, out var estimated);
+        var actualValid = TicketDurations.TryRead(values.ActualDuration, CultureInfo.CurrentCulture, out var actual);
+        var refused = new[] { (Field: nameof(values.EstimatedDuration), Text: values.EstimatedDuration, Valid: estimatedValid), (Field: nameof(values.ActualDuration), Text: values.ActualDuration, Valid: actualValid) }
+            .Where(duration => !duration.Valid)
             .ToArray();
         if (refused.Length > 0)
         {
@@ -137,8 +136,8 @@ public sealed class PerformTicketActivityHandler(
             values.DueDate,
             values.TargetDate,
             values.ResolutionDate,
-            estimated.Value,
-            actual.Value,
+            estimated,
+            actual,
             NewTickets.StripHtmlWhenEmpty(values.Details),
             values.Owner);
         var texts = new TicketEditTexts(
@@ -167,12 +166,6 @@ public sealed class PerformTicketActivityHandler(
                 return Unit.Default;
         }
     }
-
-    /// <summary>A posted duration as the original's binding reads it, in the server's culture: none for nothing typed, not valid for text that is no number.</summary>
-    private (bool Valid, decimal? Value) ReadNumber(string? text) =>
-        string.IsNullOrWhiteSpace(text) ? (true, null)
-        : decimal.TryParse(text, NumberStyles.Number, serverCulture.Culture, out var number) ? (true, number)
-        : (false, null);
 
     /// <summary>The original's <c>TicketTextUtility.GetTicketEventDescription</c>: the activity's text with the user's name, and the new priority after it.</summary>
     private static string Describe(TicketActivity activity, string? newPriority, string? userName)

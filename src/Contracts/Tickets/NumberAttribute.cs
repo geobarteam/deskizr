@@ -1,21 +1,23 @@
 using System.ComponentModel.DataAnnotations;
+using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace Deskizr.Contracts.Tickets;
 
 /// <summary>
-/// A number as the original's form checks it before it posts (jQuery Validation's <c>number</c> rule, which MVC's unobtrusive validation
-/// puts on a decimal field): digits with an optional minus, thousands by commas and decimals after a dot; nothing typed is no error.
+/// A number as the form checks it before it posts and the API again: digits with an optional minus and decimals after the decimal separator
+/// of the user's language, no thousands separator; nothing typed is no error (DEV-54). The original's form checks with jQuery Validation's
+/// <c>number</c> rule over <c>Globalize.parseFloat</c> (<c>_Layout.cshtml:156-159</c>), which lets thousands separators through.
 /// </summary>
 [AttributeUsage(AttributeTargets.Property)]
-public sealed partial class NumberAttribute : ValidationAttribute
+public sealed class NumberAttribute : ValidationAttribute
 {
     public NumberAttribute()
         : base("The field {0} must be a number.")
     {
     }
 
-    public override bool IsValid(object? value) => value is not string text || text.Length == 0 || NumberPattern().IsMatch(text);
+    public override bool IsValid(object? value) => value is not string text || Regex.IsMatch(text, Pattern(CultureInfo.CurrentCulture));
 
-    [System.Text.RegularExpressions.GeneratedRegex(@"^(?:-?\d+|-?\d{1,3}(?:,\d{3})+)?(?:\.\d+)?$")]
-    private static partial System.Text.RegularExpressions.Regex NumberPattern();
+    private static string Pattern(CultureInfo culture) => $@"^(?:-?\d+)?(?:{Regex.Escape(culture.NumberFormat.NumberDecimalSeparator)}\d+)?$";
 }

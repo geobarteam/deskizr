@@ -105,22 +105,33 @@ public sealed class NewTicketsTests
         ticket.TicketEvents.ShouldHaveSingleItem().ForActivity.ShouldBe(TicketActivity.Create);
     }
 
+    /// <summary>The original's check of a number, in the language of the user and without a thousands separator (DEV-54).</summary>
     [Theory]
     [Trait("Item", "P-011")]
-    [InlineData(null, true)]
-    [InlineData("", true)]
-    [InlineData("2", true)]
-    [InlineData("-2", true)]
-    [InlineData("2.5", true)]
-    [InlineData(".5", true)]
-    [InlineData("1,234.5", true)]
-    [InlineData("abc", false)]
-    [InlineData("x1", false)]
-    [InlineData("1,23", false)]
-    [InlineData("-", false)]
-    [InlineData("2.", false)]
-    public void The_form_takes_a_number_as_the_original_checks_it(string? value, bool valid) =>
+    [Trait("Deviation", "DEV-54")]
+    [InlineData("en-US", null, true)]
+    [InlineData("en-US", "", true)]
+    [InlineData("en-US", "2", true)]
+    [InlineData("en-US", "-2", true)]
+    [InlineData("en-US", "2.5", true)]
+    [InlineData("en-US", ".5", true)]
+    [InlineData("en-US", "1,234.5", false)]
+    [InlineData("en-US", "abc", false)]
+    [InlineData("en-US", "x1", false)]
+    [InlineData("en-US", "1,23", false)]
+    [InlineData("en-US", "-", false)]
+    [InlineData("en-US", "2.", false)]
+    [InlineData("en-US", "2x5", false)]
+    [InlineData("de-DE", "-2,5", true)]
+    [InlineData("de-DE", "1.234,5", false)]
+    [InlineData("pt-BR", ",5", true)]
+    [InlineData("pt-BR", "2.5", false)]
+    public void The_form_takes_a_number_of_the_user_s_language(string culture, string? value, bool valid)
+    {
+        System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo(culture);
+
         new NumberAttribute().IsValid(value).ShouldBe(valid);
+    }
 
     [Fact]
     [Trait("Item", "P-011")]

@@ -10,8 +10,8 @@ namespace Deskizr.Test.Integration.Parity;
 /// (<c>LoadActivity</c> with the project list, <c>EditTicketInfo</c>, <c>PerformTicketAction</c>), <c>Views/TicketActivity/_EditTicketInfo.cshtml</c>,
 /// <c>Models/Extensions/TicketExtensions.cs</c> (the lists and what the role and the permissions allow), <c>TicketDesk.Domain/TicketActionManager.cs:113-230</c>
 /// (each change set and listed in the event) and <c>TdDomainContext.PrePopulateModifiedTicket</c> (the tags' rows, the subscribers). The form
-/// is part of the ticket's page and its post a JSON request to the API (DEV-27). The durations stay whole numbers: the original reads them in the
-/// server's culture. Each test puts the tickets, their tags, events and subscribers back as it found them, with the same SQL on both.
+/// is part of the ticket's page and its post a JSON request to the API (DEV-27). The durations stay whole numbers but in the
+/// tests of DEV-54: the original reads them in the server's culture. Each test puts the tickets, their tags, events and subscribers back as it found them, with the same SQL on both.
 /// </summary>
 [Collection(ParityGroup.Name)]
 public sealed class TicketEditParityTests(ParityFixture fixture) : IAsyncLifetime
@@ -221,6 +221,134 @@ public sealed class TicketEditParityTests(ParityFixture fixture) : IAsyncLifetim
         (await ListAsync("SELECT CONCAT(Title, '|', Priority, '|', TagList) FROM dbo.Tickets WHERE TicketId = @id;", id)).ShouldBe(["My printer jams|Low|test,moretest,printer"]);
     }
 
+    /// <summary>
+    /// Edit with days picked in the calendars of the three dates, 3 April and 25 April, in each language: the port saves the days picked
+    /// (DEV-53); the original's calendar always writes month/day/year, which its server reads in the visitor's language.
+    /// </summary>
+    [Theory]
+    [Trait("Item", "P-013")]
+    [Trait("Deviation", "DEV-53")]
+    [InlineData("en-US", "{0}-04-03|{0}-04-25|{0}-04-03")]
+    [InlineData("de-DE", "{0}-03-04||{0}-03-04")]
+    [InlineData("pt-BR", "{0}-03-04||{0}-03-04")]
+    public async Task The_days_picked_in_the_calendars_are_the_ones_saved_in_every_language(string culture, string savedByTheOriginal)
+    {
+        var id = await TicketIdAsync("Test Ticket A");
+        await AssignAsync(id, Staff);
+        var page = await TicketPageAsync(Staff, id, culture);
+        await OpenEditAsync(page);
+
+        await CalendarParity.PickAprilDayAsync(page, "#activityPanel #DueDateAsString", 3);
+        await CalendarParity.PickAprilDayAsync(page, "#activityPanel #TargetDateAsString", 25);
+        await CalendarParity.PickAprilDayAsync(page, "#activityPanel #ResolutionDateAsString", 3);
+        await page.Locator(S.ActivitySubmit).ClickAsync();
+
+        await Assertions.Expect(page.Locator(S.ActivitySubmit)).ToHaveCountAsync(0);
+        (await DatesAsync(id)).ShouldBe([OfTheYear(fixture.Application == ParityApplication.Port ? "{0}-04-03|{0}-04-25|{0}-04-03" : savedByTheOriginal)]);
+    }
+
+    /// <summary>
+    /// A date the ticket already has, its calendar opened and left again without a choice, stays as it is in every language on the port
+    /// (DEV-53); the original's calendar writes the text again as month/day/year when it closes.
+    /// </summary>
+    [Theory]
+    [Trait("Item", "P-013")]
+    [Trait("Deviation", "DEV-53")]
+    [InlineData("en-US", "{0}-04-25||")]
+    [InlineData("de-DE", "{0}-04-01||")]
+    [InlineData("pt-BR", "{0}-04-01||")]
+    public async Task A_date_whose_calendar_is_only_opened_and_left_stays_as_it_is(string culture, string savedByTheOriginal)
+    {
+        var id = await TicketIdAsync("Test Ticket A");
+        await AssignAsync(id, Staff);
+        await ExecuteAsync($"UPDATE dbo.Tickets SET DueDate = '{CalendarParity.Year}-04-25T00:00:00+02:00' WHERE TicketId = {id};");
+        var page = await TicketPageAsync(Staff, id, culture);
+        await OpenEditAsync(page);
+
+        await page.Locator("#activityPanel #DueDateAsString").ClickAsync();
+        await Assertions.Expect(page.Locator(".datepicker.dropdown-menu")).ToBeVisibleAsync();
+        await page.Locator("#activityPanel #Title").ClickAsync();
+        await Assertions.Expect(page.Locator(".datepicker.dropdown-menu:visible")).ToHaveCountAsync(0);
+        await page.Locator(S.ActivitySubmit).ClickAsync();
+
+        await Assertions.Expect(page.Locator(S.ActivitySubmit)).ToHaveCountAsync(0);
+        (await DatesAsync(id)).ShouldBe([OfTheYear(fixture.Application == ParityApplication.Port ? "{0}-04-25||" : savedByTheOriginal)]);
+    }
+
+    /// <summary>
+    /// A duration typed on Edit, in each language: the port reads it in the visitor's language, as its form shows it, and refuses a thousands
+    /// separator (DEV-54); the original reads it in its server's own culture.
+    /// </summary>
+    [Theory]
+    [Trait("Item", "P-013")]
+    [Trait("Deviation", "DEV-54")]
+    [InlineData("en-US", "2.5", "2.50")]
+    [InlineData("en-US", "2,5", DurationParity.Refused)]
+    [InlineData("en-US", "1.250", "1.25")]
+    [InlineData("en-US", "1,250", DurationParity.Refused)]
+    [InlineData("de-DE", "2.5", DurationParity.Refused)]
+    [InlineData("de-DE", "2,5", "2.50")]
+    [InlineData("de-DE", "1.250", DurationParity.Refused)]
+    [InlineData("de-DE", "1,250", "1.25")]
+    [InlineData("pt-BR", "2.5", DurationParity.Refused)]
+    [InlineData("pt-BR", "2,5", "2.50")]
+    [InlineData("pt-BR", "1.250", DurationParity.Refused)]
+    [InlineData("pt-BR", "1,250", "1.25")]
+    public async Task A_duration_is_read_in_the_visitor_s_language(string culture, string typed, string onThePort)
+    {
+        var id = await TicketIdAsync("Test Ticket A");
+        await AssignAsync(id, Staff);
+        var page = await TicketPageAsync(Staff, id, culture);
+        await OpenEditAsync(page);
+
+        await page.Locator("#activityPanel #EstimatedDuration").FillAsync(typed);
+        await page.Locator(S.ActivitySubmit).ClickAsync();
+
+        (await DurationOutcomeAsync(page, id)).ShouldBe(fixture.Application == ParityApplication.Port ? onThePort : DurationParity.OnTheOriginal(typed));
+    }
+
+    /// <summary>
+    /// Edit saved as its form was filled, on a ticket with an estimated duration of 2.5, in each language: the port keeps the duration
+    /// (DEV-54); the original reads what it wrote in the visitor's language in its server's own culture, and so may refuse it.
+    /// </summary>
+    [Theory]
+    [Trait("Item", "P-013")]
+    [Trait("Deviation", "DEV-54")]
+    [InlineData("en-US", "2.50")]
+    [InlineData("de-DE", "2,50")]
+    [InlineData("pt-BR", "2,50")]
+    public async Task Edit_saved_untouched_keeps_the_duration(string culture, string shown)
+    {
+        var id = await TicketIdAsync("Test Ticket A");
+        await AssignAsync(id, Staff);
+        await ExecuteAsync($"UPDATE dbo.Tickets SET EstimatedDuration = 2.5 WHERE TicketId = {id};");
+        var page = await TicketPageAsync(Staff, id, culture);
+        await OpenEditAsync(page);
+        await Assertions.Expect(page.Locator("#activityPanel #EstimatedDuration")).ToHaveValueAsync(shown);
+
+        await page.Locator(S.ActivitySubmit).ClickAsync();
+
+        (await DurationOutcomeAsync(page, id)).ShouldBe(fixture.Application == ParityApplication.Port ? "2.50" : DurationParity.OnTheOriginal(shown));
+    }
+
+    /// <summary>The ticket's duration once the form has closed, or refused once it shows a field's message.</summary>
+    private async Task<string> DurationOutcomeAsync(IPage page, int ticketId)
+    {
+        var refused = page.Locator(S.EditFieldErrors);
+        await Eventually.UntilAsync(
+            async () => await page.Locator(S.ActivitySubmit).CountAsync() == 0 || await refused.CountAsync() > 0,
+            TimeSpan.FromSeconds(30));
+        return await refused.CountAsync() > 0
+            ? DurationParity.Refused
+            : (await ListAsync("SELECT CONVERT(nvarchar(20), EstimatedDuration) FROM dbo.Tickets WHERE TicketId = @id;", ticketId)).Single();
+    }
+
+    private Task<List<string>> DatesAsync(int ticketId) => ListAsync(
+        "SELECT CONCAT(CONVERT(nvarchar(10), DueDate, 23), '|', CONVERT(nvarchar(10), TargetDate, 23), '|', CONVERT(nvarchar(10), ResolutionDate, 23)) FROM dbo.Tickets WHERE TicketId = @id;",
+        ticketId);
+
+    private static string OfTheYear(string pattern) => pattern.Replace("{0}", $"{CalendarParity.Year}", StringComparison.Ordinal);
+
     /// <summary>The words given, in their order, with any white space between them and around them.</summary>
     private static Regex Words(params string[] parts) => new($@"^\s*{string.Join(@"\s*", parts.Select(Regex.Escape))}\s*$");
 
@@ -231,9 +359,10 @@ public sealed class TicketEditParityTests(ParityFixture fixture) : IAsyncLifetim
         await Assertions.Expect(page.Locator(S.ActivityCommentEditor)).ToBeVisibleAsync();
     }
 
-    private async Task<IPage> TicketPageAsync(string userName, int ticketId)
+    private async Task<IPage> TicketPageAsync(string userName, int ticketId, string culture = "en-US")
     {
         var page = await fixture.NewPageAsync();
+        await CalendarParity.SetLanguageAsync(page, fixture.BaseUrl, culture);
         await page.GotoAsync("user/sign-in");
         await page.Locator(S.SignInUserNameOrEmail).FillAsync(userName);
         await page.Locator(S.SignInPassword).FillAsync(DemoPassword);

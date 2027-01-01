@@ -162,6 +162,45 @@ public sealed class TicketDeskNewTicketPageTests : BunitContext
         });
     }
 
+    /// <summary>
+    /// The page's own check of a duration follows the visitor's language, as the API reads it (DEV-54): what it takes is sent as typed, what
+    /// it refuses shows the message and is not sent.
+    /// </summary>
+    [Theory]
+    [Trait("Item", "P-011")]
+    [Trait("Deviation", "DEV-54")]
+    [InlineData("en-US", "2.5", "sent 2.5")]
+    [InlineData("en-US", "2,5", "The field Estimated Duration must be a number.")]
+    [InlineData("en-US", "1.250", "sent 1.250")]
+    [InlineData("en-US", "1,250", "The field Estimated Duration must be a number.")]
+    [InlineData("de-DE", "2.5", "The field Geschätzte Bearbeitungsdauer must be a number.")]
+    [InlineData("de-DE", "2,5", "sent 2,5")]
+    [InlineData("de-DE", "1.250", "The field Geschätzte Bearbeitungsdauer must be a number.")]
+    [InlineData("de-DE", "1,250", "sent 1,250")]
+    [InlineData("pt-BR", "2.5", "The field Duração estimada must be a number.")]
+    [InlineData("pt-BR", "2,5", "sent 2,5")]
+    [InlineData("pt-BR", "1.250", "The field Duração estimada must be a number.")]
+    [InlineData("pt-BR", "1,250", "sent 1,250")]
+    public void The_page_checks_a_duration_in_the_visitor_s_language(string culture, string typed, string expected)
+    {
+        System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo(culture);
+        System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo(culture);
+        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("<p>It smokes</p>", string.Empty, string.Empty, string.Empty, string.Empty));
+        var sent = new List<string>();
+        _api.CreateTicketAsync(Arg.Do<NewTicket>(ticket => sent.Add($"sent {ticket.EstimatedDuration}")), Arg.Any<CancellationToken>()).Returns(new CreatedTicketDto(42));
+        var cut = Render<NewTicketPage>();
+        cut.WaitForAssertion(() => cut.FindAll("#Title").Count.ShouldBe(1));
+        cut.Find("#ProjectId").Change("2");
+        cut.Find("#Title").Change("Printer on fire");
+        cut.Find("#TicketType").Change("Problem");
+        cut.Find("#Category").Change("Software");
+
+        cut.Find("#EstimatedDuration").Change(typed);
+        cut.Find("form").Submit();
+
+        cut.WaitForAssertion(() => sent.Concat(Texts(cut, "main .validation-message")).ShouldBe([expected]));
+    }
+
     /// <summary>Without the tags, the owner and the assignee on the form, none is sent: the API takes the user as the owner.</summary>
     [Fact]
     [Trait("Item", "P-011")]
