@@ -150,6 +150,9 @@
 	<data name="PagerPrevious" xml:space="preserve">
 		<value>Página anterior</value>
 	</data>
+	<data name="SearchEmpty" xml:space="preserve">
+		<value>Nenhum chamado encontrado</value>
+	</data>
 	<data name="SkipLink" xml:space="preserve">
 		<value>Ir para o conteúdo</value>
 	</data>

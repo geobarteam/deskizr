@@ -160,6 +160,15 @@ namespace Deskizr.Contracts.Localization.DesignSystem {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to No tickets found.
+        /// </summary>
+        public static string SearchEmpty {
+            get {
+                return ResourceManager.GetString("SearchEmpty", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Skip to content.
         /// </summary>
         public static string SkipLink {

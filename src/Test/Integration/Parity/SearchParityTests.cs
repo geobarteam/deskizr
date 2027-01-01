@@ -102,6 +102,9 @@ public sealed class SearchParityTests(ParityFixture fixture) : IAsyncLifetime
         await Assertions.Expect(page.Locator(S.SearchProjectAlert)).ToHaveTextAsync("Showing results from project: NullSoft");
         await Assertions.Expect(page.Locator(S.SearchResults)).ToHaveCountAsync(0);
 
+        // DEV-59: the original shows nothing in the place of the results, Deskizr says that there is nothing.
+        await Assertions.Expect(page.Locator(S.SearchEmptyState)).ToHaveCountAsync(fixture.Application == ParityApplication.Port ? 1 : 0);
+
         await page.Locator(S.ProjectMenuToggle).ClickAsync();
         await page.Locator(S.ProjectMenuLinks).GetByText("Default", new() { Exact = true }).ClickAsync();
         await Assertions.Expect(page.Locator(S.ProjectMenuToggle)).ToHaveTextAsync("Default");
@@ -141,6 +144,7 @@ public sealed class SearchParityTests(ParityFixture fixture) : IAsyncLifetime
         await Assertions.Expect(page.Locator(S.SearchLegend)).ToHaveTextAsync("Search");
         await Assertions.Expect(page.Locator(S.SearchProjectAlert)).ToHaveCountAsync(0);
         await Assertions.Expect(page.Locator(S.SearchResults)).ToHaveCountAsync(0);
+        await Assertions.Expect(page.Locator(S.SearchEmptyState)).ToHaveCountAsync(0);
     }
 
     /// <summary>

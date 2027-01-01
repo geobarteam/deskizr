@@ -137,6 +137,7 @@ public sealed record ParitySelectors(
     string SearchResultTags,
     string SearchResultSummary,
     string SearchResultDetails,
+    string SearchEmptyState,
     string SearchManagerHeader,
     string SearchManagerActions,
     string SearchManagerOutcomes,
@@ -284,6 +285,7 @@ public sealed record ParitySelectors(
         SearchResultTags: "main fieldset .panel.clickable .text-muted.text-default > div",
         SearchResultSummary: "main fieldset .panel.clickable .pull-right + div > div:not(.hidden-sm)",
         SearchResultDetails: "main fieldset .panel.clickable #detailsText",
+        SearchEmptyState: "main [data-dv=empty-state]",
         SearchManagerHeader: ".body-content .contentContainer h2",
         SearchManagerActions: ".body-content .contentContainer > div > a",
         SearchManagerOutcomes: ".body-content .contentContainer p span",
@@ -305,6 +307,7 @@ public sealed record ParitySelectors(
     /// parts, with their messages in its summary and in alerts (DEV-55). The ticket center is its table under Deskizr's own column titles and
     /// above its own pager, with a word for a due ticket (DEV-57) and for a list without tickets (DEV-59). A ticket stands on its page header,
     /// papers and Deskizr's own list of labels and values, which a phone shows too (DEV-58); its activity forms are still old until slice 13a.
+    /// A search shows each ticket found on a paper, and a word when it finds none (DEV-59).
     /// </summary>
     private static readonly ParitySelectors s_port = s_original with
     {
@@ -379,6 +382,15 @@ public sealed record ParitySelectors(
         EditTagRemove = ".select2-selection__choice__remove",
         EditTagInput = "#activityPanel #ticketTags + .select2-container .select2-search__field",
         EditFieldErrors = "#activityPanel .validation-message",
+        SearchLegend = "main [data-dv=page-header] h1",
+        SearchProjectAlert = "main [data-search-project]",
+        SearchResults = "main [data-search-result]",
+        SearchResultHeadings = "main [data-search-result] :is([data-result-status], [data-result-number], h2)",
+        SearchResultLinks = "main [data-search-result] h2 a",
+        SearchResultProject = "main [data-search-result] [data-result-project]",
+        SearchResultTags = "main [data-search-result] [data-result-tags] li",
+        SearchResultSummary = "main [data-search-result] [data-result-summary] > div:not([data-result-updated])",
+        SearchResultDetails = "main [data-search-result] [data-result-details]",
         SearchManagerActions = ".body-content .contentContainer > div > button",
         SettingsChoices = "#{0} + .select2-container li.select2-selection__choice",
         SettingsChoiceTexts = "#{0} + .select2-container li.select2-selection__choice .select2-selection__choice__display",

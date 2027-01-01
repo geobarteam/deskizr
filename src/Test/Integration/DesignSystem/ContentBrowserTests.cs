@@ -110,9 +110,36 @@ public sealed class ContentBrowserTests(ParityFixture fixture) : IAsyncLifetime
         await Assertions.Expect(page.Locator(fixture.Selectors.TicketSidebarValues).Last).ToHaveTextAsync(s_name);
     }
 
-    /// <summary>The long texts that do not stand whole inside the window, by the element that holds them.</summary>
-    private static Task<string[]> CutOffAsync(IPage page) => page.EvaluateAsync<string[]>("""
-        () => [...document.querySelectorAll('main [data-ticket] *')]
+    /// <summary>The first ticket found gets the longest texts in the API's answer on its way: the index does not know a ticket put into the database.</summary>
+    [Fact]
+    [Trait("AC", "AC-38")]
+    public async Task The_longest_texts_do_not_widen_the_results_of_a_search_and_stand_there_whole()
+    {
+        var page = await OpenListAsync("/tickets/unassigned");
+        await page.RouteAsync(new Regex("/api/search\\?"), async route =>
+        {
+            var answer = await route.FetchAsync();
+            var results = JsonNode.Parse(await answer.TextAsync())!; // the search's answer is an object
+            var ticket = results["tickets"]![0]!; // every demo ticket has the word searched for in its title
+            ticket["title"] = s_title;
+            ticket["projectName"] = s_name;
+            ticket["tags"] = new JsonArray(s_name);
+            ticket["assignedToName"] = s_name;
+            ticket["ownerName"] = s_name;
+            ticket["detailsText"] = s_name;
+            await route.FulfillAsync(new() { Response = answer, Body = results.ToJsonString() });
+        });
+
+        await page.GotoAsync("search/ticket");
+
+        await Assertions.Expect(page.Locator(fixture.Selectors.SearchResultLinks).First).ToHaveTextAsync(s_title);
+        (await DesignPages.ReadAsync(page)).DocumentWidth.ShouldBeLessThanOrEqualTo(Phone);
+        (await CutOffAsync(page, fixture.Selectors.SearchResults)).ShouldBeEmpty();
+    }
+
+    /// <summary>The long texts under <paramref name="root"/> that do not stand whole inside the window, by the element that holds them.</summary>
+    private static Task<string[]> CutOffAsync(IPage page, string root = "main [data-ticket]") => page.EvaluateAsync<string[]>("""
+        root => [...document.querySelectorAll(`${root} *`)]
             .filter(element => [...element.childNodes].some(node => node.nodeType === Node.TEXT_NODE && /[WM]{100}/.test(node.data)))
             .filter(element => {
                 const text = document.createRange();
@@ -121,7 +148,7 @@ public sealed class ContentBrowserTests(ParityFixture fixture) : IAsyncLifetime
                 return box.width === 0 || box.left < 0 || box.right > window.innerWidth || element.scrollWidth > element.clientWidth && element.clientWidth > 0;
             })
             .map(element => element.outerHTML.slice(0, 80))
-        """);
+        """, root);
 
     private Task<IPage> OpenListAsync(string list) => new DesignPages(fixture).OpenAsync(new DesignPageRow(list, list, SignIn: true), width: Phone);
 

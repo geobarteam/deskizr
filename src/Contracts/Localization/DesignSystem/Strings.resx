@@ -150,6 +150,9 @@
 	<data name="PagerPrevious" xml:space="preserve">
 		<value>Previous page</value>
 	</data>
+	<data name="SearchEmpty" xml:space="preserve">
+		<value>No tickets found</value>
+	</data>
 	<data name="SkipLink" xml:space="preserve">
 		<value>Skip to content</value>
 	</data>

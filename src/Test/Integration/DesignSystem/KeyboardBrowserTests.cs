@@ -121,6 +121,23 @@ public sealed class KeyboardBrowserTests(ParityFixture fixture) : IAsyncLifetime
         await Assertions.Expect(page.Locator("h1")).ToBeFocusedAsync();
     }
 
+    /// <summary>The same for a search from the top bar, from another page and from the results of an earlier search.</summary>
+    [Theory]
+    [Trait("AC", "AC-36")]
+    [InlineData("about")]
+    [InlineData("search?term=kaleidoscope")]
+    public async Task The_main_heading_has_the_focus_after_a_search(string from)
+    {
+        var page = await OpenAsync(from);
+
+        await page.Locator(fixture.Selectors.QuickSearchInput).FillAsync("ticket");
+        await page.Locator(fixture.Selectors.QuickSearchInput).PressAsync("Enter");
+
+        await Assertions.Expect(page).ToHaveURLAsync(new Uri(fixture.BaseUrl, "search?term=ticket").ToString());
+        await Assertions.Expect(page.Locator("h1")).ToHaveTextAsync("Search");
+        await Assertions.Expect(page.Locator("h1")).ToBeFocusedAsync();
+    }
+
     /// <summary>Enter on a column's title sorts by it, Shift and Enter adds a column, and the focus stays on the title.</summary>
     [Fact]
     [Trait("AC", "AC-11")]

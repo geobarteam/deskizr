@@ -255,12 +255,6 @@ public sealed class TicketViewModel(
     public static MarkupString Line(string resource, params string?[] values) =>
         new(string.Format(System.Globalization.CultureInfo.CurrentCulture, resource, [.. values.Select(value => System.Net.WebUtility.HtmlEncode(value ?? string.Empty))]));
 
-    /// <summary>The assigned user's line: the user's name, or the warning label Unassigned (<c>_TicketDetails.cshtml:184</c>).</summary>
-    public static MarkupString AssignedLine(string resource, string unassigned, string? assignedToName) =>
-        assignedToName is null
-            ? new(string.Format(System.Globalization.CultureInfo.CurrentCulture, resource, $"<span class='label label-warning'>{System.Net.WebUtility.HtmlEncode(unassigned)}</span>"))
-            : Line(resource, assignedToName);
-
     /// <summary>A date and time as the original shows them: the short date, a space, the short time, on the stored clock.</summary>
     public static string DateAndTime(DateTimeOffset value) =>
         $"{value.DateTime.ToString("d", System.Globalization.CultureInfo.CurrentCulture)} {value.DateTime.ToString("t", System.Globalization.CultureInfo.CurrentCulture)}";
