@@ -188,6 +188,19 @@
       "tree": "be5d3c2d8f6920750c353b7b3d4c780784503f5c",
       "commit": "61feda4ea0bfb4ed79ac2d09c93b3daa89580f35",
       "date": "2027-01-01T15:49:01.212Z"
+    },
+    {
+      "gate": "slice",
+      "args": [
+        "DesignPagesTests",
+        "KeyboardBrowserTests",
+        "TextTests",
+        "TicketDeskAccountPageTests",
+        "AccountParityTests"
+      ],
+      "tree": "be5d3c2d8f6920750c353b7b3d4c780784503f5c",
+      "commit": "cb0cbbabee5c3da54b89eafe1529c08c2f8d0673",
+      "date": "2027-01-01T16:01:48.124Z"
     }
   ]
 }
