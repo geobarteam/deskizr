@@ -92,13 +92,6 @@
       "date": "2026-12-31T00:00:49.416Z"
     },
     {
-      "gate": "feature",
-      "args": [],
-      "tree": "152f3ac836b07f5d9db756647ebdd67df68c5aca",
-      "commit": "d8cc315c8f1f4dae55cfd40b8be7606967a6522d",
-      "date": "2026-12-31T07:36:59.615Z"
-    },
-    {
       "gate": "slice",
       "args": [
         "DesignPageRulesTests",
@@ -201,23 +194,6 @@
       "tree": "be5d3c2d8f6920750c353b7b3d4c780784503f5c",
       "commit": "cb0cbbabee5c3da54b89eafe1529c08c2f8d0673",
       "date": "2027-01-01T16:01:48.124Z"
-    },
-    {
-      "gate": "slice",
-      "args": [
-        "DesignPagesTests",
-        "KeyboardBrowserTests",
-        "TextTests",
-        "ContentBrowserTests",
-        "TicketDeskTicketCenterPageTests",
-        "TicketDeskUserAdministrationPageTests",
-        "TicketCenterParityTests",
-        "ProjectSelectionParityTests",
-        "TicketViewParityTests"
-      ],
-      "tree": "e4e1f637ad4f4de574ab74237f0e6d75828939a8",
-      "commit": "0e138c069768c660815c86e37e3076497accfe5f",
-      "date": "2027-01-01T17:41:46.475Z"
     }
   ]
 }
