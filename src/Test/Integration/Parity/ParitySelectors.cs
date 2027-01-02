@@ -320,7 +320,8 @@ public sealed record ParitySelectors(
     /// above its own pager, with a word for a due ticket (DEV-57) and for a list without tickets (DEV-59). A ticket stands on its page header,
     /// papers and Deskizr's own list of labels and values, which a phone shows too (DEV-58); its activity forms are still old until slice 13a.
     /// A search shows each ticket found on a paper, and a word when it finds none (DEV-59). The new ticket's form has its parts, with a calendar
-    /// of MudBlazor's and Deskizr's own tag field (DEV-60); its editors and upload area are still old until slices 12 and 11.
+    /// of MudBlazor's and Deskizr's own tag field (DEV-60); its editors are still old until slice 12. The upload
+    /// area, on a new ticket and in Edit Attachments, is Deskizr's own on MudBlazor's file upload (DEV-55).
     /// </summary>
     private static readonly ParitySelectors s_port = s_original with
     {
@@ -397,6 +398,13 @@ public sealed record ParitySelectors(
         NewTicketTargetDate = "#TargetDate",
         NewTicketResolutionDate = "#ResolutionDate",
         NewTicketFilesAlert = "main form [data-files-notice]",
+        DropzoneInput = "main [data-files] input[type=file]",
+        DropzonePreviews = "main [data-files] li",
+        DropzoneDonePreviews = "main [data-files] li[data-file-state=sent]",
+        DropzonePreviewNames = "main [data-files] li [data-file-name]",
+        DropzonePreviewSizes = "main [data-files] li [data-file-size]",
+        DropzoneRemoveLinks = "main [data-files] li button",
+        ActivityFilesAlert = "#activityPanel [data-files-notice]",
         NewTicketBackLink = "main [data-dv=form-actions] a",
         NewTicketTagInput = "#ticketTags",
         NewTicketTags = "main [data-tag]",

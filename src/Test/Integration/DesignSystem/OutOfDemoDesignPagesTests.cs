@@ -3,7 +3,7 @@ using Shouldly;
 
 namespace Deskizr.Test.Integration.DesignSystem;
 
-/// <summary>The design pages test (<see cref="DesignPagesTests"/>) for the pages that show out of demo mode only; until a row names that start it opens none.</summary>
+/// <summary>The design pages test (<see cref="DesignPagesTests"/>) for the pages that show something else out of demo mode: the upload area in place of its notice.</summary>
 [Collection(UploadParityGroup.Name)]
 public sealed class OutOfDemoDesignPagesTests(UploadParityFixture fixture)
 {

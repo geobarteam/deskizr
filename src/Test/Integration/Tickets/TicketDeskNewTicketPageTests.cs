@@ -90,7 +90,7 @@ public sealed class TicketDeskNewTicketPageTests : DesignSystemContext
         cut.FindAll("#wmd-input-ticketDetails").Count.ShouldBe(1);
         cut.FindAll("#wmd-button-bar-ticketDetails").ShouldBeEmpty();
         cut.Texts(FilesNotice).ShouldBe(["TicketDesk is running demo mode. Attachment Uploads are disabled. To turn off demo mode, please change the setting in application configuration."]);
-        cut.FindAll("#attachmentsDropZone").ShouldBeEmpty();
+        cut.FindAll("[data-files]").ShouldBeEmpty();
         cut.Texts("main button[type=submit]").ShouldBe(["Create"]);
         Links(cut, "main [data-dv=form-actions] a").ShouldBe(["Back to List /ticket"]);
         _editor.VerifyInvoke("start").Arguments.Take(2).ShouldBe([true, false]); // the form holds its tags itself
@@ -121,7 +121,7 @@ public sealed class TicketDeskNewTicketPageTests : DesignSystemContext
         cut.FindAll("#ProjectId, #Priority, #Owner, #AssignedTo, #ticketTags, main form [data-files-notice]").ShouldBeEmpty();
         cut.FindAll("#wmd-button-bar-ticketDetails").Count.ShouldBe(1);
         cut.Texts("main form .nav-tabs a").ShouldBe(["Edit", "Preview"]);
-        cut.Texts("#attachmentsDropZone .dz-message").ShouldBe(["Drop attachments here, or click to select files."]);
+        cut.Texts("main [data-files] [data-file-choose]").ShouldBe(["Drop attachments here, or click to select files."]);
         _editor.VerifyInvoke("start").Arguments.Take(2).ShouldBe([false, false]);
     }
 

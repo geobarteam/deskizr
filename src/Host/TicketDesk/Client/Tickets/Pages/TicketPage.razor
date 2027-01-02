@@ -300,23 +300,18 @@
                             }
                             @if (form.Activity == "ModifyAttachments")
                             {
-                                @* Edit Attachments (P-015): TicketDesk.Web.Client/Views/TicketActivity/_ModifyAttachments.cshtml. The upload area is taken
-                                   over by the dropzone's script (wwwroot/js/ticket-file-uploader.js). *@
+                                @* Edit Attachments (P-015): TicketDesk.Web.Client/Views/TicketActivity/_ModifyAttachments.cshtml. The notice and the
+                                   upload area are the new ticket's. *@
                                 <div class="form-group">
                                     <label class="col-md-2 col-sm-1 control-label">@ActivityTexts.Attachments_Label</label>
                                     <div class="col-md-8 col-sm-11">
                                         @if (form.DemoMode)
                                         {
-                                            <div class="alert alert-warning">
-                                                @((MarkupString)ActivityTexts.Attachment_Demo_Alert)
-                                            </div>
+                                            <MudAlert Severity="Severity.Warning" data-files-notice>@((MarkupString)ActivityTexts.Attachment_Demo_Alert)</MudAlert>
                                         }
                                         else
                                         {
-                                            <div class="dropzone" style="min-height: 40px;" id="attachmentsDropZone">
-                                                <div class="dz-message dz-size" data-dz-message><i class="fa fa-download "></i> @ActivityTexts.Attachment_Instructions</div>
-                                                <div class="dropzone-previews" id="dz-preview"></div>
-                                            </div>
+                                            <FileDrop Label="@ActivityTexts.Attachments_Label" Instructions="@ActivityTexts.Attachment_Instructions" />
                                         }
                                     </div>
                                 </div>

@@ -48,8 +48,8 @@ public sealed partial class DesignPages(ParityFixture fixture)
         """;
 
     /// <summary>
-    /// What is still old inside a converted page, left out of the scan and of the count of the buttons: on the new ticket the upload area until
-    /// slice 11 of the spec and the editors until slice 12, which each take their mark away.
+    /// What is still old inside a converted page, left out of the scan and of the count of the buttons: on the new ticket the editors until
+    /// slice 12 of the spec, which takes their mark away.
     /// </summary>
     private static readonly AxeSelector s_oldParts = new("[data-old-part]");
 

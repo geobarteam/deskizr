@@ -129,6 +129,18 @@
 	<data name="DateToday" xml:space="preserve">
 		<value>Today</value>
 	</data>
+	<data name="FileAttached" xml:space="preserve">
+		<value>Attached</value>
+	</data>
+	<data name="FileNotSent" xml:space="preserve">
+		<value>The file was not uploaded.</value>
+	</data>
+	<data name="FileSending" xml:space="preserve">
+		<value>Uploading</value>
+	</data>
+	<data name="FileSent" xml:space="preserve">
+		<value>Uploaded</value>
+	</data>
 	<data name="Filters" xml:space="preserve">
 		<value>Filters</value>
 	</data>

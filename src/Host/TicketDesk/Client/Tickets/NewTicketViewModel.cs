@@ -12,8 +12,6 @@ public sealed class NewTicketViewModel(ITicketServiceDelegate tickets, ITicketsS
 
     private bool _editorsStarted;
 
-    private bool _uploaderStarted;
-
     /// <summary>The start of the editors, done once they can be read.</summary>
     private Task _editorsStart = Task.CompletedTask;
 
@@ -50,7 +48,11 @@ public sealed class NewTicketViewModel(ITicketServiceDelegate tickets, ITicketsS
         Errors = [];
         _messages = null;
         _editorsStarted = false;
-        _uploaderStarted = false;
+        if (Model.TempId is { } tempId)
+        {
+            await uploader.StartAsync(tempId, null);
+        }
+
         Form = form;
     }
 
@@ -59,18 +61,8 @@ public sealed class NewTicketViewModel(ITicketServiceDelegate tickets, ITicketsS
         if (Form is { } form && !_editorsStarted)
         {
             _editorsStarted = true;
-            _editorsStart = StartAsync(form);
+            _editorsStart = editor.StartAsync(form.IsHtml, allowTags: false, hasDates: false);
             await _editorsStart;
-        }
-    }
-
-    private async Task StartAsync(NewTicketFormDto form)
-    {
-        await editor.StartAsync(form.IsHtml, allowTags: false, hasDates: false);
-        if (Model.TempId is { } tempId)
-        {
-            _uploaderStarted = true;
-            await uploader.StartAsync(tempId, null);
         }
     }
 
@@ -140,10 +132,7 @@ public sealed class NewTicketViewModel(ITicketServiceDelegate tickets, ITicketsS
             await editor.StopAsync();
         }
 
-        if (_uploaderStarted)
-        {
-            await uploader.StopAsync();
-        }
+        uploader.Stop();
     }
 
     public async Task SubmitAsync(EditContext context, CancellationToken cancellationToken)

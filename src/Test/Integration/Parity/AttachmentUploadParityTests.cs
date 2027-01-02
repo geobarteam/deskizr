@@ -9,8 +9,8 @@ namespace Deskizr.Test.Integration.Parity;
 /// <summary>
 /// Roadmap item P-015 out of demo mode, both applications on the demo data with uploads accepted: a new ticket takes the files uploaded
 /// to its form and not removed; Edit Attachments removes attached files, adds uploaded ones and records its event; a file attached under
-/// a name the ticket already has is numbered (<c>TicketDeskFileStorage.MoveFile</c>). The uploads go through the dropzone of each
-/// application, kept through JavaScript interop on the port (DEV-27). Each test removes its tickets, files and events.
+/// a name the ticket already has is numbered (<c>TicketDeskFileStorage.MoveFile</c>). The uploads go through the original's
+/// dropzone and through Deskizr's own upload area (DEV-55). Each test removes its tickets, files and events.
 /// </summary>
 [Collection(UploadParityGroup.Name)]
 public sealed class AttachmentUploadParityTests(UploadParityFixture fixture) : IAsyncLifetime

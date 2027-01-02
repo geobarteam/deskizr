@@ -97,6 +97,42 @@ namespace Deskizr.Contracts.Localization.DesignSystem {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Attached.
+        /// </summary>
+        public static string FileAttached {
+            get {
+                return ResourceManager.GetString("FileAttached", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The file was not uploaded.
+        /// </summary>
+        public static string FileNotSent {
+            get {
+                return ResourceManager.GetString("FileNotSent", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Uploading.
+        /// </summary>
+        public static string FileSending {
+            get {
+                return ResourceManager.GetString("FileSending", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Uploaded.
+        /// </summary>
+        public static string FileSent {
+            get {
+                return ResourceManager.GetString("FileSent", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Filters.
         /// </summary>
         public static string Filters {

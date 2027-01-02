@@ -18,8 +18,6 @@ public sealed class TicketViewModel(
     /// <summary>The temporary id of Edit Attachments' upload area, out of demo mode (<c>_ModifyAttachments.cshtml</c>'s hidden <c>tempId</c>).</summary>
     private Guid? _attachmentsTempId;
 
-    private bool _uploaderStarted;
-
     private bool _closing;
 
     /// <summary>The start of the open form's editors, done once they can be read.</summary>
@@ -65,7 +63,13 @@ public sealed class TicketViewModel(
             };
         }
 
-        _attachmentsTempId = form.Activity == "ModifyAttachments" && !form.DemoMode ? Guid.NewGuid() : null;
+        Guid? tempId = form.Activity == "ModifyAttachments" && !form.DemoMode ? Guid.NewGuid() : null;
+        if (tempId is { } id)
+        {
+            await uploader.StartAsync(id, Ticket.TicketId);
+        }
+
+        _attachmentsTempId = tempId;
         CommentError = null;
         ActivityForm = form;
     }
@@ -91,11 +95,6 @@ public sealed class TicketViewModel(
         }
 
         await commentEditor.StartAsync(form.IsHtml);
-        if (_attachmentsTempId is { } tempId)
-        {
-            _uploaderStarted = true;
-            await uploader.StartAsync(tempId, Ticket!.TicketId);
-        }
     }
 
     /// <summary>
@@ -140,7 +139,6 @@ public sealed class TicketViewModel(
             return;
         }
 
-        var removed = _uploaderStarted ? await uploader.ReadRemovedAsync() : string.Empty;
         var values = new TicketActivityValues(
             comment,
             ActivityInput.AssignedTo,
@@ -148,7 +146,7 @@ public sealed class TicketViewModel(
             form.Activity == "SupplyMoreInfo" && ActivityInput.Checked,
             null,
             _attachmentsTempId,
-            removed.Length == 0 ? null : removed);
+            uploader.Removed.Length == 0 ? null : uploader.Removed);
         if (!Value(await tickets.PerformActivityAsync(Ticket!.TicketId, form.Activity, values, cancellationToken)))
         {
             return;
@@ -210,12 +208,7 @@ public sealed class TicketViewModel(
             await ticketEditor.StopAsync();
         }
 
-        if (_uploaderStarted)
-        {
-            _uploaderStarted = false;
-            await uploader.StopAsync();
-        }
-
+        uploader.Stop();
         _attachmentsTempId = null;
         ActivityForm = null;
         CommentError = null;

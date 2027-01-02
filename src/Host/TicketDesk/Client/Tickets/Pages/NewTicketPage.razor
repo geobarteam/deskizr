@@ -8,8 +8,8 @@
 @using ModelStrings = Deskizr.Contracts.Localization.Models.Strings
 
 @* The original's new ticket page (TicketDesk.Web.Client/Views/Ticket/New.cshtml): the same fields, labels, lists and messages; the form
-   post is the API's JSON request (DEV-27). Text that is no date is refused at its field (DEV-61). Still old, each marked data-old-part: the
-   upload area until slice 11 of spec DesignSystem, the editors until slice 12. Their scripts are started on
+   post is the API's JSON request (DEV-27). Text that is no date is refused at its field (DEV-61). Still old, marked data-old-part: the
+   editors until slice 12 of spec DesignSystem. Their scripts are started on
    the elements below through JavaScript interop (wwwroot/js/ticket-editor.js); the elements they take over hold no binding, so a render never
    touches what the scripts made of them, and their values are read when the form is sent. *@
 
@@ -164,10 +164,7 @@
                     }
                     else
                     {
-                        <div class="dropzone" style="min-height: 40px;" id="attachmentsDropZone" data-old-part="files">
-                            <div class="dz-message" data-dz-message><i class="fa fa-download "></i> @New.Attachment_Instructions</div>
-                            <div class="dropzone-previews" id="dz-preview"></div>
-                        </div>
+                        <FileDrop Label="@New.Files" Instructions="@New.Attachment_Instructions" />
                     }
                 </div>
             </DvFormSection>
