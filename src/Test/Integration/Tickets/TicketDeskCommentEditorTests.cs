@@ -33,7 +33,7 @@ public sealed class TicketDeskCommentEditorTests : BunitContext
         await ((IAsyncDisposable)editor).DisposeAsync();
         await editor.StopAsync();
 
-        module.VerifyInvoke("startComment").Arguments.ShouldBe([false, "en-US"]);
+        module.VerifyInvoke("startComment").Arguments.ShouldBe([false, "en-US", "wmd-input-activity"]);
         module.VerifyNotInvoke("stopComment");
     }
 }

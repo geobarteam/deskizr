@@ -18,18 +18,22 @@ public sealed class RegisterParityTests(RegistrationParityFixture fixture) : IAs
 {
     public Task InitializeAsync() => Task.CompletedTask;
 
-    public Task DisposeAsync() => ExecuteAsync(
-        """
-        IF OBJECT_ID(N'notifications.PushNotificationDestinations', N'U') IS NOT NULL
-        BEGIN
-            DELETE d FROM notifications.PushNotificationDestinations d JOIN dbo.IdentityUsers u ON u.Id = d.SubscriberId WHERE u.UserName LIKE N'p006-%';
-            DELETE s FROM notifications.SubscriberPushNotificationSettings s JOIN dbo.IdentityUsers u ON u.Id = s.SubscriberId WHERE u.UserName LIKE N'p006-%';
-        END;
-        IF OBJECT_ID(N'deskizr.UserSessions', N'U') IS NOT NULL
-            DELETE s FROM deskizr.UserSessions s JOIN dbo.IdentityUsers u ON u.Id = s.UserId WHERE u.UserName LIKE N'p006-%';
-        DELETE ur FROM dbo.IdentityUserRoles ur JOIN dbo.IdentityUsers u ON u.Id = ur.UserId WHERE u.UserName LIKE N'p006-%';
-        DELETE FROM dbo.IdentityUsers WHERE UserName LIKE N'p006-%';
-        """);
+    public async Task DisposeAsync()
+    {
+        await fixture.ClosePagesAsync();
+        await ExecuteAsync(
+            """
+            IF OBJECT_ID(N'notifications.PushNotificationDestinations', N'U') IS NOT NULL
+            BEGIN
+                DELETE d FROM notifications.PushNotificationDestinations d JOIN dbo.IdentityUsers u ON u.Id = d.SubscriberId WHERE u.UserName LIKE N'p006-%';
+                DELETE s FROM notifications.SubscriberPushNotificationSettings s JOIN dbo.IdentityUsers u ON u.Id = s.SubscriberId WHERE u.UserName LIKE N'p006-%';
+            END;
+            IF OBJECT_ID(N'deskizr.UserSessions', N'U') IS NOT NULL
+                DELETE s FROM deskizr.UserSessions s JOIN dbo.IdentityUsers u ON u.Id = s.UserId WHERE u.UserName LIKE N'p006-%';
+            DELETE ur FROM dbo.IdentityUserRoles ur JOIN dbo.IdentityUsers u ON u.Id = ur.UserId WHERE u.UserName LIKE N'p006-%';
+            DELETE FROM dbo.IdentityUsers WHERE UserName LIKE N'p006-%';
+            """);
+    }
 
     [Fact]
     [Trait("Item", "P-006")]
@@ -52,9 +56,14 @@ public sealed class RegisterParityTests(RegistrationParityFixture fixture) : IAs
         await Assertions.Expect(page.Locator(fixture.Selectors.AccountBackLink)).ToHaveAttributeAsync("href", "/user/sign-in");
     }
 
-    /// <summary>With registration on, the sign-in page and the account menu of an anonymous visitor link to the register page.</summary>
+    /// <summary>
+    /// With registration on, the sign-in page and the account menu of an anonymous visitor link to the register page; on the port the
+    /// link stands in the top bar (DEV-55).
+    /// </summary>
     [Fact]
     [Trait("Item", "P-006")]
+    [Trait("AC", "AC-2")]
+    [Trait("Deviation", "DEV-55")]
     public async Task The_sign_in_page_and_the_account_menu_link_to_the_register_page()
     {
         var page = await fixture.NewPageAsync();
@@ -62,7 +71,7 @@ public sealed class RegisterParityTests(RegistrationParityFixture fixture) : IAs
         await Assertions.Expect(page.Locator(fixture.Selectors.SignInRegisterLink)).ToHaveTextAsync("Register as a new user");
         await Assertions.Expect(page.Locator(fixture.Selectors.SignInRegisterLink)).ToHaveAttributeAsync("href", "/user/register");
 
-        await page.Locator(fixture.Selectors.AccountMenuToggle).ClickAsync();
+        await fixture.OpenVisitorLinksAsync(page);
         await page.Locator(fixture.Selectors.RegisterLink).ClickAsync();
 
         await Assertions.Expect(page).ToHaveURLAsync(new Uri(fixture.BaseUrl, "user/register").ToString());

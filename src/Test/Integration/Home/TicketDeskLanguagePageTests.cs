@@ -98,6 +98,18 @@ public sealed class TicketDeskLanguagePageTests : BunitContext
         JSInterop.Invocations["import"].Count.ShouldBe(1);
     }
 
+    /// <summary>The page tells the browser its language, so a screen reader speaks it (spec DesignSystem, BR-12).</summary>
+    [Fact]
+    [Trait("AC", "AC-6")]
+    public async Task The_document_is_given_the_client_s_language()
+    {
+        _document.SetupVoid("setLanguage", _ => true).SetVoidResult();
+
+        await Services.GetRequiredService<IBrowserDocument>().SetLanguageAsync("de-DE");
+
+        _document.Invocations["setLanguage"].SelectMany(call => call.Arguments).ShouldBe(["de-DE"]);
+    }
+
     /// <summary>The API's named client carries the culture as the Refit clients do.</summary>
     [Fact]
     [Trait("Item", "P-002")]

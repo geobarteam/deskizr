@@ -31,18 +31,22 @@ public sealed class SearchParityTests(ParityFixture fixture) : IAsyncLifetime
         DELETE FROM dbo.UserSettings;
         """);
 
-    public Task DisposeAsync() => ExecuteAsync(
-        """
-        DELETE FROM dbo.TicketEventNotifications;
-        DELETE FROM dbo.TicketEvents WHERE ForActivity NOT IN (32768, 65536);
-        DELETE FROM dbo.TicketSubscribers;
-        DELETE FROM dbo.UserSettings;
-        UPDATE t SET t.TicketStatus = s.TicketStatus, t.AssignedTo = s.AssignedTo, t.Owner = s.Owner, t.Priority = s.Priority,
-            t.LastUpdateBy = s.LastUpdateBy, t.LastUpdateDate = s.LastUpdateDate, t.CurrentStatusSetBy = s.CurrentStatusSetBy,
-            t.CurrentStatusDate = s.CurrentStatusDate
-        FROM dbo.Tickets t JOIN dbo.p016_Tickets s ON s.TicketId = t.TicketId;
-        DROP TABLE dbo.p016_Tickets;
-        """);
+    public async Task DisposeAsync()
+    {
+        await fixture.ClosePagesAsync();
+        await ExecuteAsync(
+            """
+            DELETE FROM dbo.TicketEventNotifications;
+            DELETE FROM dbo.TicketEvents WHERE ForActivity NOT IN (32768, 65536);
+            DELETE FROM dbo.TicketSubscribers;
+            DELETE FROM dbo.UserSettings;
+            UPDATE t SET t.TicketStatus = s.TicketStatus, t.AssignedTo = s.AssignedTo, t.Owner = s.Owner, t.Priority = s.Priority,
+                t.LastUpdateBy = s.LastUpdateBy, t.LastUpdateDate = s.LastUpdateDate, t.CurrentStatusSetBy = s.CurrentStatusSetBy,
+                t.CurrentStatusDate = s.CurrentStatusDate
+            FROM dbo.Tickets t JOIN dbo.p016_Tickets s ON s.TicketId = t.TicketId;
+            DROP TABLE dbo.p016_Tickets;
+            """);
+    }
 
     /// <summary>
     /// A comment saved on a ticket is indexed after the save; the quick search box of the signed-in bar sends its term to
@@ -102,6 +106,9 @@ public sealed class SearchParityTests(ParityFixture fixture) : IAsyncLifetime
         await Assertions.Expect(page.Locator(S.SearchProjectAlert)).ToHaveTextAsync("Showing results from project: NullSoft");
         await Assertions.Expect(page.Locator(S.SearchResults)).ToHaveCountAsync(0);
 
+        // DEV-59: the original shows nothing in the place of the results, Deskizr says that there is nothing.
+        await Assertions.Expect(page.Locator(S.SearchEmptyState)).ToHaveCountAsync(fixture.Application == ParityApplication.Port ? 1 : 0);
+
         await page.Locator(S.ProjectMenuToggle).ClickAsync();
         await page.Locator(S.ProjectMenuLinks).GetByText("Default", new() { Exact = true }).ClickAsync();
         await Assertions.Expect(page.Locator(S.ProjectMenuToggle)).ToHaveTextAsync("Default");
@@ -141,6 +148,7 @@ public sealed class SearchParityTests(ParityFixture fixture) : IAsyncLifetime
         await Assertions.Expect(page.Locator(S.SearchLegend)).ToHaveTextAsync("Search");
         await Assertions.Expect(page.Locator(S.SearchProjectAlert)).ToHaveCountAsync(0);
         await Assertions.Expect(page.Locator(S.SearchResults)).ToHaveCountAsync(0);
+        await Assertions.Expect(page.Locator(S.SearchEmptyState)).ToHaveCountAsync(0);
     }
 
     /// <summary>

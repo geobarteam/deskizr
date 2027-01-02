@@ -1,0 +1,20 @@
+.detail-list {
+    display: grid;
+    gap: var(--dv-space-2);
+    margin: 0;
+}
+
+    .detail-list > div {
+        display: grid;
+        gap: var(--dv-space-3);
+        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    }
+
+    .detail-list dt {
+        color: var(--dv-color-text-muted);
+    }
+
+    .detail-list dd {
+        margin: 0;
+        overflow-wrap: anywhere;
+    }

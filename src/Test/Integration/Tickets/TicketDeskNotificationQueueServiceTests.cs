@@ -1,3 +1,4 @@
+using System.Data.Common;
 using Deskizr.Application.Shared.Domain;
 using Deskizr.Application.Tickets.Handlers.EnsurePushNotificationSettings;
 using Deskizr.Application.Tickets.Handlers.QueueTicketNotifications;
@@ -10,6 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
 using Shouldly;
 
 namespace Deskizr.Test.Integration.Tickets;
@@ -101,6 +103,50 @@ public sealed class TicketDeskNotificationQueueServiceTests
         await service.StopAsync(CancellationToken.None);
     }
 
+    /// <summary>A database error without a stop is a real failure to start: logged as an error, and the service goes on without its queue.</summary>
+    [Fact]
+    [Trait("Item", "P-021")]
+    public async Task A_database_error_at_the_start_without_a_stop_is_logged()
+    {
+        var (handlers, _) = Handlers(s_on);
+        handlers.Settings.Handle(Arg.Any<EnsurePushNotificationSettings>(), Arg.Any<CancellationToken>()).ThrowsAsync(new DatabaseError("The database is gone."));
+        var logger = new RecordingLogger();
+        using var service = Service(handlers, new SavedEventsChannel(), logger, demoMode: false);
+
+        await service.StartAsync(CancellationToken.None);
+        await Eventually.UntilAsync(() => logger.Entries.Count > 0, TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(20));
+
+        logger.Entries.ShouldBe([(LogLevel.Error, "The notification queue could not start.", "The database is gone.")]);
+        service.ExecuteTask!.IsCompleted.ShouldBeFalse();
+        await service.StopAsync(CancellationToken.None);
+    }
+
+    /// <summary>The events of a save cut off by the stop: the database error the cancelled command answers with is no failure of the queue.</summary>
+    [Fact]
+    [Trait("Item", "P-021")]
+    public async Task A_save_cut_off_by_the_stop_is_not_logged_as_an_error()
+    {
+        var (handlers, _) = Handlers(s_on);
+        var begun = new TaskCompletionSource();
+        handlers.Queue.Handle(Arg.Any<QueueTicketNotifications>(), Arg.Any<CancellationToken>()).Returns(call =>
+        {
+            var cutOff = new TaskCompletionSource<Either<Error, Unit>>();
+            call.Arg<CancellationToken>().Register(() => cutOff.SetException(new DatabaseError("Operation cancelled by user.")));
+            begun.SetResult();
+            return cutOff.Task;
+        });
+        var logger = new RecordingLogger();
+        var channel = new SavedEventsChannel();
+        using var service = Service(handlers, channel, logger, demoMode: false);
+        await service.StartAsync(CancellationToken.None);
+        channel.Add(new QueueTicketNotifications([1], [], "en-US"));
+        await begun.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+        await service.StopAsync(CancellationToken.None);
+
+        logger.Entries.ShouldBeEmpty();
+    }
+
     private static (FakeHandlers Handlers, TaskCompletionSource<int[]> Queued) Handlers(PushNotificationSettingsDto settings)
     {
         var handlers = new FakeHandlers(
@@ -127,6 +173,9 @@ public sealed class TicketDeskNotificationQueueServiceTests
     private static readonly NotificationSettingsSignal s_unchanged = new();
 
     private sealed record FakeHandlers(IEnsurePushNotificationSettingsHandler Settings, IEnsureBroadcastDestinationsHandler Broadcast, IQueueTicketNotificationsHandler Queue);
+
+    /// <summary>A database error, as SQL Server's client throws one.</summary>
+    private sealed class DatabaseError(string message) : DbException(message);
 
     /// <summary>The log: it keeps each entry's level, message and exception's message.</summary>
     private sealed class RecordingLogger : ILogger<NotificationQueueService>

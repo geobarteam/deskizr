@@ -21,7 +21,11 @@ public sealed class ProjectSelectionParityTests(ParityFixture fixture) : IAsyncL
 
     public Task InitializeAsync() => ExecuteAsync("DELETE FROM dbo.UserSettings;");
 
-    public Task DisposeAsync() => ExecuteAsync("DELETE FROM dbo.UserSettings;");
+    public async Task DisposeAsync()
+    {
+        await fixture.ClosePagesAsync();
+        await ExecuteAsync("DELETE FROM dbo.UserSettings;");
+    }
 
     [Fact]
     [Trait("Item", "P-009")]

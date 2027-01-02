@@ -1,4 +1,5 @@
 using System.Globalization;
+using Deskizr.Host.TicketDesk.Client.Shared.Design;
 using Microsoft.JSInterop;
 
 namespace Deskizr.Host.TicketDesk.Client.Tickets;
@@ -14,7 +15,7 @@ public sealed class CommentEditor(IJSRuntime js) : ICommentEditor, IAsyncDisposa
     public async Task StartAsync(bool isHtml)
     {
         _module ??= await js.InvokeAsync<IJSObjectReference>("import", "./js/ticket-editor.js");
-        await _module.InvokeVoidAsync("startComment", isHtml, CultureInfo.CurrentUICulture.Name);
+        await _module.InvokeVoidAsync("startComment", isHtml, CultureInfo.CurrentUICulture.Name, TextEditor.CommentId);
     }
 
     public async Task<string> ReadAsync() =>

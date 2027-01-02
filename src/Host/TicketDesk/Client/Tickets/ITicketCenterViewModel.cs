@@ -15,11 +15,8 @@ public interface ITicketCenterViewModel
     /// <summary>The pager of the list shown; asked only once a list came.</summary>
     IReadOnlyList<PagerItem> Pager { get; }
 
-    /// <summary>True while the reset's confirmation is open.</summary>
-    bool ConfirmingReset { get; }
-
-    /// <summary>True while the filter bar is unfolded on a narrow screen.</summary>
-    bool FilterBarExpanded { get; }
+    /// <summary>True while the answer to the last call for a list is on its way.</summary>
+    bool Loading { get; }
 
     /// <summary>A page of a list by the page's address; no list name, the first list of the user's role.</summary>
     Task LoadAsync(string? listName, int page, CancellationToken cancellationToken);
@@ -33,14 +30,8 @@ public interface ITicketCenterViewModel
     /// <summary>A filter bar's select changed: the bar is posted with the new value of that select and the others as shown.</summary>
     Task FilterAsync(string? ticketStatus, string? owner, string? assignedTo, string? pageSize, CancellationToken cancellationToken);
 
-    void OpenReset();
-
-    void CloseReset();
-
-    /// <summary>The reset's confirmation: every list back to its defaults, then the ticket center.</summary>
+    /// <summary>The reset, once the user confirmed it: every list back to its defaults, then the ticket center.</summary>
     Task ResetAsync(CancellationToken cancellationToken);
-
-    void ToggleFilterBar();
 
     /// <summary>The ticket's page, a row's click (the original's clickable rows).</summary>
     void OpenTicket(int ticketId);

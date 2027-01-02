@@ -9,8 +9,8 @@ namespace Deskizr.Test.Integration.Parity;
 /// <summary>
 /// Roadmap item P-015 out of demo mode, both applications on the demo data with uploads accepted: a new ticket takes the files uploaded
 /// to its form and not removed; Edit Attachments removes attached files, adds uploaded ones and records its event; a file attached under
-/// a name the ticket already has is numbered (<c>TicketDeskFileStorage.MoveFile</c>). The uploads go through the dropzone of each
-/// application, kept through JavaScript interop on the port (DEV-27). Each test removes its tickets, files and events.
+/// a name the ticket already has is numbered (<c>TicketDeskFileStorage.MoveFile</c>). The uploads go through the original's
+/// dropzone and through Deskizr's own upload area (DEV-55). Each test removes its tickets, files and events.
 /// </summary>
 [Collection(UploadParityGroup.Name)]
 public sealed class AttachmentUploadParityTests(UploadParityFixture fixture) : IAsyncLifetime
@@ -21,7 +21,11 @@ public sealed class AttachmentUploadParityTests(UploadParityFixture fixture) : I
 
     public Task InitializeAsync() => CleanUpAsync();
 
-    public Task DisposeAsync() => CleanUpAsync();
+    public async Task DisposeAsync()
+    {
+        await fixture.ClosePagesAsync();
+        await CleanUpAsync();
+    }
 
     [Fact]
     [Trait("Item", "P-015")]
@@ -43,10 +47,10 @@ public sealed class AttachmentUploadParityTests(UploadParityFixture fixture) : I
         await Assertions.Expect(page.Locator(S.DropzonePreviewNames)).ToHaveTextAsync(["notes.txt"]);
         (await PendingNamesOnceSettledAsync(1)).ShouldBe(["notes.txt"]);
 
-        await page.Locator(S.NewTicketProject).SelectOptionAsync(new SelectOptionValue { Label = "Default" });
+        await fixture.ChooseAsync(page, S.NewTicketProject, "Default");
         await page.Locator(S.NewTicketTitle).FillAsync($"{TitlePrefix}Printer jam");
-        await page.Locator(S.NewTicketType).SelectOptionAsync("Problem");
-        await page.Locator(S.NewTicketCategory).SelectOptionAsync("Hardware");
+        await fixture.ChooseAsync(page, S.NewTicketType, "Problem");
+        await fixture.ChooseAsync(page, S.NewTicketCategory, "Hardware");
         await page.Locator(S.NewTicketHtmlEditor).FillAsync("The printer jams.");
         await page.Locator(S.NewTicketSubmit).ClickAsync();
 

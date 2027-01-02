@@ -15,12 +15,15 @@ using Shouldly;
 namespace Deskizr.Test.Integration.Tickets;
 
 /// <summary>
-/// P-009: the project menu of the shared layout rendered with bUnit on the client's real registrations (BR-13), only the API clients and
-/// the browser faked: the in-process twin of <c>ProjectSelectionParityTests</c> (<c>Views/Shared/_ProjectMenu.cshtml</c>,
-/// <c>NavigationController.ChangeProject</c>).
+/// P-009: the project menu of the top bar, with the shared layout that loads it, rendered with bUnit on the client's real registrations
+/// (BR-13), only the API clients and the browser faked: the in-process twin of <c>ProjectSelectionParityTests</c>
+/// (<c>Views/Shared/_ProjectMenu.cshtml</c>, <c>NavigationController.ChangeProject</c>).
 /// </summary>
-public sealed class TicketDeskProjectMenuTests : BunitContext
+public sealed class TicketDeskProjectMenuTests : DesignSystemContext
 {
+    private const string Toggle = "#projectMenu button";
+    private const string Entries = "[data-project]";
+
     private readonly INavigationApi _api = Substitute.For<INavigationApi>();
     private readonly IAuthApi _auth;
 
@@ -31,6 +34,7 @@ public sealed class TicketDeskProjectMenuTests : BunitContext
             .Build();
         Services.AddClient(configuration);
         _auth = Services.AddFakeAuthApi();
+        AddFakeSetupApi(ReadyDatabase);
         Services.RemoveAll<INavigationApi>();
         Services.AddSingleton(_api);
         JSInterop.Mode = JSRuntimeMode.Loose;
@@ -45,13 +49,12 @@ public sealed class TicketDeskProjectMenuTests : BunitContext
 
         var cut = RenderLayout();
 
-        cut.WaitForAssertion(() => cut.Find("#dropdownMenu1").TextContent.Trim().ShouldBe("NullSoft"));
-        cut.FindAll("ul[aria-labelledby='dropdownMenu1'] li a").Select(link => link.TextContent).ShouldBe(["All Projects", "Default", "NullSoft"]);
-        cut.FindAll(".dropdown.open:has(#dropdownMenu1)").ShouldBeEmpty();
+        cut.WaitForAssertion(() => cut.FindAll(Toggle).Select(toggle => toggle.TextContent.Trim()).ShouldBe(["NullSoft"]));
+        cut.FindAll(Entries).ShouldBeEmpty();
 
-        cut.Find("#dropdownMenu1").Click();
+        cut.Find(Toggle).Click();
 
-        cut.FindAll(".dropdown.open:has(#dropdownMenu1)").Count.ShouldBe(1);
+        cut.WaitForAssertion(() => cut.FindAll(Entries).Select(entry => entry.TextContent.Trim()).ShouldBe(["All Projects", "Default", "NullSoft"]));
     }
 
     [Fact]
@@ -62,7 +65,7 @@ public sealed class TicketDeskProjectMenuTests : BunitContext
 
         var cut = RenderLayout();
 
-        cut.WaitForAssertion(() => cut.Find("#dropdownMenu1").TextContent.Trim().ShouldBe("All Projects"));
+        cut.WaitForAssertion(() => cut.FindAll(Toggle).Select(toggle => toggle.TextContent.Trim()).ShouldBe(["All Projects"]));
     }
 
     [Fact]
@@ -74,14 +77,13 @@ public sealed class TicketDeskProjectMenuTests : BunitContext
         var cut = RenderLayout();
 
         cut.WaitForAssertion(() => _api.Received().GetProjectMenuAsync(Arg.Any<CancellationToken>()));
-        cut.Find("#mainNav > .container-fluid").ShouldNotBeNull();
-        cut.FindAll("#dropdownMenu1").ShouldBeEmpty();
+        cut.FindAll(Toggle).ShouldBeEmpty();
 
         _api.GetProjectMenuAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("down"));
         Services.GetRequiredService<NavigationManager>().NavigateTo("/about");
-        cut.Render();
+        cut.FindComponent<MainLayout>().Render();
 
-        cut.FindAll("#dropdownMenu1").ShouldBeEmpty();
+        cut.FindAll(Toggle).ShouldBeEmpty();
     }
 
     [Fact]
@@ -92,15 +94,14 @@ public sealed class TicketDeskProjectMenuTests : BunitContext
         var navigation = Services.GetRequiredService<BunitNavigationManager>();
         navigation.NavigateTo("/tickets/opentickets");
         var cut = RenderLayout();
-        cut.WaitForAssertion(() => cut.FindAll("ul[aria-labelledby='dropdownMenu1'] li a").Count.ShouldBe(3));
-        cut.Find("#dropdownMenu1").Click();
+        OpenMenu(cut);
 
-        cut.FindAll("ul[aria-labelledby='dropdownMenu1'] li a").Single(link => link.TextContent == "NullSoft").Click();
+        cut.FindAll(Entries).Single(entry => entry.TextContent.Trim() == "NullSoft").Click();
 
-        cut.WaitForAssertion(() => navigation.History.First().Uri.ShouldBe("http://localhost/tickets/opentickets"));
+        cut.WaitForAssertion(() => navigation.History.First().Options.ForceLoad.ShouldBeTrue());
+        navigation.History.First().Uri.ShouldBe("http://localhost/tickets/opentickets");
         _api.Received(1).ChangeProjectAsync(new ChangeProject(2), Arg.Any<CancellationToken>());
-        navigation.History.First().Options.ForceLoad.ShouldBeTrue();
-        cut.FindAll(".dropdown.open:has(#dropdownMenu1)").ShouldBeEmpty();
+        cut.WaitForAssertion(() => cut.FindAll(Entries).ShouldBeEmpty());
     }
 
     [Fact]
@@ -111,12 +112,12 @@ public sealed class TicketDeskProjectMenuTests : BunitContext
         _api.ChangeProjectAsync(Arg.Any<ChangeProject>(), Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("down"));
         var navigation = Services.GetRequiredService<BunitNavigationManager>();
         var cut = RenderLayout();
-        cut.WaitForAssertion(() => cut.FindAll("ul[aria-labelledby='dropdownMenu1'] li a").Count.ShouldBe(3));
+        OpenMenu(cut);
         var before = navigation.History.Count;
 
-        cut.FindAll("ul[aria-labelledby='dropdownMenu1'] li a")[0].Click();
+        cut.FindAll(Entries)[0].Click();
 
-        cut.WaitForAssertion(() => cut.FindAll(".body-content hgroup h1").ShouldNotBeEmpty());
+        cut.WaitForAssertion(() => cut.FindAll("[data-dv-part=main] [data-dv=page-header] h1").Select(heading => heading.TextContent).ShouldBe(["Error."]));
         navigation.History.Count.ShouldBe(before);
     }
 
@@ -127,17 +128,23 @@ public sealed class TicketDeskProjectMenuTests : BunitContext
     {
         _api.GetProjectMenuAsync(Arg.Any<CancellationToken>()).Returns(new ProjectMenuDto(0, [new(1, "Default"), new(2, "NullSoft")]));
         _api.ChangeProjectAsync(Arg.Any<ChangeProject>(), Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("down"));
-        var cut = Render<MainLayout>(parameters => parameters.Add(layout => layout.Body, (RenderFragment)(builder => builder.AddMarkupContent(0, "<p id=\"page\">page</p>"))));
-        cut.WaitForAssertion(() => cut.FindAll("ul[aria-labelledby='dropdownMenu1'] li a").Count.ShouldBe(3));
-        cut.FindAll("ul[aria-labelledby='dropdownMenu1'] li a")[1].Click();
+        var cut = RenderInLayout(builder => builder.AddMarkupContent(0, "<p id=\"page\">page</p>"));
+        OpenMenu(cut);
+        cut.FindAll(Entries)[1].Click();
         cut.WaitForAssertion(() => cut.FindAll("#page").ShouldBeEmpty());
 
         Services.GetRequiredService<NavigationManager>().NavigateTo("/about");
-        cut.Render();
+        cut.FindComponent<MainLayout>().Render();
 
         cut.WaitForAssertion(() => cut.FindAll("#page").Count.ShouldBe(1));
     }
 
-    private IRenderedComponent<MainLayout> RenderLayout() =>
-        Render<MainLayout>(parameters => parameters.Add(layout => layout.Body, (RenderFragment)(_ => { })));
+    private IRenderedComponent<AppFrame> RenderLayout() => RenderInLayout(_ => { });
+
+    private static void OpenMenu(IRenderedComponent<AppFrame> cut)
+    {
+        cut.WaitForAssertion(() => cut.FindAll(Toggle).Count.ShouldBe(1));
+        cut.Find(Toggle).Click();
+        cut.WaitForAssertion(() => cut.FindAll(Entries).Count.ShouldBe(3));
+    }
 }

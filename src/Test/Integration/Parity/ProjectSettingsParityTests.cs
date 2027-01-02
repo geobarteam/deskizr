@@ -70,6 +70,7 @@ public sealed class ProjectSettingsParityTests(ParityFixture fixture) : IAsyncLi
 
     public async Task DisposeAsync()
     {
+        await fixture.ClosePagesAsync();
         await ExecuteAsync(RestoreSql);
         await ExecuteAsync(RestoreTicketsSql);
     }

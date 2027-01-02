@@ -1,10 +1,13 @@
 using Deskizr.Contracts.Tickets;
 using Microsoft.AspNetCore.Components;
+using DesignStrings = Deskizr.Contracts.Localization.DesignSystem.Strings;
+using DomainStrings = Deskizr.Contracts.Localization.Domain.Strings;
 
 namespace Deskizr.Host.TicketDesk.Client.Tickets;
 
 public sealed class TicketViewModel(
     ITicketServiceDelegate tickets,
+    ITicketsServiceDelegate lists,
     NavigationManager navigation,
     ICommentEditor commentEditor,
     ITicketEditor ticketEditor,
@@ -18,9 +21,13 @@ public sealed class TicketViewModel(
     /// <summary>The temporary id of Edit Attachments' upload area, out of demo mode (<c>_ModifyAttachments.cshtml</c>'s hidden <c>tempId</c>).</summary>
     private Guid? _attachmentsTempId;
 
-    private bool _uploaderStarted;
-
     private bool _closing;
+
+    /// <summary>The start of the open form's editors, done once they can be read.</summary>
+    private Task _editorsStart = Task.CompletedTask;
+
+    /// <summary>The form that is sent as soon as its editors can be read.</summary>
+    private TicketActivityFormDto? _waiting;
 
     public TicketDto? Ticket { get; private set; }
 
@@ -53,13 +60,23 @@ public sealed class TicketViewModel(
                 TicketType = edit.TicketType,
                 Category = edit.Category,
                 Priority = edit.Priorities is null ? null : edit.Priority ?? string.Empty,
+                Tags = edit.Tags ?? [],
+                DueDate = edit.DueDate,
+                TargetDate = edit.TargetDate,
+                ResolutionDate = edit.ResolutionDate,
                 EstimatedDuration = edit.EstimatedDuration,
                 ActualDuration = edit.ActualDuration,
                 Owner = edit.Owners is null ? null : edit.Owner,
             };
         }
 
-        _attachmentsTempId = form.Activity == "ModifyAttachments" && !form.DemoMode ? Guid.NewGuid() : null;
+        Guid? tempId = form.Activity == "ModifyAttachments" && !form.DemoMode ? Guid.NewGuid() : null;
+        if (tempId is { } id)
+        {
+            await uploader.StartAsync(id, Ticket.TicketId);
+        }
+
+        _attachmentsTempId = tempId;
         CommentError = null;
         ActivityForm = form;
     }
@@ -71,26 +88,87 @@ public sealed class TicketViewModel(
         if (ActivityForm is { } form && !_commentEditorStarted && !_closing)
         {
             _commentEditorStarted = true;
-            if (form.Edit is { } edit)
-            {
-                _ticketEditorStarted = true;
-                await ticketEditor.StartAsync(edit.IsHtml, edit.Tags is not null);
-            }
-
-            await commentEditor.StartAsync(form.IsHtml);
-            if (_attachmentsTempId is { } tempId)
-            {
-                _uploaderStarted = true;
-                await uploader.StartAsync(tempId, Ticket!.TicketId);
-            }
+            _editorsStart = StartAsync(form);
+            await _editorsStart;
         }
     }
+
+    private async Task StartAsync(TicketActivityFormDto form)
+    {
+        if (form.Edit is { } edit)
+        {
+            _ticketEditorStarted = true;
+            await ticketEditor.StartAsync(edit.IsHtml);
+        }
+
+        await commentEditor.StartAsync(form.IsHtml);
+    }
+
+    /// <summary>
+    /// Waits until the form's editors can be read: the form stands before their scripts do, and a form sent then would otherwise fail and
+    /// take what was typed with it. False when it is not to be sent: it waits already, or it was closed meanwhile.
+    /// </summary>
+    private async Task<bool> EditorsReadyAsync(TicketActivityFormDto form)
+    {
+        if (ReferenceEquals(_waiting, form))
+        {
+            return false;
+        }
+
+        _waiting = form;
+        await _editorsStart;
+        var goesOn = ReferenceEquals(_waiting, form);
+        _waiting = goesOn ? null : _waiting;
+        return goesOn;
+    }
+
+    public void SetEditDate(string field, string? text)
+    {
+        var day = TicketDates.Read(text);
+        var shown = ActivityForm!.Edit!; // the form of Edit is open while one of its dates is written
+        string Written(string shownText) => day is not { } date ? text ?? string.Empty : TicketDates.Read(shownText) == date ? shownText : TicketDates.Write(date);
+        switch (field)
+        {
+            case nameof(TicketEditValues.DueDate):
+                EditInput.DueDate = Written(shown.DueDate);
+                break;
+            case nameof(TicketEditValues.TargetDate):
+                EditInput.TargetDate = Written(shown.TargetDate);
+                break;
+            default:
+                EditInput.ResolutionDate = Written(shown.ResolutionDate);
+                break;
+        }
+
+        EditErrors = [.. EditErrors.Where(error => error.Key != field), .. DateErrors().Where(error => error.Key == field)];
+    }
+
+    /// <summary>A message for each of Edit's dates whose text is no date; an empty date is none.</summary>
+    private IEnumerable<KeyValuePair<string, string>> DateErrors()
+    {
+        (string Field, string Label, string Text)[] dates =
+        [
+            (nameof(TicketEditValues.DueDate), DomainStrings.TicketDueDate, EditInput.DueDate),
+            (nameof(TicketEditValues.TargetDate), DomainStrings.TicketTargetDate, EditInput.TargetDate),
+            (nameof(TicketEditValues.ResolutionDate), DomainStrings.TicketResolutionDate, EditInput.ResolutionDate),
+        ];
+        return dates.Where(date => !string.IsNullOrWhiteSpace(date.Text) && TicketDates.Read(date.Text) is null)
+            .Select(date => KeyValuePair.Create(date.Field, DesignStrings.DateNotValid.Replace("{0}", date.Label, StringComparison.Ordinal)));
+    }
+
+    public async Task<IReadOnlyList<string>> SuggestTagsAsync(string term) =>
+        [.. ((await lists.GetTagListAsync(term, CancellationToken.None)).Value ?? []).Select(tag => tag.Text)];
 
     public Task CancelActivityAsync() => CloseActivityAsync();
 
     public async Task SubmitActivityAsync(CancellationToken cancellationToken)
     {
         var form = ActivityForm!;
+        if (!await EditorsReadyAsync(form))
+        {
+            return;
+        }
+
         var comment = await commentEditor.ReadAsync();
         if (form.CommentRequired && comment.Length == 0)
         {
@@ -105,7 +183,6 @@ public sealed class TicketViewModel(
             return;
         }
 
-        var removed = _uploaderStarted ? await uploader.ReadRemovedAsync() : string.Empty;
         var values = new TicketActivityValues(
             comment,
             ActivityInput.AssignedTo,
@@ -113,7 +190,7 @@ public sealed class TicketViewModel(
             form.Activity == "SupplyMoreInfo" && ActivityInput.Checked,
             null,
             _attachmentsTempId,
-            removed.Length == 0 ? null : removed);
+            uploader.Removed.Length == 0 ? null : uploader.Removed);
         if (!Value(await tickets.PerformActivityAsync(Ticket!.TicketId, form.Activity, values, cancellationToken)))
         {
             return;
@@ -124,25 +201,31 @@ public sealed class TicketViewModel(
     }
 
     /// <summary>
-    /// Edit's post (<c>_EditTicketInfo.cshtml</c>'s fields as the original's form posts them): the bound fields and what the editors hold,
-    /// the tags only when the form shows them; refused, the form stays with the messages of its fields.
+    /// Edit's post (<c>_EditTicketInfo.cshtml</c>'s fields as the original's form posts them): the fields and what the details' editor holds,
+    /// the tags only when the form shows them; refused, the form stays with the messages of its fields. Nothing is posted while a date is none.
     /// </summary>
     private async Task SubmitEditAsync(TicketEditFormDto edit, string comment, CancellationToken cancellationToken)
     {
-        var editors = await ticketEditor.ReadAsync();
+        EditErrors = [.. DateErrors()];
+        if (EditErrors.Count > 0)
+        {
+            return;
+        }
+
+        var editor = await ticketEditor.ReadAsync();
         var values = new TicketEditValues(
             EditInput.ProjectId,
             EditInput.Title,
             EditInput.TicketType,
             EditInput.Category,
             EditInput.Priority,
-            edit.Tags is null ? null : editors.TagList,
-            editors.DueDate,
-            editors.TargetDate,
-            editors.ResolutionDate,
+            edit.Tags is null ? null : string.Join(',', EditInput.Tags),
+            EditInput.DueDate,
+            EditInput.TargetDate,
+            EditInput.ResolutionDate,
             EditInput.EstimatedDuration,
             EditInput.ActualDuration,
-            editors.Details,
+            editor.Details,
             EditInput.Owner);
         var result = await tickets.EditTicketAsync(Ticket!.TicketId, new TicketActivityValues(comment, null, null, false, values), cancellationToken);
         EditErrors = result.Errors;
@@ -162,6 +245,7 @@ public sealed class TicketViewModel(
     private async Task CloseActivityAsync()
     {
         _closing = true;
+        _waiting = null;
         if (_commentEditorStarted)
         {
             _commentEditorStarted = false;
@@ -174,12 +258,7 @@ public sealed class TicketViewModel(
             await ticketEditor.StopAsync();
         }
 
-        if (_uploaderStarted)
-        {
-            _uploaderStarted = false;
-            await uploader.StopAsync();
-        }
-
+        uploader.Stop();
         _attachmentsTempId = null;
         ActivityForm = null;
         CommentError = null;
@@ -218,12 +297,6 @@ public sealed class TicketViewModel(
     /// </summary>
     public static MarkupString Line(string resource, params string?[] values) =>
         new(string.Format(System.Globalization.CultureInfo.CurrentCulture, resource, [.. values.Select(value => System.Net.WebUtility.HtmlEncode(value ?? string.Empty))]));
-
-    /// <summary>The assigned user's line: the user's name, or the warning label Unassigned (<c>_TicketDetails.cshtml:184</c>).</summary>
-    public static MarkupString AssignedLine(string resource, string unassigned, string? assignedToName) =>
-        assignedToName is null
-            ? new(string.Format(System.Globalization.CultureInfo.CurrentCulture, resource, $"<span class='label label-warning'>{System.Net.WebUtility.HtmlEncode(unassigned)}</span>"))
-            : Line(resource, assignedToName);
 
     /// <summary>A date and time as the original shows them: the short date, a space, the short time, on the stored clock.</summary>
     public static string DateAndTime(DateTimeOffset value) =>

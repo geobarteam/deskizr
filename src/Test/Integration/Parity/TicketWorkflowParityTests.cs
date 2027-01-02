@@ -32,17 +32,21 @@ public sealed class TicketWorkflowParityTests(ParityFixture fixture) : IAsyncLif
         DELETE FROM dbo.TicketSubscribers;
         """);
 
-    public Task DisposeAsync() => ExecuteAsync(
-        """
-        DELETE FROM dbo.TicketEventNotifications;
-        DELETE FROM dbo.TicketEvents WHERE ForActivity NOT IN (32768, 65536);
-        DELETE FROM dbo.TicketSubscribers;
-        UPDATE t SET t.TicketStatus = s.TicketStatus, t.AssignedTo = s.AssignedTo, t.Owner = s.Owner, t.Priority = s.Priority,
-            t.LastUpdateBy = s.LastUpdateBy, t.LastUpdateDate = s.LastUpdateDate, t.CurrentStatusSetBy = s.CurrentStatusSetBy,
-            t.CurrentStatusDate = s.CurrentStatusDate
-        FROM dbo.Tickets t JOIN dbo.p012_Tickets s ON s.TicketId = t.TicketId;
-        DROP TABLE dbo.p012_Tickets;
-        """);
+    public async Task DisposeAsync()
+    {
+        await fixture.ClosePagesAsync();
+        await ExecuteAsync(
+            """
+            DELETE FROM dbo.TicketEventNotifications;
+            DELETE FROM dbo.TicketEvents WHERE ForActivity NOT IN (32768, 65536);
+            DELETE FROM dbo.TicketSubscribers;
+            UPDATE t SET t.TicketStatus = s.TicketStatus, t.AssignedTo = s.AssignedTo, t.Owner = s.Owner, t.Priority = s.Priority,
+                t.LastUpdateBy = s.LastUpdateBy, t.LastUpdateDate = s.LastUpdateDate, t.CurrentStatusSetBy = s.CurrentStatusSetBy,
+                t.CurrentStatusDate = s.CurrentStatusDate
+            FROM dbo.Tickets t JOIN dbo.p012_Tickets s ON s.TicketId = t.TicketId;
+            DROP TABLE dbo.p012_Tickets;
+            """);
+    }
 
     /// <summary>
     /// Comment opens its form under the buttons (its label, the HTML editor, the button named as the activity, Cancel); the post writes the
@@ -74,6 +78,44 @@ public sealed class TicketWorkflowParityTests(ParityFixture fixture) : IAsyncLif
     }
 
     /// <summary>
+    /// What each editor stores as the comment for the same typing: a second line and a bold word by its key. The port's summernote is a later
+    /// version (DEV-31), and its JSON request writes a line's end as one character where the original's form post writes two (DEV-27).
+    /// </summary>
+    [Theory]
+    [Trait("Item", "P-012")]
+    [Trait("AC", "AC-19")]
+    [Trait("Deviation", "DEV-31")]
+    [Trait("Deviation", "DEV-27")]
+    [InlineData("summernote", "#activityPanel .note-editable", "Looked at it.<p><b>today</b></p>", """<p>Looked at it.</p><p><span style="font-weight: bold;">today</span></p>""")]
+    [InlineData("markdown", "#activityPanel #wmd-input-activity", "Looked at it.\n**today**", "Looked at it.\r\n**today**")]
+    public async Task A_comment_is_stored_as_it_is_typed_in_each_editor(string kind, string field, string onThePort, string onTheOriginal)
+    {
+        await ExecuteAsync($$$"""UPDATE dbo.ApplicationSettings SET ClientSettingsJson = N'{"Settings":{"DefaultTextEditorType":"{{{kind}}}"}}';""");
+        try
+        {
+            var id = await TicketIdAsync("Test Ticket A");
+            var page = await TicketPageAsync(Staff, id);
+            await page.Locator($"{S.TicketActivityButtons}[data-ticket-activity='AddComment']").ClickAsync();
+            var editor = page.Locator(field);
+            await Assertions.Expect(page.Locator("#activityPanel :is(.note-editable, #wmd-button-row-activity)")).ToHaveCountAsync(1);
+
+            await editor.ClickAsync();
+            await editor.PressSequentiallyAsync("Looked at it.");
+            await editor.PressAsync("Enter");
+            await editor.PressAsync("Control+b");
+            await editor.PressSequentiallyAsync("today");
+            await page.Locator(S.ActivitySubmit).ClickAsync();
+
+            await Assertions.Expect(page.Locator(S.ActivitySubmit)).ToHaveCountAsync(0);
+            (await ListAsync("SELECT Comment FROM dbo.TicketEvents WHERE TicketId = @id AND ForActivity = 1;", id)).ShouldBe([fixture.Application == ParityApplication.Port ? onThePort : onTheOriginal]);
+        }
+        finally
+        {
+            await ExecuteAsync("""UPDATE dbo.ApplicationSettings SET ClientSettingsJson = N'{"Settings":{}}';""");
+        }
+    }
+
+    /// <summary>
     /// An activity whose comment is required (<c>CommentRequired</c> on <c>TicketActivity</c>, checked by the form's script) is not sent
     /// without one: the message shows and nothing is written; Cancel closes the form, and nothing is written either.
     /// </summary>
@@ -95,6 +137,40 @@ public sealed class TicketWorkflowParityTests(ParityFixture fixture) : IAsyncLif
         await Assertions.Expect(page.Locator(S.ActivitySubmit)).ToHaveCountAsync(0);
         await Assertions.Expect(page.Locator(S.TicketEventTitles)).ToHaveTextAsync(["Regular User created the ticket"]);
         (await EventsAsync(id)).ShouldBeEmpty();
+    }
+
+    /// <summary>
+    /// Another activity opened over a form begins anew: what was typed as the first one's comment is not in it (<c>editTicket.loadActivity</c>
+    /// puts the new form in the place of the old one), in each editor.
+    /// </summary>
+    [Theory]
+    [Trait("Item", "P-012")]
+    [Trait("AC", "AC-20")]
+    [InlineData("summernote", "#activityPanel .note-editable")]
+    [InlineData("markdown", "#activityPanel #wmd-input-activity")]
+    public async Task Another_activity_opened_over_a_form_begins_with_an_empty_comment(string kind, string field)
+    {
+        await ExecuteAsync($$$"""UPDATE dbo.ApplicationSettings SET ClientSettingsJson = N'{"Settings":{"DefaultTextEditorType":"{{{kind}}}"}}';""");
+        try
+        {
+            var id = await TicketIdAsync("Test Unassigned Ticket");
+            var page = await TicketPageAsync(Staff, id);
+            await page.Locator($"{S.TicketActivityButtons}[data-ticket-activity='AddComment']").ClickAsync();
+            await Assertions.Expect(page.Locator("#activityPanel :is(.note-editable, #wmd-button-row-activity)")).ToHaveCountAsync(1);
+            await page.Locator(field).PressSequentiallyAsync("Meant for the comment.");
+
+            await page.Locator($"{S.TicketActivityButtons}[data-ticket-activity='TakeOver']").ClickAsync();
+            await Assertions.Expect(page.Locator(S.ActivitySubmit)).ToHaveTextAsync("Take Over");
+            await Assertions.Expect(page.Locator("#activityPanel :is(.note-editable, #wmd-button-row-activity)")).ToHaveCountAsync(1);
+            await page.Locator(S.ActivitySubmit).ClickAsync();
+
+            await Assertions.Expect(page.Locator(S.TicketEventTitles)).ToHaveTextAsync(["HelpDesk User has taken over the ticket", "Regular User created the ticket"]);
+            await Assertions.Expect(page.Locator(S.TicketEventComments)).ToHaveCountAsync(0);
+        }
+        finally
+        {
+            await ExecuteAsync("""UPDATE dbo.ApplicationSettings SET ClientSettingsJson = N'{"Settings":{}}';""");
+        }
     }
 
     /// <summary>
@@ -134,12 +210,14 @@ public sealed class TicketWorkflowParityTests(ParityFixture fixture) : IAsyncLif
         var page = await TicketPageAsync(Staff, id);
         await OpenActivityAsync(page, "Assign");
         await Assertions.Expect(page.Locator(S.ActivityLabels)).ToHaveTextAsync(["Assigned To", "Priority", "Comment"]);
-        await Assertions.Expect(page.Locator($"{S.ActivityAssignedTo} option")).ToHaveTextAsync(["Admin User", "HelpDesk User"]);
-        await Assertions.Expect(page.Locator($"{S.ActivityPriority} option")).ToHaveTextAsync(["-- select --", "High", "Medium", "Low"]);
-        await Assertions.Expect(page.Locator(S.ActivityPriority)).ToHaveValueAsync("Low");
+        await Assertions.Expect(await fixture.OpenChoicesAsync(page, S.ActivityAssignedTo)).ToHaveTextAsync(["Admin User", "HelpDesk User"]);
+        await fixture.CloseChoicesAsync(page);
+        await Assertions.Expect(await fixture.OpenChoicesAsync(page, S.ActivityPriority)).ToHaveTextAsync(["-- select --", "High", "Medium", "Low"]);
+        await fixture.CloseChoicesAsync(page);
+        await fixture.ExpectChosenAsync(page, S.ActivityPriority, "Low", "Low");
 
-        await page.Locator(S.ActivityAssignedTo).SelectOptionAsync(new SelectOptionValue { Label = assignTo });
-        await page.Locator(S.ActivityPriority).SelectOptionAsync(new SelectOptionValue { Label = "High" });
+        await fixture.ChooseAsync(page, S.ActivityAssignedTo, assignTo);
+        await fixture.ChooseAsync(page, S.ActivityPriority, "High");
         await page.Locator(S.ActivitySubmit).ClickAsync();
 
         await Assertions.Expect(page.Locator(S.TicketEventTitles)).ToHaveTextAsync([eventTitle, "Regular User created the ticket"]);
@@ -252,7 +330,7 @@ public sealed class TicketWorkflowParityTests(ParityFixture fixture) : IAsyncLif
 
         if (assignTo is not null)
         {
-            await page.Locator(S.ActivityAssignedTo).SelectOptionAsync(new SelectOptionValue { Label = assignTo });
+            await fixture.ChooseAsync(page, S.ActivityAssignedTo, assignTo);
         }
 
         if (comment is not null)

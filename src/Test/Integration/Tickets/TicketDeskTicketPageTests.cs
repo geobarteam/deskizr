@@ -3,6 +3,7 @@ using Bunit;
 using Bunit.TestDoubles;
 using Deskizr.Contracts.Tickets;
 using Deskizr.Host.TicketDesk.Client;
+using Deskizr.Host.TicketDesk.Client.Shared;
 using Deskizr.Host.TicketDesk.Client.Tickets.Pages;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,9 +18,9 @@ namespace Deskizr.Test.Integration.Tickets;
 /// <summary>
 /// P-010: a ticket's page rendered with bUnit on the client's real registrations (BR-13), only the API clients and the browser faked: the
 /// in-process twin of <c>TicketViewParityTests</c> for what the page does (<c>Views/Ticket/Index.cshtml</c> and its partials,
-/// <c>Scripts/ticketdesk/edit-ticket.js</c>).
+/// <c>Scripts/ticketdesk/edit-ticket.js</c>). Since slice 8 of spec DesignSystem on the design system's parts (DEV-55).
 /// </summary>
-public sealed class TicketDeskTicketPageTests : BunitContext
+public sealed class TicketDeskTicketPageTests : DesignSystemContext
 {
     private readonly ITicketApi _api = Substitute.For<ITicketApi>();
 
@@ -40,33 +41,33 @@ public sealed class TicketDeskTicketPageTests : BunitContext
 
     [Fact]
     [Trait("Item", "P-010")]
+    [Trait("AC", "AC-14")]
     public void The_page_shows_the_details_the_activity_buttons_the_history_and_the_way_back()
     {
         var cut = Render<TicketPage>(parameters => parameters.Add(page => page.TicketId, 4));
 
-        cut.WaitForAssertion(() => Texts(cut, "#ticketDetailPanel > .panel-heading .panel-title").ShouldBe(["More Info", "#4", "Fourth ticket"]));
-        Texts(cut, "#ticketDetailPanel .text-primary").ShouldBe(["NullSoft"]);
-        Texts(cut, "#ticketDetailPanel .text-muted.text-default > div").ShouldBe(["test", "moretest"]);
-        Texts(cut, "#ticketDetailPanel .container-fluid > .col-xs-12 > div:not(.pull-right) > div").ShouldBe(
+        cut.WaitForAssertion(() => Texts(cut, "[data-ticket-status], [data-ticket-number], [data-dv=page-header] h1").ShouldBe(["More Info", "#4", "Fourth ticket"]));
+        Texts(cut, "[data-ticket-project]").ShouldBe(["NullSoft"]);
+        Texts(cut, "[data-ticket-tags] li").ShouldBe(["test", "moretest"]);
+        Texts(cut, "[data-ticket-summary] > div").ShouldBe(
             ["High Priority Software Problem", "Assigned To: Unassigned", "Owned By: Regular User", "Updated by HelpDesk User at 12/24/2026 9:30 AM"]);
-        cut.Find("#ticketDetailPanel .label-warning").TextContent.ShouldBe("Unassigned");
+        cut.Find("[data-unassigned]").TextContent.Trim().ShouldBe("Unassigned");
         cut.Find("#detailsText").InnerHtml.Trim().ShouldBe("<p>Some <strong>details</strong></p>");
-        Texts(cut, "#ticketDetailPanel aside label").ShouldBe(
+        Texts(cut, "[data-ticket-panel] dt").ShouldBe(
             ["Status", "Due Date", "Target Date", "Resolution Date", "Updated By", "Updated Date", "Status By", "Status Date", "Created By", "Created Date", "Estimated Duration", "Actual Duration", "Subscribers"]);
-        Texts(cut, "#ticketDetailPanel aside .row > div").ShouldBe(
+        Texts(cut, "[data-ticket-panel] dd").ShouldBe(
             ["More Info", "1/2/2027", "12/31/2026", "", "HelpDesk User", "12/24/2026 9:30 AM", "Admin User", "12/23/2026 8:00 AM", "Regular User", "12/20/2026 7:05 PM", "1.50", "2.25", "Admin UserHelpDesk User"]);
-        Texts(cut, "#ticketDetailPanel aside .row:last-child > div > div").ShouldBe(["Admin User", "HelpDesk User"]);
+        Texts(cut, "[data-ticket-panel] div:last-child > dd > div").ShouldBe(["Admin User", "HelpDesk User"]);
         Texts(cut, "#watch").ShouldBe(["Unwatch"]);
         cut.Find("#watch").GetAttribute("title").ShouldBe("Unwatch Ticket");
-        cut.Find("#watch i").ClassList.ShouldContain("fa-eye-slash");
         Texts(cut, "#activityButtonsPanel button").ShouldBe(["Provide Info", "Edit Attachments"]);
         cut.FindAll("#activityButtonsPanel button").Select(button => button.GetAttribute("data-ticket-activity")).ShouldBe(["SupplyMoreInfo", "ModifyAttachments"]);
-        cut.FindAll("#attachmentsPanel .panel").ShouldBeEmpty();
-        Texts(cut, ".panel:has(> #eventPanel) > .panel-heading").ShouldBe(["Activity"]);
-        Texts(cut, "#eventPanel .panel-heading > div:first-child").ShouldBe(["HelpDesk User commented", "Regular User created the ticket"]);
-        Texts(cut, "#eventPanel .panel-heading > .text-muted").ShouldBe(["Thursday, December 24, 2026 9:30 AM", "Sunday, December 20, 2026 7:05 PM"]);
-        cut.FindAll("#eventPanel .panel-body").Select(body => body.InnerHtml).ShouldBe(["<p>A <b>comment</b></p>"]);
-        cut.Find("main > p > a").GetAttribute("href").ShouldBe("/tickets");
+        cut.FindAll("#attachmentsPanel h2").ShouldBeEmpty();
+        Texts(cut, "[data-ticket-events] h2").ShouldBe(["Activity"]);
+        Texts(cut, "[data-ticket-event] [data-event-title]").ShouldBe(["HelpDesk User commented", "Regular User created the ticket"]);
+        Texts(cut, "[data-ticket-event] [data-event-date]").ShouldBe(["Thursday, December 24, 2026 9:30 AM", "Sunday, December 20, 2026 7:05 PM"]);
+        cut.FindAll("[data-ticket-event] [data-written-text]").Select(body => body.InnerHtml).ShouldBe(["<p>A <b>comment</b></p>"]);
+        cut.Find("[data-ticket-back]").GetAttribute("href").ShouldBe("/tickets");
         _api.Received(1).GetTicketAsync(4, Arg.Any<CancellationToken>());
     }
 
@@ -86,16 +87,66 @@ public sealed class TicketDeskTicketPageTests : BunitContext
 
         var cut = Render<TicketPage>(parameters => parameters.Add(page => page.TicketId, 4));
 
-        cut.WaitForAssertion(() => Texts(cut, "#ticketDetailPanel .container-fluid > .col-xs-12 > div:not(.pull-right) > div")[0].ShouldBe("Software Problem"));
-        Texts(cut, "#ticketDetailPanel .container-fluid > .col-xs-12 > div:not(.pull-right) > div")[1].ShouldBe("Assigned To: Admin User");
-        cut.FindAll("#ticketDetailPanel .label-warning").ShouldBeEmpty();
-        Texts(cut, "#ticketDetailPanel aside .row > div")[1].ShouldBe(string.Empty);
+        cut.WaitForAssertion(() => Texts(cut, "[data-ticket-summary] > div")[0].ShouldBe("Software Problem"));
+        Texts(cut, "[data-ticket-summary] > div")[1].ShouldBe("Assigned To: Admin User");
+        cut.FindAll("[data-unassigned]").ShouldBeEmpty();
+        Texts(cut, "[data-ticket-panel] dd")[1].ShouldBe(string.Empty);
         Texts(cut, "#watch").ShouldBe(["Watch"]);
         cut.Find("#watch").GetAttribute("title").ShouldBe("Watch Ticket");
-        cut.Find("#watch i").ClassList.ShouldContain("fa-eye");
-        Texts(cut, "#attachmentsPanel .panel-heading").ShouldBe(["Files:"]);
+        Texts(cut, "#attachmentsPanel h2").ShouldBe(["Files:"]);
         Texts(cut, "#attachmentsPanel li a").ShouldBe(["notes.txt", "b-list.csv"]);
         cut.Find("#attachmentsPanel li a").GetAttribute("href").ShouldBe("https://localhost:7028/api/file/4/notes.txt");
+    }
+
+    /// <summary>What a user typed is text, wherever it stands: no element comes of it, and it is read as it was typed.</summary>
+    [Fact]
+    [Trait("AC", "AC-14")]
+    public void Markup_in_a_title_a_tag_a_name_and_a_file_name_is_shown_as_text()
+    {
+        const string Markup = "<script>window.injected = 1</script>";
+        _api.GetTicketAsync(4, Arg.Any<CancellationToken>()).Returns(Ticket() with
+        {
+            Title = Markup,
+            Tags = [Markup],
+            ProjectName = Markup,
+            Category = Markup,
+            AssignedToName = Markup,
+            OwnerName = Markup,
+            LastUpdateByName = Markup,
+            Subscribers = [Markup],
+            Events = [new(Markup, "commented", new DateTimeOffset(2026, 12, 24, 9, 30, 0, TimeSpan.FromHours(1)), null)],
+            Files = [Markup],
+        });
+
+        var cut = Render<TicketPage>(parameters => parameters.Add(page => page.TicketId, 4));
+
+        cut.WaitForAssertion(() => Texts(cut, "[data-dv=page-header] h1, [data-ticket-project], [data-ticket-tags] li, [data-ticket-panel] dd > div:only-child, #attachmentsPanel li a")
+            .Count(text => text == Markup).ShouldBe(6));
+        Texts(cut, "[data-ticket-summary] > div").ShouldBe(
+            [$"High Priority {Markup} Problem", $"Assigned To: {Markup}", $"Owned By: {Markup}", $"Updated by {Markup} at 12/24/2026 9:30 AM"]);
+        Texts(cut, "[data-ticket-event] [data-event-title]").ShouldBe([$"{Markup} commented"]);
+        cut.FindAll("script").ShouldBeEmpty();
+    }
+
+    /// <summary>The router looks for the main heading before the ticket is there, so the page gives it the focus once it stands.</summary>
+    [Fact]
+    [Trait("AC", "AC-36")]
+    public void The_heading_gets_the_focus_when_the_ticket_stands_and_keeps_it_from_then_on()
+    {
+        _api.ChangeSubscriptionAsync(4, Arg.Any<CancellationToken>()).Returns(new TicketSubscriptionDto(false));
+        var browser = Substitute.For<IBrowserDocument>();
+        Services.RemoveAll<IBrowserDocument>();
+        Services.AddSingleton(browser);
+        var answer = new TaskCompletionSource<TicketDto>();
+        _api.GetTicketAsync(4, Arg.Any<CancellationToken>()).Returns(answer.Task);
+
+        var cut = Render<TicketPage>(parameters => parameters.Add(page => page.TicketId, 4));
+        browser.DidNotReceive().FocusMainHeadingAsync();
+        answer.SetResult(Ticket());
+        cut.WaitForElement("#watch").Click();
+
+        cut.WaitForAssertion(() => _api.Received(2).GetTicketAsync(4, Arg.Any<CancellationToken>()));
+        browser.Received(1).FocusMainHeadingAsync();
     }
 
     /// <summary>An owner who is no user is named by nothing (written after the code, for the mutation check).</summary>
@@ -107,11 +158,12 @@ public sealed class TicketDeskTicketPageTests : BunitContext
 
         var cut = Render<TicketPage>(parameters => parameters.Add(page => page.TicketId, 4));
 
-        cut.WaitForAssertion(() => Texts(cut, "#ticketDetailPanel .container-fluid > .col-xs-12 > div:not(.pull-right) > div")[2].ShouldBe("Owned By:"));
+        cut.WaitForAssertion(() => Texts(cut, "[data-ticket-summary] > div")[2].ShouldBe("Owned By:"));
     }
 
     [Fact]
     [Trait("Item", "P-010")]
+    [Trait("AC", "AC-14")]
     public void The_watch_button_changes_the_subscription_and_shows_the_ticket_again()
     {
         _api.ChangeSubscriptionAsync(4, Arg.Any<CancellationToken>()).Returns(new TicketSubscriptionDto(false));
@@ -122,7 +174,7 @@ public sealed class TicketDeskTicketPageTests : BunitContext
         cut.Find("#watch").Click();
 
         cut.WaitForAssertion(() => Texts(cut, "#watch").ShouldBe(["Watch"]));
-        Texts(cut, "#ticketDetailPanel aside .row:last-child > div > div").ShouldBe(["Admin User"]);
+        Texts(cut, "[data-ticket-panel] div:last-child > dd > div").ShouldBe(["Admin User"]);
         _api.Received(1).ChangeSubscriptionAsync(4, Arg.Any<CancellationToken>());
         _api.Received(2).GetTicketAsync(4, Arg.Any<CancellationToken>());
     }

@@ -1,0 +1,5 @@
+src/Host/TicketDesk/Client/Tickets/Pages/NotificationSettingsPage.razor
+src/Host/TicketDesk/Client/Users/Pages/EditUserPage.razor
+src/Host/TicketDesk/Client/wwwroot/Content/Site.css
+src/Host/TicketDesk/Client/wwwroot/Content/bootstrap.css
+src/Host/TicketDesk/Client/wwwroot/Content/font-awesome.css

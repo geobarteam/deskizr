@@ -1,0 +1,15 @@
+@* The original's project menu (TicketDesk.Web.Client/Views/Shared/_ProjectMenu.cshtml, roadmap item P-009), there when there are two
+   projects or more; its hidden "Project: " is English in every language. A project's link of the original is a JSON request to the API
+   (DEV-7). A click outside closes the menu and reaches what was clicked, as in the original. *@
+
+@if (ProjectMenu.Items.Count > 0)
+{
+    <div id="projectMenu" class="project-switch">
+        <MudMenu Label="@ProjectMenu.SelectedName" AriaLabel="@($"Project: {ProjectMenu.SelectedName}")" StartIcon="@Icons.Material.Outlined.Book" EndIcon="@Icons.Material.Outlined.ArrowDropDown" Modal="false">
+            @foreach (var item in ProjectMenu.Items)
+            {
+                <MudMenuItem data-project="@item.ProjectId" Label="@item.ProjectName" OnClick="() => ProjectMenu.ChangeAsync(item.ProjectId, CancellationToken.None)" />
+            }
+        </MudMenu>
+    </div>
+}

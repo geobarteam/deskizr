@@ -1,0 +1,73 @@
+.file-drop {
+    display: grid;
+    gap: var(--dv-space-3);
+    grid-template-columns: minmax(0, 1fr);
+}
+
+    .file-drop ::deep [data-file-choose] {
+        border-style: dashed;
+        min-height: 5rem;
+        white-space: normal;
+    }
+
+.over {
+    border-radius: var(--dv-radius-control);
+    outline: var(--dv-size-focus-ring-width) dashed var(--dv-color-focus-ring);
+}
+
+ul {
+    display: grid;
+    gap: var(--dv-space-2);
+    grid-template-columns: minmax(0, 1fr);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+li {
+    align-items: center;
+    border: 1px solid var(--dv-color-border);
+    border-radius: var(--dv-radius-control);
+    display: flex;
+    gap: var(--dv-space-3);
+    padding: var(--dv-space-2);
+}
+
+    li ::deep button {
+        flex: none;
+    }
+
+img,
+.icon {
+    align-items: center;
+    display: flex;
+    flex: none;
+    height: 3rem;
+    justify-content: center;
+    object-fit: contain;
+    width: 3rem;
+}
+
+/* The longest name has no space to break at: it breaks anywhere. */
+.about {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    gap: 0 var(--dv-space-3);
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.name {
+    flex-basis: 100%;
+    min-width: 0;
+}
+
+.size,
+.state {
+    color: var(--dv-color-text-muted);
+}
+
+[data-file-state=failed] .state {
+    color: var(--dv-color-error-text);
+}

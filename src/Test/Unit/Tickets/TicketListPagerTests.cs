@@ -39,4 +39,15 @@ public sealed class TicketListPagerTests
         TicketListPager.Items(8, 20).Select(item => item.CssClass).Distinct()
             .ShouldBe(["PagedList-skipToFirst", "PagedList-skipToPrevious", "disabled PagedList-ellipses", null, "active", "PagedList-skipToNext", "PagedList-skipToLast"]);
     }
+
+    /// <summary>Spec DesignSystem, slice 7: what each item is, as a value, and the name a screen reader reads; an ellipsis has none.</summary>
+    [Fact]
+    [Trait("AC", "AC-11")]
+    public void Each_item_says_what_it_is_and_has_a_name_to_read_out()
+    {
+        TicketListPager.Items(8, 20).Where(item => item.Kind != PagerItemKind.Page).Select(item => $"{item.Text} {item.Kind} {item.Name}")
+            .ShouldBe(["«« First First page", "« Previous Previous page", "… Ellipsis ", "8 Current Page 8", "… Ellipsis ", "» Next Next page", "»» Last Last page"]);
+        TicketListPager.Items(8, 20).Where(item => item.Kind == PagerItemKind.Page).Select(item => item.Name)
+            .ShouldBe(["Page 3", "Page 4", "Page 5", "Page 6", "Page 7", "Page 9", "Page 10", "Page 11", "Page 12"]);
+    }
 }

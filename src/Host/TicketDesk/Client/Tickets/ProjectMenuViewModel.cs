@@ -12,6 +12,8 @@ public sealed class ProjectMenuViewModel(INavigationServiceDelegate navigationAp
 
     public bool Failed { get; private set; }
 
+    public event Action? Changed;
+
     public async Task LoadAsync(CancellationToken cancellationToken)
     {
         Failed = false;
@@ -20,6 +22,7 @@ public sealed class ProjectMenuViewModel(INavigationServiceDelegate navigationAp
             ? [new ProjectMenuItemDto(0, Strings.ModelProjects_DefaultOption), .. menu.Projects]
             : [];
         SelectedName = Items.FirstOrDefault(item => item.ProjectId == menu?.SelectedProjectId)?.ProjectName ?? string.Empty;
+        Changed?.Invoke();
     }
 
     public async Task ChangeAsync(int projectId, CancellationToken cancellationToken)
@@ -27,6 +30,7 @@ public sealed class ProjectMenuViewModel(INavigationServiceDelegate navigationAp
         if ((await navigationApi.ChangeProjectAsync(new ChangeProject(projectId), cancellationToken)).Error is not null)
         {
             Failed = true;
+            Changed?.Invoke();
             return;
         }
 

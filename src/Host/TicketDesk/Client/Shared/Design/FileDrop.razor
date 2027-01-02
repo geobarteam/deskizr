@@ -1,0 +1,46 @@
+@using System.Globalization
+@using Deskizr.Host.TicketDesk.Client.Tickets
+@using DesignStrings = Deskizr.Contracts.Localization.DesignSystem.Strings
+
+@* A form's upload area with its files (GAP-2), in place of the original's dropzone (TicketDesk.Web.Client/Scripts/ticketdesk/ticket-file-uploader.js):
+   files are dropped on it or chosen, and sent at once. The whole area is one button, so the keyboard opens the choice of files too. *@
+
+<div class="file-drop" data-files>
+    @* MudBlazor lays its file field over an own content only when it is told that something is dragged; the browser then drops into that field. *@
+    <div class="@(_dragging ? "over" : null)" @ondragenter="() => _dragging = true">
+        <MudFileUpload T="IReadOnlyList<IBrowserFile>" OnFilesChanged="AddAsync" MaximumFileCount="int.MaxValue" DragAndDrop="true" @bind-Dragging="_dragging">
+            <CustomContent Context="upload">
+                <MudButton @ref="_choose" Variant="Variant.Outlined" Color="Color.Primary" FullWidth="true" StartIcon="@Icons.Material.Outlined.UploadFile" data-file-choose
+                           OnClick="upload.OpenFilePickerAsync">@Instructions</MudButton>
+            </CustomContent>
+            <SelectedTemplate></SelectedTemplate>
+        </MudFileUpload>
+    </div>
+    <div aria-live="polite">
+        @if (Uploader.Files.Count > 0)
+        {
+            <ul aria-label="@Label">
+                @foreach (var file in Uploader.Files)
+                {
+                    <li @key="file" data-file-state="@file.State.ToString().ToLowerInvariant()">
+                        @if (file.Picture is { } picture)
+                        {
+                            <img src="@picture" alt="" />
+                        }
+                        else
+                        {
+                            <span class="icon"><MudIcon Icon="@Icons.Material.Outlined.InsertDriveFile" /></span>
+                        }
+                        <div class="about">
+                            <span class="name" data-file-name>@file.Name</span>
+                            <span class="size" data-file-size>@FileSize.Text(file.Size)</span>
+                            <span class="state">@StateOf(file)</span>
+                        </div>
+                        <MudIconButton Icon="@Icons.Material.Outlined.Close" Size="Size.Small" Disabled="file.State == UploadFileState.Sending" OnClick="() => RemoveAsync(file)"
+                                       aria-label="@string.Format(CultureInfo.CurrentCulture, DesignStrings.TagRemove, file.Name)" />
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+</div>

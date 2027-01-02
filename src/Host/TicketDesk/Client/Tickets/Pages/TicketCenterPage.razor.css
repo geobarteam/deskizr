@@ -1,0 +1,116 @@
+.ticket-center {
+    display: grid;
+    gap: var(--dv-space-4);
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.lists {
+    border-bottom: 1px solid var(--dv-color-border);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--dv-space-1);
+}
+
+    .lists ::deep a {
+        border-bottom: 3px solid transparent;
+        border-radius: 0;
+    }
+
+    .lists ::deep a[aria-current] {
+        border-bottom-color: var(--dv-color-primary);
+    }
+
+.filter-toggle {
+    display: none;
+}
+
+.filters {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--dv-space-3);
+}
+
+.filter {
+    flex: 1 1 10rem;
+    max-width: 16rem;
+    min-width: 0;
+}
+
+/* The link of a ticket's number, and what stands in a cell: a long text wraps, whole, in a column that keeps a readable width. */
+.tickets a {
+    color: var(--dv-color-primary-text);
+    text-decoration: underline;
+}
+
+.title {
+    min-width: 12rem;
+    overflow-wrap: anywhere;
+}
+
+.project {
+    color: var(--dv-color-text-muted);
+}
+
+.value {
+    max-width: 16rem;
+    overflow-wrap: break-word;
+    white-space: pre-line;
+}
+
+.direction {
+    display: inline-flex;
+}
+
+/* Twelve columns: the cells stand closer than MudBlazor puts them. */
+.tickets ::deep [data-dv-part=grid] :is(tbody, thead) :is(td, th):not(:last-child) {
+    padding-inline: var(--dv-space-2);
+}
+
+/* A column's title is a button that takes no more room than its text. */
+.tickets ::deep thead button {
+    min-width: 0;
+    padding-inline: 0;
+    white-space: nowrap;
+}
+
+@media (max-width: 959.98px) {
+    .tickets ::deep .from-desktop {
+        display: none;
+    }
+
+    .filter-toggle {
+        display: block;
+    }
+
+    .filters:not(.shown) {
+        display: none;
+    }
+
+    .filter {
+        max-width: none;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .tickets ::deep .from-tablet {
+        display: none;
+    }
+}
+
+/* Below this width MudBlazor lays each row out as a card and hides the column titles, and the sort with them; here the table stays a
+   table and scrolls inside its own frame (GAP-5). */
+@media (max-width: 600px) {
+    .tickets ::deep [data-dv-part=grid] thead tr:first-child:first-child:first-child {
+        display: table-row;
+    }
+
+    .tickets ::deep [data-dv-part=grid] :is(tbody, thead) :is(td, th):not(.from-desktop, .from-tablet) {
+        border-bottom: 1px solid var(--dv-color-border);
+        display: table-cell;
+    }
+
+    .tickets ::deep [data-dv-part=grid] :is(td, th):before {
+        content: none;
+    }
+}

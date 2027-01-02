@@ -31,20 +31,24 @@ public sealed class TicketViewParityTests(ParityFixture fixture) : IAsyncLifetim
     public Task InitializeAsync() => ExecuteAsync("DELETE FROM dbo.TicketSubscribers;");
 
     /// <summary>The subscribers and the users the tests added, the same SQL on both, so no later test sees them.</summary>
-    public Task DisposeAsync() => ExecuteAsync(
-        """
-        DELETE FROM dbo.TicketSubscribers;
-        IF OBJECT_ID(N'notifications.PushNotificationDestinations', N'U') IS NOT NULL
-        BEGIN
-            DELETE d FROM notifications.PushNotificationDestinations d JOIN dbo.IdentityUsers u ON u.Id = d.SubscriberId WHERE u.UserName LIKE N'p010-%';
-            DELETE s FROM notifications.SubscriberPushNotificationSettings s JOIN dbo.IdentityUsers u ON u.Id = s.SubscriberId WHERE u.UserName LIKE N'p010-%';
-        END;
-        IF OBJECT_ID(N'deskizr.UserSessions', N'U') IS NOT NULL
-            DELETE s FROM deskizr.UserSessions s JOIN dbo.IdentityUsers u ON u.Id = s.UserId WHERE u.UserName LIKE N'p010-%';
-        DELETE s FROM dbo.UserSettings s JOIN dbo.IdentityUsers u ON u.Id = s.UserId WHERE u.UserName LIKE N'p010-%';
-        DELETE ur FROM dbo.IdentityUserRoles ur JOIN dbo.IdentityUsers u ON u.Id = ur.UserId WHERE u.UserName LIKE N'p010-%';
-        DELETE FROM dbo.IdentityUsers WHERE UserName LIKE N'p010-%';
-        """);
+    public async Task DisposeAsync()
+    {
+        await fixture.ClosePagesAsync();
+        await ExecuteAsync(
+            """
+            DELETE FROM dbo.TicketSubscribers;
+            IF OBJECT_ID(N'notifications.PushNotificationDestinations', N'U') IS NOT NULL
+            BEGIN
+                DELETE d FROM notifications.PushNotificationDestinations d JOIN dbo.IdentityUsers u ON u.Id = d.SubscriberId WHERE u.UserName LIKE N'p010-%';
+                DELETE s FROM notifications.SubscriberPushNotificationSettings s JOIN dbo.IdentityUsers u ON u.Id = s.SubscriberId WHERE u.UserName LIKE N'p010-%';
+            END;
+            IF OBJECT_ID(N'deskizr.UserSessions', N'U') IS NOT NULL
+                DELETE s FROM deskizr.UserSessions s JOIN dbo.IdentityUsers u ON u.Id = s.UserId WHERE u.UserName LIKE N'p010-%';
+            DELETE s FROM dbo.UserSettings s JOIN dbo.IdentityUsers u ON u.Id = s.UserId WHERE u.UserName LIKE N'p010-%';
+            DELETE ur FROM dbo.IdentityUserRoles ur JOIN dbo.IdentityUsers u ON u.Id = ur.UserId WHERE u.UserName LIKE N'p010-%';
+            DELETE FROM dbo.IdentityUsers WHERE UserName LIKE N'p010-%';
+            """);
+    }
 
     [Fact]
     [Trait("Item", "P-010")]
@@ -76,6 +80,23 @@ public sealed class TicketViewParityTests(ParityFixture fixture) : IAsyncLifetim
         await page.Locator(S.TicketBackLink).ClickAsync();
 
         await Assertions.Expect(page).ToHaveURLAsync(new Uri(fixture.BaseUrl, "tickets").ToString());
+    }
+
+    /// <summary>DEV-58: on a phone the original hides the panel with the dates and the subscribers, Deskizr shows it below the details.</summary>
+    [Fact]
+    [Trait("Item", "P-010")]
+    [Trait("AC", "AC-14")]
+    public async Task DEV58_the_panel_with_the_dates_on_a_phone()
+    {
+        var id = await TicketIdAsync("Test Ticket A");
+        var page = await SignedInPageAsync(Staff);
+
+        await page.SetViewportSizeAsync(390, 900);
+        await page.GotoAsync($"ticket/{id}");
+
+        await Assertions.Expect(page.Locator(S.TicketDetailsText)).ToBeVisibleAsync();
+        await Assertions.Expect(page.Locator(S.TicketSidebarLabels).Filter(new() { Visible = true }))
+            .ToHaveCountAsync(fixture.Application == ParityApplication.Port ? 13 : 0);
     }
 
     /// <summary>

@@ -1,0 +1,16 @@
+@* Labels with their values (GAP-4): a label without a value keeps its place, one with several shows each on a line of its own. *@
+
+<dl class="detail-list">
+    @foreach (var (label, values) in Items)
+    {
+        <div>
+            <dt>@label</dt>
+            <dd>
+                @foreach (var value in values)
+                {
+                    <div>@value</div>
+                }
+            </dd>
+        </div>
+    }
+</dl>

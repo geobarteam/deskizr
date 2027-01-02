@@ -155,7 +155,7 @@ public sealed class SignInViewModelTests
 
     [Fact]
     [Trait("Item", "P-004")]
-    public async Task Log_off_signs_out_on_the_api_forgets_the_session_closes_the_menus_and_goes_home()
+    public async Task Log_off_signs_out_on_the_api_forgets_the_session_and_goes_home()
     {
         _auth.GetCurrentUserAsync(Arg.Any<CancellationToken>()).Returns(s_admin);
         var currentUser = new CurrentUserService(_auth, _tokens);
@@ -163,14 +163,12 @@ public sealed class SignInViewModelTests
         await layout.AuthorizeAsync("", CancellationToken.None);
         var changes = 0;
         layout.UserChanged += () => changes++;
-        layout.Toggle(LayoutViewModel.AccountMenu);
 
         await layout.SignOutAsync(CancellationToken.None);
 
         await _auth.Received(1).SignOutAsync(Arg.Any<CancellationToken>());
         await _tokens.Received(1).ClearAsync();
         layout.User.ShouldBeNull();
-        layout.IsOpen(LayoutViewModel.AccountMenu).ShouldBeFalse();
         changes.ShouldBe(1);
         _navigation.Navigated.ShouldBe([("/", false)]);
     }

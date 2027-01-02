@@ -1,8 +1,10 @@
 @page "/"
 @page "/index"
+@using Deskizr.Contracts.Localization.DesignSystem
 @using HomeText = Deskizr.Contracts.Localization.Views.Home.Index
 
-@* The original's home page (TicketDesk.Web.Client/Controllers/HomeController.cs:40-52, Views/Home/Index.cshtml). *@
+@* The original's home page (TicketDesk.Web.Client/Controllers/HomeController.cs:40-52, Views/Home/Index.cshtml). Its link to the project
+   on GitHub was a picture from another site; here it is the picture's text (DEV-62). *@
 
 @if (ViewModel.Failed)
 {
@@ -12,28 +14,26 @@ else if (ViewModel.ShowHome)
 {
     <PageTitle>TicketDesk</PageTitle>
 
-    <main role="main" class="row">
-        <article class="col-md-8 left-side-box">
-            <a class="hidden-md hidden-lg" href="https://github.com/nulldesk/ticketdesk">@((MarkupString)HomeText.ForkMe)</a>
+    <DvPageHeader Title="@Welcome">
+        <Actions>
+            <MudButton Href="https://github.com/nulldesk/ticketdesk" Variant="Variant.Outlined" Color="Color.Primary">@Strings.ForkMe</MudButton>
+        </Actions>
+    </DvPageHeader>
 
-            <div class="container-responsive">
-                <fieldset style="min-height: 350px; padding-right: 25px;">
-                    <legend>
-                        @((MarkupString)HomeText.Welcome)
-                    </legend>
-                    @if (ViewModel.OnAzureAppService)
-                    {
-                        <div class="alert alert-info">
-                            <h5>@HomeText.Congrat_Azure</h5>
-                        </div>
-                    }
-                    @((MarkupString)HomeText.Instructions)
-                </fieldset>
-            </div>
+    <div class="home">
+        <article>
+            <MudPaper Outlined="true" Elevation="0" Class="home-part">
+                @if (ViewModel.OnAzureAppService)
+                {
+                    <MudAlert Severity="Severity.Info" data-azure>@HomeText.Congrat_Azure</MudAlert>
+                }
+                @((MarkupString)HomeText.Instructions)
+            </MudPaper>
         </article>
-        <aside class="col-md-4 right-side-box">
-            <a class="hidden-xs hidden-sm" href="https://github.com/nulldesk/ticketdesk">@((MarkupString)HomeText.ForkMe)</a>
-            @((MarkupString)HomeText.ChangeList)
+        <aside>
+            <MudPaper Outlined="true" Elevation="0" Class="home-part">
+                @((MarkupString)HomeText.ChangeList)
+            </MudPaper>
         </aside>
-    </main>
+    </div>
 }

@@ -5,11 +5,8 @@
 
 <PageTitle>@About.Title</PageTitle>
 
-<main role="main" class="row">
-    <article class="col-md-8">
-        <header>
-            <h2>@About.Header</h2>
-        </header>
-        @((MarkupString)About.Description)
-    </article>
-</main>
+<DvPageHeader Title="@About.Header" />
+
+<article class="about">
+    @((MarkupString)About.Description)
+</article>

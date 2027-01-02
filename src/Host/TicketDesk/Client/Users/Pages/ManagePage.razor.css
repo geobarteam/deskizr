@@ -1,0 +1,10 @@
+.manage {
+    display: grid;
+    gap: var(--dv-space-6);
+    max-width: 40rem;
+}
+
+.links {
+    display: grid;
+    gap: var(--dv-space-3);
+}

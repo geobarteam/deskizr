@@ -3,7 +3,7 @@ using Deskizr.Contracts.Tickets;
 namespace Deskizr.Host.TicketDesk.Client.Tickets;
 
 /// <summary>
-/// The project menu of the signed-in bar (roadmap item P-009; the original's <c>Views/Shared/_ProjectMenu.cshtml</c> and
+/// The project menu of the top bar, for a signed-in user (roadmap item P-009; the original's <c>Views/Shared/_ProjectMenu.cshtml</c> and
 /// <c>NavigationController</c>): all projects, then each project by name, and the selected one named on its button; no menu with fewer
 /// than two projects.
 /// </summary>
@@ -17,6 +17,9 @@ public interface IProjectMenuViewModel
 
     /// <summary>True when a choice failed: the page shows the error page in its place, as the original's failing request does.</summary>
     bool Failed { get; }
+
+    /// <summary>Told when the menu is loaded and when a choice failed: the menu stands in the top bar, the page it is loaded with and fails on in the layout.</summary>
+    event Action? Changed;
 
     /// <summary>Asks the API for the menu; on a failure there is no menu.</summary>
     Task LoadAsync(CancellationToken cancellationToken);

@@ -14,8 +14,12 @@ namespace Deskizr.Test.Integration.Parity;
 /// create-database ends the empty first state the rest of the run would need.
 /// </summary>
 [Collection(EmptyDatabaseParityGroup.Name)]
-public sealed class FirstRunSetupParityTests(EmptyDatabaseParityFixture fixture)
+public sealed class FirstRunSetupParityTests(EmptyDatabaseParityFixture fixture) : IAsyncLifetime
 {
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public Task DisposeAsync() => fixture.ClosePagesAsync();
+
     private const string Email = "owner@example.com";
     private const string Password = "Setup-Pass1";
     private const string DisplayName = "Site Owner";

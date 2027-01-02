@@ -1,0 +1,114 @@
+// Goes to: the browser test project (the Pack value Design pages test), as DesignPagesTests.cs (drop the .txt), written by the design
+// skill from this template of the dotnet-shared pack's design files. Replace: <Solution> (the solution's root namespace,
+// so the namespace is the browser test project's); the body of SignInAsync (the project's one sign-in step, for the rows
+// marked "signIn"). The base address comes from the variable DESIGN_BASE_ADDRESS, else <BaseAddress> (the running application's
+// address, such as https://localhost:5001/). The project references Microsoft.Playwright and Deque.AxeCore.Playwright, versions in
+// the one place the solution keeps them.
+// D-10: every page in _docs/design-system/pages.json with an address is opened in light and in dark (the stored mode under dv-mode,
+// set before the page loads), scanned by axe for WCAG 2.2 A and AA, failing on any violation with its id, its help and its targets,
+// and photographed full-page at 1440 and 390 pixels wide under artifacts/design/ (ignored by git), named by page, mode and width.
+// No baseline and no pixel comparison: the screenshots are for the owner's eye. It runs with the integration tests. In a port the
+// skill writes here a comment with the id of the port-wide deviation that replaced the original's look.
+
+using System.Text.Json;
+using Deque.AxeCore.Commons;
+using Deque.AxeCore.Playwright;
+using Microsoft.Playwright;
+using Xunit;
+
+namespace <Solution>.Test.Design;
+
+public sealed class DesignPagesTests
+{
+    private static readonly string[] s_modes = ["light", "dark"];
+    private static readonly int[] s_widths = [1440, 390];
+    private static readonly List<string> s_tags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task Every_listed_page_has_no_axe_violation_in_light_and_dark_and_is_photographed()
+    {
+        // Arrange
+        var root = RepositoryRoot();
+        using var pages = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(root, "_docs", "design-system", "pages.json")));
+        var shots = Path.Combine(root, "artifacts", "design");
+        Directory.CreateDirectory(shots);
+        var baseAddress = Environment.GetEnvironmentVariable("DESIGN_BASE_ADDRESS") ?? "<BaseAddress>";
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync();
+        var failures = new List<string>();
+
+        // Act
+        foreach (var row in pages.RootElement.EnumerateArray())
+        {
+            if (row.TryGetProperty("skip", out _))
+            {
+                continue;
+            }
+            if (!row.TryGetProperty("address", out var address))
+            {
+                // A row with neither an address nor a skip is not passed over: the page would never be looked at.
+                failures.Add($"{row.GetProperty("route").GetString()}: the row has neither an address nor a skip");
+                continue;
+            }
+            var signIn = row.TryGetProperty("signIn", out var flag) && flag.GetBoolean();
+            foreach (var mode in s_modes)
+            {
+                await using var context = await browser.NewContextAsync(new BrowserNewContextOptions
+                {
+                    BaseURL = baseAddress,
+                    IgnoreHTTPSErrors = true,
+                    ViewportSize = new ViewportSize { Width = s_widths[0], Height = 900 },
+                });
+                // The stored mode, set before the page loads, so the boot script applies it before the first paint.
+                await context.AddInitScriptAsync($"window.localStorage.setItem(\"dv-mode\", \"{mode}\");");
+                var page = await context.NewPageAsync();
+                if (signIn)
+                {
+                    await SignInAsync(page);
+                }
+                await page.GotoAsync(address.GetString()!);
+                await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+
+                var result = await page.RunAxe(new AxeRunOptions { RunOnly = new RunOnlyOptions { Type = "tag", Values = s_tags } });
+                foreach (var violation in result.Violations)
+                {
+                    var targets = string.Join(", ", violation.Nodes.Select(node => node.Target.ToString()));
+                    failures.Add($"{address.GetString()} ({mode}): {violation.Id}: {violation.Help}: {targets}");
+                }
+
+                foreach (var width in s_widths)
+                {
+                    await page.SetViewportSizeAsync(width, 900);
+                    var name = $"{ShotName(row.GetProperty("route").GetString()!)}-{mode}-{width}.png";
+                    await page.ScreenshotAsync(new PageScreenshotOptions { Path = Path.Combine(shots, name), FullPage = true });
+                }
+            }
+        }
+
+        // Assert
+        Assert.Empty(failures);
+    }
+
+    /// <summary>The project's one sign-in step, for the rows marked "signIn". Replace this body.</summary>
+    private static Task SignInAsync(IPage page)
+    {
+        throw new NotImplementedException("Fill in the project's sign-in step before a row is marked signIn.");
+    }
+
+    private static string ShotName(string route)
+    {
+        var name = new string(route.Select(c => char.IsLetterOrDigit(c) ? c : '-').ToArray()).Trim('-');
+        return name.Length == 0 ? "home" : name;
+    }
+
+    private static string RepositoryRoot()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null && !Directory.Exists(Path.Combine(directory.FullName, "_docs", "design-system")))
+        {
+            directory = directory.Parent;
+        }
+        return directory?.FullName ?? throw new InvalidOperationException("No _docs/design-system/ above the test's folder.");
+    }
+}

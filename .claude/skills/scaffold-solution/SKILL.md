@@ -76,5 +76,6 @@ Write into `CLAUDE.md` § Project settings, keeping every value the project alre
 - What the build and the tests said: each command with its result; for the integration tests, their result or that they did not run and why.
 - The values taken without asking (in a job: every recommended value that was taken), and the Project settings written or kept.
 - With sign-in: the setting `Identity:ServerKey` and the user secrets the developer sets, as the script's report says.
-- `setup-azure-deploy` as the next step: the `azure-deploy` pack's skill, which writes `infrastructure/` and the workflows for the applications this solution now has, run in a new session.
+- `apply-design` as the next step when that skill is installed (it comes with the design files of the .NET pack, on a yes to the setup's Blazor UI question): it puts the client's layout, sample page and sign-in page on the installed design skill's parts, run in a new session, before `setup-azure-deploy`.
+- `setup-azure-deploy` as the next step after it: the `azure-deploy` pack's skill, which writes `infrastructure/` and the workflows for the applications this solution now has, run in a new session.
 - Nothing is committed: committing is the owner's.

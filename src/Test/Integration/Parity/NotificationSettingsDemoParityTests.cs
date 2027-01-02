@@ -5,8 +5,12 @@ namespace Deskizr.Test.Integration.Parity;
 
 /// <summary>Roadmap item P-023 in demo mode: the page shows only the demo mode alert (<c>Views/PushNotificationSettings/Index.cshtml:50-57</c>).</summary>
 [Collection(ParityGroup.Name)]
-public sealed class NotificationSettingsDemoParityTests(ParityFixture fixture)
+public sealed class NotificationSettingsDemoParityTests(ParityFixture fixture) : IAsyncLifetime
 {
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public Task DisposeAsync() => fixture.ClosePagesAsync();
+
     [Fact]
     [Trait("Item", "P-023")]
     public async Task In_demo_mode_the_page_shows_only_the_demo_alert()
@@ -25,6 +29,6 @@ public sealed class NotificationSettingsDemoParityTests(ParityFixture fixture)
         await Assertions.Expect(page.Locator("main .alert-warning")).ToHaveTextAsync(
             new Regex(@"^\s*TicketDesk is running demo mode\. Push notifications are disabled\.\s*To turn off demo mode, please change the setting in application configuration\.\s*$"));
         await Assertions.Expect(page.Locator("main legend")).ToHaveTextAsync(new Regex(@"^\s*Push notification settings\s*$"));
-        await Assertions.Expect(page.Locator("main form")).ToHaveCountAsync(0);
+        await Assertions.Expect(page.Locator(".body-content main form")).ToHaveCountAsync(0);
     }
 }

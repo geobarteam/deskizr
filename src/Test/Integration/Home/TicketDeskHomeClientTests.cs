@@ -34,7 +34,7 @@ public sealed class TicketDeskHomeClientTests : BunitContext
     {
         var cut = Render<HomePage>();
 
-        cut.WaitForAssertion(() => cut.Find(".alert-info h5").TextContent.ShouldBe("Congratulations! You appear to be running in Azure."));
+        cut.WaitForAssertion(() => cut.Find("[data-azure] .mud-alert-message").TextContent.ShouldBe("Congratulations! You appear to be running in Azure."));
         _network.Requested.ShouldBe([new Uri("https://localhost:7028/api/home/hosting")]);
     }
 

@@ -1,0 +1,66 @@
+@using Deskizr.Host.TicketDesk.Client.Shared.Design
+@using ActivityTexts = Deskizr.Contracts.Localization.Views.TicketActivity.Strings
+@using DomainStrings = Deskizr.Contracts.Localization.Domain.Strings
+@using ModelStrings = Deskizr.Contracts.Localization.Models.Strings
+
+@* The form of every activity on a ticket but Edit (TicketDesk.Web.Client/Views/TicketActivity/_ActivityForm.cshtml with _ActivityComment,
+   _ChangeAssignment, _ReOpen, _SupplyMoreInfo and _ModifyAttachments): the same fields and texts on the design system's form parts (DEV-55).
+   The comment's editor is started on its element and read when the form is sent. *@
+
+<EditForm Model="Input" OnSubmit="OnSubmit" data-activity-form>
+    <DvFormSection Title="@Form.DisplayName">
+        @if (Form.AssignedUsers is { } assignedUsers)
+        {
+            <div class="fields">
+                <MudSelect T="string" InputId="AssignedTo" Label="@DomainStrings.TicketAssignedTo" @bind-Value="Input.AssignedTo"
+                           ToStringFunc="NameOf" Variant="Variant.Outlined">
+                    @foreach (var user in assignedUsers)
+                    {
+                        <MudSelectItem T="string" Value="@user.Id">@user.DisplayName</MudSelectItem>
+                    }
+                </MudSelect>
+                <MudSelect T="string" InputId="Priority" Label="@DomainStrings.TicketPriority" @bind-Value="Input.Priority"
+                           ToStringFunc="PriorityText" Variant="Variant.Outlined">
+                    @foreach (var priority in (Form.Priorities ?? []).Prepend(string.Empty))
+                    {
+                        <MudSelectItem T="string" Value="@priority">@PriorityText(priority)</MudSelectItem>
+                    }
+                </MudSelect>
+            </div>
+        }
+        @if (Box is { } box)
+        {
+            <div role="group" aria-labelledby="activityStatus">
+                <span id="activityStatus" data-group-label>@box.Group</span>
+                <MudCheckBox T="bool" id="@box.Id" Label="@box.Label" @bind-Value="Input.Checked" Color="Color.Primary" aria-describedby="activityStatusHelp" />
+                <div id="activityStatusHelp" class="help">@box.Help</div>
+            </div>
+        }
+        @if (Form.Activity == "ModifyAttachments")
+        {
+            <div role="group" aria-labelledby="activityFiles">
+                <span id="activityFiles" data-group-label>@ActivityTexts.Attachments_Label</span>
+                @if (Form.DemoMode)
+                {
+                    <MudAlert Severity="Severity.Warning" data-files-notice>@((MarkupString)ActivityTexts.Attachment_Demo_Alert)</MudAlert>
+                }
+                else
+                {
+                    <FileDrop Label="@ActivityTexts.Attachments_Label" Instructions="@ActivityTexts.Attachment_Instructions" />
+                }
+            </div>
+        }
+        <div>
+            <label for="@TextEditor.CommentId">@ActivityTexts.Comment_Label</label>
+            <TextEditor Id="@TextEditor.CommentId" Name="Comment" IsHtml="Form.IsHtml" Height="150"
+                        EditText="@ActivityTexts.Comment_EditOption" PreviewText="@ActivityTexts.Comment_PreviewOption" />
+            @if (CommentError is not null)
+            {
+                <div class="validation-message" role="alert">@CommentError</div>
+            }
+        </div>
+    </DvFormSection>
+    <DvFormActions SubmitText="@Form.DisplayName">
+        <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="OnCancel" data-activity-cancel>@ActivityTexts.Form_CancelOption</MudButton>
+    </DvFormActions>
+</EditForm>

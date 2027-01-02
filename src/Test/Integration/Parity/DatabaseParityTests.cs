@@ -13,8 +13,12 @@ namespace Deskizr.Test.Integration.Parity;
 /// <c>TicketDesk.Web.Identity/Migrations/DemoIdentityDataManager.cs:52-101</c> write on a new database in demo mode.
 /// </summary>
 [Collection(DatabaseParityGroup.Name)]
-public sealed class DatabaseParityTests(DatabaseParityFixture fixture)
+public sealed class DatabaseParityTests(DatabaseParityFixture fixture) : IAsyncLifetime
 {
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public Task DisposeAsync() => fixture.ClosePagesAsync();
+
     private const string User = "17f78f38-fa68-445f-90de-38896140db28";
     private const string Admin = "64165817-9cb5-472f-8bfb-6a35ca54be6a";
     private const string Staff = "72bdddfb-805a-4883-94b9-aa494f5f52dc";

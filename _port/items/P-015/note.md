@@ -31,7 +31,9 @@ Application: `src/Application/Tickets/Domain/` (TicketsDomain.cs until it was sp
 
 API: `src/Host/TicketDesk/Api/Controllers/FileController.cs`, `src/Host/TicketDesk/Api/Controllers/TicketController.cs`
 
-Client: `src/Host/TicketDesk/Client/Tickets/AttachmentUploader.cs`, `src/Host/TicketDesk/Client/Tickets/TicketViewModel.cs`, `src/Host/TicketDesk/Client/Tickets/NewTicketViewModel.cs`, `src/Host/TicketDesk/Client/Tickets/Pages/TicketPage.razor`, `src/Host/TicketDesk/Client/ClientRegistration.cs`, `src/Host/TicketDesk/Client/wwwroot/js/ticket-file-uploader.js`, `src/Host/TicketDesk/Client/wwwroot/lib/dropzone/dropzone-min.js` and `src/Host/TicketDesk/Client/wwwroot/lib/dropzone/dropzone.css` (dropzone 6.3.5, the latest stable release; the original ships 4.2.0, BR-30)
+Client: `src/Host/TicketDesk/Client/Tickets/AttachmentUploader.cs`, `src/Host/TicketDesk/Client/Tickets/TicketViewModel.cs`, `src/Host/TicketDesk/Client/Tickets/NewTicketViewModel.cs`, `src/Host/TicketDesk/Client/Tickets/Pages/TicketPage.razor`, `src/Host/TicketDesk/Client/ClientRegistration.cs`, `src/Host/TicketDesk/Client/Shared/Design/FileDrop.razor`, `src/Host/TicketDesk/Client/Shared/Design/FileDrop.razor.cs` and `src/Host/TicketDesk/Client/Shared/Design/FileDrop.razor.css`
+
+2027-01-02: paths corrected by slice 11 of the spec DesignSystem, which removed the client's script ticket-file-uploader.js under wwwroot/js and the two files of dropzone 6.3.5 under wwwroot/lib; the behaviour now stands in the upload component named above. Nothing else in this note was changed.
 
 Reference run: `_port/reference/start.mjs` (`--no-demo`)
 

@@ -9,8 +9,12 @@ namespace Deskizr.Test.Integration.Parity;
 /// <c>TicketDesk.Web.Client/Views/Home/About.cshtml:22-25</c> with the neutral resource <c>About.Header</c>.
 /// </summary>
 [Collection(ParityGroup.Name)]
-public sealed class AboutParityTests(ParityFixture fixture)
+public sealed class AboutParityTests(ParityFixture fixture) : IAsyncLifetime
 {
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public Task DisposeAsync() => fixture.ClosePagesAsync();
+
     [Fact]
     [Trait("Item", "P-000")]
     public async Task About_opened_anonymously_shows_the_about_heading()

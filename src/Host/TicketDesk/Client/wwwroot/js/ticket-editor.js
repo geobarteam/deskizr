@@ -1,11 +1,8 @@
-// The new ticket form's editors (roadmap item P-011, DEV-27): the original's scripts and their settings, kept through JavaScript
-// interop. The libraries are the latest stable versions that serve Bootstrap 3's plugins (BR-30, P-011 Q-1): jQuery 3.8.0, Bootstrap's
-// script 3.4.1, bootstrap-datepicker 1.10.1, summernote 0.9.1 (its Bootstrap 3 build), select2 4.2.0, jQuery UI 1.14.2, and the
-// original's pagedown, which has no later release of its editor; loaded once, in the order of the original's bundles
-// (App_Start/Startup.Bundles.cs): jQuery, Bootstrap, the date picker, summernote or pagedown, select2 with jQuery UI's sortable.
-// What each does on the form is the original's: Scripts/ticketdesk/ticket-details.js (the details' editor), ticket-tags.js (the tag
-// picker), Views/Ticket/New.cshtml:59-61 (the date pickers). The tag picker asks its suggestions of the client, which asks the API with
-// the session, in place of its own Ajax call to /auto-complete/tag-list.
+// The ticket forms' text editors (roadmap item P-011, DEV-27): the original's scripts and their settings, kept through JavaScript interop. The
+// libraries are the latest stable versions (BR-30, P-011 Q-1): jQuery 3.8.0, summernote 0.9.1 in its build that needs no Bootstrap (written by
+// _tools/editor-files.mjs), and the original's pagedown, which has no later release of its editor; each loaded once, and only where a form needs
+// it. What the editor does on the form is the original's: Scripts/ticketdesk/ticket-details.js. The tags and the dates are the forms' own fields
+// (DEV-60). The lists of the application settings and the roles of a user still take select2 4.2.0 and jQuery UI 1.14.2 from here.
 
 const loaded = new Map();
 
@@ -34,24 +31,12 @@ function style(href) {
 }
 
 let current = null;
-let bootstrapDatepicker = null;
 
-async function libraries(isHtml, allowTags, culture) {
-  style('lib/bootstrap-datepicker/bootstrap-datepicker3.min.css');
+async function libraries(isHtml, culture) {
   await script('lib/jquery/jquery-3.8.0.min.js');
-  const first = !window.jQuery.fn.modal;
-  await script('lib/bootstrap/bootstrap.min.js');
-  if (first) {
-    // The client's pages handle their own dialogs (the ticket center's reset): Bootstrap's modal and collapse do nothing on a click
-    // of theirs. Its dropdowns (summernote's toolbar), tooltips and tabs (the Markdown editor's preview) stay.
-    window.jQuery(document).off('.bs.modal.data-api').off('.bs.collapse.data-api');
-  }
-  await script('lib/bootstrap-datepicker/bootstrap-datepicker.min.js');
-  // jQuery UI's full build carries a datepicker of its own under the same name; the form's date pickers are bootstrap-datepicker's.
-  bootstrapDatepicker ??= window.jQuery.fn.datepicker;
   if (isHtml) {
-    style('lib/summernote/summernote.min.css');
-    await script('lib/summernote/summernote.min.js');
+    style('lib/summernote/summernote-lite.min.css');
+    await script('lib/summernote/summernote-lite.min.js');
     if (culture === 'pt-BR') {
       await script('lib/summernote/lang/summernote-pt-BR.min.js');
     }
@@ -60,20 +45,11 @@ async function libraries(isHtml, allowTags, culture) {
     await script('lib/pagedown/Markdown.Sanitizer.js');
     await script('lib/pagedown/Markdown.Editor.js');
   }
-  if (allowTags) {
-    style('lib/select2/select2.min.css');
-    await script('lib/select2/select2.min.js');
-    if (culture === 'pt-BR') {
-      await script('lib/select2/i18n/pt-BR.js');
-    }
-    await script('lib/jquery-ui/jquery-ui.min.js');
-  }
-  window.jQuery.fn.datepicker = bootstrapDatepicker;
 }
 
 /**
  * jQuery, select2 and jQuery UI's sortable alone, once, in the order of the original's bundles, for the application settings' lists
- * (roadmap item P-019); the date picker kept as the form's when jQuery UI comes first.
+ * (roadmap item P-019).
  */
 export async function loadSelect2(culture) {
   await script('lib/jquery/jquery-3.8.0.min.js');
@@ -82,17 +58,16 @@ export async function loadSelect2(culture) {
   if (culture === 'pt-BR') {
     await script('lib/select2/i18n/pt-BR.js');
   }
-  const datepicker = window.jQuery.fn.datepicker;
   await script('lib/jquery-ui/jquery-ui.min.js');
-  if (datepicker) {
-    window.jQuery.fn.datepicker = datepicker;
-  }
 }
 
-/** ticket-details.js: summernote with the original's toolbar, or the Markdown editor with the original's converter hooks. */
-function details($, isHtml, culture, suffix = '-ticketDetails') {
+/**
+ * ticket-details.js: summernote with the original's toolbar, or the Markdown editor with the original's converter hooks, on the text area
+ * `id`.
+ */
+function text($, isHtml, culture, id) {
   if (isHtml) {
-    $(`#wmd-input${suffix}`).summernote({
+    $(`#${id}`).summernote({
       height: 200,
       lang: culture,
       toolbar: [
@@ -107,6 +82,7 @@ function details($, isHtml, culture, suffix = '-ticketDetails') {
         ['help', ['help']],
       ],
     });
+    reachable(id);
     return;
   }
 
@@ -114,66 +90,72 @@ function details($, isHtml, culture, suffix = '-ticketDetails') {
   converter.hooks.chain('preBlockGamut', (text, rbg) =>
     text.replace(/^ {0,3}""" *\n((?:.*?\n)+?) {0,3}""" *$/gm, (whole, inner) => `<blockquote>${rbg(inner)}</blockquote>\n`));
   converter.hooks.chain('postSpanGamut', (text) => text.replace(/\n/g, ' <br>\n'));
+  const suffix = id.slice('wmd-input'.length);
   new window.Markdown.Editor(converter, suffix).run();
-  // The Edit and Preview tabs (New.cshtml's data-toggle="tab"): Blazor's link handling on the document would take `#tab1` and `#tab2`,
-  // under the page's base address, as a navigation before Bootstrap's own handler sees the click, so the links show their tab themselves.
-  $('a[data-toggle="tab"][href="#tab1"], a[data-toggle="tab"][href="#tab2"]').on('click.ticketEditor', function (event) {
-    event.preventDefault();
-    event.stopPropagation();
-    $(this).tab('show');
-  });
+  const frame = document.getElementById(id).closest('[data-text-editor]');
+  for (const icon of frame.querySelectorAll('[data-editor-icon]')) {
+    const button = document.getElementById(`wmd-${icon.dataset.editorIcon}-button${suffix}`);
+    button.setAttribute('aria-label', button.title);
+    button.replaceChildren(icon.firstElementChild.cloneNode(true));
+  }
 }
 
-/**
- * ticket-tags.js: select2 with the original's options, in select2 4's terms: free tags (its `tags` with `createSearchChoice`, which adds
- * the term unless a suggestion is the same text, as select2 4's tags do), two characters before a suggestion, a comma or a space ends a
- * tag; the suggestions of the client in place of its Ajax call; the chosen tags sortable by drag, their order the order sent.
- */
-function tags($, suggestions, culture) {
-  const $tags = $('#ticketTags');
-  $tags.select2({
-    tags: true,
-    minimumInputLength: 2,
-    tokenSeparators: [',', ' '],
-    width: '100%',
-    language: culture === 'pt-BR' ? 'pt-BR' : 'en',
-    ajax: {
-      delay: 0,
-      transport: (params, success, failure) => {
-        suggestions.invokeMethodAsync('SuggestTagsAsync', params.data.term ?? '').then(success, failure);
-        return { abort: () => {} };
-      },
-      processResults: (data) => ({ results: data }),
-    },
+/** What summernote leaves out for the keyboard and a screen reader: its buttons in the order of Tab, Escape out of a list and a dialog, the name of the text. */
+function reachable(id) {
+  const editor = document.getElementById(id).nextElementSibling;
+  editor.querySelector('.note-editable').setAttribute('aria-label', document.querySelector(`label[for="${id}"]`)?.textContent.trim() ?? '');
+  editor.querySelector('.note-resizebar').removeAttribute('aria-label'); // for the mouse alone, and no role a name could stand on
+  for (const button of editor.querySelectorAll('.note-toolbar button')) {
+    button.tabIndex = 0;
+  }
+  // These two show the font and the size in use, so their name holds it too, after what it is.
+  for (const shown of editor.querySelectorAll('.note-current-fontname, .note-current-fontsize')) {
+    const button = shown.closest('button');
+    const name = document.createElement('span');
+    name.hidden = true;
+    name.textContent = button.getAttribute('aria-label');
+    shown.id = `${id}-${shown.className}`;
+    name.id = `${shown.id}-name`;
+    button.append(name);
+    button.setAttribute('aria-labelledby', `${name.id} ${shown.id}`);
+    button.removeAttribute('aria-label');
+  }
+  editor.querySelector('.note-toolbar').addEventListener('keydown', (event) => {
+    const open = event.key === 'Escape' && event.target.closest('.note-btn-group.open');
+    if (open) {
+      event.preventDefault();
+      event.stopPropagation();
+      open.classList.remove('open');
+      open.querySelector('.note-btn').focus();
+    }
   });
-  $tags.next('.select2-container').find('ul.select2-selection__rendered').sortable({
-    containment: 'parent',
-    items: 'li.select2-selection__choice',
-    update: function () {
-      $(this).children('li.select2-selection__choice').each(function () {
-        const text = $(this).attr('title');
-        $tags.children('option').filter(function () { return this.value === text; }).appendTo($tags);
-      });
-    },
-  });
+  for (const dialog of editor.querySelectorAll('.note-modal')) {
+    const close = dialog.querySelector('.close');
+    close.removeAttribute('aria-hidden');
+    window.jQuery(dialog).on('note.modal.show', () => dialog.focus()); // a dialog with a field gives that the focus afterwards
+    dialog.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        close.click();
+      }
+    });
+  }
+  // The help puts the focus back into the text as soon as it is open, in a deferred call that takes it out of the dialog again, where Escape
+  // no longer closes it. It does so once it is closed here, as the other dialogs do.
+  const context = window.jQuery(`#${id}`).data('summernote');
+  const help = context.modules.helpDialog;
+  help.show = () => {
+    help.ui.onDialogHidden(help.$dialog, () => context.invoke('editor.restoreRange'));
+    help.showHelpDialog();
+  };
 }
 
-/** The order the calendars write a date in, by language, as the form shows it and the API reads it (DEV-53); month first in English. */
-const dateFormats = { 'de-DE': 'dd.mm.yyyy', 'pt-BR': 'dd/mm/yyyy' };
-
-/** Starts the editors on the form's elements: the details' editor, the tag picker when the form shows tags, the three date pickers. */
-export async function start(isHtml, allowTags, culture, suggestions) {
-  await libraries(isHtml, allowTags, culture);
-  const $ = window.jQuery;
+/** Starts the details' editor on the text area `id`. */
+export async function start(isHtml, culture, id) {
+  await libraries(isHtml, culture);
   window.currentCulture = culture;
-  details($, isHtml, culture);
-  if (allowTags) {
-    tags($, suggestions, culture);
-  }
-  for (const id of ['#DueDateAsString', '#TargetDateAsString', '#ResolutionDateAsString']) {
-    $(id).datepicker({ autoclose: true, clearBtn: true, todayBtn: 'linked', format: dateFormats[culture] ?? 'mm/dd/yyyy' });
-  }
-  current = { isHtml, allowTags };
+  text(window.jQuery, isHtml, culture, id);
+  current = { id, isHtml };
 }
 
 /**
@@ -182,8 +164,8 @@ export async function start(isHtml, allowTags, culture, suggestions) {
  * paragraph, so its empty editor is `<p><br></p>` and its first line is wrapped in a paragraph: the empty editor reads as empty and that
  * first paragraph is unwrapped, the rest kept as the editor holds it.
  */
-function htmlDetails($, selector = '#wmd-input-ticketDetails') {
-  const $editor = $(selector);
+function html($, id) {
+  const $editor = $(`#${id}`);
   if ($editor.summernote('isEmpty')) {
     return '';
   }
@@ -196,62 +178,48 @@ function htmlDetails($, selector = '#wmd-input-ticketDetails') {
   return container.innerHTML;
 }
 
-/** The values the form sends: the details as the editor holds them, the tags as the picker joins them, the dates as typed. */
+/** The details as the editor holds them, for the form to send. */
 export function read() {
   const $ = window.jQuery;
-  const isHtml = current?.isHtml ?? false;
-  return {
-    details: isHtml ? htmlDetails($) : $('#wmd-input-ticketDetails').val(),
-    tagList: current?.allowTags ? ($('#ticketTags').val() ?? []).join(',') : '',
-    dueDate: $('#DueDateAsString').val() ?? '',
-    targetDate: $('#TargetDateAsString').val() ?? '',
-    resolutionDate: $('#ResolutionDateAsString').val() ?? '',
-  };
+  return { details: current?.isHtml ? html($, current.id) : $(`#${current?.id}`).val() };
 }
 
 let comment = null;
 
 /**
- * An activity's comment editor (roadmap item P-012): edit-ticket.js's configureCommentEditor, the same editors as the details' on the
- * form's `wmd-input-activity` (summernote with the original's toolbar, or the Markdown editor with the suffix `-activity`).
+ * An activity's comment editor (roadmap item P-012): edit-ticket.js's configureCommentEditor, the same editors as the details', on the
+ * text area `id`.
  */
-export async function startComment(isHtml, culture) {
-  await libraries(isHtml, false, culture);
+export async function startComment(isHtml, culture, id) {
+  await libraries(isHtml, culture);
   window.currentCulture = culture;
-  details(window.jQuery, isHtml, culture, '-activity');
-  comment = { isHtml };
+  text(window.jQuery, isHtml, culture, id);
+  comment = { id, isHtml };
 }
 
 /** The comment as the editor holds it; summernote's empty editor reads as empty, as for the details. */
 export function readComment() {
   const $ = window.jQuery;
-  return comment?.isHtml ? htmlDetails($, '#wmd-input-activity') : ($('#wmd-input-activity').val() ?? '');
+  if (!comment) {
+    return '';
+  }
+  return comment.isHtml ? html($, comment.id) : ($(`#${comment.id}`).val() ?? '');
 }
 
 /** Takes the comment editor off the form, which the page then removes. */
 export function stopComment() {
   const $ = window.jQuery;
-  if ($ && comment?.isHtml && $('#wmd-input-activity').length) {
-    $('#wmd-input-activity').summernote('destroy');
+  if ($ && comment?.isHtml && $(`#${comment.id}`).length) {
+    $(`#${comment.id}`).summernote('destroy');
   }
   comment = null;
 }
 
-/** Takes the editors off the page's elements, which the page then removes. */
+/** Takes the details' editor off the form, which the page then removes. */
 export function stop() {
   const $ = window.jQuery;
-  if (!$ || !current) {
-    return;
+  if ($ && current?.isHtml && $(`#${current.id}`).length) {
+    $(`#${current.id}`).summernote('destroy');
   }
-  if (current.isHtml && $('#wmd-input-ticketDetails').length) {
-    $('#wmd-input-ticketDetails').summernote('destroy');
-  }
-  if (current.allowTags && $('#ticketTags').length) {
-    $('#ticketTags').select2('destroy');
-  }
-  for (const id of ['#DueDateAsString', '#TargetDateAsString', '#ResolutionDateAsString']) {
-    $(id).datepicker('remove');
-  }
-  $('.datepicker.dropdown-menu').remove();
   current = null;
 }

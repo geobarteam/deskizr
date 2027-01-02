@@ -1,0 +1,13 @@
+.about {
+    max-width: 46rem;
+}
+
+    .about ::deep ul {
+        padding-left: var(--dv-space-6);
+    }
+
+    /* A link inside a text has a line: colour alone does not tell it. */
+    .about ::deep a {
+        color: var(--dv-color-primary-text);
+        text-decoration: underline;
+    }

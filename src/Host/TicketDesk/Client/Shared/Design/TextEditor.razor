@@ -1,0 +1,30 @@
+@* The frame of a form's text editor (GAP-3): the formatted editor (summernote) or the Markdown editor (pagedown) with its Edit and Preview tabs.
+   The editors' script (wwwroot/js/ticket-editor.js) takes the text area over and finds its parts by the ids below; the elements it writes into hold
+   no binding, so a render never touches what it made of them, and the text is read when the form is sent. *@
+
+<div class="text-editor" data-text-editor>
+    @if (IsHtml)
+    {
+        @* Hidden until the formatted editor stands in its place: text typed here before would be read as HTML (DEV-64). *@
+        <textarea id="@Id" name="@Name" value="@Value" hidden></textarea>
+    }
+    else
+    {
+        <MudTabs KeepPanelsAlive="true" Position="Position.Bottom">
+            <MudTabPanel Text="@EditText" Icon="@Icons.Material.Outlined.Edit">
+                <div id="wmd-button-bar@(Suffix)" class="buttons"></div>
+                <textarea id="@Id" name="@Name" class="text" style="height:@(Height)px" value="@Value"></textarea>
+            </MudTabPanel>
+            <MudTabPanel Text="@PreviewText" Icon="@Icons.Material.Outlined.Visibility">
+                <div id="wmd-preview@(Suffix)" class="preview" style="min-height:@(Height)px"></div>
+            </MudTabPanel>
+        </MudTabs>
+        @* The pictures of the Markdown editor's buttons, which its script puts in place of the library's own. *@
+        <div hidden>
+            @foreach (var (button, icon) in s_icons)
+            {
+                <span data-editor-icon="@button"><MudIcon Icon="@icon" Size="Size.Small" /></span>
+            }
+        </div>
+    }
+</div>

@@ -36,20 +36,24 @@ public sealed class NotificationDeliveryParityTests(NotificationDeliveryParityFi
             """);
     }
 
-    public Task DisposeAsync() => ExecuteAsync(
-        $"""
-        DELETE FROM notifications.TicketPushNotificationItems;
-        DELETE FROM notifications.PushNotificationItems;
-        DELETE FROM dbo.TicketEventNotifications;
-        DELETE FROM dbo.TicketEvents WHERE ForActivity NOT IN (32768, 65536);
-        DELETE g FROM dbo.TicketTags g JOIN dbo.Tickets t ON t.TicketId = g.TicketId WHERE t.Title LIKE N'{TitlePrefix}%';
-        DELETE e FROM dbo.TicketEvents e JOIN dbo.Tickets t ON t.TicketId = e.TicketId WHERE t.Title LIKE N'{TitlePrefix}%';
-        DELETE s FROM dbo.TicketSubscribers s JOIN dbo.Tickets t ON t.TicketId = s.TicketId WHERE t.Title LIKE N'{TitlePrefix}%';
-        DELETE FROM dbo.Tickets WHERE Title LIKE N'{TitlePrefix}%';
-        UPDATE t SET t.LastUpdateBy = s.LastUpdateBy, t.LastUpdateDate = s.LastUpdateDate
-        FROM dbo.Tickets t JOIN dbo.p022_Tickets s ON s.TicketId = t.TicketId;
-        DROP TABLE dbo.p022_Tickets;
-        """);
+    public async Task DisposeAsync()
+    {
+        await fixture.ClosePagesAsync();
+        await ExecuteAsync(
+            $"""
+            DELETE FROM notifications.TicketPushNotificationItems;
+            DELETE FROM notifications.PushNotificationItems;
+            DELETE FROM dbo.TicketEventNotifications;
+            DELETE FROM dbo.TicketEvents WHERE ForActivity NOT IN (32768, 65536);
+            DELETE g FROM dbo.TicketTags g JOIN dbo.Tickets t ON t.TicketId = g.TicketId WHERE t.Title LIKE N'{TitlePrefix}%';
+            DELETE e FROM dbo.TicketEvents e JOIN dbo.Tickets t ON t.TicketId = e.TicketId WHERE t.Title LIKE N'{TitlePrefix}%';
+            DELETE s FROM dbo.TicketSubscribers s JOIN dbo.Tickets t ON t.TicketId = s.TicketId WHERE t.Title LIKE N'{TitlePrefix}%';
+            DELETE FROM dbo.Tickets WHERE Title LIKE N'{TitlePrefix}%';
+            UPDATE t SET t.LastUpdateBy = s.LastUpdateBy, t.LastUpdateDate = s.LastUpdateDate
+            FROM dbo.Tickets t JOIN dbo.p022_Tickets s ON s.TicketId = t.TicketId;
+            DROP TABLE dbo.p022_Tickets;
+            """);
+    }
 
     /// <summary>
     /// A ticket created by the help desk user on behalf of the regular user and assigned to the administrator: at the scheduler's next
@@ -182,14 +186,14 @@ public sealed class NotificationDeliveryParityTests(NotificationDeliveryParityFi
         var page = await SignedInPageAsync(Staff);
         await page.GotoAsync("ticket/new");
         await Assertions.Expect(page.Locator(S.NewTicketHtmlEditor)).ToBeVisibleAsync();
-        await page.Locator(S.NewTicketProject).SelectOptionAsync(new SelectOptionValue { Label = "Default" });
+        await fixture.ChooseAsync(page, S.NewTicketProject, "Default");
         await page.Locator(S.NewTicketTitle).FillAsync($"{TitlePrefix}{title}");
-        await page.Locator(S.NewTicketType).SelectOptionAsync("Problem");
-        await page.Locator(S.NewTicketCategory).SelectOptionAsync("Hardware");
+        await fixture.ChooseAsync(page, S.NewTicketType, "Problem");
+        await fixture.ChooseAsync(page, S.NewTicketCategory, "Hardware");
         await page.Locator(S.NewTicketHtmlEditor).ClickAsync();
         await page.Locator(S.NewTicketHtmlEditor).PressSequentiallyAsync("Since this morning");
-        await page.Locator(S.NewTicketOwner).SelectOptionAsync(RegularUserId);
-        await page.Locator(S.NewTicketAssignedTo).SelectOptionAsync(AdminUserId);
+        await fixture.ChooseAsync(page, S.NewTicketOwner, "Regular User");
+        await fixture.ChooseAsync(page, S.NewTicketAssignedTo, "Admin User");
         await page.Locator(S.NewTicketSubmit).ClickAsync();
         await Assertions.Expect(page.Locator(S.TicketEventTitles)).ToHaveTextAsync(["HelpDesk User created the ticket on behalf of Regular User"]);
         return await TicketIdAsync($"{TitlePrefix}{title}");

@@ -14,8 +14,12 @@ namespace Deskizr.Test.Integration.Parity;
 /// the session (DEV-27); its upload is a JSON request (DEV-7). Each test removes the files it wrote and the events it caused.
 /// </summary>
 [Collection(ParityGroup.Name)]
-public sealed class AttachmentParityTests(ParityFixture fixture)
+public sealed class AttachmentParityTests(ParityFixture fixture) : IAsyncLifetime
 {
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public Task DisposeAsync() => fixture.ClosePagesAsync();
+
     private ParitySelectors S => fixture.Selectors;
 
     [Fact]

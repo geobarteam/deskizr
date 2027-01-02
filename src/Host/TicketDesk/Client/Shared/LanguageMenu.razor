@@ -1,0 +1,13 @@
+@using Deskizr.Contracts.Localization.Views.Shared
+
+@* The original's language menu (TicketDesk.Web.Client/Views/Shared/_LanguageOptions.cshtml): each language a link to the address that
+   keeps it and goes back. A click outside closes the menu and reaches what was clicked, as in the original. *@
+
+<div id="languageMenu" class="language-menu">
+    <MudMenu Label="@_Layout.Language" AriaLabel="@_Layout.Language" StartIcon="@Icons.Material.Outlined.Language" EndIcon="@Icons.Material.Outlined.ArrowDropDown" Modal="false">
+        @foreach (var culture in Layout.Cultures)
+        {
+            <MudMenuItem data-language="@culture.Key" Href="@($"/language?name={culture.Key}")" Label="@culture.Value" />
+        }
+    </MudMenu>
+</div>

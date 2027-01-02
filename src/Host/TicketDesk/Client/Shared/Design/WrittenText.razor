@@ -1,0 +1,4 @@
+@* The place for a text a user wrote, a ticket's details or a comment: HTML the API has sanitized (TicketTextGateway), never a text as it
+   was typed. It may hold colours its author chose, so slice 21 of spec DesignSystem gives it a light surface in both modes (GAP-7). *@
+
+<div class="written-text" data-written-text @attributes="Attributes">@((MarkupString)Html)</div>

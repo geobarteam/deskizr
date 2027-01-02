@@ -1,0 +1,39 @@
+@using DesignStrings = Deskizr.Contracts.Localization.DesignSystem.Strings
+
+@* A field for tags that keep their order (GAP-1), in place of the original's picker (TicketDesk.Web.Client/Scripts/ticketdesk/ticket-tags.js):
+   free tags, ended by a comma, a space or Enter, or taken from the suggestions; the keys are DEV-60's. *@
+
+<div id="@FieldId" class="tag-input">
+    <label for="@Id">@Label</label>
+    <div class="box">
+        @if (Tags.Count > 0)
+        {
+            <ul class="tags" aria-label="@Label" @onpointerup="DropAsync" @onpointerleave="LeaveTags">
+                @foreach (var tag in Tags)
+                {
+                    <li @key="tag" class="@ClassOf(tag)" data-tag @onpointerdown="args => Take(tag, args)" @onpointerenter="args => Pass(tag, args)" @onkeydown="args => MoveByKeyAsync(tag, args)">
+                        <span>@tag</span>
+                        <MudIconButton @ref="_buttons[tag]" Icon="@Icons.Material.Outlined.Close" Size="Size.Small" OnClick="() => RemoveAsync(tag)"
+                                       aria-label="@Text(DesignStrings.TagRemove, tag)" aria-describedby="@HintId" />
+                    </li>
+                }
+            </ul>
+        }
+        <input id="@Id" @ref="_field" type="text" role="combobox" autocomplete="off" aria-autocomplete="list" aria-expanded="@(IsOpen ? "true" : "false")" aria-controls="@(IsOpen ? ListId : null)"
+               aria-activedescendant="@(_active < 0 ? null : OptionId(_active))" aria-describedby="@HintId"
+               @bind:get="_text" @bind:set="TypeAsync" @bind:event="oninput" @onkeydown="PressAsync" @onblur="Leave" />
+        @if (IsOpen)
+        {
+            @* The field keeps the focus while a suggestion is clicked. *@
+            <ul id="@ListId" class="suggestions" role="listbox" aria-label="@Label" @onmousedown:preventDefault>
+                @for (var index = 0; index < _suggestions.Count; index++)
+                {
+                    var suggestion = _suggestions[index];
+                    <li id="@OptionId(index)" role="option" aria-selected="@(index == _active ? "true" : "false")" @onclick="() => AddAsync(suggestion)">@suggestion</li>
+                }
+            </ul>
+        }
+    </div>
+    <p id="@HintId" class="hint">@DesignStrings.TagHint</p>
+    <p class="read-out" role="status">@_moved</p>
+</div>

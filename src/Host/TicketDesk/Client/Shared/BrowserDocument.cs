@@ -16,6 +16,10 @@ public sealed class BrowserDocument(IJSRuntime js) : IBrowserDocument
 
     public async Task<string> GetReferrerAsync() => await (await ModuleAsync()).InvokeAsync<string>("getReferrer");
 
+    public async Task SetLanguageAsync(string language) => await (await ModuleAsync()).InvokeVoidAsync("setLanguage", language);
+
+    public async Task FocusMainHeadingAsync() => await (await ModuleAsync()).InvokeVoidAsync("focusMainHeading");
+
     private async ValueTask<IJSObjectReference> ModuleAsync() =>
         _module ??= await js.InvokeAsync<IJSObjectReference>("import", "./js/document.js");
 }

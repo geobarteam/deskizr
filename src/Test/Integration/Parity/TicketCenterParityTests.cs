@@ -11,6 +11,7 @@ namespace Deskizr.Test.Integration.Parity;
 /// starts from no user settings, the same SQL on both, so every user starts on the default lists. A row is compared by its cells up to
 /// the due date: the created and updated dates are the moment each application seeded its demo data. Paging, sorting and filtering
 /// re-render the list in place on both (the original by Ajax partials, the port by the API, DEV-27); reset is a JSON request (DEV-7).
+/// No demo ticket has a due date, so the word of a due or overdue one (DEV-57) is the page test's; an empty list says so on Deskizr only (DEV-59).
 /// </summary>
 [Collection(ParityGroup.Name)]
 public sealed class TicketCenterParityTests(ParityFixture fixture) : IAsyncLifetime
@@ -28,7 +29,11 @@ public sealed class TicketCenterParityTests(ParityFixture fixture) : IAsyncLifet
 
     public Task InitializeAsync() => ExecuteAsync("DELETE FROM dbo.UserSettings;");
 
-    public Task DisposeAsync() => ExecuteAsync("DELETE FROM dbo.UserSettings;");
+    public async Task DisposeAsync()
+    {
+        await fixture.ClosePagesAsync();
+        await ExecuteAsync("DELETE FROM dbo.UserSettings;");
+    }
 
     [Theory]
     [Trait("Item", "P-008")]
@@ -79,12 +84,15 @@ public sealed class TicketCenterParityTests(ParityFixture fixture) : IAsyncLifet
 
         await Assertions.Expect(page.Locator(S.TicketListTotal)).ToHaveTextAsync("of 1");
         await Assertions.Expect(page.Locator(S.TicketListPager)).ToHaveTextAsync(["1"]);
-        await Assertions.Expect(page.Locator(S.TicketListPager + ".active")).ToHaveTextAsync("1");
+        await Assertions.Expect(page.Locator(S.TicketListCurrentPage)).ToHaveTextAsync("1");
 
         await page.GotoAsync("tickets/mytickets");
 
         await Assertions.Expect(page.Locator(S.TicketListTotal)).ToHaveTextAsync("of 0");
         await Assertions.Expect(page.Locator(S.TicketListPager)).ToHaveCountAsync(0);
+
+        // DEV-59: the original shows nothing in the place of the rows, Deskizr says that there is nothing.
+        await Assertions.Expect(page.Locator(S.TicketListEmptyState)).ToHaveCountAsync(fixture.Application == ParityApplication.Port ? 1 : 0);
     }
 
     [Fact]
@@ -151,28 +159,30 @@ public sealed class TicketCenterParityTests(ParityFixture fixture) : IAsyncLifet
         await page.GotoAsync("tickets/opentickets");
         await Assertions.Expect(page.Locator(S.TicketListTotal)).ToHaveTextAsync("of 36");
         await Assertions.Expect(page.Locator(S.TicketListStatusFilter)).ToBeDisabledAsync();
-        await Assertions.Expect(page.Locator(S.TicketListOwnerFilter).Locator("option"))
+        await Assertions.Expect(await fixture.OpenChoicesAsync(page, S.TicketListOwnerFilter))
             .ToHaveTextAsync(["-- anyone --", "Regular User"]);
-        await Assertions.Expect(page.Locator(S.TicketListAssignedFilter).Locator("option"))
+        await fixture.CloseChoicesAsync(page);
+        await Assertions.Expect(await fixture.OpenChoicesAsync(page, S.TicketListAssignedFilter))
             .ToHaveTextAsync(["-- anyone --", "-- unassigned --", "HelpDesk User"]);
+        await fixture.CloseChoicesAsync(page);
 
-        await page.Locator(S.TicketListOwnerFilter).SelectOptionAsync(new SelectOptionValue { Label = "Regular User" });
+        await fixture.ChooseAsync(page, S.TicketListOwnerFilter, "Regular User");
 
         await Assertions.Expect(page.Locator(S.TicketListTotal)).ToHaveTextAsync("of 19");
 
-        await page.Locator(S.TicketListAssignedFilter).SelectOptionAsync("unassigned");
+        await fixture.ChooseAsync(page, S.TicketListAssignedFilter, "-- unassigned --");
 
         await Assertions.Expect(page.Locator(S.TicketListTotal)).ToHaveTextAsync("of 1");
         (await RowsAsync(page)).ShouldBe([UnassignedRow]);
 
-        await page.Locator(S.TicketListOwnerFilter).SelectOptionAsync("anyone");
+        await fixture.ChooseAsync(page, S.TicketListOwnerFilter, "-- anyone --");
         await Assertions.Expect(page.Locator(S.TicketListTotal)).ToHaveTextAsync("of 1");
         // the total stays the same, so the owner filter's request is waited for by the network going quiet before the next change
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
-        await page.Locator(S.TicketListAssignedFilter).SelectOptionAsync("anyone");
+        await fixture.ChooseAsync(page, S.TicketListAssignedFilter, "-- anyone --");
         await Assertions.Expect(page.Locator(S.TicketListTotal)).ToHaveTextAsync("of 36");
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
-        await page.Locator(S.TicketListPageSize).SelectOptionAsync("10");
+        await fixture.ChooseAsync(page, S.TicketListPageSize, "10");
 
         await Assertions.Expect(page.Locator(S.TicketListPager)).ToHaveTextAsync(["1", "2", "3", "4", "»"]);
         var ids = await TicketIdsAsync(page);
@@ -181,7 +191,7 @@ public sealed class TicketCenterParityTests(ParityFixture fixture) : IAsyncLifet
 
         await page.GotoAsync("tickets/opentickets");
 
-        await Assertions.Expect(page.Locator(S.TicketListPageSize)).ToHaveValueAsync("10");
+        await fixture.ExpectChosenAsync(page, S.TicketListPageSize, "10", "10");
         await Assertions.Expect(page.Locator(S.TicketListPager)).ToHaveTextAsync(["1", "2", "3", "4", "»"]);
     }
 
@@ -191,16 +201,16 @@ public sealed class TicketCenterParityTests(ParityFixture fixture) : IAsyncLifet
     {
         var page = await SignedInPageAsync(Staff);
         await page.GotoAsync("tickets/unassigned");
-        await Assertions.Expect(page.Locator(S.TicketListStatusFilter)).ToHaveValueAsync("Open");
+        await fixture.ExpectChosenAsync(page, S.TicketListStatusFilter, "Open", "-- open --");
         await Assertions.Expect(page.Locator(S.TicketListAssignedFilter)).ToBeDisabledAsync();
 
-        await page.Locator(S.TicketListStatusFilter).SelectOptionAsync("Closed");
+        await fixture.ChooseAsync(page, S.TicketListStatusFilter, "Closed");
 
         await Assertions.Expect(page.Locator(S.TicketListTotal)).ToHaveTextAsync("of 0");
         (await RowsAsync(page)).ShouldBeEmpty();
         await Assertions.Expect(page.Locator(S.TicketListPager)).ToHaveCountAsync(0);
 
-        await page.Locator(S.TicketListStatusFilter).SelectOptionAsync("Any");
+        await fixture.ChooseAsync(page, S.TicketListStatusFilter, "-- any --");
 
         await Assertions.Expect(page.Locator(S.TicketListTotal)).ToHaveTextAsync("of 1");
     }
@@ -243,10 +253,7 @@ public sealed class TicketCenterParityTests(ParityFixture fixture) : IAsyncLifet
     private ILocator HeaderLink(IPage page, string text) =>
         page.Locator(S.TicketListHeaderLinks).GetByText(text, new() { Exact = true });
 
-    /// <summary>Each row's cells up to the due date, the spaces collapsed, joined by <c>|</c>.</summary>
-    private async Task<string[]> RowsAsync(IPage page) =>
-        [.. await page.Locator(S.TicketListRows).EvaluateAllAsync<string[]>(
-            "rows => rows.map(row => [...row.cells].slice(0, 9).map(cell => cell.innerText.replace(/\\s+/g, ' ').trim()).join('|'))")];
+    private Task<string[]> RowsAsync(IPage page) => fixture.TicketRowsAsync(page);
 
     private async Task<int[]> TicketIdsAsync(IPage page) =>
         [.. (await RowsAsync(page)).Select(row => int.Parse(row[1..row.IndexOf(' ', StringComparison.Ordinal)], System.Globalization.CultureInfo.InvariantCulture))];

@@ -14,8 +14,12 @@ namespace Deskizr.Test.Integration.Parity;
 /// (<c>TicketDesk.Web.Client/Web.config:35-37</c>).
 /// </summary>
 [Collection(ParityGroup.Name)]
-public sealed partial class AnonymousPagesParityTests(ParityFixture fixture)
+public sealed partial class AnonymousPagesParityTests(ParityFixture fixture) : IAsyncLifetime
 {
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public Task DisposeAsync() => fixture.ClosePagesAsync();
+
     [Theory]
     [Trait("Item", "P-001")]
     [InlineData("")]
@@ -30,6 +34,26 @@ public sealed partial class AnonymousPagesParityTests(ParityFixture fixture)
         await Assertions.Expect(page.Locator(fixture.Selectors.HomeChangeListHeading)).ToHaveTextAsync("TD 2.5 Change List");
         await Assertions.Expect(page).ToHaveTitleAsync("TicketDesk");
         await Assertions.Expect(page.Locator(fixture.Selectors.HomeAzureAlert)).ToHaveCountAsync(0);
+    }
+
+    /// <summary>
+    /// The home page leads to the project on GitHub, by a picture from another site on the original, in the page twice, for a wide screen and for a phone
+    /// (<c>Views/Home/Index.cshtml</c>, whose picture says the same words), once and by those words as a text on the port (DEV-62).
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-001")]
+    [Trait("AC", "AC-7")]
+    [Trait("Deviation", "DEV-62")]
+    public async Task Home_leads_to_the_project_on_GitHub()
+    {
+        var page = await fixture.NewPageAsync();
+        var (texts, pictures) = fixture.Application == ParityApplication.Original ? (new[] { "", "" }, 2) : (["Fork me on GitHub"], 0);
+
+        await page.GotoAsync("");
+
+        await Assertions.Expect(page.Locator(fixture.Selectors.HomeForkLink)).ToHaveTextAsync(texts);
+        await Assertions.Expect(page.Locator(fixture.Selectors.HomeForkLink).GetByAltText("Fork me on GitHub")).ToHaveCountAsync(pictures);
+        await Assertions.Expect(page.Locator("main img")).ToHaveCountAsync(pictures);
     }
 
     [Fact]
@@ -68,12 +92,6 @@ public sealed partial class AnonymousPagesParityTests(ParityFixture fixture)
     [InlineData("Ticket Center", "/tickets")]
     [InlineData("New Ticket", "/ticket/new")]
     [InlineData("Sign In", "/user/sign-in")]
-    [InlineData("Manage Users", "/admin/users")]
-    [InlineData("Manage Projects", "/admin/projects")]
-    [InlineData("Application Settings", "/admin/application-settings")]
-    [InlineData("Push Notification Settings", "/admin/push-notification-settings")]
-    [InlineData("Demo Data Management", "/admin/data-management/demo")]
-    [InlineData("Search Management", "/admin/search-manager")]
     [InlineData("English", "/language?name=en-US")]
     [InlineData("Português do Brasil", "/language?name=pt-BR")]
     [InlineData("Deutsch (Deutschland)", "/language?name=de-DE")]
@@ -83,9 +101,37 @@ public sealed partial class AnonymousPagesParityTests(ParityFixture fixture)
         var page = await fixture.NewPageAsync();
 
         await page.GotoAsync("about");
+        await fixture.ShowMenuLinksAsync(page);
 
         await Assertions.Expect(MenuLink(page, text))
             .ToHaveAttributeAsync("href", href);
+    }
+
+    /// <summary>
+    /// The original's page holds the settings links for everybody and shows them on a phone; the port offers them to an administrator
+    /// only, on every screen (DEV-56). The pages refuse a visitor on both.
+    /// </summary>
+    [Theory]
+    [Trait("Item", "P-001")]
+    [Trait("AC", "AC-2")]
+    [Trait("Deviation", "DEV-56")]
+    [InlineData("Manage Users", "/admin/users")]
+    [InlineData("Manage Projects", "/admin/projects")]
+    [InlineData("Application Settings", "/admin/application-settings")]
+    [InlineData("Push Notification Settings", "/admin/push-notification-settings")]
+    [InlineData("Demo Data Management", "/admin/data-management/demo")]
+    [InlineData("Search Management", "/admin/search-manager")]
+    public async Task The_settings_links_are_in_an_anonymous_visitor_s_menu_on_the_original_only(string text, string href)
+    {
+        var page = await fixture.NewPageAsync();
+        string[] expected = fixture.Application == ParityApplication.Original ? [href] : [];
+
+        await page.GotoAsync("about");
+
+        await Assertions.Expect(page.Locator(fixture.Selectors.SignInLink)).ToHaveCountAsync(1);
+        await Assertions.Expect(MenuLink(page, "Settings")).ToHaveCountAsync(expected.Length);
+        (await MenuLink(page, text).EvaluateAllAsync<string[]>("links => links.map(link => link.getAttribute('href'))")).ShouldBe(expected);
+        await Assertions.Expect(page.Locator(fixture.Selectors.AdminMenuToggle)).ToHaveCountAsync(0);
     }
 
     [Theory]
@@ -117,15 +163,17 @@ public sealed partial class AnonymousPagesParityTests(ParityFixture fixture)
             .ToHaveTextAsync($"TicketDesk v2.5 | © 2008 - {year} | NullDesk Solutions (Stephen M. Redd)");
     }
 
+    /// <summary>The account menu of a visitor opens on a click and offers Sign In; on the port the link is there at once, in the top bar (DEV-55).</summary>
     [Fact]
     [Trait("Item", "P-001")]
+    [Trait("AC", "AC-2")]
+    [Trait("Deviation", "DEV-55")]
     public async Task The_account_menu_opens_on_a_click_and_offers_sign_in()
     {
         var page = await fixture.NewPageAsync();
         await page.GotoAsync("about");
-        await Assertions.Expect(page.Locator(fixture.Selectors.SignInLink)).ToBeHiddenAsync();
 
-        await page.Locator(fixture.Selectors.AccountMenuToggle).ClickAsync();
+        await fixture.OpenVisitorLinksAsync(page);
 
         await Assertions.Expect(page.Locator(fixture.Selectors.SignInLink)).ToBeVisibleAsync();
     }
@@ -145,12 +193,15 @@ public sealed partial class AnonymousPagesParityTests(ParityFixture fixture)
     }
 
     /// <summary>
+    /// On the port the mark is the one a screen reader tells, <c>aria-current</c> (DEV-55).
     /// The current page's menu entry is marked active (<c>Views/Shared/_Layout.cshtml:80, 117</c> through
     /// <c>HtmlHelperExtensions.IsActiveRoute</c>, which compares the route's action and controller): Home on <c>/</c> and
     /// <c>/index</c> (both <c>HomeController.Index</c>), About on <c>/about</c>, and no other entry.
     /// </summary>
     [Theory]
     [Trait("Item", "P-001")]
+    [Trait("AC", "AC-3")]
+    [Trait("Deviation", "DEV-55")]
     [InlineData("", "Home")]
     [InlineData("index", "Home")]
     [InlineData("about", "About")]
@@ -182,37 +233,41 @@ public sealed partial class AnonymousPagesParityTests(ParityFixture fixture)
 
     /// <summary>
     /// An open menu closes on a click anywhere outside it, as Bootstrap's dropdown does in the original (its document-wide
-    /// click handler <c>clearMenus</c>, <c>Scripts/bootstrap.js:781-800, 903</c>).
+    /// click handler <c>clearMenus</c>, <c>Scripts/bootstrap.js:781-800, 903</c>): the account menu there; on the port, where a visitor
+    /// has no such menu, the language menu (DEV-55).
     /// </summary>
     [Fact]
     [Trait("Item", "P-001")]
+    [Trait("AC", "AC-4")]
+    [Trait("Deviation", "DEV-55")]
     public async Task An_open_menu_closes_on_a_click_outside_it()
     {
         var page = await fixture.NewPageAsync();
         await page.GotoAsync("about");
-        await page.Locator(fixture.Selectors.AccountMenuToggle).ClickAsync();
-        await Assertions.Expect(page.Locator(fixture.Selectors.SignInLink)).ToBeVisibleAsync();
+        var (toggle, link) = fixture.VisitorMenu(page);
+        await toggle.ClickAsync();
+        await Assertions.Expect(link).ToBeVisibleAsync();
 
         await page.Locator(fixture.Selectors.AboutHeading).ClickAsync();
 
-        await Assertions.Expect(page.Locator(fixture.Selectors.SignInLink)).ToBeHiddenAsync();
+        await Assertions.Expect(link).ToBeHiddenAsync();
     }
 
     /// <summary>
     /// The header's brand link shows the TicketDesk logo: the style sheet sets it as the link's background
-    /// (<c>Content/Site.css:47-52</c>, <c>url('Images/TicketDesk-2.5-mobile.png')</c>), and that image loads.
+    /// (<c>Content/Site.css:47-52</c>, <c>url('Images/TicketDesk-2.5-mobile.png')</c>), and that image loads. On the port the top bar
+    /// shows the name Deskizr beside the Digiverse mark, and that image loads (DEV-55).
     /// </summary>
     [Fact]
     [Trait("Item", "P-001")]
+    [Trait("Deviation", "DEV-55")]
     public async Task The_header_brand_shows_the_logo_and_the_logo_loads()
     {
         var page = await fixture.NewPageAsync();
         await page.GotoAsync("");
-        var brand = page.Locator(fixture.Selectors.BrandLink);
-        await Assertions.Expect(brand).ToHaveCSSAsync("background-image", LogoBackground());
 
-        var background = await brand.EvaluateAsync<string>("element => getComputedStyle(element).backgroundImage");
-        var response = await page.APIRequest.GetAsync(LogoBackground().Match(background).Groups["url"].Value);
+        var logo = await LogoAddressAsync(page.Locator(fixture.Selectors.BrandLink));
+        var response = await page.APIRequest.GetAsync(logo);
 
         response.Status.ShouldBe(200);
         response.Headers["content-type"].ShouldStartWith("image/");
@@ -238,6 +293,21 @@ public sealed partial class AnonymousPagesParityTests(ParityFixture fixture)
 
     [GeneratedRegex("""url\("(?<url>[^"]*/Images/TicketDesk-2\.5-mobile\.png)"\)""", RegexOptions.IgnoreCase)]
     private static partial Regex LogoBackground();
+
+    /// <summary>The address of the logo's image, once the brand shows it: the original's background picture, the port's mark beside its name.</summary>
+    private async Task<string> LogoAddressAsync(ILocator brand)
+    {
+        if (fixture.Application == ParityApplication.Port)
+        {
+            await Assertions.Expect(brand).ToHaveTextAsync("Deskizr");
+            await Assertions.Expect(brand.Locator("img")).ToBeVisibleAsync();
+            return await brand.Locator("img").EvaluateAsync<string>("image => image.src");
+        }
+
+        await Assertions.Expect(brand).ToHaveCSSAsync("background-image", LogoBackground());
+        var background = await brand.EvaluateAsync<string>("element => getComputedStyle(element).backgroundImage");
+        return LogoBackground().Match(background).Groups["url"].Value;
+    }
 
     /// <summary>The menu link whose whole text, an icon aside, is <paramref name="text"/>.</summary>
     private ILocator MenuLink(IPage page, string text) =>

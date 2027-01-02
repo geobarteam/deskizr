@@ -16,7 +16,7 @@ namespace Deskizr.Test.Integration.Home;
 /// so no parity test can assert it on both. Rendered with bUnit through the client's router on its real registrations, only the
 /// API client and the clock faked (BR-13).
 /// </summary>
-public sealed class TicketDeskNotFoundTests : BunitContext
+public sealed class TicketDeskNotFoundTests : DesignSystemContext
 {
     public TicketDeskNotFoundTests()
     {
@@ -29,10 +29,7 @@ public sealed class TicketDeskNotFoundTests : BunitContext
         Services.AddSingleton(Substitute.For<IHomeApi>());
 
         // The first-run setup's gate in front of the router (roadmap item P-024) asks the API for the database's state: a ready database.
-        var setup = Substitute.For<Contracts.Tickets.IFirstRunSetupApi>();
-        setup.GetStateAsync(Arg.Any<CancellationToken>()).Returns(new Contracts.Tickets.DatabaseStateDto(true, true, true, null, false, null, null, false, null, null, null));
-        Services.RemoveAll<Contracts.Tickets.IFirstRunSetupApi>();
-        Services.AddSingleton(setup);
+        AddFakeSetupApi(ReadyDatabase);
         var time = Substitute.For<TimeProvider>();
         time.GetUtcNow().Returns(new DateTimeOffset(2026, 6, 1, 12, 0, 0, TimeSpan.Zero));
         time.LocalTimeZone.Returns(TimeZoneInfo.Utc);
@@ -45,6 +42,7 @@ public sealed class TicketDeskNotFoundTests : BunitContext
 
     [Fact]
     [Trait("Item", "P-001")]
+    [Trait("AC", "AC-7")]
     [Trait("Deviation", "DEV-28")]
     public void An_address_no_route_matches_shows_the_clients_not_found_page_inside_the_layout()
     {
@@ -52,9 +50,9 @@ public sealed class TicketDeskNotFoundTests : BunitContext
 
         var cut = Render<App>();
 
-        cut.WaitForAssertion(() => cut.Find("h3").TextContent.ShouldBe("Not Found"));
-        cut.Find("h3 + p").TextContent.ShouldBe("Sorry, the content you are looking for does not exist.");
-        cut.Find("footer p").TextContent.ShouldContain("2008 - 2026");
+        cut.WaitForAssertion(() => cut.FindAll("[data-dv-part=main] [data-dv=page-header] h1").Select(heading => heading.TextContent).ShouldBe(["Not Found"]));
+        cut.Find("[data-dv=empty-state] [data-dv-part=title]").TextContent.ShouldBe("Sorry, the content you are looking for does not exist.");
+        cut.Find("[data-dv-part=footer] p").TextContent.ShouldContain("2008 - 2026");
         cut.Markup.ShouldNotContain("The resource cannot be found.");
         cut.Markup.ShouldNotContain("Server Error");
     }

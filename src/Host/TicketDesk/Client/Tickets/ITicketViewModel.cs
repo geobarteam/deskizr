@@ -30,13 +30,23 @@ public interface ITicketViewModel
     /// <summary>An activity's button: its form from the API, under the buttons (<c>editTicket.loadActivity</c>).</summary>
     Task OpenActivityAsync(string activity, CancellationToken cancellationToken);
 
-    /// <summary>Edit's values (roadmap item P-013) that the page binds: the lists and text boxes the editors' scripts do not take over.</summary>
+    /// <summary>Edit's values (roadmap item P-013) but for the details, which their editor holds.</summary>
     TicketEditInput EditInput { get; }
 
     /// <summary>The messages of a refused Edit, each with its field (only those of a field are shown, as the original's form shows them).</summary>
     IReadOnlyList<KeyValuePair<string, string>> EditErrors { get; }
 
-    /// <summary>Starts the comment's editor once the form is on the page, once per form, and for Edit the details' editor, the tag picker and the date pickers.</summary>
+    /// <summary>
+    /// The text of one of Edit's dates, typed or picked, by the name of its field: the day the form opened with is written as it was shown, since
+    /// another spelling of it would be listed as a change; another day as the calendar writes it; text that is no date stays as typed and is
+    /// refused at its field (DEV-61).
+    /// </summary>
+    void SetEditDate(string field, string? text);
+
+    /// <summary>The names of the tags that start with <paramref name="term"/>, as the API lists them; none when it fails.</summary>
+    Task<IReadOnlyList<string>> SuggestTagsAsync(string term);
+
+    /// <summary>Starts the comment's editor once the form is on the page, once per form, and for Edit the details' editor.</summary>
     Task StartCommentEditorAsync();
 
     /// <summary>Cancel: the form closed, nothing sent (<c>editTicket.cancelActivity</c>).</summary>
@@ -45,7 +55,7 @@ public interface ITicketViewModel
     /// <summary>
     /// The form's button: a comment the activity requires asked for, as the original's form checks it; otherwise the activity posted, and
     /// on success the form closed and the ticket shown again (<c>editTicket.completeActivity</c>). Refused, the form stays, as the original
-    /// shows it again. Edit Attachments sends its upload area's temporary id and the attached files removed (roadmap item P-015).
+    /// shows it again. Edit with text that is no date in one of its dates is not sent. Edit Attachments sends its upload area's temporary id and the attached files removed (roadmap item P-015).
     /// </summary>
     Task SubmitActivityAsync(CancellationToken cancellationToken);
 

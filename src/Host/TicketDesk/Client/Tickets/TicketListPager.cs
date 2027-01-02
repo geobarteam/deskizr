@@ -37,35 +37,37 @@ public static class TicketListPager
         var items = new List<PagerItem>();
         if (first > 1)
         {
-            items.Add(new PagerItem("««", 1, "PagedList-skipToFirst"));
+            items.Add(new PagerItem("««", 1, PagerItemKind.First));
         }
 
         if (page > 1)
         {
-            items.Add(new PagerItem("«", page - 1, "PagedList-skipToPrevious"));
+            items.Add(new PagerItem("«", page - 1, PagerItemKind.Previous));
         }
 
         if (first > 1)
         {
-            items.Add(new PagerItem("…", null, "disabled PagedList-ellipses"));
+            items.Add(new PagerItem("…", null, PagerItemKind.Ellipsis));
         }
 
         items.AddRange(Enumerable.Range(first, count).Select(number =>
-            number == page ? new PagerItem(number.ToString(CultureInfo.InvariantCulture), null, "active") : new PagerItem(number.ToString(CultureInfo.InvariantCulture), number, null)));
+            number == page
+                ? new PagerItem(number.ToString(CultureInfo.InvariantCulture), null, PagerItemKind.Current)
+                : new PagerItem(number.ToString(CultureInfo.InvariantCulture), number, PagerItemKind.Page)));
 
         if (last < pageCount)
         {
-            items.Add(new PagerItem("…", null, "disabled PagedList-ellipses"));
+            items.Add(new PagerItem("…", null, PagerItemKind.Ellipsis));
         }
 
         if (page < pageCount)
         {
-            items.Add(new PagerItem("»", page + 1, "PagedList-skipToNext"));
+            items.Add(new PagerItem("»", page + 1, PagerItemKind.Next));
         }
 
         if (last < pageCount)
         {
-            items.Add(new PagerItem("»»", pageCount, "PagedList-skipToLast"));
+            items.Add(new PagerItem("»»", pageCount, PagerItemKind.Last));
         }
 
         return items;

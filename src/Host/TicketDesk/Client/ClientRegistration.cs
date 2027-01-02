@@ -6,6 +6,8 @@ using Deskizr.Host.TicketDesk.Client.Shared;
 using Deskizr.Host.TicketDesk.Client.Shared.Services;
 using Deskizr.Host.TicketDesk.Client.Tickets;
 using Deskizr.Host.TicketDesk.Client.Users;
+using Digiverse.DesignSystem.Theme;
+using MudBlazor;
 using Refit;
 
 namespace Deskizr.Host.TicketDesk.Client;
@@ -20,6 +22,14 @@ public static class ClientRegistration
         ArgumentNullException.ThrowIfNull(configuration);
         var api = new Uri(configuration["Api:BaseAddress"]
             ?? throw new InvalidOperationException("Api:BaseAddress is not configured: set it in wwwroot/appsettings.json."));
+
+        // The design system with MudBlazor. Light whatever the system says, until every page is converted (spec DesignSystem, BR-10).
+        services.AddDigiverseDesignSystem(options =>
+        {
+            options.ProductName = "Deskizr";
+            options.DefaultMode = ThemeMode.Light;
+        });
+        services.AddTransient<MudLocalizer, DeskizrMudLocalizer>();
 
         // Every request to the API carries the session: the cookie handler goes on every client.
         // Every request to the API carries the session and the visitor's culture: both handlers go on every client.

@@ -1,0 +1,24 @@
+@using Deskizr.Contracts.Localization.DesignSystem
+
+@* The pager of a list the API pages (spec DesignSystem, Ticket center; GAP-5): the items of TicketListPager on MudBlazor's buttons. The
+   current page is a button too, so the focus stays on the page that was chosen; it opens nothing. *@
+
+<nav class="pager" aria-label="@Strings.PagerLabel" data-pager>
+    <ul>
+        @for (var index = 0; index < Items.Count; index++)
+        {
+            var item = Items[index];
+            <li @key="KeyOf(index)">
+                @if (item.Ellipsis)
+                {
+                    <span>@item.Text</span>
+                }
+                else
+                {
+                    <MudButton Variant="@(item.Active ? Variant.Outlined : Variant.Text)" Color="Color.Primary" Size="Size.Small" aria-label="@item.Name"
+                               aria-current="@(item.Active ? "page" : null)" OnClick="() => OpenAsync(item)">@item.Text</MudButton>
+                }
+            </li>
+        }
+    </ul>
+</nav>

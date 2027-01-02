@@ -13,11 +13,371 @@
       "date": "2026-12-25T13:04:33.126Z"
     },
     {
+      "gate": "slice",
+      "args": [
+        "TicketDeskFrameTests",
+        "TicketDeskLayoutTests",
+        "TicketDeskHomePageTests",
+        "TicketDeskNotFoundTests",
+        "TicketDeskFirstRunSetupPageTests",
+        "Integration.DesignSystem.",
+        "AnonymousPagesParityTests",
+        "SignInParityTests",
+        "FirstRunSetupParityTests",
+        "ProjectSelectionParityTests",
+        "LanguageParityTests",
+        "RegisterParityTests",
+        "AccountParityTests",
+        "TicketCenterParityTests",
+        "NotificationSettingsDemoParityTests"
+      ],
+      "tree": "5b676071448700013ce70a80973049b4fe806583",
+      "commit": "40d2ca4f8886d3f6e5fea2af9bbe3640c59749de",
+      "date": "2026-12-30T19:05:27.876Z"
+    },
+    {
+      "gate": "slice",
+      "args": [
+        "TicketDeskFrameTests",
+        "FrameBrowserTests"
+      ],
+      "tree": "5b676071448700013ce70a80973049b4fe806583",
+      "commit": "0c4984531984cba8e0d2998ac0c2fc857f211823",
+      "date": "2026-12-30T19:25:16.628Z"
+    },
+    {
+      "gate": "slice",
+      "args": [
+        "TicketDeskFrameTests",
+        "TicketDeskLayoutTests",
+        "TicketDeskSignInPageTests",
+        "TicketDeskRegisterPageTests",
+        "Integration.DesignSystem.",
+        "AnonymousPagesParityTests",
+        "SignInParityTests",
+        "RegisterParityTests",
+        "LanguageParityTests",
+        "ProjectSelectionParityTests",
+        "FirstRunSetupParityTests",
+        "ApplicationSettingsParityTests",
+        "DemoDataParityTests",
+        "NotificationSettingsParityTests",
+        "ProjectSettingsParityTests",
+        "SearchManagerParityTests",
+        "SearchParityTests",
+        "UserAdministrationParityTests",
+        "AccountParityTests"
+      ],
+      "tree": "1dafb9181df67c7e236a5ce4edf02fbbb9b7485d",
+      "commit": "5bf0d20d5f835527cd4f8abfe6bf5678f283ceb7",
+      "date": "2026-12-30T22:24:09.898Z"
+    },
+    {
+      "gate": "slice",
+      "args": [
+        "TicketDeskFrameTests",
+        "TicketDeskLayoutTests",
+        "TicketDeskLanguagePageTests",
+        "TicketDeskProjectMenuTests",
+        "FrameBrowserTests",
+        "ProjectSelectionParityTests",
+        "LanguageParityTests",
+        "SearchParityTests",
+        "TextTests",
+        "TicketDeskSignInPageTests",
+        "AnonymousPagesParityTests"
+      ],
+      "tree": "152f3ac836b07f5d9db756647ebdd67df68c5aca",
+      "commit": "19ee399b38d38b544ec3afeac5c2a08ec83c3c10",
+      "date": "2026-12-31T00:00:49.416Z"
+    },
+    {
+      "gate": "slice",
+      "args": [
+        "DesignPageRulesTests",
+        "DesignPagesTests",
+        "KeyboardBrowserTests",
+        "TextTests",
+        "FrameBrowserTests",
+        "TicketDeskHomePageTests",
+        "TicketDeskNotFoundTests",
+        "TicketDeskFrameTests",
+        "TicketDeskSignInPageTests",
+        "TicketDeskProjectMenuTests",
+        "AboutParityTests",
+        "AnonymousPagesParityTests",
+        "LanguageParityTests",
+        "SearchManagerParityTests"
+      ],
+      "tree": "65d136c62a7495cf68335d65b07e0d1584822b29",
+      "commit": "8e56f68cfa0a8959f23861fa219f3aceaaa003c3",
+      "date": "2027-01-01T11:21:24.874Z"
+    },
+    {
+      "gate": "slice",
+      "args": [
+        "DesignPageRulesTests",
+        "DesignPagesTests",
+        "KeyboardBrowserTests",
+        "TextTests",
+        "FrameBrowserTests",
+        "TicketDeskHomePageTests",
+        "TicketDeskNotFoundTests",
+        "TicketDeskFrameTests",
+        "TicketDeskSignInPageTests",
+        "AboutParityTests",
+        "AnonymousPagesParityTests"
+      ],
+      "tree": "65d136c62a7495cf68335d65b07e0d1584822b29",
+      "commit": "ecf00f01ca31eca3ee29a54736a6450b458cdabb",
+      "date": "2027-01-01T11:46:11.642Z"
+    },
+    {
+      "gate": "slice",
+      "args": [
+        "DesignPagesTests",
+        "KeyboardBrowserTests",
+        "TextTests",
+        "TicketDeskSignInPageTests",
+        "TicketDeskRegisterPageTests",
+        "TicketDeskAccountPageTests",
+        "TicketDeskUserAdministrationPageTests",
+        "TicketDeskProjectSettingsPageTests",
+        "SignInParityTests",
+        "RegisterParityTests",
+        "RegisterOffParityTests",
+        "AccountParityTests",
+        "UserAdministrationParityTests",
+        "UserAdministrationOutOfDemoParityTests",
+        "ProjectSettingsParityTests"
+      ],
+      "tree": "8976add4c82c879531b9403ad22108f054768fcb",
+      "commit": "c8b40a8536ed9ddb9a038a1bd73401ff7deed022",
+      "date": "2027-01-01T13:23:42.992Z"
+    },
+    {
+      "gate": "slice",
+      "args": [
+        "DesignPagesTests",
+        "KeyboardBrowserTests",
+        "TextTests",
+        "TicketDeskAccountPageTests",
+        "AccountParityTests",
+        "RegisterParityTests"
+      ],
+      "tree": "82c66f4b4639c7d3103af8563c90757b24636b5c",
+      "commit": "cbb7220d9b7ff73c92fc3d992252ff996d646ae3",
+      "date": "2027-01-01T15:19:53.132Z"
+    },
+    {
+      "gate": "slice",
+      "args": [
+        "DesignPagesTests",
+        "KeyboardBrowserTests",
+        "TextTests",
+        "FrameBrowserTests",
+        "RegistrationKeyboardBrowserTests"
+      ],
+      "tree": "be5d3c2d8f6920750c353b7b3d4c780784503f5c",
+      "commit": "61feda4ea0bfb4ed79ac2d09c93b3daa89580f35",
+      "date": "2027-01-01T15:49:01.212Z"
+    },
+    {
+      "gate": "slice",
+      "args": [
+        "DesignPagesTests",
+        "KeyboardBrowserTests",
+        "TextTests",
+        "TicketDeskAccountPageTests",
+        "AccountParityTests"
+      ],
+      "tree": "be5d3c2d8f6920750c353b7b3d4c780784503f5c",
+      "commit": "cb0cbbabee5c3da54b89eafe1529c08c2f8d0673",
+      "date": "2027-01-01T16:01:48.124Z"
+    },
+    {
+      "gate": "slice",
+      "args": [
+        "DesignPagesTests",
+        "KeyboardBrowserTests",
+        "TextTests",
+        "ContentBrowserTests",
+        "TicketDeskTicketCenterPageTests",
+        "TicketDeskUserAdministrationPageTests",
+        "TicketCenterParityTests"
+      ],
+      "tree": "e4e1f637ad4f4de574ab74237f0e6d75828939a8",
+      "commit": "3b74a00bf280f7cd6cd9496ae2e0a4cf62e021ed",
+      "date": "2027-01-01T18:40:49.815Z"
+    },
+    {
+      "gate": "slice",
+      "args": [
+        "DesignPagesTests",
+        "KeyboardBrowserTests",
+        "TextTests",
+        "ContentBrowserTests",
+        "TicketDeskTicketPageTests",
+        "TicketDeskTicketActivityPageTests",
+        "TicketDeskTicketEditPageTests",
+        "TicketDeskAttachmentPageTests",
+        "TicketViewParityTests",
+        "AttachmentParityTests",
+        "TicketWorkflowParityTests",
+        "TicketEditParityTests"
+      ],
+      "tree": "e771bad00789f24ed7a49f36d249d630b7d9f4be",
+      "commit": "38ebe22cc9d894efe46b7e895adb735c278e6332",
+      "date": "2027-01-01T21:28:18.279Z"
+    },
+    {
+      "gate": "slice",
+      "args": [
+        "DesignPagesTests",
+        "KeyboardBrowserTests",
+        "TextTests",
+        "ContentBrowserTests",
+        "TicketDeskSearchPageTests",
+        "SearchParityTests"
+      ],
+      "tree": "1823344ab73a4dd572a41cb7353c3c9614e0c7a6",
+      "commit": "dab3d6564a4ff746e2a90218a40bbb6d1bfd693f",
+      "date": "2027-01-02T00:29:14.931Z"
+    },
+    {
+      "gate": "slice",
+      "args": [
+        "DesignPagesTests",
+        "KeyboardBrowserTests",
+        "TextTests",
+        "TicketDeskNewTicketPageTests",
+        "TicketDeskTicketEditorTests",
+        "TicketDeskTicketDatesTests",
+        "TicketDeskTicketEditPageTests",
+        "NewTicketParityTests",
+        "TicketEditParityTests",
+        "TagAutoCompleteParityTests"
+      ],
+      "tree": "c85d5b1afa8ddede71a9dd980517d74e51e070c2",
+      "commit": "d5c5cd5c39a2e92995b1e034995e425e5399b05d",
+      "date": "2027-01-02T04:02:18.782Z"
+    },
+    {
+      "gate": "slice",
+      "args": [
+        "DesignPagesTests",
+        "KeyboardBrowserTests",
+        "TextTests",
+        "ContentBrowserTests",
+        "TicketDeskNewTicketPageTests",
+        "TicketDeskTicketEditorTests",
+        "TicketDeskTicketEditPageTests",
+        "NewTicketParityTests",
+        "TagAutoCompleteParityTests",
+        "TicketEditParityTests"
+      ],
+      "tree": "147c0c68a9b6ad03f4fc67039223173960aaf1f5",
+      "commit": "c882d17b2b9abc04fe9107658df9456889d1b142",
+      "date": "2027-01-02T05:42:57.080Z"
+    },
+    {
+      "gate": "slice",
+      "args": [
+        "DesignPagesTests",
+        "OutOfDemoDesignPagesTests",
+        "UploadBrowserTests",
+        "TicketDeskAttachmentPageTests",
+        "TicketDeskAttachmentUploaderTests",
+        "TicketDeskNewTicketPageTests",
+        "AttachmentUploadParityTests",
+        "NewTicketParityTests"
+      ],
+      "tree": "050f28f24edd5011a398abfc6d723c7ba2b811a5",
+      "commit": "5dfb78f674ce13b290eea63ea77fcc6de73d36b4",
+      "date": "2027-01-02T07:35:49.418Z"
+    },
+    {
+      "gate": "slice",
+      "args": [
+        "DesignPagesTests",
+        "KeyboardBrowserTests",
+        "TextTests",
+        "TicketDeskCommentEditorTests",
+        "TicketDeskTicketEditorTests",
+        "TicketDeskNewTicketPageTests",
+        "TicketDeskTicketActivityPageTests",
+        "TicketDeskTicketEditPageTests",
+        "NewTicketParityTests",
+        "TicketWorkflowParityTests",
+        "TicketEditParityTests"
+      ],
+      "tree": "7643c5289287cc7b664ca553cba0e47996588d4a",
+      "commit": "68bcd4abe834e06d69144a64530d9dfc37b111bd",
+      "date": "2027-01-02T13:59:59.070Z"
+    },
+    {
+      "gate": "slice",
+      "args": [
+        "DesignPagesTests",
+        "KeyboardBrowserTests",
+        "TextTests",
+        "TicketDeskTicketActivityPageTests",
+        "TicketDeskTicketEditPageTests",
+        "TicketDeskAttachmentPageTests",
+        "TicketWorkflowParityTests",
+        "TicketEditParityTests"
+      ],
+      "tree": "1450be17c4b7e9d841df6566834a7912b394041c",
+      "commit": "48c64a91f10dcc0c54b7a3915b011af8378867fc",
+      "date": "2027-01-02T16:51:34.526Z"
+    },
+    {
       "gate": "feature",
       "args": [],
-      "tree": "f6f50c17c907db65ede974887ae2068111ed9257",
-      "commit": "9d928d4d3726c53aa06171dc3bde4f96f34f9981",
-      "date": "2026-12-30T16:24:08.700Z"
+      "tree": "08d721cd7a8b6410e294621c4173ae14941ffd49",
+      "commit": "9fdac25cd05799a5f1e5077c760e397fee103db3",
+      "date": "2027-01-02T19:03:59.914Z"
+    },
+    {
+      "gate": "slice",
+      "args": [
+        "DesignPagesTests",
+        "KeyboardBrowserTests",
+        "TextTests",
+        "TicketDeskTicketEditPageTests",
+        "TicketDeskTicketDatesTests",
+        "TicketDeskTicketEditorTests",
+        "TicketDeskNewTicketPageTests",
+        "TicketDeskAttachmentPageTests",
+        "TicketEditParityTests",
+        "NewTicketParityTests",
+        "TagAutoCompleteParityTests",
+        "TicketWorkflowParityTests",
+        "ApplicationSettingsParityTests",
+        "UserAdministrationOutOfDemoParityTests"
+      ],
+      "tree": "790b7526da6464426e9ae142442b2d89ec344cca",
+      "commit": "b22dcbae716165d1fa1c97413a50cf064f7de0d9",
+      "date": "2027-01-02T20:25:39.345Z"
+    },
+    {
+      "gate": "slice",
+      "args": [
+        "DesignPagesTests",
+        "KeyboardBrowserTests",
+        "TextTests",
+        "TicketDeskTicketEditPageTests",
+        "TicketDeskTicketDatesTests",
+        "TicketDeskTicketEditorTests",
+        "TicketDeskNewTicketPageTests",
+        "TicketEditParityTests",
+        "NewTicketParityTests",
+        "TagAutoCompleteParityTests",
+        "TicketWorkflowParityTests"
+      ],
+      "tree": "790b7526da6464426e9ae142442b2d89ec344cca",
+      "commit": "5654352bff504253bd1663f13f6f4d15f257e56f",
+      "date": "2027-01-02T21:03:57.592Z"
     }
   ]
 }

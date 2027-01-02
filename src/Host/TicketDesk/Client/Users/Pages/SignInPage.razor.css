@@ -1,0 +1,15 @@
+.sign-in {
+    display: grid;
+    gap: var(--dv-space-6);
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 40rem;
+}
+
+    .sign-in p,
+    .sign-in ul {
+        margin: 0;
+    }
+
+    .sign-in ul {
+        padding-left: var(--dv-space-6);
+    }
