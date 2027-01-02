@@ -359,6 +359,25 @@
       "tree": "790b7526da6464426e9ae142442b2d89ec344cca",
       "commit": "b22dcbae716165d1fa1c97413a50cf064f7de0d9",
       "date": "2027-01-02T20:25:39.345Z"
+    },
+    {
+      "gate": "slice",
+      "args": [
+        "DesignPagesTests",
+        "KeyboardBrowserTests",
+        "TextTests",
+        "TicketDeskTicketEditPageTests",
+        "TicketDeskTicketDatesTests",
+        "TicketDeskTicketEditorTests",
+        "TicketDeskNewTicketPageTests",
+        "TicketEditParityTests",
+        "NewTicketParityTests",
+        "TagAutoCompleteParityTests",
+        "TicketWorkflowParityTests"
+      ],
+      "tree": "790b7526da6464426e9ae142442b2d89ec344cca",
+      "commit": "5654352bff504253bd1663f13f6f4d15f257e56f",
+      "date": "2027-01-02T21:03:57.592Z"
     }
   ]
 }
