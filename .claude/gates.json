@@ -297,13 +297,6 @@
       "date": "2027-01-02T07:35:49.418Z"
     },
     {
-      "gate": "feature",
-      "args": [],
-      "tree": "87d124e68c2ced1ed84bd19e3eaeecba34d209af",
-      "commit": "26e1b4302b03c1bbf363251522a97c920979a45f",
-      "date": "2027-01-02T10:29:43.257Z"
-    },
-    {
       "gate": "slice",
       "args": [
         "DesignPagesTests",
