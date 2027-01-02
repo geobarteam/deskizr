@@ -1,3 +1,4 @@
+using System.Data.Common;
 using Deskizr.Application.Shared.Domain;
 using Deskizr.Application.Tickets.Handlers.EnsurePushNotificationSettings;
 using Deskizr.Application.Tickets.Handlers.QueueTicketNotifications;
@@ -61,6 +62,10 @@ public sealed partial class NotificationQueueService(
                 .OrThrow("The new ticket broadcast's destinations could not be set");
             return true;
         }
+        catch (Exception exception) when (IsCutOffByStop(exception, cancellationToken))
+        {
+            return false;
+        }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             LogStartFailed(logger, exception);
@@ -76,11 +81,22 @@ public sealed partial class NotificationQueueService(
             (await scope.ServiceProvider.GetRequiredService<IQueueTicketNotificationsHandler>().Handle(saved, cancellationToken))
                 .OrThrow("The notifications could not be queued");
         }
+        catch (Exception exception) when (IsCutOffByStop(exception, cancellationToken))
+        {
+            // The stop ends the work at the next wait for a save.
+        }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             LogFailed(logger, exception);
         }
     }
+
+    /// <summary>
+    /// True for a database error once the API's stop was asked for: SQL Server's client answers a command the stop cancels with a database
+    /// error in place of a cancellation, and EF Core wraps the one of a save. No failure of the queue, so not logged as one.
+    /// </summary>
+    private static bool IsCutOffByStop(Exception exception, CancellationToken stoppingToken) =>
+        stoppingToken.IsCancellationRequested && exception is DbException or { InnerException: DbException };
 
     [LoggerMessage(Level = LogLevel.Error, Message = "The notification queue could not start.")]
     private static partial void LogStartFailed(ILogger logger, Exception exception);
