@@ -195,6 +195,15 @@
 	<data name="SortDescending" xml:space="preserve">
 		<value>Descending</value>
 	</data>
+	<data name="TagHint" xml:space="preserve">
+		<value>A comma or a space ends a tag. Drag a tag to move it, or press Alt and an arrow key on it.</value>
+	</data>
+	<data name="TagMoved" xml:space="preserve">
+		<value>{0}: place {1} of {2}</value>
+	</data>
+	<data name="TagRemove" xml:space="preserve">
+		<value>Remove {0}</value>
+	</data>
 	<data name="TicketDue" xml:space="preserve">
 		<value>Due</value>
 	</data>

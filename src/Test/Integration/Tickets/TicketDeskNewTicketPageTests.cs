@@ -7,6 +7,7 @@ using Deskizr.Host.TicketDesk.Client;
 using Deskizr.Host.TicketDesk.Client.Layout;
 using Deskizr.Host.TicketDesk.Client.Tickets;
 using Deskizr.Host.TicketDesk.Client.Tickets.Pages;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -18,8 +19,8 @@ using Shouldly;
 namespace Deskizr.Test.Integration.Tickets;
 
 /// <summary>
-/// P-011 and slice 10a of the spec DesignSystem: the new ticket page in the application's frame, rendered with bUnit on the client's real
-/// registrations (BR-13), only the API clients and the browser (the editors' script) faked: the in-process twin of <c>NewTicketParityTests</c> for what the page does (<c>Views/Ticket/New.cshtml</c>,
+/// P-011 and slices 10a and 10b of the spec DesignSystem: the new ticket page in the application's frame, rendered with bUnit on the client's real
+/// registrations (BR-13), only the API clients and the browser (the editors' script, MudBlazor's) faked: the in-process twin of <c>NewTicketParityTests</c> for what the page does (<c>Views/Ticket/New.cshtml</c>,
 /// <c>Scripts/ticketdesk/ticket-details.js</c> and <c>ticket-tags.js</c>).
 /// </summary>
 public sealed class TicketDeskNewTicketPageTests : DesignSystemContext
@@ -28,6 +29,12 @@ public sealed class TicketDeskNewTicketPageTests : DesignSystemContext
 
     private const string Labels = "main form label";
 
+    private const string TagField = "main #ticketTags";
+
+    private const string Tags = "main [data-tag]";
+
+    private const string Suggestions = "main #ticketTags-list [role=option]";
+
     private const string Messages = "main [id$=-error], main .validation-message";
 
     private const string Refusals = "main [data-refusal]";
@@ -35,6 +42,8 @@ public sealed class TicketDeskNewTicketPageTests : DesignSystemContext
     private const string FilesNotice = "main form [data-files-notice]";
 
     private readonly ITicketApi _api = Substitute.For<ITicketApi>();
+
+    private readonly ITicketsApi _lists = Substitute.For<ITicketsApi>();
 
     private readonly BunitJSModuleInterop _editor;
 
@@ -50,6 +59,8 @@ public sealed class TicketDeskNewTicketPageTests : DesignSystemContext
         AddFakeProjectMenuApi();
         Services.RemoveAll<ITicketApi>();
         Services.AddSingleton(_api);
+        Services.RemoveAll<ITicketsApi>();
+        Services.AddSingleton(_lists);
         JSInterop.Mode = JSRuntimeMode.Loose;
         _editor = JSInterop.SetupModule(Module);
         _editor.Mode = JSRuntimeMode.Loose;
@@ -82,7 +93,7 @@ public sealed class TicketDeskNewTicketPageTests : DesignSystemContext
         cut.FindAll("#attachmentsDropZone").ShouldBeEmpty();
         cut.Texts("main button[type=submit]").ShouldBe(["Create"]);
         Links(cut, "main [data-dv=form-actions] a").ShouldBe(["Back to List /ticket"]);
-        _editor.VerifyInvoke("start").Arguments.Take(2).ShouldBe([true, true]);
+        _editor.VerifyInvoke("start").Arguments.Take(2).ShouldBe([true, false]); // the form holds its tags itself
         _editor.VerifyInvoke("start").Arguments[4].ShouldBe(false);
     }
 
@@ -136,7 +147,7 @@ public sealed class TicketDeskNewTicketPageTests : DesignSystemContext
     [Trait("AC", "AC-16")]
     public void Create_sends_the_form_with_the_editors_values_and_opens_the_ticket()
     {
-        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("<p>It smokes</p>", "printer,fire", "ignored", "ignored", "ignored"));
+        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("<p>It smokes</p>", "ignored", "ignored", "ignored", "ignored"));
         NewTicket? sent = null;
         _api.CreateTicketAsync(Arg.Do<NewTicket>(ticket => sent = ticket), Arg.Any<CancellationToken>()).Returns(new CreatedTicketDto(42));
         var navigation = Services.GetRequiredService<BunitNavigationManager>();
@@ -152,6 +163,7 @@ public sealed class TicketDeskNewTicketPageTests : DesignSystemContext
         cut.Find("#DueDate").Change("12/24/2026");
         cut.Find("#ResolutionDate").Change("1/2/2027");
         cut.Find("#EstimatedDuration").Change("2");
+        cut.Find(TagField).Input("printer,fire,");
         cut.Choose("#Owner", "Admin User");
         cut.Choose("#AssignedTo", "Admin User");
         cut.Find("main form").Submit();
@@ -273,6 +285,173 @@ public sealed class TicketDeskNewTicketPageTests : DesignSystemContext
         cut.WaitForElement("[data-date-clear]").Click();
 
         cut.WaitForAssertion(() => cut.Shown("#DueDate").ShouldBeNullOrEmpty());
+    }
+
+    /// <summary>
+    /// The form with its tags added by a comma, a space and a suggestion, one removed and one moved with the keyboard: the request holds them
+    /// in the order shown. A tag given twice stays one, and a blank one is none.
+    /// </summary>
+    [Fact]
+    [Trait("AC", "AC-17")]
+    [Trait("Deviation", "DEV-60")]
+    public void The_tags_are_sent_in_the_order_they_are_given_and_moved_to()
+    {
+        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("<p>It smokes</p>", string.Empty, null, null, null));
+        _lists.GetTagListAsync("mo", Arg.Any<CancellationToken>()).Returns([new TagSuggestionDto("monitor", "monitor"), new TagSuggestionDto("moretest", "moretest")]);
+        NewTicket? sent = null;
+        _api.CreateTicketAsync(Arg.Do<NewTicket>(ticket => sent = ticket), Arg.Any<CancellationToken>()).Returns(new CreatedTicketDto(42));
+        var cut = RenderFilledForm();
+
+        cut.Find(TagField).Input("printer,");
+        cut.Find(TagField).Input("fire ");
+        cut.Find(TagField).Input(" , printer,");
+        cut.Find(TagField).Input("mo");
+        cut.WaitForAssertion(() => cut.Texts(Suggestions).ShouldBe(["monitor", "moretest"]));
+        cut.FindAll(Suggestions)[1].Click();
+        cut.WaitForAssertion(() => cut.Texts(Tags).ShouldBe(["printer", "fire", "moretest"]));
+        cut.FindAll($"{Tags} button")[1].Click();
+        cut.WaitForAssertion(() => cut.Texts(Tags).ShouldBe(["printer", "moretest"]));
+        cut.FindAll($"{Tags} button")[1].KeyDown(new KeyboardEventArgs { Key = "ArrowLeft", AltKey = true });
+        cut.WaitForAssertion(() => cut.Texts(Tags).ShouldBe(["moretest", "printer"]));
+        cut.Find("main form").Submit();
+
+        cut.WaitForAssertion(() => sent?.TagList.ShouldBe("moretest,printer"));
+    }
+
+    /// <summary>The keys of the tag field, each on the tags one, two and three, with "mo" suggesting monitor and moretest where it is typed.</summary>
+    [Theory]
+    [Trait("AC", "AC-17")]
+    [Trait("Deviation", "DEV-60")]
+    [InlineData("", "Backspace", "one two")]
+    [InlineData("x", "Backspace", "one two three")]
+    [InlineData("four", "Enter", "one two three four")]
+    [InlineData("mo", "Enter", "one two three mo")]
+    [InlineData("mo", "ArrowDown Enter", "one two three monitor")]
+    [InlineData("mo", "ArrowDown ArrowDown Enter", "one two three moretest")]
+    [InlineData("mo", "ArrowDown ArrowDown ArrowDown Enter", "one two three moretest")]
+    [InlineData("mo", "ArrowDown ArrowUp Enter", "one two three mo")]
+    [InlineData("mo", "ArrowDown Escape Enter", "one two three mo")]
+    [InlineData("mo", "Escape ArrowDown ArrowDown Enter", "one two three monitor")]
+    [InlineData("", "Alt+ArrowLeft", "one three two")]
+    [InlineData("x", "Alt+ArrowLeft", "one two three")]
+    public void The_tag_field_answers_the_keyboard(string typed, string keys, string expected)
+    {
+        _lists.GetTagListAsync("mo", Arg.Any<CancellationToken>()).Returns([new TagSuggestionDto("monitor", "monitor"), new TagSuggestionDto("moretest", "moretest")]);
+        var cut = RenderTags("one,two,three,");
+
+        cut.Find(TagField).Input(typed);
+        cut.Press(TagField, keys.Split(' '));
+
+        cut.WaitForAssertion(() => string.Join(' ', cut.Texts(Tags)).ShouldBe(expected));
+    }
+
+    /// <summary>Alt with an arrow moves the tag that has the focus by one place, and not beyond the first or the last; without Alt nothing moves. Its new place is read out.</summary>
+    [Theory]
+    [Trait("AC", "AC-17")]
+    [Trait("Deviation", "DEV-60")]
+    [InlineData("en-US", 0, "ArrowRight", true, "two one three", "one: place 2 of 3")]
+    [InlineData("de-DE", 2, "ArrowLeft", true, "one three two", "three: Platz 2 von 3")]
+    [InlineData("pt-BR", 1, "ArrowRight", true, "one three two", "two: posição 3 de 3")]
+    [InlineData("en-US", 0, "ArrowLeft", true, "one two three", "")]
+    [InlineData("en-US", 2, "ArrowRight", true, "one two three", "")]
+    [InlineData("en-US", 1, "ArrowRight", false, "one two three", "")]
+    public void Alt_with_an_arrow_moves_a_tag(string culture, int tag, string key, bool alt, string expected, string readOut)
+    {
+        UseCulture(culture);
+        var cut = RenderTags("one,two,three,");
+
+        cut.FindAll($"{Tags} button")[tag].KeyDown(new KeyboardEventArgs { Key = key, AltKey = alt });
+
+        cut.WaitForAssertion(() => string.Join(' ', cut.Texts(Tags)).ShouldBe(expected));
+        cut.Texts("main #ticketTags-field [role=status]").ShouldBe([readOut]);
+    }
+
+    /// <summary>
+    /// The suggestions are asked from two characters on, without the tags the ticket has already; an answer that comes after more was typed is
+    /// dropped, and a list that fails suggests nothing.
+    /// </summary>
+    [Fact]
+    [Trait("AC", "AC-17")]
+    public void The_suggestions_are_those_of_what_stands_in_the_field()
+    {
+        var late = new TaskCompletionSource<TagSuggestionDto[]>();
+        _lists.GetTagListAsync("pr", Arg.Any<CancellationToken>()).Returns(late.Task);
+        _lists.GetTagListAsync("pri", Arg.Any<CancellationToken>()).Returns([new TagSuggestionDto("printer", "printer"), new TagSuggestionDto("prism", "prism")]);
+        _lists.GetTagListAsync("down", Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("down"));
+        var cut = RenderTags("printer,");
+
+        cut.Find(TagField).Input("p");
+        cut.Find(TagField).Input("pr");
+        cut.Find(TagField).Input("pri");
+        cut.WaitForAssertion(() => cut.Texts(Suggestions).ShouldBe(["prism"]));
+        late.SetResult([new TagSuggestionDto("proxy", "proxy")]);
+        cut.WaitForAssertion(() => cut.Texts(Suggestions).ShouldBe(["prism"]));
+
+        cut.Find(TagField).Input("down");
+
+        cut.WaitForAssertion(() => cut.FindAll(Suggestions).ShouldBeEmpty());
+        _lists.DidNotReceive().GetTagListAsync("p", Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>Text that no comma, space or Enter ended is no tag: it goes from the field when the field is left, as in the old picker.</summary>
+    [Fact]
+    [Trait("AC", "AC-17")]
+    public void Text_left_in_the_field_is_no_tag()
+    {
+        var cut = RenderTags("one,");
+
+        cut.Find(TagField).Input("half");
+        cut.Find(TagField).Blur();
+
+        cut.WaitForAssertion(() => cut.Shown("#ticketTags").ShouldBeNullOrEmpty());
+        cut.Texts(Tags).ShouldBe(["one"]);
+    }
+
+    /// <summary>The tags together are at most 100 characters, as the API has it: more are refused at the field and not sent.</summary>
+    [Fact]
+    [Trait("AC", "AC-17")]
+    public void Tags_over_100_characters_are_refused_at_their_field()
+    {
+        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("<p>It smokes</p>", string.Empty, null, null, null));
+        var cut = RenderFilledForm();
+
+        cut.Find(TagField).Input(new string('a', 60) + "," + new string('b', 40) + ",");
+        cut.Find("main form").Submit();
+
+        cut.WaitForAssertion(() => cut.Texts(Messages).ShouldBe(["The field Tags must be a string with a maximum length of 100."]));
+        _api.DidNotReceiveWithAnyArgs().CreateTicketAsync(default!, default);
+    }
+
+    /// <summary>The words of the tag field are in the chosen language, and a tag's markup is shown as text (AC-14's rule for a tag).</summary>
+    [Theory]
+    [Trait("AC", "AC-6")]
+    [Trait("AC", "AC-17")]
+    [InlineData("en-US", "Remove <b>x</b>", "A comma or a space ends a tag.")]
+    [InlineData("de-DE", "<b>x</b> entfernen", "Ein Komma oder ein Leerzeichen beendet ein Tag.")]
+    [InlineData("pt-BR", "Remover <b>x</b>", "Uma vírgula ou um espaço encerra uma tag.")]
+    public void The_words_of_the_tag_field_are_in_the_chosen_language(string culture, string remove, string hint)
+    {
+        UseCulture(culture);
+
+        var cut = RenderTags("<b>x</b>,");
+
+        cut.Texts(Tags).ShouldBe(["<b>x</b>"]);
+        cut.Find($"{Tags} button").GetAttribute("aria-label").ShouldBe(remove);
+        cut.Texts("main #ticketTags-hint").ShouldHaveSingleItem().ShouldStartWith(hint);
+    }
+
+    /// <summary>A second visit of the page starts without the tags of the first.</summary>
+    [Fact]
+    [Trait("AC", "AC-17")]
+    public async Task A_new_visit_starts_without_tags()
+    {
+        var viewModel = Services.GetRequiredService<INewTicketViewModel>();
+        await viewModel.LoadAsync(CancellationToken.None);
+        viewModel.Tags = ["printer"];
+
+        await viewModel.LoadAsync(CancellationToken.None);
+
+        viewModel.Tags.ShouldBeEmpty();
     }
 
     /// <summary>Without the tags, the owner and the assignee on the form, none is sent: the API takes the user as the owner.</summary>
@@ -405,6 +584,16 @@ public sealed class TicketDeskNewTicketPageTests : DesignSystemContext
         _api.GetNewTicketFormAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("down"));
 
         Should.Throw<InvalidOperationException>(() => Render<NewTicketPage>());
+    }
+
+    /// <summary>The page with these tags given.</summary>
+    private IRenderedComponent<AppFrame> RenderTags(string typed)
+    {
+        var cut = RenderPage();
+        cut.WaitForAssertion(() => cut.FindAll(TagField).Count.ShouldBe(1));
+        cut.Find(TagField).Input(typed);
+        cut.WaitForAssertion(() => string.Concat(cut.Texts(Tags).Select(tag => $"{tag},")).ShouldBe(typed));
+        return cut;
     }
 
     /// <summary>The page with every required field chosen or typed but the details, which are the editor's.</summary>

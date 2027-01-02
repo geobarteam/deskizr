@@ -4,7 +4,7 @@ using Microsoft.JSInterop;
 namespace Deskizr.Host.TicketDesk.Client.Tickets;
 
 /// <summary>
-/// The editors' script as a module of the page's life: started with the editor of the settings, the tag picker when the form shows tags, the date pickers of Edit,
+/// The editors' script as a module of the page's life: started with the editor of the settings, the tag picker of Edit when its form shows tags, the date pickers of Edit,
 /// the visitor's culture (summernote's and the picker's texts), and the tag suggestions; read when the form is sent; stopped when the page
 /// goes.
 /// </summary>

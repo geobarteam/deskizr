@@ -4,7 +4,7 @@
 // original's pagedown, which has no later release of its editor; loaded once, in the order of the original's bundles
 // (App_Start/Startup.Bundles.cs): jQuery, Bootstrap, the date picker, summernote or pagedown, select2 with jQuery UI's sortable.
 // What each does on the form is the original's: Scripts/ticketdesk/ticket-details.js (the details' editor), ticket-tags.js (the tag
-// picker), Views/Ticket/New.cshtml:59-61 (the date pickers, on Edit only since the new ticket's form holds its dates itself). The tag picker asks its suggestions of the client, which asks the API with
+// picker), Views/Ticket/New.cshtml:59-61 (the date pickers), both on Edit only since the new ticket's form holds its tags and dates itself. The tag picker asks its suggestions of the client, which asks the API with
 // the session, in place of its own Ajax call to /auto-complete/tag-list.
 
 const loaded = new Map();
@@ -167,7 +167,7 @@ const dateFields = ['#DueDateAsString', '#TargetDateAsString', '#ResolutionDateA
 /** The order the calendars write a date in, by language, as the form shows it and the API reads it (DEV-53); month first in English. */
 const dateFormats = { 'de-DE': 'dd.mm.yyyy', 'pt-BR': 'dd/mm/yyyy' };
 
-/** Starts the editors on the form's elements: the details' editor, the tag picker when the form shows tags, the three date pickers of Edit. */
+/** Starts the editors on the form's elements: the details' editor, the tag picker when the form of Edit shows tags, the three date pickers of Edit. */
 export async function start(isHtml, allowTags, culture, suggestions, hasDates) {
   await libraries(isHtml, allowTags, culture, hasDates);
   const $ = window.jQuery;
@@ -203,7 +203,7 @@ function htmlDetails($, selector = '#wmd-input-ticketDetails') {
   return container.innerHTML;
 }
 
-/** The values the form sends: the details as the editor holds them, the tags as the picker joins them, the dates of Edit as typed. */
+/** The values the form sends: the details as the editor holds them, the tags of Edit as the picker joins them, its dates as typed. */
 export function read() {
   const $ = window.jQuery;
   const isHtml = current?.isHtml ?? false;

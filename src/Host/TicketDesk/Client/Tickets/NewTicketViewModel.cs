@@ -6,7 +6,7 @@ using DomainStrings = Deskizr.Contracts.Localization.Domain.Strings;
 
 namespace Deskizr.Host.TicketDesk.Client.Tickets;
 
-public sealed class NewTicketViewModel(ITicketServiceDelegate tickets, ITicketEditor editor, NavigationManager navigation, IAttachmentUploader uploader) : INewTicketViewModel
+public sealed class NewTicketViewModel(ITicketServiceDelegate tickets, ITicketsServiceDelegate lists, ITicketEditor editor, NavigationManager navigation, IAttachmentUploader uploader) : INewTicketViewModel
 {
     private static readonly string[] s_dates = [nameof(NewTicket.DueDate), nameof(NewTicket.TargetDate), nameof(NewTicket.ResolutionDate)];
 
@@ -26,6 +26,8 @@ public sealed class NewTicketViewModel(ITicketServiceDelegate tickets, ITicketEd
 
     public NewTicket Model { get; private set; } = new();
 
+    public IReadOnlyList<string> Tags { get; set; } = [];
+
     public IReadOnlyList<string> Errors { get; private set; } = [];
 
     public async Task LoadAsync(CancellationToken cancellationToken)
@@ -44,6 +46,7 @@ public sealed class NewTicketViewModel(ITicketServiceDelegate tickets, ITicketEd
             // The form's hidden tempId (TicketController.cs:73, roadmap item P-015): the uploads go under it, none in demo mode.
             TempId = form.DemoMode ? null : Guid.NewGuid(),
         };
+        Tags = [];
         Errors = [];
         _messages = null;
         _editorsStarted = false;
@@ -63,7 +66,7 @@ public sealed class NewTicketViewModel(ITicketServiceDelegate tickets, ITicketEd
 
     private async Task StartAsync(NewTicketFormDto form)
     {
-        await editor.StartAsync(form.IsHtml, form.AllowEditTags, hasDates: false);
+        await editor.StartAsync(form.IsHtml, allowTags: false, hasDates: false);
         if (Model.TempId is { } tempId)
         {
             _uploaderStarted = true;
@@ -126,6 +129,9 @@ public sealed class NewTicketViewModel(ITicketServiceDelegate tickets, ITicketEd
         }
     }
 
+    public async Task<IReadOnlyList<string>> SuggestTagsAsync(string term) =>
+        [.. ((await lists.GetTagListAsync(term, CancellationToken.None)).Value ?? []).Select(tag => tag.Text)];
+
     public async Task StopEditorsAsync()
     {
         _waiting = null;
@@ -151,7 +157,7 @@ public sealed class NewTicketViewModel(ITicketServiceDelegate tickets, ITicketEd
 
         var values = await editor.ReadAsync();
         Model.Details = values.Details;
-        Model.TagList = form.AllowEditTags ? values.TagList : null;
+        Model.TagList = form.AllowEditTags ? string.Join(',', Tags) : null;
 
         _messages ??= new ValidationMessageStore(context);
         _messages.Clear();

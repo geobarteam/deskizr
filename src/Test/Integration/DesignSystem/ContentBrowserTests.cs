@@ -137,6 +137,40 @@ public sealed class ContentBrowserTests(ParityFixture fixture) : IAsyncLifetime
         (await CutOffAsync(page, fixture.Selectors.SearchResults)).ShouldBeEmpty();
     }
 
+    /// <summary>
+    /// A new ticket with the longest tag: it stands there whole. Dragged onto the first tag, it is sent in that place; the request is answered
+    /// here, so no ticket is made.
+    /// </summary>
+    [Fact]
+    [Trait("AC", "AC-17")]
+    [Trait("AC", "AC-38")]
+    public async Task A_dragged_tag_is_sent_in_its_new_place_and_the_longest_does_not_widen_the_form()
+    {
+        var page = await OpenListAsync("/ticket/new");
+        await Assertions.Expect(page.Locator(fixture.Selectors.NewTicketHtmlEditor)).ToBeVisibleAsync();
+        await page.RouteAsync("**/api/ticket/new", route => route.Request.Method == "POST" ? route.FulfillAsync(new() { Status = 500 }) : route.ContinueAsync());
+        await fixture.ChooseAsync(page, fixture.Selectors.NewTicketProject, "Default");
+        await page.Locator(fixture.Selectors.NewTicketTitle).FillAsync("Dragged tags");
+        await fixture.ChooseAsync(page, fixture.Selectors.NewTicketType, "Problem");
+        await fixture.ChooseAsync(page, fixture.Selectors.NewTicketCategory, "Hardware");
+        await page.Locator(fixture.Selectors.NewTicketHtmlEditor).PressSequentiallyAsync("It smokes");
+        var tags = page.Locator(fixture.Selectors.NewTicketTags);
+        await page.Locator(fixture.Selectors.NewTicketTagInput).PressSequentiallyAsync($"{s_name},");
+        await Assertions.Expect(tags).ToHaveTextAsync([s_name]);
+        (await DesignPages.ReadAsync(page)).DocumentWidth.ShouldBeLessThanOrEqualTo(Phone);
+        (await CutOffAsync(page, "main form")).ShouldBeEmpty();
+        await page.Locator($"{fixture.Selectors.NewTicketTags} button").ClickAsync();
+        await page.Locator(fixture.Selectors.NewTicketTagInput).PressSequentiallyAsync("printer,fire,smoke,");
+
+        await tags.Nth(2).DragToAsync(tags.Nth(0));
+
+        await Assertions.Expect(tags).ToHaveTextAsync(["smoke", "printer", "fire"]);
+        var sent = await page.RunAndWaitForRequestAsync(
+            () => page.Locator(fixture.Selectors.NewTicketSubmit).ClickAsync(),
+            request => request.Method == "POST" && request.Url.EndsWith("/api/ticket/new", StringComparison.Ordinal));
+        JsonNode.Parse(sent.PostData!)!["tagList"]!.GetValue<string>().ShouldBe("smoke,printer,fire"); // the request just waited for has a body
+    }
+
     /// <summary>The long texts under <paramref name="root"/> that do not stand whole inside the window, by the element that holds them.</summary>
     private static Task<string[]> CutOffAsync(IPage page, string root = "main [data-ticket]") => page.EvaluateAsync<string[]>("""
         root => [...document.querySelectorAll(`${root} *`)]

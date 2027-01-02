@@ -295,6 +295,33 @@ namespace Deskizr.Contracts.Localization.DesignSystem {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to A comma or a space ends a tag. Drag a tag to move it, or press Alt and an arrow key on it.
+        /// </summary>
+        public static string TagHint {
+            get {
+                return ResourceManager.GetString("TagHint", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0}: place {1} of {2}.
+        /// </summary>
+        public static string TagMoved {
+            get {
+                return ResourceManager.GetString("TagMoved", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Remove {0}.
+        /// </summary>
+        public static string TagRemove {
+            get {
+                return ResourceManager.GetString("TagRemove", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Due.
         /// </summary>
         public static string TicketDue {

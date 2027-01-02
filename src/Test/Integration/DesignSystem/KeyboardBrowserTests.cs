@@ -164,6 +164,38 @@ public sealed class KeyboardBrowserTests(ParityFixture fixture) : IAsyncLifetime
         await Assertions.Expect(date).ToBeFocusedAsync();
     }
 
+    /// <summary>
+    /// The tags with the keyboard alone (DEV-60): Enter takes a tag and does not send the form; Alt with an arrow moves the tag that has the
+    /// focus, which keeps it, and the browser does not go back to the page before.
+    /// </summary>
+    [Fact]
+    [Trait("AC", "AC-17")]
+    [Trait("AC", "AC-33")]
+    public async Task The_tags_of_a_new_ticket_are_given_and_moved_with_the_keyboard()
+    {
+        var page = await OpenAsync("ticket/new");
+        var tags = page.Locator(fixture.Selectors.NewTicketTags);
+        var field = page.Locator(fixture.Selectors.NewTicketTagInput);
+
+        await field.PressSequentiallyAsync("one two,three");
+        await field.PressAsync("Enter");
+        await Assertions.Expect(tags).ToHaveTextAsync(["one", "two", "three"]);
+        await Assertions.Expect(page.Locator(fixture.Selectors.FieldValidationErrors)).ToHaveCountAsync(0);
+
+        await field.PressAsync("Alt+ArrowLeft");
+        await Assertions.Expect(tags).ToHaveTextAsync(["one", "three", "two"]);
+        await Assertions.Expect(tags.Nth(1).Locator("button")).ToBeFocusedAsync();
+        await page.Keyboard.PressAsync("Alt+ArrowLeft");
+        await Assertions.Expect(tags).ToHaveTextAsync(["three", "one", "two"]);
+        await page.Keyboard.PressAsync("Alt+ArrowLeft");
+        await Assertions.Expect(tags.Nth(0).Locator("button")).ToBeFocusedAsync();
+        await page.Keyboard.PressAsync("Enter");
+
+        await Assertions.Expect(tags).ToHaveTextAsync(["one", "two"]);
+        await Assertions.Expect(field).ToBeFocusedAsync();
+        await Assertions.Expect(page).ToHaveURLAsync(new Uri(fixture.BaseUrl, "ticket/new").ToString());
+    }
+
     /// <summary>The same for a search from the top bar, from another page and from the results of an earlier search.</summary>
     [Theory]
     [Trait("AC", "AC-36")]

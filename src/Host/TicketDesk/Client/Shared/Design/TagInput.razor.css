@@ -1,0 +1,116 @@
+.tag-input {
+    display: grid;
+    gap: var(--dv-space-1);
+    grid-template-columns: minmax(0, 1fr);
+}
+
+/* The tags and the text field stand in one box, as in a text field of MudBlazor's. */
+.box {
+    align-items: center;
+    border: 1px solid var(--dv-color-border-strong);
+    border-radius: var(--dv-radius-control);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--dv-space-2);
+    padding: var(--dv-space-2);
+    position: relative;
+}
+
+.tags,
+.suggestions {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--dv-space-2);
+    min-width: 0;
+}
+
+/* The longest tag has no space to break at: it breaks anywhere. */
+.tag {
+    align-items: center;
+    background: var(--dv-color-primary-soft);
+    border-radius: var(--dv-radius-control);
+    color: var(--dv-color-on-primary-soft);
+    cursor: grab;
+    display: flex;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    padding-left: var(--dv-space-2);
+    user-select: none;
+}
+
+    .tag span {
+        min-width: 0;
+    }
+
+    .tag ::deep button {
+        color: inherit;
+        flex: none;
+    }
+
+.held {
+    cursor: grabbing;
+    opacity: 0.6;
+}
+
+.over {
+    outline: var(--dv-size-focus-ring-width) dashed var(--dv-color-focus-ring);
+}
+
+input {
+    background: transparent;
+    border: 0;
+    border-radius: var(--dv-radius-sm);
+    color: var(--dv-color-text);
+    flex: 1 1 8rem;
+    font: inherit;
+    min-height: 2rem;
+    min-width: 0;
+}
+
+    input:focus-visible {
+        outline: var(--dv-size-focus-ring-width) solid var(--dv-color-focus-ring);
+    }
+
+.suggestions {
+    background: var(--dv-color-surface-raised);
+    border: 1px solid var(--dv-color-border);
+    border-radius: var(--dv-radius-control);
+    box-shadow: var(--dv-elevation-2);
+    inset: 100% 0 auto;
+    position: absolute;
+    z-index: 10;
+}
+
+    .suggestions li {
+        cursor: pointer;
+        overflow-wrap: anywhere;
+        padding: var(--dv-space-2) var(--dv-space-3);
+    }
+
+        .suggestions li:hover,
+        .suggestions li[aria-selected=true] {
+            background: var(--dv-color-primary-soft);
+            color: var(--dv-color-on-primary-soft);
+        }
+
+.hint {
+    color: var(--dv-color-text-muted);
+    font-size: var(--dv-font-size-sm);
+    margin: 0;
+}
+
+/* For a screen reader alone. */
+.read-out {
+    clip-path: inset(50%);
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    position: absolute;
+    width: 1px;
+}

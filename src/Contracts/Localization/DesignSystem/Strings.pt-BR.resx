@@ -195,6 +195,15 @@
 	<data name="SortDescending" xml:space="preserve">
 		<value>Decrescente</value>
 	</data>
+	<data name="TagHint" xml:space="preserve">
+		<value>Uma vírgula ou um espaço encerra uma tag. Arraste uma tag para movê-la ou pressione Alt e uma seta sobre ela.</value>
+	</data>
+	<data name="TagMoved" xml:space="preserve">
+		<value>{0}: posição {1} de {2}</value>
+	</data>
+	<data name="TagRemove" xml:space="preserve">
+		<value>Remover {0}</value>
+	</data>
 	<data name="TicketDue" xml:space="preserve">
 		<value>Vence hoje</value>
 	</data>

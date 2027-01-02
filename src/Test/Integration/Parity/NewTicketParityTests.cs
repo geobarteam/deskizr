@@ -9,7 +9,7 @@ namespace Deskizr.Test.Integration.Parity;
 /// Roadmap item P-011: create a ticket. Original: <c>TicketDesk.Web.Client/Controllers/TicketController.cs:61-116, 171-193</c>,
 /// <c>Views/Ticket/New.cshtml</c>, <c>Models/Extensions/TicketExtensions.cs:89-176</c>, <c>Scripts/ticketdesk/ticket-details.js</c> and
 /// <c>ticket-tags.js</c>, and the new ticket's part of the domain's save (<c>TicketDesk.Domain/TdDomainContext.cs:355-392</c>). The form
-/// post becomes a JSON request of the client page, the editors and the tag picker are kept through JavaScript interop (DEV-27). The demo
+/// post becomes a JSON request of the client page, the editors are kept through JavaScript interop (DEV-27), and the tags have a field of Deskizr's own, which answers the keyboard as the picker does (DEV-60). The demo
 /// data: two projects (Default, NullSoft), the default editor summernote, internal users may edit tags only. Each test removes the
 /// tickets it created, by their titles, with the same SQL on both.
 /// </summary>
@@ -167,6 +167,40 @@ public sealed class NewTicketParityTests(ParityFixture fixture) : IAsyncLifetime
         await Assertions.Expect(page.Locator(S.TicketEventTitles)).ToHaveTextAsync(["HelpDesk User created the ticket on behalf of Regular User"]);
 
         (await RowAsync(id)).ShouldBe($"{StaffUserId}|{RegularUserId}|{AdminUserId}|0|High|1|2.00|printer,fire|1|It smokes");
+    }
+
+    /// <summary>
+    /// A tag typed and ended by a comma, one taken from the suggestions with the arrow down and Enter, one ended by a space, and the first
+    /// removed by its button: the ticket is saved with the others in their order (<c>ticket-tags.js</c>; the keys are DEV-60's on the port).
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-011")]
+    [Trait("AC", "AC-17")]
+    [Trait("Deviation", "DEV-60")]
+    public async Task The_tags_typed_suggested_and_removed_are_saved_in_their_order()
+    {
+        var page = await SignedInPageAsync(Regular);
+        await page.GotoAsync("ticket/new");
+        await Assertions.Expect(page.Locator(S.NewTicketHtmlEditor)).ToBeVisibleAsync();
+        await fixture.ChooseAsync(page, S.NewTicketProject, "Default");
+        await page.Locator(S.NewTicketTitle).FillAsync($"{TitlePrefix}Tags in order");
+        await fixture.ChooseAsync(page, S.NewTicketType, "Problem");
+        await fixture.ChooseAsync(page, S.NewTicketCategory, "Hardware");
+        await page.Locator(S.NewTicketHtmlEditor).ClickAsync();
+        await page.Locator(S.NewTicketHtmlEditor).PressSequentiallyAsync("It smokes");
+
+        await page.Locator(S.NewTicketTagInput).PressSequentiallyAsync("printer,mo");
+        await Assertions.Expect(page.Locator(S.NewTicketTagSuggestions).Filter(new() { HasText = "moretest" })).ToBeVisibleAsync();
+        await page.Locator(S.NewTicketTagInput).PressAsync("ArrowDown");
+        await page.Locator(S.NewTicketTagInput).PressAsync("Enter");
+        await page.Locator(S.NewTicketTagInput).PressSequentiallyAsync("fire ");
+        await Assertions.Expect(page.Locator(S.NewTicketTags)).ToHaveTextAsync([new Regex(@"^\s*printer\s*$"), new Regex(@"^\s*moretest\s*$"), new Regex(@"^\s*fire\s*$")]);
+        await page.Locator(S.NewTicketTags).First.Locator(S.NewTicketTagRemove).ClickAsync();
+        await Assertions.Expect(page.Locator(S.NewTicketTags)).ToHaveCountAsync(2);
+        await page.Locator(S.NewTicketSubmit).ClickAsync();
+
+        var id = await WaitForTicketIdAsync($"{TitlePrefix}Tags in order");
+        (await RowAsync(id)).ShouldBe($"{RegularUserId}|{RegularUserId}||0||0||moretest,fire|1|It smokes");
     }
 
     /// <summary>

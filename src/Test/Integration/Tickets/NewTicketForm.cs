@@ -1,5 +1,6 @@
 using Bunit;
 using Deskizr.Host.TicketDesk.Client.Layout;
+using Microsoft.AspNetCore.Components.Web;
 using Shouldly;
 
 namespace Deskizr.Test.Integration.Tickets;
@@ -14,6 +15,7 @@ internal static class NewTicketForm
     public static List<string> Options(this IRenderedComponent<AppFrame> cut, string list)
     {
         cut.Find(list).MouseDown();
+        cut.WaitForAssertion(() => cut.FindAll($"#{cut.Find(list).GetAttribute("aria-controls")} [role=option]").ShouldNotBeEmpty());
         return cut.Texts($"#{cut.Find(list).GetAttribute("aria-controls")} [role=option]");
     }
 
@@ -33,6 +35,15 @@ internal static class NewTicketForm
         cut.Find($"main [data-date]:has({field}) button").Click();
         cut.WaitForAssertion(() => cut.FindAll(Days).ShouldNotBeEmpty());
         cut.FindAll(Days).Single(button => button.TextContent.Trim() == $"{day}").Click();
+    }
+
+    /// <summary>Presses the keys on a field, one after the other, each alone or with Alt, as in "Alt+ArrowLeft".</summary>
+    public static void Press(this IRenderedComponent<AppFrame> cut, string field, params string[] keys)
+    {
+        foreach (var key in keys)
+        {
+            cut.Find(field).KeyDown(new KeyboardEventArgs { Key = key[(key.IndexOf('+', StringComparison.Ordinal) + 1)..], AltKey = key.StartsWith("Alt+", StringComparison.Ordinal) });
+        }
     }
 
     /// <summary>The texts of what <paramref name="selector"/> finds, the spaces collapsed.</summary>

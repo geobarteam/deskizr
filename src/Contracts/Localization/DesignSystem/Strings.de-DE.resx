@@ -195,6 +195,15 @@
 	<data name="SortDescending" xml:space="preserve">
 		<value>Absteigend</value>
 	</data>
+	<data name="TagHint" xml:space="preserve">
+		<value>Ein Komma oder ein Leerzeichen beendet ein Tag. Ziehen Sie ein Tag, um es zu verschieben, oder drücken Sie darauf Alt und eine Pfeiltaste.</value>
+	</data>
+	<data name="TagMoved" xml:space="preserve">
+		<value>{0}: Platz {1} von {2}</value>
+	</data>
+	<data name="TagRemove" xml:space="preserve">
+		<value>{0} entfernen</value>
+	</data>
 	<data name="TicketDue" xml:space="preserve">
 		<value>Fällig</value>
 	</data>
