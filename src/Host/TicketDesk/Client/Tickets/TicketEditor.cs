@@ -1,4 +1,5 @@
 using System.Globalization;
+using Deskizr.Host.TicketDesk.Client.Shared.Design;
 using Microsoft.JSInterop;
 
 namespace Deskizr.Host.TicketDesk.Client.Tickets;
@@ -18,7 +19,7 @@ public sealed class TicketEditor(IJSRuntime js, ITicketsServiceDelegate tickets)
     {
         _module ??= await js.InvokeAsync<IJSObjectReference>("import", "./js/ticket-editor.js");
         _suggestions ??= DotNetObjectReference.Create(new TagSuggestions(tickets));
-        await _module.InvokeVoidAsync("start", isHtml, allowTags, CultureInfo.CurrentUICulture.Name, _suggestions, hasDates);
+        await _module.InvokeVoidAsync("start", isHtml, allowTags, CultureInfo.CurrentUICulture.Name, _suggestions, hasDates, TextEditor.DetailsId);
     }
 
     public async Task<TicketEditorValues> ReadAsync() =>

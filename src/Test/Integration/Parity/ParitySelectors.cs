@@ -109,6 +109,8 @@ public sealed record ParitySelectors(
     string NewTicketTagSuggestions,
     string NewTicketHtmlEditor,
     string NewTicketMarkdownEditor,
+    string MarkdownEditTab,
+    string MarkdownPreviewTab,
     string NewTicketOwner,
     string NewTicketAssignedTo,
     string NewTicketFilesAlert,
@@ -263,6 +265,8 @@ public sealed record ParitySelectors(
         NewTicketTagSuggestions: ".select2-drop-active .select2-result-label",
         NewTicketHtmlEditor: "main .note-editable",
         NewTicketMarkdownEditor: "#wmd-input-ticketDetails",
+        MarkdownEditTab: "a[href='#tab1']",
+        MarkdownPreviewTab: "a[href='#tab2']",
         NewTicketOwner: "#Owner",
         NewTicketAssignedTo: "#AssignedTo",
         NewTicketFilesAlert: "main form .alert-warning",
@@ -320,7 +324,7 @@ public sealed record ParitySelectors(
     /// above its own pager, with a word for a due ticket (DEV-57) and for a list without tickets (DEV-59). A ticket stands on its page header,
     /// papers and Deskizr's own list of labels and values, which a phone shows too (DEV-58); its activity forms are still old until slice 13a.
     /// A search shows each ticket found on a paper, and a word when it finds none (DEV-59). The new ticket's form has its parts, with a calendar
-    /// of MudBlazor's and Deskizr's own tag field (DEV-60); its editors are still old until slice 12. The upload
+    /// of MudBlazor's and Deskizr's own tag field (DEV-60), and the text editors stand in Deskizr's own frame, with MudBlazor's tabs for the Markdown editor's preview (DEV-55). The upload
     /// area, on a new ticket and in Edit Attachments, is Deskizr's own on MudBlazor's file upload (DEV-55).
     /// </summary>
     private static readonly ParitySelectors s_port = s_original with
@@ -347,7 +351,7 @@ public sealed record ParitySelectors(
         // On Deskizr the display name's message stands under its field too (BR-6 of spec DesignSystem), so the e-mail address's is named by its own.
         AccountEmailError = "main #Email-error",
         AccountBackLink = "main [data-dv=form-actions] a",
-        // The fields of the converted forms first, then those of the new ticket's tags, in Deskizr's own field, and of its details, still old until slice 12.
+        // The fields of the converted forms first, then those of the new ticket's tags and details, in Deskizr's own fields.
         FieldValidationErrors = "main [id$=-error], main .validation-message",
         SessionCookie = "TicketDesk.Session",
         BrandLink = "[data-dv-part=top-bar] [data-dv=logo]",
@@ -392,8 +396,10 @@ public sealed record ParitySelectors(
         TicketEventComments = "main [data-ticket-event] [data-written-text]",
         TicketBackLink = "main [data-ticket-back]",
         NewTicketHeading = "main [data-dv=page-header] h1",
-        // Without the labels inside the old editor's own dialogs.
+        // Without the labels inside the formatted editor's own dialogs.
         NewTicketLabels = "main form label:not(.note-editor label)",
+        MarkdownEditTab = "main [data-text-editor] [role=tab]:has-text('Edit')",
+        MarkdownPreviewTab = "main [data-text-editor] [role=tab]:has-text('Preview')",
         NewTicketDueDate = "#DueDate",
         NewTicketTargetDate = "#TargetDate",
         NewTicketResolutionDate = "#ResolutionDate",

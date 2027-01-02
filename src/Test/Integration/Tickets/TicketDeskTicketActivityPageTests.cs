@@ -100,6 +100,7 @@ public sealed class TicketDeskTicketActivityPageTests : DesignSystemContext
         Texts(cut, "#activityPanel #Priority option").ShouldBe(["-- select --", "High", "Medium", "Low"]);
         cut.Find("#activityPanel #Priority").GetAttribute("value").ShouldBe("Low");
         cut.FindAll("#activityPanel #wmd-button-bar-activity").Count.ShouldBe(1);
+        Texts(cut, "#activityPanel [data-text-editor] [role=tab]").ShouldBe(["Edit", "Preview"]);
         cut.Find("#activityPanel #AssignedTo").Change("h");
         cut.Find("#activityPanel #Priority").Change("High");
 

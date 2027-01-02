@@ -120,7 +120,8 @@ public sealed class TicketDeskNewTicketPageTests : DesignSystemContext
             ["Title", "Type", "Category", "Affects Customer", "Due Date", "Target Date", "Resolution Date", "Estimated Duration", "Actual Duration", "Details", "Files"]));
         cut.FindAll("#ProjectId, #Priority, #Owner, #AssignedTo, #ticketTags, main form [data-files-notice]").ShouldBeEmpty();
         cut.FindAll("#wmd-button-bar-ticketDetails").Count.ShouldBe(1);
-        cut.Texts("main form .nav-tabs a").ShouldBe(["Edit", "Preview"]);
+        cut.Texts("main [data-text-editor] [role=tab]").ShouldBe(["Edit", "Preview"]);
+        cut.FindAll("main form [data-toggle], main form [data-old-part]").ShouldBeEmpty(); // nothing of Bootstrap's
         cut.Texts("main [data-files] [data-file-choose]").ShouldBe(["Drop attachments here, or click to select files."]);
         _editor.VerifyInvoke("start").Arguments.Take(2).ShouldBe([false, false]);
     }

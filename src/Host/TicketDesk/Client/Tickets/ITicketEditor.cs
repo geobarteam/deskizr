@@ -2,7 +2,7 @@ namespace Deskizr.Host.TicketDesk.Client.Tickets;
 
 /// <summary>
 /// The ticket forms' editors in the browser (roadmap item P-011, DEV-27): the original's scripts kept through JavaScript interop
-/// (<c>wwwroot/js/ticket-editor.js</c>): summernote or the Markdown editor for the details, and, on Edit only, the tag picker and the date pickers.
+/// (<c>wwwroot/js/ticket-editor.js</c>): summernote or the Markdown editor on the element the form's <c>TextEditor</c> gives the details, and, on Edit only, the tag picker and the date pickers.
 /// </summary>
 public interface ITicketEditor
 {

@@ -2,8 +2,8 @@ namespace Deskizr.Host.TicketDesk.Client.Tickets;
 
 /// <summary>
 /// An activity's comment editor in the browser (roadmap item P-012, DEV-27): the original's <c>editTicket.configureCommentEditor</c>
-/// (<c>Scripts/ticketdesk/edit-ticket.js:100-160</c>) kept through JavaScript interop: summernote or the Markdown editor on the form's
-/// <c>wmd-input-activity</c>.
+/// (<c>Scripts/ticketdesk/edit-ticket.js:100-160</c>) kept through JavaScript interop: summernote or the Markdown editor on the
+/// element the form's <c>TextEditor</c> gives the comment.
 /// </summary>
 public interface ICommentEditor
 {

@@ -7,16 +7,16 @@ namespace Deskizr.Test.Integration.DesignSystem;
 /// <summary>What the keyboard tests share, one class per start of Deskizr: the walk of the focus over each page listed for that start.</summary>
 public static class KeyboardWalk
 {
-    private const string PageControls = "a[href], button, input, select, textarea, [tabindex]";
+    private const string PageControls = "a[href], button, input, select, textarea, [tabindex], [contenteditable=true]";
 
     private const string DialogButtons = "[role=dialog] button";
 
-    /// <summary>Numbers every control that is shown and remembers how each looks without the focus; a transparent one, such as a check box's input, shows it on its label.</summary>
+    /// <summary>Numbers every control that is shown and remembers how each looks without the focus; a transparent one, such as a check box's input, shows it on its label. An editable text has no tab index of its own.</summary>
     private const string NumberControls = """
         selector => {
             window.look = element => { const style = getComputedStyle(getComputedStyle(element).opacity === '0' ? element.closest('label') ?? element : element); return [style.outlineStyle, style.outlineWidth, style.outlineColor, style.boxShadow].join(); };
             const controls = [...document.querySelectorAll(selector)]
-                .filter(element => element.tabIndex >= 0 && !element.disabled && !element.closest('[inert]') && element.checkVisibility({ visibilityProperty: true }));
+                .filter(element => (element.tabIndex >= 0 || element.isContentEditable) && !element.disabled && !element.closest('[inert]') && element.checkVisibility({ visibilityProperty: true }));
             window.looks = controls.map(window.look);
             controls.forEach((element, index) => element.dataset.walk = index);
             return controls.map(element => (element.getAttribute('aria-label') || element.innerText || element.id || element.tagName).trim());
@@ -71,13 +71,11 @@ public static class KeyboardWalk
         return [.. faults, .. names.Where((_, number) => !reached.Contains(number)).Select(name => $"the keyboard does not reach {name}")];
     }
 
-    /// <summary>
-    /// Walks the page with Tab from its start, once round, and gives the controls the focus never reached or did not show on. What is still old in
-    /// a converted page is taken out of the walk, each until its slice: the old formatted editor keeps the Tab key for itself.
-    /// </summary>
-    private static async Task<IReadOnlyList<string>> WalkAsync(IPage page)
+    /// <summary>Walks the page with Tab from its start, once round, and gives the controls the focus never reached or did not show on.</summary>
+    public static async Task<IReadOnlyList<string>> WalkAsync(IPage page)
     {
-        await page.EvaluateAsync("() => { document.querySelectorAll('[data-old-part]').forEach(part => part.inert = true); document.activeElement?.blur(); }");
+        ArgumentNullException.ThrowIfNull(page);
+        await page.EvaluateAsync("() => document.activeElement?.blur()");
         var names = await page.EvaluateAsync<string[]>(NumberControls, PageControls);
         var reached = new HashSet<int>();
         var faults = new List<string>();

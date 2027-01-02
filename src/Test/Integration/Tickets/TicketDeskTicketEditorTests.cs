@@ -47,7 +47,7 @@ public sealed class TicketDeskTicketEditorTests : BunitContext
         await ((IAsyncDisposable)editor).DisposeAsync();
 
         start.Arguments.Take(3).ShouldBe([false, true, "pt-BR"]);
-        start.Arguments[4].ShouldBe(false);
+        start.Arguments.Skip(4).ShouldBe([false, "wmd-input-ticketDetails"]);
         values.ShouldBe(new TicketEditorValues("d", "t", "1", "2", "3"));
         suggestions.ShouldBe([new TagSuggestionDto("printer", "printer")]);
         module.VerifyInvoke("stop");

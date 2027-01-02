@@ -536,14 +536,14 @@ public sealed class NewTicketParityTests(ParityFixture fixture) : IAsyncLifetime
             await Assertions.Expect(page.Locator("#wmd-button-row-ticketDetails")).ToHaveCountAsync(1);
             await page.Locator(S.NewTicketMarkdownEditor).FillAsync("Some **bold** text");
 
-            await page.Locator("a[href='#tab2']").ClickAsync();
+            await page.Locator(S.MarkdownPreviewTab).ClickAsync();
 
             await Assertions.Expect(page.Locator("#wmd-preview-ticketDetails strong")).ToHaveTextAsync("bold");
             await Assertions.Expect(page.Locator("#wmd-preview-ticketDetails")).ToBeVisibleAsync();
             await Assertions.Expect(page.Locator(S.NewTicketMarkdownEditor)).ToBeHiddenAsync();
             await Assertions.Expect(page).ToHaveURLAsync(new Regex(@"/ticket/new(#tab2)?$"));
 
-            await page.Locator("a[href='#tab1']").ClickAsync();
+            await page.Locator(S.MarkdownEditTab).ClickAsync();
 
             await Assertions.Expect(page.Locator(S.NewTicketMarkdownEditor)).ToBeVisibleAsync();
             await Assertions.Expect(page.Locator(S.NewTicketMarkdownEditor)).ToHaveValueAsync("Some **bold** text");
@@ -553,6 +553,90 @@ public sealed class NewTicketParityTests(ParityFixture fixture) : IAsyncLifetime
         {
             await ExecuteAsync("""UPDATE dbo.ApplicationSettings SET ClientSettingsJson = N'{"Settings":{}}';""");
         }
+    }
+
+    /// <summary>
+    /// What the formatted editor stores for the same typing: two paragraphs, a bold word by its key, a list by its key. The port's summernote is a
+    /// later version than the original's (DEV-31): it leaves the first line without its paragraph and writes bold as an element.
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-011")]
+    [Trait("Deviation", "DEV-31")]
+    [Trait("AC", "AC-19")]
+    public async Task The_formatted_details_are_stored_as_they_are_typed()
+    {
+        const string title = $"{TitlePrefix}Formatted details";
+        var page = await SignedInPageAsync(Staff);
+        await page.GotoAsync("ticket/new");
+        var editor = page.Locator(S.NewTicketHtmlEditor);
+        await Assertions.Expect(editor).ToBeVisibleAsync();
+        await FillRequiredAsync(page, title);
+
+        await editor.ClickAsync();
+        await editor.PressSequentiallyAsync("It smokes");
+        await editor.PressAsync("Enter");
+        await editor.PressAsync("Control+b");
+        await editor.PressSequentiallyAsync("badly");
+        await editor.PressAsync("Control+b");
+        await editor.PressSequentiallyAsync(" <today>");
+        await editor.PressAsync("Enter");
+        await editor.PressAsync("Control+Shift+Digit7");
+        await editor.PressSequentiallyAsync("first");
+        await editor.PressAsync("Enter");
+        await editor.PressSequentiallyAsync("second");
+        await page.Locator(S.NewTicketSubmit).ClickAsync();
+
+        (await RowAsync(await WaitForTicketIdAsync(title))).ShouldEndWith(
+            fixture.Application == ParityApplication.Port
+                ? "|1|It smokes<p><b>badly</b>&nbsp;&lt;today&gt;</p><ul><li>first</li><li>second</li></ul>"
+                : """|1|<p>It smokes</p><p><span style="font-weight: bold;">badly</span>&nbsp;&lt;today&gt;</p><ul><li>first</li><li>second</li></ul>""");
+    }
+
+    /// <summary>
+    /// What the Markdown editor stores for the same typing and the same buttons. The original's form post writes a line's end as two characters,
+    /// the port's JSON request as the browser holds it, one (DEV-27).
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-011")]
+    [Trait("Deviation", "DEV-27")]
+    [Trait("AC", "AC-19")]
+    public async Task The_markdown_details_are_stored_as_they_are_typed()
+    {
+        const string title = $"{TitlePrefix}Markdown buttons";
+        await ExecuteAsync("""UPDATE dbo.ApplicationSettings SET ClientSettingsJson = N'{"Settings":{"DefaultTextEditorType":"markdown"}}';""");
+        try
+        {
+            var page = await SignedInPageAsync(Staff);
+            await page.GotoAsync("ticket/new");
+            var editor = page.Locator(S.NewTicketMarkdownEditor);
+            await Assertions.Expect(page.Locator("#wmd-button-row-ticketDetails")).ToHaveCountAsync(1);
+            await FillRequiredAsync(page, title);
+
+            await editor.PressSequentiallyAsync("It smokes ");
+            await page.Locator("#wmd-bold-button-ticketDetails").ClickAsync();
+            await editor.PressSequentiallyAsync("badly");
+            await editor.PressAsync("End");
+            await editor.PressAsync("Enter");
+            await page.Locator("#wmd-ulist-button-ticketDetails").ClickAsync();
+            await editor.PressSequentiallyAsync("first");
+            await page.Locator(S.NewTicketSubmit).ClickAsync();
+
+            (await RowAsync(await WaitForTicketIdAsync(title))).ShouldEndWith(
+                fixture.Application == ParityApplication.Port ? "|0|It smokes **badly**\n\n - first" : "|0|It smokes **badly**\r\n\r\n - first");
+        }
+        finally
+        {
+            await ExecuteAsync("""UPDATE dbo.ApplicationSettings SET ClientSettingsJson = N'{"Settings":{}}';""");
+        }
+    }
+
+    /// <summary>The required fields but the details.</summary>
+    private async Task FillRequiredAsync(IPage page, string title)
+    {
+        await fixture.ChooseAsync(page, S.NewTicketProject, "Default");
+        await page.Locator(S.NewTicketTitle).FillAsync(title);
+        await fixture.ChooseAsync(page, S.NewTicketType, "Request");
+        await fixture.ChooseAsync(page, S.NewTicketCategory, "Hardware");
     }
 
     /// <summary>

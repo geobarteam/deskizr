@@ -70,6 +70,7 @@ public sealed class TicketDeskTicketEditPageTests : DesignSystemContext
         cut.Find("#activityPanel #EstimatedDuration").GetAttribute("value").ShouldBe("2.50");
         cut.Find("#activityPanel #wmd-input-ticketDetails").GetAttribute("value").ShouldBe("Old details.");
         cut.FindAll("#activityPanel #wmd-button-bar-ticketDetails").Count.ShouldBe(1);
+        cut.FindAll("#activityPanel [data-text-editor] [role=tab]").Select(tab => tab.TextContent.Trim()).ShouldBe(["Edit", "Preview"]);
         Texts(cut, "#activityPanel #Owner option").ShouldBe(["Admin User", "Regular User"]);
         cut.Find("#activityPanel #Owner").GetAttribute("value").ShouldBe("r");
         Texts(cut, "#activityPanel button[type=submit]").ShouldBe(["Edit"]);

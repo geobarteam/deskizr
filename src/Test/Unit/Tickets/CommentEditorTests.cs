@@ -20,6 +20,8 @@ public sealed class CommentEditorTests
         await editor.DisposeAsync();
         await editor.DisposeAsync();
 
+        await module.Received(1).InvokeAsync<Microsoft.JSInterop.Infrastructure.IJSVoidResult>(
+            "startComment", Arg.Is<object?[]?>(arguments => Equals(arguments![2], "wmd-input-activity"))); // the editor always sends its arguments
         await module.Received(1).DisposeAsync();
     }
 }

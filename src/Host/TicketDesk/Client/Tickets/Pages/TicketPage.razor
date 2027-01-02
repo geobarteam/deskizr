@@ -211,35 +211,11 @@
                                     </div>
                                 </div>
                                 <div class="form-group">
-                                    <label class="col-sm-2 control-label text-right" for="wmd-input-ticketDetails">@ActivityTexts.Details_Label</label>
-                                    @if (edit.IsHtml)
-                                    {
-                                        <div class="col-sm-8">
-                                            @* Hidden until summernote stands in its place, as the comment's below: text typed before would be read as HTML (DEV-64). *@
-                                            <textarea id="wmd-input-ticketDetails" name="Details" value="@edit.Details" hidden></textarea>
-                                        </div>
-                                    }
-                                    else
-                                    {
-                                        <div class="col-sm-8 wmd-panel">
-                                            <div class="tabbable tabs-below">
-                                                <div class="tab-content">
-                                                    <div class="tab-pane fade in active" id="tab1">
-                                                        <div id="wmd-button-bar-ticketDetails" class="" style="display: inline-block"></div>
-                                                        <textarea id="wmd-input-ticketDetails" name="Details" class="wmd-input form-control" cols="92" rows="15" style="height:200px" tabindex="12" value="@edit.Details"></textarea>
-                                                    </div>
-                                                    <div class="tab-pane fade" id="tab2">
-                                                        <div class="row" style="min-height: 35px;"></div>
-                                                        <div id="wmd-preview-ticketDetails" class="wmd-panel wmd-preview form-control"></div>
-                                                    </div>
-                                                </div>
-                                                <ul class="nav nav-tabs navbar-right">
-                                                    <li class="active"><a href="#tab1" data-toggle="tab"><i class="fa fa-edit"></i>&nbsp;@ActivityTexts.Details_EditOption</a></li>
-                                                    <li><a href="#tab2" data-toggle="tab"><i class="fa fa-eye"></i>&nbsp;@ActivityTexts.Details_PreviewOption</a></li>
-                                                </ul>
-                                            </div>
-                                        </div>
-                                    }
+                                    <label class="col-sm-2 control-label text-right" for="@TextEditor.DetailsId">@ActivityTexts.Details_Label</label>
+                                    <div class="col-sm-8">
+                                        <TextEditor Id="@TextEditor.DetailsId" Name="Details" IsHtml="edit.IsHtml" Value="@edit.Details"
+                                                    EditText="@ActivityTexts.Details_EditOption" PreviewText="@ActivityTexts.Details_PreviewOption" />
+                                    </div>
                                 </div>
                                 @if (edit.Owners is { } owners)
                                 {
@@ -317,42 +293,15 @@
                                 </div>
                             }
                             <div class="form-group form-group-sm">
-                                <label class="col-sm-2 control-label " for="wmd-input-activity">@ActivityTexts.Comment_Label</label>
-                                @if (form.IsHtml)
-                                {
-                                    <div class="col-sm-8">
-                                        <textarea id="wmd-input-activity" name="Comment" hidden></textarea>
-                                        @if (ViewModel.CommentError is { } error)
-                                        {
-                                            <div class="validation-message">@error</div>
-                                        }
-                                    </div>
-                                }
-                                else
-                                {
-                                    <div class=" col-sm-8 wmd-panel">
-                                        <div class="tabbable tabs-below">
-                                            <div class="tab-content">
-                                                <div class="tab-pane fade in active" id="tab1">
-                                                    <div id="wmd-button-bar-activity" class="" style="display: inline-block"></div>
-                                                    <textarea id="wmd-input-activity" name="Comment" class="wmd-input form-control" tabindex="15" style="height:150px"></textarea>
-                                                </div>
-                                                <div class="tab-pane fade" id="tab2">
-                                                    <div class="row" style="min-height: 35px;"></div>
-                                                    <div id="wmd-preview-activity" class="wmd-panel wmd-preview form-control"></div>
-                                                </div>
-                                            </div>
-                                            <ul class="nav nav-tabs navbar-right">
-                                                <li class="active"><a href="#tab1" data-toggle="tab"><i class="fa fa-edit"></i>&nbsp;@ActivityTexts.Comment_EditOption</a></li>
-                                                <li><a href="#tab2" data-toggle="tab"><i class="fa fa-eye"></i>&nbsp;@ActivityTexts.Comment_PreviewOption</a></li>
-                                            </ul>
-                                        </div>
-                                        @if (ViewModel.CommentError is { } error)
-                                        {
-                                            <div class="validation-message">@error</div>
-                                        }
-                                    </div>
-                                }
+                                <label class="col-sm-2 control-label " for="@TextEditor.CommentId">@ActivityTexts.Comment_Label</label>
+                                <div class="col-sm-8">
+                                    <TextEditor Id="@TextEditor.CommentId" Name="Comment" IsHtml="form.IsHtml" Height="150"
+                                                EditText="@ActivityTexts.Comment_EditOption" PreviewText="@ActivityTexts.Comment_PreviewOption" />
+                                    @if (ViewModel.CommentError is { } error)
+                                    {
+                                        <div class="validation-message">@error</div>
+                                    }
+                                </div>
                             </div>
                         </div>
                         <div class="panel-footer">

@@ -50,6 +50,18 @@ label:has(> span > input[type=checkbox]:focus-visible) {
     text-decoration: underline;
 }
 
+/* The Markdown editor's question for an address, which its library puts at the end of the page without a style of its own. */
+.wmd-prompt-dialog {
+    background: var(--dv-color-surface-raised);
+    border: 1px solid var(--dv-color-border);
+    border-radius: var(--dv-radius-control);
+    box-shadow: var(--dv-elevation-2);
+    color: var(--dv-color-text);
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    padding: var(--dv-space-4);
+}
+
 .valid.modified:not([type=checkbox]) {
     outline: 1px solid var(--dv-color-success-text);
 }

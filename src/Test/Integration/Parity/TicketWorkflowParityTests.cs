@@ -74,6 +74,44 @@ public sealed class TicketWorkflowParityTests(ParityFixture fixture) : IAsyncLif
     }
 
     /// <summary>
+    /// What each editor stores as the comment for the same typing: a second line and a bold word by its key. The port's summernote is a later
+    /// version (DEV-31), and its JSON request writes a line's end as one character where the original's form post writes two (DEV-27).
+    /// </summary>
+    [Theory]
+    [Trait("Item", "P-012")]
+    [Trait("AC", "AC-19")]
+    [Trait("Deviation", "DEV-31")]
+    [Trait("Deviation", "DEV-27")]
+    [InlineData("summernote", "#activityPanel .note-editable", "Looked at it.<p><b>today</b></p>", """<p>Looked at it.</p><p><span style="font-weight: bold;">today</span></p>""")]
+    [InlineData("markdown", "#activityPanel #wmd-input-activity", "Looked at it.\n**today**", "Looked at it.\r\n**today**")]
+    public async Task A_comment_is_stored_as_it_is_typed_in_each_editor(string kind, string field, string onThePort, string onTheOriginal)
+    {
+        await ExecuteAsync($$$"""UPDATE dbo.ApplicationSettings SET ClientSettingsJson = N'{"Settings":{"DefaultTextEditorType":"{{{kind}}}"}}';""");
+        try
+        {
+            var id = await TicketIdAsync("Test Ticket A");
+            var page = await TicketPageAsync(Staff, id);
+            await page.Locator($"{S.TicketActivityButtons}[data-ticket-activity='AddComment']").ClickAsync();
+            var editor = page.Locator(field);
+            await Assertions.Expect(page.Locator("#activityPanel :is(.note-editable, #wmd-button-row-activity)")).ToHaveCountAsync(1);
+
+            await editor.ClickAsync();
+            await editor.PressSequentiallyAsync("Looked at it.");
+            await editor.PressAsync("Enter");
+            await editor.PressAsync("Control+b");
+            await editor.PressSequentiallyAsync("today");
+            await page.Locator(S.ActivitySubmit).ClickAsync();
+
+            await Assertions.Expect(page.Locator(S.ActivitySubmit)).ToHaveCountAsync(0);
+            (await ListAsync("SELECT Comment FROM dbo.TicketEvents WHERE TicketId = @id AND ForActivity = 1;", id)).ShouldBe([fixture.Application == ParityApplication.Port ? onThePort : onTheOriginal]);
+        }
+        finally
+        {
+            await ExecuteAsync("""UPDATE dbo.ApplicationSettings SET ClientSettingsJson = N'{"Settings":{}}';""");
+        }
+    }
+
+    /// <summary>
     /// An activity whose comment is required (<c>CommentRequired</c> on <c>TicketActivity</c>, checked by the form's script) is not sent
     /// without one: the message shows and nothing is written; Cancel closes the form, and nothing is written either.
     /// </summary>

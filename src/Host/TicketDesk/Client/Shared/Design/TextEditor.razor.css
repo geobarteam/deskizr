@@ -1,0 +1,97 @@
+.text-editor {
+    min-width: 0;
+}
+
+    /* The editor over the whole screen and its dialogs stand above the frame's top bar (1100), which would cover them. */
+    .text-editor ::deep .note-editor.note-frame.fullscreen {
+        background: var(--dv-color-surface);
+        z-index: 1200;
+    }
+
+    .text-editor ::deep .note-modal {
+        z-index: 1250;
+    }
+
+    /* The library draws no focus. */
+    .text-editor ::deep .note-editor .note-btn:focus-visible,
+    .text-editor ::deep .note-editor .note-dropdown-item:focus-visible,
+    .text-editor ::deep .note-editor .note-input:focus-visible,
+    .text-editor ::deep .note-editor .note-editing-area .note-editable:focus-visible {
+        outline: var(--dv-size-focus-ring-width) solid var(--dv-color-focus-ring);
+        outline-offset: calc(-1 * var(--dv-size-focus-ring-width));
+    }
+
+    .text-editor ::deep .note-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--dv-space-1);
+    }
+
+    .text-editor ::deep .note-toolbar .note-color .dropdown-toggle {
+        min-width: 1.5rem;
+    }
+
+    .text-editor ::deep [role=tab] {
+        text-transform: none;
+    }
+
+.buttons ::deep [id^=wmd-button-row] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--dv-space-1) var(--dv-space-3);
+    padding-block: var(--dv-space-2);
+}
+
+.buttons ::deep .wmd-button {
+    align-items: center;
+    background: transparent;
+    border: 1px solid var(--dv-color-border);
+    border-radius: var(--dv-radius-control);
+    color: var(--dv-color-text);
+    cursor: pointer;
+    display: inline-flex;
+    height: 2rem;
+    justify-content: center;
+    padding: 0;
+    width: 2rem;
+}
+
+    .buttons ::deep .wmd-button:hover {
+        background: var(--dv-color-primary-soft);
+        color: var(--dv-color-on-primary-soft);
+    }
+
+    .buttons ::deep .wmd-button:focus-visible {
+        outline: var(--dv-size-focus-ring-width) solid var(--dv-color-focus-ring);
+    }
+
+    .buttons ::deep .wmd-button:disabled {
+        cursor: default;
+        opacity: 0.4;
+    }
+
+.text,
+.preview {
+    background: transparent;
+    border: 1px solid var(--dv-color-border-strong);
+    border-radius: var(--dv-radius-control);
+    box-sizing: border-box;
+    color: var(--dv-color-text);
+    display: block;
+    font: inherit;
+    padding: var(--dv-space-3);
+    width: 100%;
+}
+
+.text {
+    resize: vertical;
+}
+
+    .text:focus-visible {
+        outline: var(--dv-size-focus-ring-width) solid var(--dv-color-focus-ring);
+    }
+
+.preview {
+    overflow: auto;
+    overflow-wrap: anywhere;
+}

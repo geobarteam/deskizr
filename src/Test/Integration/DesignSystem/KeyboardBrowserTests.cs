@@ -1,3 +1,4 @@
+using Deque.AxeCore.Playwright;
 using Deskizr.Test.Integration.Parity;
 using Microsoft.Playwright;
 using Shouldly;
@@ -194,6 +195,87 @@ public sealed class KeyboardBrowserTests(ParityFixture fixture) : IAsyncLifetime
         await Assertions.Expect(tags).ToHaveTextAsync(["one", "two"]);
         await Assertions.Expect(field).ToBeFocusedAsync();
         await Assertions.Expect(page).ToHaveURLAsync(new Uri(fixture.BaseUrl, "ticket/new").ToString());
+    }
+
+    /// <summary>
+    /// The formatted editor with the keyboard alone: Tab leaves it, its buttons are reached and used with Enter, and a list of choices
+    /// and the help open and close with Escape. The page asks for no file of Bootstrap and for the build of the editor that needs none (AC-19).
+    /// </summary>
+    [Fact]
+    [Trait("AC", "AC-19")]
+    [Trait("AC", "AC-33")]
+    public async Task The_formatted_editor_is_used_and_left_with_the_keyboard()
+    {
+        var page = await OpenAsync("about");
+        var asked = new System.Collections.Concurrent.ConcurrentBag<string>();
+        page.Request += (_, request) => asked.Add(new Uri(request.Url).AbsolutePath);
+        await page.GotoAsync("ticket/new");
+        var editor = page.Locator(fixture.Selectors.NewTicketHtmlEditor);
+        await Assertions.Expect(editor).ToHaveAccessibleNameAsync("Details");
+
+        await editor.PressSequentiallyAsync("It smokes ");
+        await page.Locator("main .note-btn-bold").PressAsync("Enter");
+        await page.Keyboard.TypeAsync("badly");
+        await Assertions.Expect(editor.Locator("b")).ToHaveTextAsync("badly");
+        await editor.PressAsync("Tab");
+        await Assertions.Expect(editor).Not.ToBeFocusedAsync();
+        (await editor.InnerTextAsync()).Trim().ShouldBe("It smokes badly");
+
+        var style = page.Locator("main .note-style > .note-btn-group > .note-btn, main .note-style > .note-btn").First;
+        await style.PressAsync("Enter");
+        await Assertions.Expect(page.Locator("main .note-style .note-dropdown-menu")).ToBeVisibleAsync();
+        await page.Keyboard.PressAsync("Escape");
+        await Assertions.Expect(page.Locator("main .note-style .note-dropdown-menu")).ToBeHiddenAsync();
+        await Assertions.Expect(style).ToBeFocusedAsync();
+
+        var help = page.Locator("main .note-modal.open");
+        await page.Locator("main .note-toolbar .note-btn[aria-label=Help]").PressAsync("Enter");
+        await Assertions.Expect(help).ToBeVisibleAsync();
+        await Assertions.Expect(help).ToBeFocusedAsync();
+        await page.Keyboard.PressAsync("Escape");
+        await Assertions.Expect(help).ToHaveCountAsync(0);
+        await Assertions.Expect(editor).ToBeFocusedAsync();
+
+        asked.Where(file => file.Contains("/lib/bootstrap", StringComparison.Ordinal)).ShouldBeEmpty();
+        asked.Where(file => file.Contains("/lib/summernote/summernote", StringComparison.Ordinal)).Order(StringComparer.Ordinal)
+            .ShouldBe(["/lib/summernote/summernote-lite.min.css", "/lib/summernote/summernote-lite.min.js"]);
+    }
+
+    /// <summary>
+    /// The new ticket with the Markdown editor, which the demo start does not show: the same rules as every page, in light and dark, the walk of the
+    /// focus, and its Preview and Edit tabs with the keyboard (AC-19).
+    /// </summary>
+    [Theory]
+    [Trait("AC", "AC-19")]
+    [Trait("AC", "AC-28")]
+    [Trait("AC", "AC-33")]
+    [InlineData("light", 1440)]
+    [InlineData("dark", 390)]
+    public async Task The_markdown_editor_keeps_the_rules_of_every_page(string mode, int width)
+    {
+        await DemoDatabase.ExecuteAsync(fixture, """UPDATE dbo.ApplicationSettings SET ClientSettingsJson = N'{"Settings":{"DefaultTextEditorType":"markdown"}}';""");
+        try
+        {
+            var page = await new DesignPages(fixture).OpenAsync(new DesignPageRow("ticket/new", "ticket/new", SignIn: true), mode, width);
+            await Assertions.Expect(page.Locator("#wmd-button-row-ticketDetails")).ToHaveCountAsync(1);
+
+            (await page.Locator("main").RunAxe()).Violations.Select(violation => violation.Id).ShouldBeEmpty();
+            (await DesignPages.ReadAsync(page)).DocumentWidth.ShouldBeLessThanOrEqualTo(width);
+            (await KeyboardWalk.WalkAsync(page)).ShouldBeEmpty();
+            (await page.Locator("main .wmd-button").EvaluateAllAsync<int>("buttons => buttons.filter(button => button.querySelector('svg')).length")).ShouldBe(12);
+
+            await page.Locator(fixture.Selectors.NewTicketMarkdownEditor).FillAsync("Some **bold** text");
+            await page.Locator(fixture.Selectors.MarkdownPreviewTab).PressAsync("Enter");
+            await Assertions.Expect(page.Locator("#wmd-preview-ticketDetails strong")).ToBeVisibleAsync();
+            (await page.Locator("main").RunAxe()).Violations.Select(violation => violation.Id).ShouldBeEmpty();
+            await page.Locator(fixture.Selectors.MarkdownEditTab).PressAsync("Enter");
+            await Assertions.Expect(page.Locator(fixture.Selectors.NewTicketMarkdownEditor)).ToHaveValueAsync("Some **bold** text");
+            await Assertions.Expect(page.Locator(fixture.Selectors.NewTicketMarkdownEditor)).ToBeVisibleAsync();
+        }
+        finally
+        {
+            await DemoDatabase.ExecuteAsync(fixture, """UPDATE dbo.ApplicationSettings SET ClientSettingsJson = N'{"Settings":{}}';""");
+        }
     }
 
     /// <summary>The same for a search from the top bar, from another page and from the results of an earlier search.</summary>
