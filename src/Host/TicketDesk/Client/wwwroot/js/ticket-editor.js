@@ -171,6 +171,14 @@ function reachable(id) {
       }
     });
   }
+  // The help puts the focus back into the text as soon as it is open, in a deferred call that takes it out of the dialog again, where Escape
+  // no longer closes it. It does so once it is closed here, as the other dialogs do.
+  const context = window.jQuery(`#${id}`).data('summernote');
+  const help = context.modules.helpDialog;
+  help.show = () => {
+    help.ui.onDialogHidden(help.$dialog, () => context.invoke('editor.restoreRange'));
+    help.showHelpDialog();
+  };
 }
 
 /**

@@ -231,14 +231,69 @@ public sealed class KeyboardBrowserTests(ParityFixture fixture) : IAsyncLifetime
         var help = page.Locator("main .note-modal.open");
         await page.Locator("main .note-toolbar .note-btn[aria-label=Help]").PressAsync("Enter");
         await Assertions.Expect(help).ToBeVisibleAsync();
+        await EditorSettledAsync(page);
         await Assertions.Expect(help).ToBeFocusedAsync();
         await page.Keyboard.PressAsync("Escape");
         await Assertions.Expect(help).ToHaveCountAsync(0);
         await Assertions.Expect(editor).ToBeFocusedAsync();
+        await page.Keyboard.TypeAsync(" today");
+        (await editor.InnerTextAsync()).Trim().ShouldBe("It smokes badly today");
 
         asked.Where(file => file.Contains("/lib/bootstrap", StringComparison.Ordinal)).ShouldBeEmpty();
         asked.Where(file => file.Contains("/lib/summernote/summernote", StringComparison.Ordinal)).Order(StringComparer.Ordinal)
             .ShouldBe(["/lib/summernote/summernote-lite.min.css", "/lib/summernote/summernote-lite.min.js"]);
+    }
+
+    /// <summary>
+    /// The formatted editor's question for a link with the keyboard alone: its field takes the focus and keeps it, Escape leaves the text as it
+    /// was and Enter writes the link, and either gives the focus back to the text. The browser writes the space typed last as a non-breaking one.
+    /// </summary>
+    [Theory]
+    [Trait("AC", "AC-33")]
+    [InlineData("Escape", "See")]
+    [InlineData("Enter", "See the manual")]
+    public async Task The_formatted_editor_s_link_question_keeps_the_focus_and_gives_it_back(string key, string text)
+    {
+        var page = await OpenAsync("ticket/new");
+        var editor = page.Locator(fixture.Selectors.NewTicketHtmlEditor);
+        var question = page.Locator("main .note-modal.open");
+        await editor.PressSequentiallyAsync("See ");
+
+        await page.Locator("main .note-toolbar .note-btn[aria-label^=Link]").PressAsync("Enter");
+        await Assertions.Expect(question).ToBeVisibleAsync();
+        await EditorSettledAsync(page);
+        await Assertions.Expect(question.Locator(".note-link-url")).ToBeFocusedAsync();
+        await page.Keyboard.TypeAsync("https://example.com/manual");
+        await page.Keyboard.PressAsync("Shift+Tab");
+        await Assertions.Expect(question.Locator(".note-link-text")).ToBeFocusedAsync();
+        await page.Keyboard.TypeAsync("the manual");
+        await page.Keyboard.PressAsync(key);
+
+        await Assertions.Expect(question).ToHaveCountAsync(0);
+        await EditorSettledAsync(page);
+        await Assertions.Expect(editor).ToBeFocusedAsync();
+        (await editor.InnerTextAsync()).Trim().ShouldBe(text);
+    }
+
+    /// <summary>Tab goes from the formatted editor to the next field and Shift and Tab back into it, and neither types anything.</summary>
+    [Fact]
+    [Trait("AC", "AC-19")]
+    [Trait("AC", "AC-33")]
+    public async Task Tab_goes_from_the_formatted_editor_to_the_next_field_and_back_and_types_nothing()
+    {
+        var page = await OpenAsync("ticket/new");
+        var editor = page.Locator(fixture.Selectors.NewTicketHtmlEditor);
+        await editor.PressSequentiallyAsync("It smokes");
+        var typed = await editor.InnerHTMLAsync();
+
+        await page.Keyboard.PressAsync("Tab");
+        await Assertions.Expect(page.Locator(fixture.Selectors.NewTicketOwner)).ToBeFocusedAsync();
+        await page.Keyboard.PressAsync("Shift+Tab");
+        await Assertions.Expect(editor).ToBeFocusedAsync();
+        await page.Keyboard.PressAsync("Shift+Tab");
+        await Assertions.Expect(page.Locator("main .note-toolbar .note-btn[aria-label=Help]")).ToBeFocusedAsync();
+
+        (await editor.InnerHTMLAsync()).ShouldBe(typed);
     }
 
     /// <summary>
@@ -358,6 +413,13 @@ public sealed class KeyboardBrowserTests(ParityFixture fixture) : IAsyncLifetime
         await Assertions.Expect(opener).ToBeFocusedAsync();
         asked.ShouldNotContain(ResetRequest);
     }
+
+    /// <summary>
+    /// Waits until the formatted editor has done what it put off when it opened or closed a dialog: its library goes on after a dialog through jQuery's
+    /// deferred calls, which run in the order they were asked, so one asked now runs after them.
+    /// </summary>
+    private static async Task EditorSettledAsync(IPage page) =>
+        await page.EvaluateAsync("() => new Promise(done => window.jQuery.Deferred().resolve().then(() => done()))");
 
     /// <summary>The page at the address, opened by the demo administrator.</summary>
     private Task<IPage> OpenAsync(string address) => new DesignPages(fixture).OpenAsync(new DesignPageRow(address, address, SignIn: true));
