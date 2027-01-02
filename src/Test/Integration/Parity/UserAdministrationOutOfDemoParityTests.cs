@@ -16,7 +16,11 @@ public sealed class UserAdministrationOutOfDemoParityTests(UploadParityFixture f
 
     public Task InitializeAsync() => UserAdministrationPages.RestoreAsync(fixture);
 
-    public Task DisposeAsync() => UserAdministrationPages.RestoreAsync(fixture);
+    public async Task DisposeAsync()
+    {
+        await fixture.ClosePagesAsync();
+        await UserAdministrationPages.RestoreAsync(fixture);
+    }
 
     /// <summary>
     /// A save changes the user name, e-mail address and display name, locks the account, and replaces Pending Approval by the role chosen

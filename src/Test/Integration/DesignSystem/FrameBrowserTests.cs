@@ -9,8 +9,12 @@ namespace Deskizr.Test.Integration.DesignSystem;
 /// parity tests' running application (<see cref="ParityGroup"/>), so Deskizr is started once and never twice.
 /// </summary>
 [Collection(ParityGroup.Name)]
-public sealed class FrameBrowserTests(ParityFixture fixture)
+public sealed class FrameBrowserTests(ParityFixture fixture) : IAsyncLifetime
 {
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public Task DisposeAsync() => fixture.ClosePagesAsync();
+
     /// <summary>The design system's light page background, <c>--dv-color-background</c>, as a browser computes it.</summary>
     private const string LightBackground = "rgb(244, 246, 251)";
 

@@ -28,7 +28,11 @@ public sealed class NewTicketParityTests(ParityFixture fixture) : IAsyncLifetime
 
     public Task InitializeAsync() => CleanUpAsync();
 
-    public Task DisposeAsync() => CleanUpAsync();
+    public async Task DisposeAsync()
+    {
+        await fixture.ClosePagesAsync();
+        await CleanUpAsync();
+    }
 
     /// <summary>
     /// A help desk user gets every field: the project (two projects), the type, category and priority lists of the settings with

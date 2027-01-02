@@ -27,10 +27,14 @@ public sealed class ContentBrowserTests(ParityFixture fixture) : IAsyncLifetime
         FROM dbo.Tickets WHERE TicketId = 1;
         """);
 
-    public Task DisposeAsync() => DemoDatabase.ExecuteAsync(fixture, $"""
-        {DemoDatabase.ForgetListSettings}
-        DELETE FROM dbo.Tickets WHERE Title = '{s_title}';
-        """);
+    public async Task DisposeAsync()
+    {
+        await fixture.ClosePagesAsync();
+        await DemoDatabase.ExecuteAsync(fixture, $"""
+            {DemoDatabase.ForgetListSettings}
+            DELETE FROM dbo.Tickets WHERE Title = '{s_title}';
+            """);
+    }
 
     /// <summary>
     /// The title comes from the database. The names of the assigned user and of the project, 100 characters each, are put into the API's

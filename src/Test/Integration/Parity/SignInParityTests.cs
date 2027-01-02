@@ -27,6 +27,7 @@ public sealed class SignInParityTests(ParityFixture fixture) : IAsyncLifetime
     /// <summary>The users a test added leave with it (their roles and sessions go with them), so the other parity tests see the demo data only.</summary>
     public async Task DisposeAsync()
     {
+        await fixture.ClosePagesAsync();
         await using var connection = new SqlConnection(fixture.DatabaseConnectionString);
         await connection.OpenAsync();
         await using var command = connection.CreateCommand();

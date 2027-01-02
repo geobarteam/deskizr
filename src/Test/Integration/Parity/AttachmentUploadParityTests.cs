@@ -21,7 +21,11 @@ public sealed class AttachmentUploadParityTests(UploadParityFixture fixture) : I
 
     public Task InitializeAsync() => CleanUpAsync();
 
-    public Task DisposeAsync() => CleanUpAsync();
+    public async Task DisposeAsync()
+    {
+        await fixture.ClosePagesAsync();
+        await CleanUpAsync();
+    }
 
     [Fact]
     [Trait("Item", "P-015")]

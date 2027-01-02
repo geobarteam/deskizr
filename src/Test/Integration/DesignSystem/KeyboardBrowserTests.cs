@@ -16,7 +16,11 @@ public sealed class KeyboardBrowserTests(ParityFixture fixture) : IAsyncLifetime
 
     public Task InitializeAsync() => DemoDatabase.ExecuteAsync(fixture, DemoDatabase.ForgetListSettings);
 
-    public Task DisposeAsync() => DemoDatabase.ExecuteAsync(fixture, DemoDatabase.ForgetListSettings);
+    public async Task DisposeAsync()
+    {
+        await fixture.ClosePagesAsync();
+        await DemoDatabase.ExecuteAsync(fixture, DemoDatabase.ForgetListSettings);
+    }
 
     [Theory]
     [Trait("AC", "AC-33")]

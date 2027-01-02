@@ -25,7 +25,11 @@ public sealed class TagAutoCompleteParityTests(ParityFixture fixture) : IAsyncLi
             (N'zz p007', 9);
         """);
 
-    public Task DisposeAsync() => ExecuteAsync("DELETE FROM dbo.TicketTags WHERE TagName LIKE N'p0%' OR TagName = N'zz p007';");
+    public async Task DisposeAsync()
+    {
+        await fixture.ClosePagesAsync();
+        await ExecuteAsync("DELETE FROM dbo.TicketTags WHERE TagName LIKE N'p0%' OR TagName = N'zz p007';");
+    }
 
     /// <summary>
     /// The names that start with the term, whatever its case, with no wildcard in it, each name once, in the database's order, at

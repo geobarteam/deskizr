@@ -175,11 +175,7 @@ public class ParityFixture : IAsyncLifetime
     {
         try
         {
-            foreach (var context in _contexts)
-            {
-                await context.DisposeAsync();
-            }
-
+            await ClosePagesAsync();
             if (_browser is not null)
             {
                 await _browser.DisposeAsync();
@@ -195,7 +191,7 @@ public class ParityFixture : IAsyncLifetime
 
     /// <summary>
     /// A page of a new browser context: no cookie, no storage, an anonymous visitor; relative URLs go to <see cref="BaseUrl"/>.
-    /// The port's development certificate is accepted; the context is disposed when the run ends.
+    /// The port's development certificate is accepted; <see cref="ClosePagesAsync"/> closes the context when the test ends.
     /// </summary>
     public Task<IPage> NewPageAsync() => NewPageAsync(new BrowserNewContextOptions());
 
@@ -206,6 +202,18 @@ public class ParityFixture : IAsyncLifetime
             .NewContextAsync(new BrowserNewContextOptions(options) { BaseURL = BaseUrl.ToString(), IgnoreHTTPSErrors = true });
         _contexts.Add(context);
         return await context.NewPageAsync();
+    }
+
+    /// <summary>
+    /// Closes every page opened so far with its browser context. Each test class calls it when its test ends, also a failed one: an open page
+    /// keeps the whole client in the browser's memory, and the tests of a collection run one after another, so no other test's page is open.
+    /// </summary>
+    public async Task ClosePagesAsync()
+    {
+        while (_contexts.TryTake(out var context))
+        {
+            await context.CloseAsync();
+        }
     }
 
     /// <summary>Stops what this fixture started, once; a start that failed halfway is stopped too.</summary>

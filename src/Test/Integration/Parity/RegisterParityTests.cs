@@ -18,18 +18,22 @@ public sealed class RegisterParityTests(RegistrationParityFixture fixture) : IAs
 {
     public Task InitializeAsync() => Task.CompletedTask;
 
-    public Task DisposeAsync() => ExecuteAsync(
-        """
-        IF OBJECT_ID(N'notifications.PushNotificationDestinations', N'U') IS NOT NULL
-        BEGIN
-            DELETE d FROM notifications.PushNotificationDestinations d JOIN dbo.IdentityUsers u ON u.Id = d.SubscriberId WHERE u.UserName LIKE N'p006-%';
-            DELETE s FROM notifications.SubscriberPushNotificationSettings s JOIN dbo.IdentityUsers u ON u.Id = s.SubscriberId WHERE u.UserName LIKE N'p006-%';
-        END;
-        IF OBJECT_ID(N'deskizr.UserSessions', N'U') IS NOT NULL
-            DELETE s FROM deskizr.UserSessions s JOIN dbo.IdentityUsers u ON u.Id = s.UserId WHERE u.UserName LIKE N'p006-%';
-        DELETE ur FROM dbo.IdentityUserRoles ur JOIN dbo.IdentityUsers u ON u.Id = ur.UserId WHERE u.UserName LIKE N'p006-%';
-        DELETE FROM dbo.IdentityUsers WHERE UserName LIKE N'p006-%';
-        """);
+    public async Task DisposeAsync()
+    {
+        await fixture.ClosePagesAsync();
+        await ExecuteAsync(
+            """
+            IF OBJECT_ID(N'notifications.PushNotificationDestinations', N'U') IS NOT NULL
+            BEGIN
+                DELETE d FROM notifications.PushNotificationDestinations d JOIN dbo.IdentityUsers u ON u.Id = d.SubscriberId WHERE u.UserName LIKE N'p006-%';
+                DELETE s FROM notifications.SubscriberPushNotificationSettings s JOIN dbo.IdentityUsers u ON u.Id = s.SubscriberId WHERE u.UserName LIKE N'p006-%';
+            END;
+            IF OBJECT_ID(N'deskizr.UserSessions', N'U') IS NOT NULL
+                DELETE s FROM deskizr.UserSessions s JOIN dbo.IdentityUsers u ON u.Id = s.UserId WHERE u.UserName LIKE N'p006-%';
+            DELETE ur FROM dbo.IdentityUserRoles ur JOIN dbo.IdentityUsers u ON u.Id = ur.UserId WHERE u.UserName LIKE N'p006-%';
+            DELETE FROM dbo.IdentityUsers WHERE UserName LIKE N'p006-%';
+            """);
+    }
 
     [Fact]
     [Trait("Item", "P-006")]

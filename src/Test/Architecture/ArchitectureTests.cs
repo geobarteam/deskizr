@@ -325,6 +325,25 @@ public sealed partial class ArchitectureTests
         offenders.ShouldBeEmpty("BR-13: a test waits a fixed time; wait for the condition it needs, with a time limit");
     }
 
+    [Fact]
+    [Trait("Rule", "BR-13")]
+    public void BR13_A_browser_test_class_closes_its_pages_when_its_test_ends()
+    {
+        var offenders = Directory.EnumerateFiles(Path.Combine(SolutionRoot(), "src", "Test", "Integration"), "*Tests.cs", SearchOption.AllDirectories)
+            .Select(path => (Source: path, Text: File.ReadAllText(path)))
+            .Where(found => BrowserTestClass().IsMatch(found.Text) && !PagesClosedAtTheEnd().IsMatch(found.Text))
+            .Select(found => Path.GetRelativePath(SolutionRoot(), found.Source).Replace('\\', '/'));
+        offenders.ShouldBeEmpty("BR-13: a browser test class leaves its pages open; its DisposeAsync calls fixture.ClosePagesAsync() first");
+    }
+
+    /// <summary>A test class that takes the parity harness, or one of its variants.</summary>
+    [GeneratedRegex(@"\bclass \w+Tests\(\w*ParityFixture fixture\)")]
+    private static partial Regex BrowserTestClass();
+
+    /// <summary>The end of a test that closes its pages before anything else.</summary>
+    [GeneratedRegex(@"Task DisposeAsync\(\)\s*(?:=>|\{\s*await)\s*fixture\.ClosePagesAsync\(\);")]
+    private static partial Regex PagesClosedAtTheEnd();
+
     /// <summary>A fixed wait: a thread sleep, a task delay with a constant, or a browser's wait for a timeout.</summary>
     [GeneratedRegex(@"\b(?:Thread\.Sleep\s*\(|Task\.Delay\s*\(\s*(?:[\d_]+|TimeSpan\.From(?:Milliseconds|Seconds|Minutes)\s*\(\s*[\d_.]+\s*\))\s*[,)]|WaitForTimeoutAsync\s*\()")]
     private static partial Regex FixedWait();

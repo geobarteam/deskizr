@@ -13,8 +13,12 @@ namespace Deskizr.Test.Integration.Parity;
 /// start of its own, since it removes all data.
 /// </summary>
 [Collection(DemoDataParityGroup.Name)]
-public sealed class DemoDataParityTests(DemoDataParityFixture fixture)
+public sealed class DemoDataParityTests(DemoDataParityFixture fixture) : IAsyncLifetime
 {
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public Task DisposeAsync() => fixture.ClosePagesAsync();
+
     private const string DemoPassword = "123456";
 
     private const string TicketsAndProjects =

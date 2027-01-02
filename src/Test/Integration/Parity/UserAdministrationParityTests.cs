@@ -17,7 +17,11 @@ public sealed class UserAdministrationParityTests(ParityFixture fixture) : IAsyn
 
     public Task InitializeAsync() => UserAdministrationPages.RestoreAsync(fixture);
 
-    public Task DisposeAsync() => UserAdministrationPages.RestoreAsync(fixture);
+    public async Task DisposeAsync()
+    {
+        await fixture.ClosePagesAsync();
+        await UserAdministrationPages.RestoreAsync(fixture);
+    }
 
     /// <summary>
     /// The administrator menu's "Manage Users" opens the list: each user by display name and user name, ordered by display name, with

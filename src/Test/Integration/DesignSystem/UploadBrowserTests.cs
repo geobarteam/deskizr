@@ -27,14 +27,13 @@ public sealed class UploadBrowserTests(UploadParityFixture fixture) : IAsyncLife
 
     public Task InitializeAsync() => Task.CompletedTask;
 
-    public Task DisposeAsync()
+    public async Task DisposeAsync()
     {
+        await fixture.ClosePagesAsync();
         foreach (var file in Pending())
         {
             File.Delete(file);
         }
-
-        return Task.CompletedTask;
     }
 
     /// <summary>On a phone, and with a name as long as a file's may well be: the page does not get wider.</summary>

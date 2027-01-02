@@ -5,8 +5,12 @@ namespace Deskizr.Test.Integration.DesignSystem;
 
 /// <summary>The design pages test (<see cref="DesignPagesTests"/>) for the pages that show something else out of demo mode: the upload area in place of its notice.</summary>
 [Collection(UploadParityGroup.Name)]
-public sealed class OutOfDemoDesignPagesTests(UploadParityFixture fixture)
+public sealed class OutOfDemoDesignPagesTests(UploadParityFixture fixture) : IAsyncLifetime
 {
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public Task DisposeAsync() => fixture.ClosePagesAsync();
+
     [Fact]
     [Trait("AC", "AC-28")]
     [Trait("AC", "AC-40")]

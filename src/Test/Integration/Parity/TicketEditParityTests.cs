@@ -34,23 +34,27 @@ public sealed class TicketEditParityTests(ParityFixture fixture) : IAsyncLifetim
         DELETE FROM dbo.TicketSubscribers;
         """);
 
-    public Task DisposeAsync() => ExecuteAsync(
-        """
-        DELETE FROM dbo.TicketEventNotifications;
-        DELETE FROM dbo.TicketEvents WHERE ForActivity NOT IN (32768, 65536);
-        DELETE FROM dbo.TicketSubscribers;
-        UPDATE t SET t.ProjectId = s.ProjectId, t.Title = s.Title, t.TicketType = s.TicketType, t.Category = s.Category, t.Priority = s.Priority,
-            t.TagList = s.TagList, t.Owner = s.Owner, t.AssignedTo = s.AssignedTo, t.Details = s.Details, t.EstimatedDuration = s.EstimatedDuration,
-            t.ActualDuration = s.ActualDuration, t.DueDate = s.DueDate, t.TargetDate = s.TargetDate, t.ResolutionDate = s.ResolutionDate,
-            t.LastUpdateBy = s.LastUpdateBy, t.LastUpdateDate = s.LastUpdateDate
-        FROM dbo.Tickets t JOIN dbo.p013_Tickets s ON s.TicketId = t.TicketId;
-        DELETE FROM dbo.TicketTags;
-        SET IDENTITY_INSERT dbo.TicketTags ON;
-        INSERT INTO dbo.TicketTags (TicketTagId, TicketId, TagName) SELECT TicketTagId, TicketId, TagName FROM dbo.p013_Tags;
-        SET IDENTITY_INSERT dbo.TicketTags OFF;
-        DROP TABLE dbo.p013_Tickets;
-        DROP TABLE dbo.p013_Tags;
-        """);
+    public async Task DisposeAsync()
+    {
+        await fixture.ClosePagesAsync();
+        await ExecuteAsync(
+            """
+            DELETE FROM dbo.TicketEventNotifications;
+            DELETE FROM dbo.TicketEvents WHERE ForActivity NOT IN (32768, 65536);
+            DELETE FROM dbo.TicketSubscribers;
+            UPDATE t SET t.ProjectId = s.ProjectId, t.Title = s.Title, t.TicketType = s.TicketType, t.Category = s.Category, t.Priority = s.Priority,
+                t.TagList = s.TagList, t.Owner = s.Owner, t.AssignedTo = s.AssignedTo, t.Details = s.Details, t.EstimatedDuration = s.EstimatedDuration,
+                t.ActualDuration = s.ActualDuration, t.DueDate = s.DueDate, t.TargetDate = s.TargetDate, t.ResolutionDate = s.ResolutionDate,
+                t.LastUpdateBy = s.LastUpdateBy, t.LastUpdateDate = s.LastUpdateDate
+            FROM dbo.Tickets t JOIN dbo.p013_Tickets s ON s.TicketId = t.TicketId;
+            DELETE FROM dbo.TicketTags;
+            SET IDENTITY_INSERT dbo.TicketTags ON;
+            INSERT INTO dbo.TicketTags (TicketTagId, TicketId, TagName) SELECT TicketTagId, TicketId, TagName FROM dbo.p013_Tags;
+            SET IDENTITY_INSERT dbo.TicketTags OFF;
+            DROP TABLE dbo.p013_Tickets;
+            DROP TABLE dbo.p013_Tags;
+            """);
+    }
 
     /// <summary>
     /// A help desk user's Edit form shows the ticket as it is: the project list (more than one project), the title, the settings' lists with the

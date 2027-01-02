@@ -29,7 +29,11 @@ public sealed class TicketCenterParityTests(ParityFixture fixture) : IAsyncLifet
 
     public Task InitializeAsync() => ExecuteAsync("DELETE FROM dbo.UserSettings;");
 
-    public Task DisposeAsync() => ExecuteAsync("DELETE FROM dbo.UserSettings;");
+    public async Task DisposeAsync()
+    {
+        await fixture.ClosePagesAsync();
+        await ExecuteAsync("DELETE FROM dbo.UserSettings;");
+    }
 
     [Theory]
     [Trait("Item", "P-008")]

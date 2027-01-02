@@ -36,7 +36,11 @@ public sealed class NotificationSettingsParityTests(UploadParityFixture fixture)
 
     public Task InitializeAsync() => ExecuteAsync(RestoreSql);
 
-    public Task DisposeAsync() => ExecuteAsync(RestoreSql);
+    public async Task DisposeAsync()
+    {
+        await fixture.ClosePagesAsync();
+        await ExecuteAsync(RestoreSql);
+    }
 
     /// <summary>
     /// The administrator menu's "Push Notification Settings" opens the page with the stored settings (the defaults): both delivery

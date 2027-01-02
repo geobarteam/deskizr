@@ -29,15 +29,19 @@ public sealed class AccountParityTests(ParityFixture fixture) : IAsyncLifetime
         : "The Username field is required.";
 
     /// <summary>The users a test added leave with it, with their notification settings, so the other parity tests see the demo data only.</summary>
-    public async Task DisposeAsync() => await ExecuteAsync(
-        """
-        IF OBJECT_ID(N'notifications.PushNotificationDestinations', N'U') IS NOT NULL
-        BEGIN
-            DELETE d FROM notifications.PushNotificationDestinations d JOIN dbo.IdentityUsers u ON u.Id = d.SubscriberId WHERE u.UserName LIKE N'p005-%';
-            DELETE s FROM notifications.SubscriberPushNotificationSettings s JOIN dbo.IdentityUsers u ON u.Id = s.SubscriberId WHERE u.UserName LIKE N'p005-%';
-        END;
-        DELETE FROM dbo.IdentityUsers WHERE UserName LIKE N'p005-%';
-        """);
+    public async Task DisposeAsync()
+    {
+        await fixture.ClosePagesAsync();
+        await ExecuteAsync(
+            """
+            IF OBJECT_ID(N'notifications.PushNotificationDestinations', N'U') IS NOT NULL
+            BEGIN
+                DELETE d FROM notifications.PushNotificationDestinations d JOIN dbo.IdentityUsers u ON u.Id = d.SubscriberId WHERE u.UserName LIKE N'p005-%';
+                DELETE s FROM notifications.SubscriberPushNotificationSettings s JOIN dbo.IdentityUsers u ON u.Id = s.SubscriberId WHERE u.UserName LIKE N'p005-%';
+            END;
+            DELETE FROM dbo.IdentityUsers WHERE UserName LIKE N'p005-%';
+            """);
+    }
 
     [Fact]
     [Trait("Item", "P-005")]

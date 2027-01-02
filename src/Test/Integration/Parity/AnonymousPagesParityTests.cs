@@ -14,8 +14,12 @@ namespace Deskizr.Test.Integration.Parity;
 /// (<c>TicketDesk.Web.Client/Web.config:35-37</c>).
 /// </summary>
 [Collection(ParityGroup.Name)]
-public sealed partial class AnonymousPagesParityTests(ParityFixture fixture)
+public sealed partial class AnonymousPagesParityTests(ParityFixture fixture) : IAsyncLifetime
 {
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public Task DisposeAsync() => fixture.ClosePagesAsync();
+
     [Theory]
     [Trait("Item", "P-001")]
     [InlineData("")]

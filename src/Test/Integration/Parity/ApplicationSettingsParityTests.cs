@@ -34,7 +34,11 @@ public sealed class ApplicationSettingsParityTests(ParityFixture fixture) : IAsy
 
     public Task InitializeAsync() => ExecuteAsync(RestoreSql);
 
-    public Task DisposeAsync() => ExecuteAsync(RestoreSql);
+    public async Task DisposeAsync()
+    {
+        await fixture.ClosePagesAsync();
+        await ExecuteAsync(RestoreSql);
+    }
 
     /// <summary>
     /// The administrator menu's "Application Settings" opens the form with the stored settings: the four permissions, the text editor,

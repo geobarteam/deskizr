@@ -5,8 +5,12 @@ namespace Deskizr.Test.Integration.DesignSystem;
 
 /// <summary>The keyboard's walk (<see cref="KeyboardBrowserTests"/>) over the pages that show with registration on only.</summary>
 [Collection(RegistrationParityGroup.Name)]
-public sealed class RegistrationKeyboardBrowserTests(RegistrationParityFixture fixture)
+public sealed class RegistrationKeyboardBrowserTests(RegistrationParityFixture fixture) : IAsyncLifetime
 {
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public Task DisposeAsync() => fixture.ClosePagesAsync();
+
     [Theory]
     [Trait("AC", "AC-33")]
     [InlineData(1440)]

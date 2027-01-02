@@ -12,8 +12,12 @@ namespace Deskizr.Test.Integration.Parity;
 /// resources under <c>TicketDesk.Localization/</c>. A Referer of another site is DEV-4's, tested on the port only.
 /// </summary>
 [Collection(ParityGroup.Name)]
-public sealed partial class LanguageParityTests(ParityFixture fixture)
+public sealed partial class LanguageParityTests(ParityFixture fixture) : IAsyncLifetime
 {
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public Task DisposeAsync() => fixture.ClosePagesAsync();
+
     private const string CultureCookie = "_culture";
 
     [Theory]

@@ -33,21 +33,25 @@ public sealed class NotificationQueueParityTests(NotificationQueueParityFixture 
         DELETE FROM notifications.PushNotificationItems;
         """);
 
-    public Task DisposeAsync() => ExecuteAsync(
-        $"""
-        DELETE FROM notifications.TicketPushNotificationItems;
-        DELETE FROM notifications.PushNotificationItems;
-        DELETE FROM dbo.TicketEventNotifications;
-        DELETE FROM dbo.TicketEvents WHERE ForActivity NOT IN (32768, 65536);
-        DELETE s FROM dbo.TicketSubscribers s JOIN dbo.IdentityUsers u ON u.Id = s.SubscriberId WHERE u.UserName = N'{Staff}';
-        DELETE g FROM dbo.TicketTags g JOIN dbo.Tickets t ON t.TicketId = g.TicketId WHERE t.Title LIKE N'{TitlePrefix}%';
-        DELETE e FROM dbo.TicketEvents e JOIN dbo.Tickets t ON t.TicketId = e.TicketId WHERE t.Title LIKE N'{TitlePrefix}%';
-        DELETE s FROM dbo.TicketSubscribers s JOIN dbo.Tickets t ON t.TicketId = s.TicketId WHERE t.Title LIKE N'{TitlePrefix}%';
-        DELETE FROM dbo.Tickets WHERE Title LIKE N'{TitlePrefix}%';
-        UPDATE t SET t.LastUpdateBy = s.LastUpdateBy, t.LastUpdateDate = s.LastUpdateDate
-        FROM dbo.Tickets t JOIN dbo.p021_Tickets s ON s.TicketId = t.TicketId;
-        DROP TABLE dbo.p021_Tickets;
-        """);
+    public async Task DisposeAsync()
+    {
+        await fixture.ClosePagesAsync();
+        await ExecuteAsync(
+            $"""
+            DELETE FROM notifications.TicketPushNotificationItems;
+            DELETE FROM notifications.PushNotificationItems;
+            DELETE FROM dbo.TicketEventNotifications;
+            DELETE FROM dbo.TicketEvents WHERE ForActivity NOT IN (32768, 65536);
+            DELETE s FROM dbo.TicketSubscribers s JOIN dbo.IdentityUsers u ON u.Id = s.SubscriberId WHERE u.UserName = N'{Staff}';
+            DELETE g FROM dbo.TicketTags g JOIN dbo.Tickets t ON t.TicketId = g.TicketId WHERE t.Title LIKE N'{TitlePrefix}%';
+            DELETE e FROM dbo.TicketEvents e JOIN dbo.Tickets t ON t.TicketId = e.TicketId WHERE t.Title LIKE N'{TitlePrefix}%';
+            DELETE s FROM dbo.TicketSubscribers s JOIN dbo.Tickets t ON t.TicketId = s.TicketId WHERE t.Title LIKE N'{TitlePrefix}%';
+            DELETE FROM dbo.Tickets WHERE Title LIKE N'{TitlePrefix}%';
+            UPDATE t SET t.LastUpdateBy = s.LastUpdateBy, t.LastUpdateDate = s.LastUpdateDate
+            FROM dbo.Tickets t JOIN dbo.p021_Tickets s ON s.TicketId = t.TicketId;
+            DROP TABLE dbo.p021_Tickets;
+            """);
+    }
 
     /// <summary>
     /// A comment by the administrator on a ticket three users watch: the help desk user's destination gets an item scheduled after the

@@ -32,17 +32,21 @@ public sealed class TicketWorkflowParityTests(ParityFixture fixture) : IAsyncLif
         DELETE FROM dbo.TicketSubscribers;
         """);
 
-    public Task DisposeAsync() => ExecuteAsync(
-        """
-        DELETE FROM dbo.TicketEventNotifications;
-        DELETE FROM dbo.TicketEvents WHERE ForActivity NOT IN (32768, 65536);
-        DELETE FROM dbo.TicketSubscribers;
-        UPDATE t SET t.TicketStatus = s.TicketStatus, t.AssignedTo = s.AssignedTo, t.Owner = s.Owner, t.Priority = s.Priority,
-            t.LastUpdateBy = s.LastUpdateBy, t.LastUpdateDate = s.LastUpdateDate, t.CurrentStatusSetBy = s.CurrentStatusSetBy,
-            t.CurrentStatusDate = s.CurrentStatusDate
-        FROM dbo.Tickets t JOIN dbo.p012_Tickets s ON s.TicketId = t.TicketId;
-        DROP TABLE dbo.p012_Tickets;
-        """);
+    public async Task DisposeAsync()
+    {
+        await fixture.ClosePagesAsync();
+        await ExecuteAsync(
+            """
+            DELETE FROM dbo.TicketEventNotifications;
+            DELETE FROM dbo.TicketEvents WHERE ForActivity NOT IN (32768, 65536);
+            DELETE FROM dbo.TicketSubscribers;
+            UPDATE t SET t.TicketStatus = s.TicketStatus, t.AssignedTo = s.AssignedTo, t.Owner = s.Owner, t.Priority = s.Priority,
+                t.LastUpdateBy = s.LastUpdateBy, t.LastUpdateDate = s.LastUpdateDate, t.CurrentStatusSetBy = s.CurrentStatusSetBy,
+                t.CurrentStatusDate = s.CurrentStatusDate
+            FROM dbo.Tickets t JOIN dbo.p012_Tickets s ON s.TicketId = t.TicketId;
+            DROP TABLE dbo.p012_Tickets;
+            """);
+    }
 
     /// <summary>
     /// Comment opens its form under the buttons (its label, the HTML editor, the button named as the activity, Cancel); the post writes the

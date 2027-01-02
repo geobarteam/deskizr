@@ -10,8 +10,12 @@ namespace Deskizr.Test.Integration.Parity;
 /// left populated from every ticket, as the port's start leaves it.
 /// </summary>
 [Collection(SearchManagerParityGroup.Name)]
-public sealed class SearchManagerParityTests(SearchManagerParityFixture fixture)
+public sealed class SearchManagerParityTests(SearchManagerParityFixture fixture) : IAsyncLifetime
 {
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public Task DisposeAsync() => fixture.ClosePagesAsync();
+
     private const string DemoPassword = "123456";
 
     private ParitySelectors S => fixture.Selectors;

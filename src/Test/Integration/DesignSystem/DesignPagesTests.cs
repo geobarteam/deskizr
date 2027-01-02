@@ -26,10 +26,14 @@ public sealed class DesignPagesTests(ParityFixture fixture) : IAsyncLifetime
         UPDATE dbo.Tickets SET Details = N'{ColouredDetails}', IsHtml = 1 WHERE TicketId = 3;
         """);
 
-    public Task DisposeAsync() => DemoDatabase.ExecuteAsync(fixture, """
-        UPDATE dbo.Tickets SET DueDate = NULL WHERE TicketId IN (1, 2);
-        UPDATE dbo.Tickets SET Details = (SELECT Details FROM dbo.Tickets WHERE TicketId = 1), IsHtml = 0 WHERE TicketId = 3;
-        """);
+    public async Task DisposeAsync()
+    {
+        await fixture.ClosePagesAsync();
+        await DemoDatabase.ExecuteAsync(fixture, """
+            UPDATE dbo.Tickets SET DueDate = NULL WHERE TicketId IN (1, 2);
+            UPDATE dbo.Tickets SET Details = (SELECT Details FROM dbo.Tickets WHERE TicketId = 1), IsHtml = 0 WHERE TicketId = 3;
+            """);
+    }
 
     [Fact]
     [Trait("AC", "AC-5")]
