@@ -73,21 +73,17 @@ public sealed class TicketEditParityTests(ParityFixture fixture) : IAsyncLifetim
 
         await Assertions.Expect(page.Locator(S.ActivityLabels)).ToHaveTextAsync(
             ["Project", "Title", "Type", "Category", "Priority", "Tags", "Due Date", "Target Date", "Resolution Date", "Estimated Duration", "Actual Duration", "Details", "Owner", "Comment"]);
-        await Assertions.Expect(page.Locator("#activityPanel #ProjectId option")).ToHaveTextAsync(["-- select --", "Default", "NullSoft"]);
-        await Assertions.Expect(page.Locator("#activityPanel #ProjectId option:checked")).ToHaveTextAsync("Default");
+        await ExpectListAsync(page, "ProjectId", ["-- select --", "Default", "NullSoft"], await ProjectIdAsync("Default"), "Default");
         await Assertions.Expect(page.Locator("#activityPanel #Title")).ToHaveValueAsync("Test Ticket A");
-        await Assertions.Expect(page.Locator("#activityPanel #TicketType option")).ToHaveTextAsync(["-- select --", "Problem", "Question", "Request"]);
-        await Assertions.Expect(page.Locator("#activityPanel #TicketType")).ToHaveValueAsync("Problem");
+        await ExpectListAsync(page, "TicketType", ["-- select --", "Problem", "Question", "Request"], "Problem", "Problem");
         await Assertions.Expect(page.Locator("#activityPanel #Category")).ToHaveValueAsync("Software");
-        await Assertions.Expect(page.Locator("#activityPanel #Priority option")).ToHaveTextAsync(["-- select --", "High", "Medium", "Low"]);
-        await Assertions.Expect(page.Locator("#activityPanel #Priority")).ToHaveValueAsync("Low");
+        await ExpectListAsync(page, "Priority", ["-- select --", "High", "Medium", "Low"], "Low", "Low");
         await Assertions.Expect(page.Locator("#activityPanel #affectsCustomer")).Not.ToBeCheckedAsync();
         await Assertions.Expect(page.Locator(S.EditTagChoices)).ToHaveTextAsync([new Regex(@"^\W*test\s*$"), new Regex(@"^\W*moretest\s*$")]);
-        await Assertions.Expect(page.Locator("#activityPanel #DueDateAsString")).ToHaveValueAsync(string.Empty);
+        await Assertions.Expect(page.Locator(S.EditDueDate)).ToHaveValueAsync(string.Empty);
         await Assertions.Expect(page.Locator("#activityPanel #EstimatedDuration")).ToHaveValueAsync(string.Empty);
         await Assertions.Expect(page.Locator("#activityPanel #wmd-input-ticketDetails")).ToHaveValueAsync(new Regex("^Lorem ipsum dolor sit amet"));
-        await Assertions.Expect(page.Locator("#activityPanel #Owner option")).ToHaveTextAsync(["Admin User", "HelpDesk User", "Regular User"]);
-        await Assertions.Expect(page.Locator("#activityPanel #Owner option:checked")).ToHaveTextAsync("Regular User");
+        await ExpectListAsync(page, "Owner", ["Admin User", "HelpDesk User", "Regular User"], await UserIdAsync(Regular), "Regular User");
         await Assertions.Expect(page.Locator(S.ActivitySubmit)).ToHaveTextAsync("Edit");
     }
 
@@ -106,11 +102,11 @@ public sealed class TicketEditParityTests(ParityFixture fixture) : IAsyncLifetim
         var page = await TicketPageAsync(Staff, id);
         await OpenEditAsync(page);
 
-        await page.Locator("#activityPanel #ProjectId").SelectOptionAsync(new SelectOptionValue { Label = "NullSoft" });
+        await fixture.ChooseAsync(page, "#activityPanel #ProjectId", "NullSoft");
         await page.Locator("#activityPanel #Title").FillAsync("Printer jams");
-        await page.Locator("#activityPanel #TicketType").SelectOptionAsync("Request");
-        await page.Locator("#activityPanel #Category").SelectOptionAsync("Network");
-        await page.Locator("#activityPanel #Priority").SelectOptionAsync("High");
+        await fixture.ChooseAsync(page, "#activityPanel #TicketType", "Request");
+        await fixture.ChooseAsync(page, "#activityPanel #Category", "Network");
+        await fixture.ChooseAsync(page, "#activityPanel #Priority", "High");
         await page.Locator($"{S.EditTagChoices}:has-text('moretest') {S.EditTagRemove}").ClickAsync();
         await Assertions.Expect(page.Locator(S.EditTagChoices)).ToHaveCountAsync(1);
         await page.Locator(S.EditTagInput).PressSequentiallyAsync("printer,");
@@ -118,7 +114,7 @@ public sealed class TicketEditParityTests(ParityFixture fixture) : IAsyncLifetim
         await page.Locator("#activityPanel #EstimatedDuration").FillAsync("3");
         await page.Locator("#activityPanel #ActualDuration").FillAsync("1");
         await page.Locator("#activityPanel #wmd-input-ticketDetails").FillAsync("The printer on the second floor jams.");
-        await page.Locator("#activityPanel #Owner").SelectOptionAsync(new SelectOptionValue { Label = "Admin User" });
+        await fixture.ChooseAsync(page, "#activityPanel #Owner", "Admin User");
         await page.Locator(S.ActivityCommentEditor).ClickAsync();
         await page.Locator(S.ActivityCommentEditor).PressSequentiallyAsync("Updated.");
         await page.Locator(S.ActivitySubmit).ClickAsync();
@@ -242,9 +238,9 @@ public sealed class TicketEditParityTests(ParityFixture fixture) : IAsyncLifetim
         var page = await TicketPageAsync(Staff, id, culture);
         await OpenEditAsync(page);
 
-        await CalendarParity.PickAprilDayAsync(page, "#activityPanel #DueDateAsString", 3);
-        await CalendarParity.PickAprilDayAsync(page, "#activityPanel #TargetDateAsString", 25);
-        await CalendarParity.PickAprilDayAsync(page, "#activityPanel #ResolutionDateAsString", 3);
+        await fixture.PickAprilDayAsync(page, S.EditDueDate, 3);
+        await fixture.PickAprilDayAsync(page, S.EditTargetDate, 25);
+        await fixture.PickAprilDayAsync(page, S.EditResolutionDate, 3);
         await page.Locator(S.ActivitySubmit).ClickAsync();
 
         await Assertions.Expect(page.Locator(S.ActivitySubmit)).ToHaveCountAsync(0);
@@ -269,14 +265,38 @@ public sealed class TicketEditParityTests(ParityFixture fixture) : IAsyncLifetim
         var page = await TicketPageAsync(Staff, id, culture);
         await OpenEditAsync(page);
 
-        await page.Locator("#activityPanel #DueDateAsString").ClickAsync();
-        await Assertions.Expect(page.Locator(".datepicker.dropdown-menu")).ToBeVisibleAsync();
-        await page.Locator("#activityPanel #Title").ClickAsync();
-        await Assertions.Expect(page.Locator(".datepicker.dropdown-menu:visible")).ToHaveCountAsync(0);
+        var calendar = await fixture.OpenCalendarAsync(page, S.EditDueDate);
+        await fixture.LeaveCalendarAsync(page, calendar, "#activityPanel #Title");
         await page.Locator(S.ActivitySubmit).ClickAsync();
 
         await Assertions.Expect(page.Locator(S.ActivitySubmit)).ToHaveCountAsync(0);
         (await DatesAsync(id)).ShouldBe([OfTheYear(fixture.Application == ParityApplication.Port ? "{0}-04-25||" : savedByTheOriginal)]);
+    }
+
+    /// <summary>
+    /// A date typed that is none: the original lists it as a change and keeps the date the ticket had, without a message
+    /// (<c>TicketDesk.Domain/Model/Ticket.cs</c>); the port refuses it at its field, and nothing is saved (DEV-61).
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-013")]
+    [Trait("AC", "AC-16")]
+    [Trait("Deviation", "DEV-61")]
+    public async Task Text_that_is_no_date_is_refused_on_the_port_alone()
+    {
+        var onPort = fixture.Application == ParityApplication.Port;
+        var id = await TicketIdAsync("Test Ticket A");
+        await AssignAsync(id, Staff);
+        await ExecuteAsync($"UPDATE dbo.Tickets SET DueDate = '{CalendarParity.Year}-04-25T00:00:00+02:00' WHERE TicketId = {id};");
+        var page = await TicketPageAsync(Staff, id);
+        await OpenEditAsync(page);
+
+        await page.Locator(S.EditDueDate).FillAsync("tomorrow");
+        await page.Locator(S.ActivitySubmit).ClickAsync(new() { Force = true });
+
+        await Assertions.Expect(page.Locator(S.EditFieldErrors)).ToHaveTextAsync(onPort ? ["Due Date is not a valid date."] : []);
+        await Assertions.Expect(page.Locator(S.ActivitySubmit)).ToHaveCountAsync(onPort ? 1 : 0);
+        (await EventsAsync(id)).Count.ShouldBe(onPort ? 0 : 1);
+        (await DatesAsync(id)).ShouldBe([OfTheYear("{0}-04-25||")]);
     }
 
     /// <summary>
@@ -334,6 +354,21 @@ public sealed class TicketEditParityTests(ParityFixture fixture) : IAsyncLifetim
 
         (await DurationOutcomeAsync(page, id)).ShouldBe(fixture.Application == ParityApplication.Port ? "2.50" : DurationParity.OnTheOriginal(shown));
     }
+
+    /// <summary>A list of Edit: its choices in their order, and the one chosen.</summary>
+    private async Task ExpectListAsync(IPage page, string list, string[] choices, string value, string text)
+    {
+        var field = $"#activityPanel #{list}";
+        await Assertions.Expect(await fixture.OpenChoicesAsync(page, field)).ToHaveTextAsync(choices);
+        await fixture.CloseChoicesAsync(page);
+        await fixture.ExpectChosenAsync(page, field, value, text);
+    }
+
+    private async Task<string> ProjectIdAsync(string name) =>
+        (await ListAsync($"SELECT CONVERT(nvarchar(10), ProjectId) FROM dbo.Projects WHERE ProjectName = N'{name}';", 0)).Single();
+
+    private async Task<string> UserIdAsync(string userName) =>
+        (await ListAsync($"SELECT Id FROM dbo.IdentityUsers WHERE UserName = N'{userName}';", 0)).Single();
 
     /// <summary>The ticket's duration once the form has closed, or refused once it shows a field's message.</summary>
     private async Task<string> DurationOutcomeAsync(IPage page, int ticketId)

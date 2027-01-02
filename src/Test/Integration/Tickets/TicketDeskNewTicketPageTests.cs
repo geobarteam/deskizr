@@ -93,8 +93,7 @@ public sealed class TicketDeskNewTicketPageTests : DesignSystemContext
         cut.FindAll("[data-files]").ShouldBeEmpty();
         cut.Texts("main button[type=submit]").ShouldBe(["Create"]);
         Links(cut, "main [data-dv=form-actions] a").ShouldBe(["Back to List /ticket"]);
-        _editor.VerifyInvoke("start").Arguments.Take(2).ShouldBe([true, false]); // the form holds its tags itself
-        _editor.VerifyInvoke("start").Arguments[4].ShouldBe(false);
+        _editor.VerifyInvoke("start").Arguments[0].ShouldBe(true);
     }
 
     [Fact]
@@ -123,14 +122,14 @@ public sealed class TicketDeskNewTicketPageTests : DesignSystemContext
         cut.Texts("main [data-text-editor] [role=tab]").ShouldBe(["Edit", "Preview"]);
         cut.FindAll("main form [data-toggle], main form [data-old-part]").ShouldBeEmpty(); // nothing of Bootstrap's
         cut.Texts("main [data-files] [data-file-choose]").ShouldBe(["Drop attachments here, or click to select files."]);
-        _editor.VerifyInvoke("start").Arguments.Take(2).ShouldBe([false, false]);
+        _editor.VerifyInvoke("start").Arguments[0].ShouldBe(false);
     }
 
     [Fact]
     [Trait("Item", "P-011")]
     public void Create_on_an_empty_form_shows_the_messages_and_sends_nothing()
     {
-        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues(string.Empty, string.Empty, string.Empty, string.Empty, string.Empty));
+        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues(string.Empty));
         var cut = RenderPage();
         cut.WaitForAssertion(() => cut.FindAll("#Title").Count.ShouldBe(1));
 
@@ -148,7 +147,7 @@ public sealed class TicketDeskNewTicketPageTests : DesignSystemContext
     [Trait("AC", "AC-16")]
     public void Create_sends_the_form_with_the_editors_values_and_opens_the_ticket()
     {
-        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("<p>It smokes</p>", "ignored", "ignored", "ignored", "ignored"));
+        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("<p>It smokes</p>"));
         NewTicket? sent = null;
         _api.CreateTicketAsync(Arg.Do<NewTicket>(ticket => sent = ticket), Arg.Any<CancellationToken>()).Returns(new CreatedTicketDto(42));
         var navigation = Services.GetRequiredService<BunitNavigationManager>();
@@ -212,7 +211,7 @@ public sealed class TicketDeskNewTicketPageTests : DesignSystemContext
     public void The_page_checks_a_duration_in_the_visitor_s_language(string culture, string typed, string expected)
     {
         UseCulture(culture);
-        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("<p>It smokes</p>", string.Empty, string.Empty, string.Empty, string.Empty));
+        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("<p>It smokes</p>"));
         var sent = new List<string>();
         _api.CreateTicketAsync(Arg.Do<NewTicket>(ticket => sent.Add($"sent {ticket.EstimatedDuration}")), Arg.Any<CancellationToken>()).Returns(new CreatedTicketDto(42));
         var cut = RenderPage();
@@ -243,7 +242,7 @@ public sealed class TicketDeskNewTicketPageTests : DesignSystemContext
     public void Text_that_is_no_date_is_refused_at_its_field(string culture, string field, string typed, string message, string corrected)
     {
         UseCulture(culture);
-        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("<p>It smokes</p>", string.Empty, null, null, null));
+        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("<p>It smokes</p>"));
         NewTicket? sent = null;
         _api.CreateTicketAsync(Arg.Do<NewTicket>(ticket => sent = ticket), Arg.Any<CancellationToken>()).Returns(new CreatedTicketDto(42));
         var cut = RenderFilledForm();
@@ -297,7 +296,7 @@ public sealed class TicketDeskNewTicketPageTests : DesignSystemContext
     [Trait("Deviation", "DEV-60")]
     public void The_tags_are_sent_in_the_order_they_are_given_and_moved_to()
     {
-        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("<p>It smokes</p>", string.Empty, null, null, null));
+        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("<p>It smokes</p>"));
         _lists.GetTagListAsync("mo", Arg.Any<CancellationToken>()).Returns([new TagSuggestionDto("monitor", "monitor"), new TagSuggestionDto("moretest", "moretest")]);
         NewTicket? sent = null;
         _api.CreateTicketAsync(Arg.Do<NewTicket>(ticket => sent = ticket), Arg.Any<CancellationToken>()).Returns(new CreatedTicketDto(42));
@@ -413,7 +412,7 @@ public sealed class TicketDeskNewTicketPageTests : DesignSystemContext
     [Trait("AC", "AC-17")]
     public void Tags_over_100_characters_are_refused_at_their_field()
     {
-        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("<p>It smokes</p>", string.Empty, null, null, null));
+        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("<p>It smokes</p>"));
         var cut = RenderFilledForm();
 
         cut.Find(TagField).Input(new string('a', 60) + "," + new string('b', 40) + ",");
@@ -461,7 +460,7 @@ public sealed class TicketDeskNewTicketPageTests : DesignSystemContext
     public void What_the_form_does_not_show_is_not_sent()
     {
         _api.GetNewTicketFormAsync(Arg.Any<CancellationToken>()).Returns(Form() with { IsMultiProject = false, ProjectId = 1, AllowEditTags = false, Owners = null, AssignedUsers = null, Priorities = null });
-        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("Stuck", "ignored", string.Empty, string.Empty, string.Empty));
+        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("Stuck"));
         NewTicket? sent = null;
         _api.CreateTicketAsync(Arg.Do<NewTicket>(ticket => sent = ticket), Arg.Any<CancellationToken>()).Returns(new CreatedTicketDto(7));
         var cut = RenderPage();
@@ -480,7 +479,7 @@ public sealed class TicketDeskNewTicketPageTests : DesignSystemContext
     [Trait("Item", "P-011")]
     public async Task The_apis_refusal_shows_each_message_at_its_field()
     {
-        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("<p><br></p>", string.Empty, string.Empty, string.Empty, string.Empty));
+        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("<p><br></p>"));
         _api.CreateTicketAsync(Arg.Any<NewTicket>(), Arg.Any<CancellationToken>()).ThrowsAsync(await RefusedAsync());
         var navigation = Services.GetRequiredService<BunitNavigationManager>();
         var cut = RenderPage();
@@ -505,7 +504,7 @@ public sealed class TicketDeskNewTicketPageTests : DesignSystemContext
     [Trait("Item", "P-011")]
     public async Task A_second_create_clears_the_apis_earlier_messages_and_the_editors_start_once()
     {
-        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("<p><br></p>", string.Empty, string.Empty, string.Empty, string.Empty));
+        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("<p><br></p>"));
         var refusals = new Queue<ApiException>([await RefusedAsync(), await RefusedAsync("""{"":["Something else."]}""")]);
         _api.CreateTicketAsync(Arg.Any<NewTicket>(), Arg.Any<CancellationToken>()).Returns(_ => Task.FromException<CreatedTicketDto>(refusals.Dequeue()));
         var cut = RenderPage();
@@ -534,7 +533,7 @@ public sealed class TicketDeskNewTicketPageTests : DesignSystemContext
     public void Create_pressed_twice_while_the_editors_start_sends_the_form_once_they_are_there()
     {
         var start = _editor.SetupVoid("start", _ => true);
-        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("It **smokes**", string.Empty, string.Empty, string.Empty, string.Empty));
+        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("It **smokes**"));
         _api.CreateTicketAsync(Arg.Any<NewTicket>(), Arg.Any<CancellationToken>()).Returns(new CreatedTicketDto(42));
         var navigation = Services.GetRequiredService<BunitNavigationManager>();
         var cut = RenderFilledForm();
@@ -554,7 +553,7 @@ public sealed class TicketDeskNewTicketPageTests : DesignSystemContext
     public async Task A_page_left_while_create_waits_for_the_editors_sends_nothing()
     {
         var start = _editor.SetupVoid("start", _ => true);
-        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("It **smokes**", string.Empty, string.Empty, string.Empty, string.Empty));
+        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("It **smokes**"));
         var cut = RenderFilledForm();
 
         cut.Find("main form").Submit();

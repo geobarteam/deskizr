@@ -3,6 +3,7 @@ using System.Text;
 using Bunit;
 using Deskizr.Contracts.Tickets;
 using Deskizr.Host.TicketDesk.Client;
+using Deskizr.Host.TicketDesk.Client.Layout;
 using Deskizr.Host.TicketDesk.Client.Tickets;
 using Deskizr.Host.TicketDesk.Client.Tickets.Pages;
 using Microsoft.Extensions.Configuration;
@@ -14,20 +15,34 @@ using Shouldly;
 namespace Deskizr.Test.Integration.Tickets;
 
 /// <summary>
-/// P-013: Edit's form on a ticket's page rendered with bUnit on the client's real registrations (BR-13), only the API clients and the browser
+/// P-013 and slice 13b of the spec DesignSystem: Edit's form on a ticket's page in the application's frame, rendered with bUnit on the client's real registrations (BR-13), only the API clients and the browser
 /// faked: the in-process twin of <c>TicketEditParityTests</c> for what the page does (<c>_EditTicketInfo.cshtml</c>, <c>edit-ticket.js</c>'s
 /// <c>renderActivityPanel</c>: the fields with the ticket's values, the editors started, the values sent, a refusal kept on the form).
 /// </summary>
 public sealed class TicketDeskTicketEditPageTests : DesignSystemContext
 {
+    /// <summary>The names of the form's fields, without the label a check box stands in.</summary>
+    private const string Labels = "#activityPanel [data-activity-form] label:not(:has(input))";
+
+    private const string Submit = "#activityPanel [data-dv=form-actions] button[type=submit]";
+
+    private const string Cancel = "#activityPanel [data-dv=form-actions] [data-activity-cancel]";
+
+    private const string Messages = "#activityPanel [id$=-error]";
+
+    private const string Tags = "#activityPanel [data-tag]";
+
+    private const string TagField = "#activityPanel #ticketTags";
+
     private readonly ITicketApi _api = Substitute.For<ITicketApi>();
+
+    private readonly ITicketsApi _lists = Substitute.For<ITicketsApi>();
 
     private readonly BunitJSModuleInterop _editor;
 
     public TicketDeskTicketEditPageTests()
     {
-        System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("en-US");
-        System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+        UseCulture("en-US");
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { ["Api:BaseAddress"] = "https://localhost:7028/" })
             .Build();
@@ -35,6 +50,10 @@ public sealed class TicketDeskTicketEditPageTests : DesignSystemContext
         Services.AddFakeAuthApi();
         Services.RemoveAll<ITicketApi>();
         Services.AddSingleton(_api);
+        AddFakeSetupApi(ReadyDatabase);
+        AddFakeProjectMenuApi();
+        Services.RemoveAll<ITicketsApi>();
+        Services.AddSingleton(_lists);
         JSInterop.Mode = JSRuntimeMode.Loose;
         _editor = JSInterop.SetupModule("./js/ticket-editor.js");
         _editor.Mode = JSRuntimeMode.Loose;
@@ -48,43 +67,39 @@ public sealed class TicketDeskTicketEditPageTests : DesignSystemContext
     /// </summary>
     [Fact]
     [Trait("Item", "P-013")]
+    [Trait("AC", "AC-20")]
+    [Trait("AC", "AC-16")]
     public void Edit_shows_the_ticket_in_its_fields_and_sends_what_was_changed()
     {
         _api.GetActivityFormAsync(4, "EditTicketInfo", Arg.Any<CancellationToken>()).Returns(Form(HelpDesk()));
-        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("New details.", "test,printer", "12/24/2026", string.Empty, string.Empty));
-        var cut = Render<TicketPage>(parameters => parameters.Add(page => page.TicketId, 4));
-        cut.WaitForElement("#activityButtonsPanel button[data-ticket-activity='EditTicketInfo']").Click();
+        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("New details."));
+        var cut = RenderEdit();
 
-        cut.WaitForAssertion(() => Texts(cut, "#activityPanel label.control-label").ShouldBe(
+        cut.WaitForAssertion(() => cut.Texts(Labels).ShouldBe(
             ["Project", "Title", "Type", "Category", "Priority", "Tags", "Due Date", "Target Date", "Resolution Date", "Estimated Duration", "Actual Duration", "Details", "Owner", "Comment"]));
-        Texts(cut, "#activityPanel #ProjectId option").ShouldBe(["-- select --", "Default", "NullSoft"]);
-        cut.Find("#activityPanel #ProjectId").GetAttribute("value").ShouldBe("1");
-        cut.Find("#activityPanel #Title").GetAttribute("value").ShouldBe("Fourth ticket");
-        Texts(cut, "#activityPanel #TicketType option").ShouldBe(["-- select --", "Problem", "Question"]);
-        cut.Find("#activityPanel #TicketType").GetAttribute("value").ShouldBe("Problem");
-        cut.Find("#activityPanel #Category").GetAttribute("value").ShouldBe("Software");
-        Texts(cut, "#activityPanel #Priority option").ShouldBe(["-- select --", "High", "Low"]);
-        cut.Find("#activityPanel #Priority").GetAttribute("value").ShouldBe("Low");
-        cut.FindAll("#activityPanel #ticketTags option[selected]").Select(option => option.TextContent).ShouldBe(["test", "moretest"]);
-        cut.Find("#activityPanel #DueDateAsString").GetAttribute("value").ShouldBe("12/1/2026");
-        cut.Find("#activityPanel #EstimatedDuration").GetAttribute("value").ShouldBe("2.50");
+        (cut.Shown("#ProjectId"), cut.Shown("#Title"), cut.Shown("#TicketType"), cut.Shown("#Category"), cut.Shown("#Priority"), cut.Shown("#Owner"))
+            .ShouldBe(("Default", "Fourth ticket", "Problem", "Software", "Low", "Regular User"));
+        (cut.Shown("#DueDate"), cut.Shown("#EstimatedDuration")).ShouldBe(("12/1/2026", "2.50"));
+        cut.Texts(Tags).ShouldBe(["test", "moretest"]);
+        cut.Texts("#activityPanel label:has(#affectsCustomer)").ShouldBe(["Affects Customer"]);
         cut.Find("#activityPanel #wmd-input-ticketDetails").GetAttribute("value").ShouldBe("Old details.");
         cut.FindAll("#activityPanel #wmd-button-bar-ticketDetails").Count.ShouldBe(1);
-        cut.FindAll("#activityPanel [data-text-editor] [role=tab]").Select(tab => tab.TextContent.Trim()).ShouldBe(["Edit", "Preview"]);
-        Texts(cut, "#activityPanel #Owner option").ShouldBe(["Admin User", "Regular User"]);
-        cut.Find("#activityPanel #Owner").GetAttribute("value").ShouldBe("r");
-        Texts(cut, "#activityPanel button[type=submit]").ShouldBe(["Edit"]);
-        _editor.VerifyInvoke("start").Arguments.Take(3).ShouldBe([false, true, "en-US"]);
+        cut.Texts("#activityPanel [data-text-editor] [role=tab]").ShouldBe(["Edit", "Preview"]);
+        cut.Texts(Submit).ShouldBe(["Edit"]);
+        _editor.VerifyInvoke("start").Arguments[0].ShouldBe(false);
         _editor.VerifyInvoke("startComment").Arguments[0].ShouldBe(true);
 
-        cut.Find("#activityPanel #ProjectId").Change("2");
+        cut.Choose("#ProjectId", "NullSoft");
         cut.Find("#activityPanel #Title").Change("Printer jams");
-        cut.Find("#activityPanel #TicketType").Change("Question");
-        cut.Find("#activityPanel #Category").Change("Network");
-        cut.Find("#activityPanel #Priority").Change("High");
+        cut.Choose("#TicketType", "Question");
+        cut.Choose("#Category", "Network");
+        cut.Choose("#Priority", "High");
+        cut.FindAll($"{Tags} button")[1].Click();
+        cut.Find(TagField).Input("printer,");
+        cut.Find("#activityPanel #DueDate").Change("12/24/2026");
         cut.Find("#activityPanel #EstimatedDuration").Change("3");
         cut.Find("#activityPanel #ActualDuration").Change("1");
-        cut.Find("#activityPanel #Owner").Change("a");
+        cut.Choose("#Owner", "Admin User");
         cut.Find("#activityPanel form").Submit();
 
         cut.WaitForAssertion(() => cut.FindAll("#activityPanel form").ShouldBeEmpty());
@@ -96,6 +111,22 @@ public sealed class TicketDeskTicketEditPageTests : DesignSystemContext
         _editor.VerifyInvoke("stop");
         _editor.VerifyInvoke("stopComment");
         _api.Received(2).GetTicketAsync(4, Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>Edit's lists offer what the API gives, in its order, with none first where a field may have none.</summary>
+    [Fact]
+    [Trait("AC", "AC-20")]
+    public void Edit_offers_the_choices_of_each_list()
+    {
+        _api.GetActivityFormAsync(4, "EditTicketInfo", Arg.Any<CancellationToken>()).Returns(Form(HelpDesk()));
+
+        var cut = RenderEdit();
+
+        cut.Options("#ProjectId").ShouldBe(["-- select --", "Default", "NullSoft"]);
+        cut.Options("#TicketType").ShouldBe(["-- select --", "Problem", "Question"]);
+        cut.Options("#Category").ShouldBe(["-- select --", "Software", "Network"]);
+        cut.Options("#Priority").ShouldBe(["-- select --", "High", "Low"]);
+        cut.Options("#Owner").ShouldBe(["Admin User", "Regular User"]);
     }
 
     /// <summary>
@@ -115,21 +146,20 @@ public sealed class TicketDeskTicketEditPageTests : DesignSystemContext
             Owners = null,
             IsHtml = true,
         }));
-        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("<b>Old</b>", string.Empty, string.Empty, string.Empty, string.Empty));
-        var cut = Render<TicketPage>(parameters => parameters.Add(page => page.TicketId, 4));
-        cut.WaitForElement("#activityButtonsPanel button[data-ticket-activity='EditTicketInfo']").Click();
+        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("<b>Old</b>"));
+        var cut = RenderEdit();
 
-        cut.WaitForAssertion(() => Texts(cut, "#activityPanel label.control-label").ShouldBe(
+        cut.WaitForAssertion(() => cut.Texts(Labels).ShouldBe(
             ["Title", "Type", "Category", "Due Date", "Target Date", "Resolution Date", "Estimated Duration", "Actual Duration", "Details", "Comment"]));
         cut.FindAll("#activityPanel #ProjectId, #activityPanel #Priority, #activityPanel #ticketTags, #activityPanel #Owner, #activityPanel #wmd-button-bar-ticketDetails").ShouldBeEmpty();
-        _editor.VerifyInvoke("start").Arguments.Take(2).ShouldBe([true, false]);
+        _editor.VerifyInvoke("start").Arguments[0].ShouldBe(true);
 
         cut.Find("#activityPanel form").Submit();
 
         cut.WaitForAssertion(() => _api.Received(1).PerformActivityAsync(
             4,
             "EditTicketInfo",
-            new TicketActivityValues("Updated.", null, null, false, new TicketEditValues(1, "Fourth ticket", "Problem", "Software", null, null, string.Empty, string.Empty, string.Empty, "2.50", string.Empty, "<b>Old</b>", null)),
+            new TicketActivityValues("Updated.", null, null, false, new TicketEditValues(1, "Fourth ticket", "Problem", "Software", null, null, "12/1/2026", string.Empty, string.Empty, "2.50", string.Empty, "<b>Old</b>", null)),
             Arg.Any<CancellationToken>()));
     }
 
@@ -142,19 +172,17 @@ public sealed class TicketDeskTicketEditPageTests : DesignSystemContext
     public async Task A_refused_edit_keeps_the_form_with_the_field_messages()
     {
         _api.GetActivityFormAsync(4, "EditTicketInfo", Arg.Any<CancellationToken>()).Returns(Form(HelpDesk()));
-        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("Old details.", "test", string.Empty, string.Empty, string.Empty));
+        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("Old details."));
         _api.PerformActivityAsync(4, "EditTicketInfo", Arg.Any<TicketActivityValues>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromException(await BadRequestAsync("""{"title":"One or more validation errors occurred.","status":400,"errors":{"EstimatedDuration":["The value 'abc' is invalid."],"":["The ticket is not valid."]}}""")));
-        var cut = Render<TicketPage>(parameters => parameters.Add(page => page.TicketId, 4));
-        cut.WaitForElement("#activityButtonsPanel button[data-ticket-activity='EditTicketInfo']").Click();
-        cut.WaitForElement("#activityPanel form");
+        var cut = RenderEdit();
         cut.Find("#activityPanel #EstimatedDuration").Change("abc");
 
         cut.Find("#activityPanel form").Submit();
 
-        cut.WaitForAssertion(() => Texts(cut, "#activityPanel .validation-message").ShouldBe(["The value 'abc' is invalid."]));
+        cut.WaitForAssertion(() => cut.Texts(Messages).ShouldBe(["The value 'abc' is invalid."]));
         cut.Find("#activityPanel #EstimatedDuration").GetAttribute("value").ShouldBe("abc");
-        Texts(cut, "#activityPanel button[type=submit]").ShouldBe(["Edit"]);
+        cut.Texts(Submit).ShouldBe(["Edit"]);
         await _api.Received(1).GetTicketAsync(4, Arg.Any<CancellationToken>());
         _editor.VerifyNotInvoke("stop");
     }
@@ -165,10 +193,8 @@ public sealed class TicketDeskTicketEditPageTests : DesignSystemContext
     public void A_ticket_without_a_priority_sends_an_empty_one()
     {
         _api.GetActivityFormAsync(4, "EditTicketInfo", Arg.Any<CancellationToken>()).Returns(Form(HelpDesk() with { Priority = null }));
-        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("Old details.", "test", string.Empty, string.Empty, string.Empty));
-        var cut = Render<TicketPage>(parameters => parameters.Add(page => page.TicketId, 4));
-        cut.WaitForElement("#activityButtonsPanel button[data-ticket-activity='EditTicketInfo']").Click();
-        cut.WaitForElement("#activityPanel form");
+        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("Old details."));
+        var cut = RenderEdit();
 
         cut.Find("#activityPanel form").Submit();
 
@@ -186,11 +212,9 @@ public sealed class TicketDeskTicketEditPageTests : DesignSystemContext
     {
         _api.GetActivityFormAsync(4, "EditTicketInfo", Arg.Any<CancellationToken>()).Returns(Form(HelpDesk()));
         var stop = _editor.SetupVoid("stopComment");
-        var cut = Render<TicketPage>(parameters => parameters.Add(page => page.TicketId, 4));
-        cut.WaitForElement("#activityButtonsPanel button[data-ticket-activity='EditTicketInfo']").Click();
-        cut.WaitForElement("#activityPanel form");
+        var cut = RenderEdit();
 
-        cut.Find("#activityPanel .panel-footer a").Click();
+        cut.Find(Cancel).Click();
         cut.Render();
 
         _editor.VerifyInvoke("start", 1);
@@ -210,15 +234,13 @@ public sealed class TicketDeskTicketEditPageTests : DesignSystemContext
     {
         _api.GetActivityFormAsync(4, "EditTicketInfo", Arg.Any<CancellationToken>()).Returns(Form(HelpDesk()));
         _api.GetActivityFormAsync(4, "AddComment", Arg.Any<CancellationToken>()).Returns(new TicketActivityFormDto("AddComment", "Comment", true, true, null, null, null));
-        var cut = Render<TicketPage>(parameters => parameters.Add(page => page.TicketId, 4));
-        cut.WaitForElement("#activityButtonsPanel button[data-ticket-activity='EditTicketInfo']").Click();
-        cut.WaitForElement("#activityPanel form");
-        cut.Find("#activityPanel .panel-footer a").Click();
+        var cut = RenderEdit();
+        cut.Find(Cancel).Click();
         cut.WaitForAssertion(() => cut.FindAll("#activityPanel form").ShouldBeEmpty());
 
         cut.Find("#activityButtonsPanel button[data-ticket-activity='AddComment']").Click();
         cut.WaitForElement("#activityPanel form");
-        cut.Find("#activityPanel [data-activity-cancel]").Click();
+        cut.Find(Cancel).Click();
 
         cut.WaitForAssertion(() => _editor.VerifyInvoke("stopComment", 2));
         _editor.VerifyInvoke("stop", 1);
@@ -234,10 +256,8 @@ public sealed class TicketDeskTicketEditPageTests : DesignSystemContext
     {
         _api.GetActivityFormAsync(4, "EditTicketInfo", Arg.Any<CancellationToken>()).Returns(Form(HelpDesk() with { IsHtml = true }));
         var start = _editor.SetupVoid("start", _ => true);
-        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("New details.", "test", string.Empty, string.Empty, string.Empty));
-        var cut = Render<TicketPage>(parameters => parameters.Add(page => page.TicketId, 4));
-        cut.WaitForElement("#activityButtonsPanel button[data-ticket-activity='EditTicketInfo']").Click();
-        cut.WaitForElement("#activityPanel form");
+        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("New details."));
+        var cut = RenderEdit();
 
         cut.Find("#activityPanel #wmd-input-ticketDetails").HasAttribute("hidden").ShouldBeTrue();
         cut.Find("#activityPanel form").Submit();
@@ -248,6 +268,102 @@ public sealed class TicketDeskTicketEditPageTests : DesignSystemContext
         cut.WaitForAssertion(() => cut.FindAll("#activityPanel form").ShouldBeEmpty());
         _api.Received(1).PerformActivityAsync(
             4, "EditTicketInfo", Arg.Is<TicketActivityValues>(values => values.Comment == "Updated." && values.Edit!.Details == "New details."), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>The dates and the durations nobody touched go back letter for letter as the form showed them, in each language, so none is listed as a change.</summary>
+    [Theory]
+    [Trait("AC", "AC-16")]
+    [Trait("AC", "AC-20")]
+    [InlineData("en-US", "5/6/2027", "12/1/2026", "2.50")]
+    [InlineData("de-DE", "06.05.2027", "01.12.2026", "2,50")]
+    [InlineData("pt-BR", "06/05/2027", "01/12/2026", "2,50")]
+    public void What_nobody_touched_goes_back_as_it_was_shown(string culture, string dueDate, string resolutionDate, string duration)
+    {
+        UseCulture(culture);
+        _api.GetActivityFormAsync(4, "EditTicketInfo", Arg.Any<CancellationToken>()).Returns(
+            Form(HelpDesk() with { DueDate = dueDate, ResolutionDate = resolutionDate, EstimatedDuration = duration }));
+        var sent = Sent();
+        var cut = RenderEdit();
+        cut.WaitForAssertion(() => (cut.Shown("#DueDate"), cut.Shown("#ResolutionDate"), cut.Shown("#EstimatedDuration")).ShouldBe((dueDate, resolutionDate, duration)));
+
+        cut.Find("#activityPanel #Title").Change("Printer jams");
+        cut.Find("#activityPanel form").Submit();
+
+        cut.WaitForAssertion(() => sent.Select(edit => $"{edit.DueDate}|{edit.TargetDate}|{edit.ResolutionDate}|{edit.EstimatedDuration}|{edit.ActualDuration}|{edit.TagList}")
+            .ShouldBe([$"{dueDate}||{resolutionDate}|{duration}||test,moretest"]));
+    }
+
+    /// <summary>
+    /// Text that is no date is refused at its field, when it is typed and when the form is sent, and nothing is sent (DEV-61); corrected, the
+    /// message goes and the day is sent.
+    /// </summary>
+    [Theory]
+    [Trait("AC", "AC-16")]
+    [Trait("Deviation", "DEV-61")]
+    [InlineData("en-US", "#DueDate", "tomorrow", "Due Date is not a valid date.", "12/24/2026")]
+    [InlineData("de-DE", "#TargetDate", "31.02.2027", "Zieldatum ist kein gültiges Datum.", "24.12.2026")]
+    [InlineData("pt-BR", "#ResolutionDate", "12/24/2026", "Data de resolução não é uma data válida.", "24/12/2026")]
+    public void Text_that_is_no_date_is_refused_at_its_field(string culture, string field, string typed, string message, string corrected)
+    {
+        UseCulture(culture);
+        _api.GetActivityFormAsync(4, "EditTicketInfo", Arg.Any<CancellationToken>()).Returns(Form(HelpDesk() with { DueDate = string.Empty }));
+        var sent = Sent();
+        var cut = RenderEdit();
+
+        cut.Find($"#activityPanel {field}").Change(typed);
+        cut.WaitForAssertion(() => cut.Texts(Messages).ShouldBe([message]));
+        cut.Find("#activityPanel form").Submit();
+
+        cut.WaitForAssertion(() => cut.Texts($"#activityPanel {field}-error").ShouldBe([message]));
+        cut.Shown(field).ShouldBe(typed);
+        sent.ShouldBeEmpty();
+
+        cut.Find($"#activityPanel {field}").Change(corrected);
+        cut.WaitForAssertion(() => cut.Texts(Messages).ShouldBeEmpty());
+        cut.Find("#activityPanel form").Submit();
+
+        cut.WaitForAssertion(() => sent.Select(edit => $"{edit.DueDate}{edit.TargetDate}{edit.ResolutionDate}").ShouldBe([corrected]));
+    }
+
+    /// <summary>The calendar's Today and Clear write into Edit's dates; the day the ticket has, written another way, is the date shown and no change.</summary>
+    [Fact]
+    [Trait("AC", "AC-16")]
+    public void The_calendar_writes_today_and_clears_and_the_same_day_is_no_change()
+    {
+        _api.GetActivityFormAsync(4, "EditTicketInfo", Arg.Any<CancellationToken>()).Returns(Form(HelpDesk() with { ResolutionDate = "12/2/2026" }));
+        var sent = Sent();
+        var cut = RenderEdit();
+
+        cut.Find("#activityPanel #DueDate").Change("12/01/2026");
+        cut.Find("#activityPanel [data-date]:has(#TargetDate) button").Click();
+        cut.WaitForElement("[data-date-today]").Click();
+        cut.WaitForAssertion(() => cut.FindAll("[data-date-today]").ShouldBeEmpty());
+        cut.Find("#activityPanel [data-date]:has(#ResolutionDate) button").Click();
+        cut.WaitForElement("[data-date-clear]").Click();
+        cut.Find("#activityPanel form").Submit();
+
+        var today = DateTime.Today.ToString("MM/dd/yyyy", System.Globalization.CultureInfo.InvariantCulture);
+        cut.WaitForAssertion(() => sent.Select(edit => $"{edit.DueDate}|{edit.TargetDate}|{edit.ResolutionDate}").ShouldBe([$"12/1/2026|{today}|"]));
+    }
+
+    /// <summary>Edit's tags are suggested by the API's tag list, and sent in the order they are moved to.</summary>
+    [Fact]
+    [Trait("AC", "AC-17")]
+    [Trait("AC", "AC-20")]
+    public void The_tags_of_edit_are_suggested_and_sent_in_their_order()
+    {
+        _api.GetActivityFormAsync(4, "EditTicketInfo", Arg.Any<CancellationToken>()).Returns(Form(HelpDesk()));
+        _lists.GetTagListAsync("pr", Arg.Any<CancellationToken>()).Returns([new TagSuggestionDto("printer", "printer")]);
+        var sent = Sent();
+        var cut = RenderEdit();
+
+        cut.Find(TagField).Input("pr");
+        cut.WaitForElement("#activityPanel #ticketTags-list [role=option]").Click();
+        cut.WaitForAssertion(() => cut.Texts(Tags).ShouldBe(["test", "moretest", "printer"]));
+        cut.Press(TagField, "Alt+ArrowLeft");
+        cut.Find("#activityPanel form").Submit();
+
+        cut.WaitForAssertion(() => sent.Select(edit => edit.TagList).ShouldBe(["test,printer,moretest"]));
     }
 
     private static TicketActivityFormDto Form(TicketEditFormDto edit) => new("EditTicketInfo", "Edit", false, true, null, null, null, edit);
@@ -281,8 +397,34 @@ public sealed class TicketDeskTicketEditPageTests : DesignSystemContext
         return await Refit.ApiException.Create(request, HttpMethod.Post, response, Refit.RefitSettings.ForJsonContext(ApiJsonContext.Default));
     }
 
-    private static List<string> Texts(IRenderedComponent<TicketPage> cut, string selector) =>
-        [.. cut.FindAll(selector).Select(element => string.Join(' ', element.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)))];
+    private static void UseCulture(string culture)
+    {
+        System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo(culture);
+        System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo(culture);
+    }
+
+    /// <summary>The ticket's page in the application's frame, which holds the lists' choices, with Edit opened.</summary>
+    private IRenderedComponent<AppFrame> RenderEdit()
+    {
+        var cut = RenderInLayout(builder =>
+        {
+            builder.OpenComponent<TicketPage>(0);
+            builder.AddAttribute(1, nameof(TicketPage.TicketId), (int?)4);
+            builder.CloseComponent();
+        });
+        cut.WaitForElement("#activityButtonsPanel button[data-ticket-activity='EditTicketInfo']").Click();
+        cut.WaitForAssertion(() => cut.FindAll("#activityPanel [data-activity-form]").Count.ShouldBe(1));
+        return cut;
+    }
+
+    /// <summary>What Edit sends, taken as it is sent.</summary>
+    private List<TicketEditValues> Sent()
+    {
+        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("Old details."));
+        var sent = new List<TicketEditValues>();
+        _api.PerformActivityAsync(4, "EditTicketInfo", Arg.Do<TicketActivityValues>(values => sent.Add(values.Edit!)), Arg.Any<CancellationToken>()).Returns(Task.CompletedTask); // Edit always sends its values
+        return sent;
+    }
 
     private static TicketDto Ticket() => new(
         TicketId: 4,

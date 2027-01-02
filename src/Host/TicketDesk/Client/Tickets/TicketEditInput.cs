@@ -1,6 +1,6 @@
 namespace Deskizr.Host.TicketDesk.Client.Tickets;
 
-/// <summary>What Edit's bound fields hold (roadmap item P-013): the project, the title, the lists, the durations as typed and the owner.</summary>
+/// <summary>What Edit's fields hold (roadmap item P-013): the project, the title, the lists, the tags in their order, the dates and the durations as texts, and the owner.</summary>
 public sealed class TicketEditInput
 {
     public int ProjectId { get; set; }
@@ -12,6 +12,14 @@ public sealed class TicketEditInput
     public string? Category { get; set; }
 
     public string? Priority { get; set; }
+
+    public IReadOnlyList<string> Tags { get; set; } = [];
+
+    public string DueDate { get; set; } = string.Empty;
+
+    public string TargetDate { get; set; } = string.Empty;
+
+    public string ResolutionDate { get; set; } = string.Empty;
 
     public string? EstimatedDuration { get; set; }
 

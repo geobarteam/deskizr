@@ -210,7 +210,7 @@ public sealed class TicketDeskAttachmentPageTests : DesignSystemContext
         _api.GetNewTicketFormAsync(Arg.Any<CancellationToken>()).Returns(new NewTicketFormDto(true, false, 1, [new(1, "Default")], ["Problem"], ["Software"], null, false, null, "me", null, false));
         var editor = JSInterop.SetupModule("./js/ticket-editor.js");
         var started = editor.SetupVoid("start", _ => true);
-        editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("<p>It jams</p>", string.Empty, string.Empty, string.Empty, string.Empty));
+        editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("<p>It jams</p>"));
         Guid? uploadedUnder = null;
         _files.UploadAsync(Arg.Do<AttachmentUpload>(upload => uploadedUnder = upload.TempId), Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
         NewTicket? sent = null;

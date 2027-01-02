@@ -1,10 +1,13 @@
 using Deskizr.Contracts.Tickets;
 using Microsoft.AspNetCore.Components;
+using DesignStrings = Deskizr.Contracts.Localization.DesignSystem.Strings;
+using DomainStrings = Deskizr.Contracts.Localization.Domain.Strings;
 
 namespace Deskizr.Host.TicketDesk.Client.Tickets;
 
 public sealed class TicketViewModel(
     ITicketServiceDelegate tickets,
+    ITicketsServiceDelegate lists,
     NavigationManager navigation,
     ICommentEditor commentEditor,
     ITicketEditor ticketEditor,
@@ -57,6 +60,10 @@ public sealed class TicketViewModel(
                 TicketType = edit.TicketType,
                 Category = edit.Category,
                 Priority = edit.Priorities is null ? null : edit.Priority ?? string.Empty,
+                Tags = edit.Tags ?? [],
+                DueDate = edit.DueDate,
+                TargetDate = edit.TargetDate,
+                ResolutionDate = edit.ResolutionDate,
                 EstimatedDuration = edit.EstimatedDuration,
                 ActualDuration = edit.ActualDuration,
                 Owner = edit.Owners is null ? null : edit.Owner,
@@ -91,7 +98,7 @@ public sealed class TicketViewModel(
         if (form.Edit is { } edit)
         {
             _ticketEditorStarted = true;
-            await ticketEditor.StartAsync(edit.IsHtml, edit.Tags is not null, hasDates: true);
+            await ticketEditor.StartAsync(edit.IsHtml);
         }
 
         await commentEditor.StartAsync(form.IsHtml);
@@ -114,6 +121,43 @@ public sealed class TicketViewModel(
         _waiting = goesOn ? null : _waiting;
         return goesOn;
     }
+
+    public void SetEditDate(string field, string? text)
+    {
+        var day = TicketDates.Read(text);
+        var shown = ActivityForm!.Edit!; // the form of Edit is open while one of its dates is written
+        string Written(string shownText) => day is not { } date ? text ?? string.Empty : TicketDates.Read(shownText) == date ? shownText : TicketDates.Write(date);
+        switch (field)
+        {
+            case nameof(TicketEditValues.DueDate):
+                EditInput.DueDate = Written(shown.DueDate);
+                break;
+            case nameof(TicketEditValues.TargetDate):
+                EditInput.TargetDate = Written(shown.TargetDate);
+                break;
+            default:
+                EditInput.ResolutionDate = Written(shown.ResolutionDate);
+                break;
+        }
+
+        EditErrors = [.. EditErrors.Where(error => error.Key != field), .. DateErrors().Where(error => error.Key == field)];
+    }
+
+    /// <summary>A message for each of Edit's dates whose text is no date; an empty date is none.</summary>
+    private IEnumerable<KeyValuePair<string, string>> DateErrors()
+    {
+        (string Field, string Label, string Text)[] dates =
+        [
+            (nameof(TicketEditValues.DueDate), DomainStrings.TicketDueDate, EditInput.DueDate),
+            (nameof(TicketEditValues.TargetDate), DomainStrings.TicketTargetDate, EditInput.TargetDate),
+            (nameof(TicketEditValues.ResolutionDate), DomainStrings.TicketResolutionDate, EditInput.ResolutionDate),
+        ];
+        return dates.Where(date => !string.IsNullOrWhiteSpace(date.Text) && TicketDates.Read(date.Text) is null)
+            .Select(date => KeyValuePair.Create(date.Field, DesignStrings.DateNotValid.Replace("{0}", date.Label, StringComparison.Ordinal)));
+    }
+
+    public async Task<IReadOnlyList<string>> SuggestTagsAsync(string term) =>
+        [.. ((await lists.GetTagListAsync(term, CancellationToken.None)).Value ?? []).Select(tag => tag.Text)];
 
     public Task CancelActivityAsync() => CloseActivityAsync();
 
@@ -157,25 +201,31 @@ public sealed class TicketViewModel(
     }
 
     /// <summary>
-    /// Edit's post (<c>_EditTicketInfo.cshtml</c>'s fields as the original's form posts them): the bound fields and what the editors hold,
-    /// the tags only when the form shows them; refused, the form stays with the messages of its fields.
+    /// Edit's post (<c>_EditTicketInfo.cshtml</c>'s fields as the original's form posts them): the fields and what the details' editor holds,
+    /// the tags only when the form shows them; refused, the form stays with the messages of its fields. Nothing is posted while a date is none.
     /// </summary>
     private async Task SubmitEditAsync(TicketEditFormDto edit, string comment, CancellationToken cancellationToken)
     {
-        var editors = await ticketEditor.ReadAsync();
+        EditErrors = [.. DateErrors()];
+        if (EditErrors.Count > 0)
+        {
+            return;
+        }
+
+        var editor = await ticketEditor.ReadAsync();
         var values = new TicketEditValues(
             EditInput.ProjectId,
             EditInput.Title,
             EditInput.TicketType,
             EditInput.Category,
             EditInput.Priority,
-            edit.Tags is null ? null : editors.TagList,
-            editors.DueDate,
-            editors.TargetDate,
-            editors.ResolutionDate,
+            edit.Tags is null ? null : string.Join(',', EditInput.Tags),
+            EditInput.DueDate,
+            EditInput.TargetDate,
+            EditInput.ResolutionDate,
             EditInput.EstimatedDuration,
             EditInput.ActualDuration,
-            editors.Details,
+            editor.Details,
             EditInput.Owner);
         var result = await tickets.EditTicketAsync(Ticket!.TicketId, new TicketActivityValues(comment, null, null, false, values), cancellationToken);
         EditErrors = result.Errors;

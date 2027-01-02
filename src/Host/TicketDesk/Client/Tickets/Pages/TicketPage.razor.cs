@@ -66,7 +66,4 @@ public sealed partial class TicketPage
     private Task SubmitActivityAsync() => ViewModel.SubmitActivityAsync(CancellationToken.None);
 
     private Task CancelActivityAsync() => ViewModel.CancelActivityAsync();
-
-    private IEnumerable<string> EditMessages(string field) =>
-        ViewModel.EditErrors.Where(error => error.Key == field).Select(error => error.Value);
 }

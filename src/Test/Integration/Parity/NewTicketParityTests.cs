@@ -353,15 +353,15 @@ public sealed class NewTicketParityTests(ParityFixture fixture) : IAsyncLifetime
         await Assertions.Expect(page.Locator(S.NewTicketHtmlEditor)).ToBeVisibleAsync();
         var dueDate = page.Locator(S.NewTicketDueDate);
 
-        var calendar = await fixture.OpenNewTicketCalendarAsync(page, S.NewTicketDueDate);
+        var calendar = await fixture.OpenCalendarAsync(page, S.NewTicketDueDate);
         await fixture.Day(calendar, 15).ClickAsync();
         await Assertions.Expect(dueDate).ToHaveValueAsync(new Regex(@"^\d{2}/15/\d{4}$"));
         await Assertions.Expect(calendar).ToBeHiddenAsync();
 
-        await fixture.Clear(await fixture.OpenNewTicketCalendarAsync(page, S.NewTicketDueDate)).ClickAsync();
+        await fixture.Clear(await fixture.OpenCalendarAsync(page, S.NewTicketDueDate)).ClickAsync();
         await Assertions.Expect(dueDate).ToHaveValueAsync(string.Empty);
 
-        await fixture.Today(await fixture.OpenNewTicketCalendarAsync(page, S.NewTicketDueDate)).ClickAsync();
+        await fixture.Today(await fixture.OpenCalendarAsync(page, S.NewTicketDueDate)).ClickAsync();
         await Assertions.Expect(dueDate).ToHaveValueAsync(DateTime.Today.ToString("MM/dd/yyyy", System.Globalization.CultureInfo.InvariantCulture));
     }
 
@@ -388,9 +388,9 @@ public sealed class NewTicketParityTests(ParityFixture fixture) : IAsyncLifetime
         await page.GotoAsync("ticket/new");
         await Assertions.Expect(page.Locator(S.NewTicketHtmlEditor)).ToBeVisibleAsync();
 
-        await fixture.PickNewTicketAprilDayAsync(page, S.NewTicketDueDate, 3);
-        await fixture.PickNewTicketAprilDayAsync(page, S.NewTicketTargetDate, 25);
-        await fixture.PickNewTicketAprilDayAsync(page, S.NewTicketResolutionDate, 3);
+        await fixture.PickAprilDayAsync(page, S.NewTicketDueDate, 3);
+        await fixture.PickAprilDayAsync(page, S.NewTicketTargetDate, 25);
+        await fixture.PickAprilDayAsync(page, S.NewTicketResolutionDate, 3);
         var written = $"{await page.Locator(S.NewTicketDueDate).InputValueAsync()}|{await page.Locator(S.NewTicketTargetDate).InputValueAsync()}";
         await fixture.ChooseAsync(page, S.NewTicketProject, "Default");
         await page.Locator(S.NewTicketTitle).FillAsync(title);

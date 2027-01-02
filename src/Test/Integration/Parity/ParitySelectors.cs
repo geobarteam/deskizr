@@ -128,6 +128,9 @@ public sealed record ParitySelectors(
     string EditTagRemove,
     string EditTagInput,
     string EditFieldErrors,
+    string EditDueDate,
+    string EditTargetDate,
+    string EditResolutionDate,
     string DropzoneInput,
     string DropzonePreviews,
     string DropzoneDonePreviews,
@@ -152,6 +155,7 @@ public sealed record ParitySelectors(
     string DemoDataOutcomes,
     string SettingsChoices,
     string SettingsChoiceTexts,
+    string SettingsChoiceRemove,
     string SettingsInput,
     string ErrorPageMarker)
 {
@@ -284,6 +288,9 @@ public sealed record ParitySelectors(
         EditTagRemove: "a.select2-search-choice-close",
         EditTagInput: "#activityPanel #s2id_ticketTags input",
         EditFieldErrors: "#activityPanel .field-validation-error",
+        EditDueDate: "#activityPanel #DueDateAsString",
+        EditTargetDate: "#activityPanel #TargetDateAsString",
+        EditResolutionDate: "#activityPanel #ResolutionDateAsString",
         DropzoneInput: "input.dz-hidden-input",
         DropzonePreviews: "#attachmentsDropZone .dz-preview",
         DropzoneDonePreviews: "#attachmentsDropZone .dz-preview.dz-success",
@@ -309,12 +316,13 @@ public sealed record ParitySelectors(
         DemoDataOutcomes: ".body-content .contentContainer span",
         SettingsChoices: "#s2id_{0} li.select2-search-choice",
         SettingsChoiceTexts: "#s2id_{0} li.select2-search-choice > div",
+        SettingsChoiceRemove: "a.select2-search-choice-close",
         SettingsInput: "#s2id_{0} input.select2-input",
         ErrorPageMarker: "h1:has-text(\"Server Error\")");
 
     /// <summary>
     /// The port's markup, which keeps the original's but for a field's validation message (Blazor's <c>ValidationMessage</c>) and the
-    /// tag picker of Edit (select2 4, P-011 Q-1); the session cookie is the API's (DEV-6); the brand is the design system's logo
+    /// lists of the settings and of a user's roles (select2 4, P-011 Q-1); the session cookie is the API's (DEV-6); the brand is the design system's logo
     /// (DEV-55), and so are the navigation, with Settings in it for an administrator only (DEV-56), and the user's menu; a visitor's
     /// Sign In and Register are links in the top bar, so what stands for the account menu's toggle there is the link Sign In.
     /// The search, the project menu and the language menu stand in the top bar too, and a menu's entries are in the page only while it is
@@ -322,9 +330,9 @@ public sealed record ParitySelectors(
     /// The public pages and the error page are the design system's page header and empty state, and the sign-in, register and account forms its form
     /// parts, with their messages in its summary and in alerts (DEV-55). The ticket center is its table under Deskizr's own column titles and
     /// above its own pager, with a word for a due ticket (DEV-57) and for a list without tickets (DEV-59). A ticket stands on its page header,
-    /// papers and Deskizr's own list of labels and values, which a phone shows too (DEV-58); its activity forms have the
-    /// design system's form parts, but for Edit, which is still old until slice 13b.
-    /// A search shows each ticket found on a paper, and a word when it finds none (DEV-59). The new ticket's form has its parts, with a calendar
+    /// papers and Deskizr's own list of labels and values, which a phone shows too (DEV-58); its activity forms, Edit's too, have the
+    /// design system's form parts.
+    /// A search shows each ticket found on a paper, and a word when it finds none (DEV-59). The new ticket's form and Edit's have its parts, with a calendar
     /// of MudBlazor's and Deskizr's own tag field (DEV-60), and the text editors stand in Deskizr's own frame, with MudBlazor's tabs for the Markdown editor's preview (DEV-55). The upload
     /// area, on a new ticket and in Edit Attachments, is Deskizr's own on MudBlazor's file upload (DEV-55).
     /// </summary>
@@ -417,15 +425,19 @@ public sealed record ParitySelectors(
         NewTicketTags = "main [data-tag]",
         NewTicketTagRemove = "button",
         NewTicketTagSuggestions = "#ticketTags-list [role=option]",
-        // The old form of Edit first, until slice 13b; then the other activities', without the label a check box stands in and those inside the formatted editor's own dialogs.
-        ActivityLabels = "#activityPanel label.control-label, #activityPanel [data-activity-form] :is(label, [data-group-label]):not(.note-editor *, [data-files] *, :has(input))",
-        ActivityCancel = "#activityPanel :is(.panel-footer a, [data-activity-cancel])",
+        // Without the label a check box stands in and those inside the formatted editor's own dialogs.
+        ActivityLabels = "#activityPanel [data-activity-form] :is(label, [data-group-label]):not(.note-editor *, [data-files] *, :has(input))",
+        ActivityCancel = "#activityPanel [data-activity-cancel]",
         ActivityCheckbox = "#activityPanel :is(#reactivate, #assignToMe)",
         ActivityCommentError = "#activityPanel .validation-message",
-        EditTagChoices = "#activityPanel #ticketTags + .select2-container li.select2-selection__choice",
-        EditTagRemove = ".select2-selection__choice__remove",
-        EditTagInput = "#activityPanel #ticketTags + .select2-container .select2-search__field",
-        EditFieldErrors = "#activityPanel .validation-message",
+        EditTagChoices = "#activityPanel [data-tag]",
+        EditTagRemove = "button",
+        EditTagInput = "#activityPanel #ticketTags",
+        EditFieldErrors = "#activityPanel [id$=-error]",
+        // By the id alone: the calendar's steps look for the button of the field inside its own box.
+        EditDueDate = "#DueDate",
+        EditTargetDate = "#TargetDate",
+        EditResolutionDate = "#ResolutionDate",
         // The error page has a page header and an empty state too, so these two are named on the search page alone.
         SearchLegend = "main [data-dv=page-header] h1:text-is('Search')",
         SearchEmptyState = "main:has([data-dv=page-header] h1:text-is('Search')) [data-dv=empty-state]",
@@ -440,6 +452,7 @@ public sealed record ParitySelectors(
         SearchManagerActions = ".body-content .contentContainer > div > button",
         SettingsChoices = "#{0} + .select2-container li.select2-selection__choice",
         SettingsChoiceTexts = "#{0} + .select2-container li.select2-selection__choice .select2-selection__choice__display",
+        SettingsChoiceRemove = ".select2-selection__choice__remove",
         SettingsInput = "#{0} + .select2-container .select2-search__field",
         ErrorPageMarker = "main [data-dv=page-header] h1:text-is('Error.')",
     };

@@ -1,11 +1,8 @@
-// The ticket forms' editors (roadmap item P-011, DEV-27): the original's scripts and their settings, kept through JavaScript interop. The
+// The ticket forms' text editors (roadmap item P-011, DEV-27): the original's scripts and their settings, kept through JavaScript interop. The
 // libraries are the latest stable versions (BR-30, P-011 Q-1): jQuery 3.8.0, summernote 0.9.1 in its build that needs no Bootstrap (written by
-// _tools/editor-files.mjs), select2 4.2.0, jQuery UI 1.14.2, bootstrap-datepicker 1.10.1 with Bootstrap's script 3.4.1, and the original's
-// pagedown, which has no later release of its editor; each loaded once, and only where a form needs it: the
-// tag picker and the date pickers, and with them Bootstrap's script, stand on Edit only, until slice 13b of spec DesignSystem.
-// What each does on the form is the original's: Scripts/ticketdesk/ticket-details.js (the details' editor), ticket-tags.js (the tag picker),
-// Views/Ticket/New.cshtml:59-61 (the date pickers). The tag picker asks its suggestions of the client, which asks the API with the session, in
-// place of its own Ajax call to /auto-complete/tag-list.
+// _tools/editor-files.mjs), and the original's pagedown, which has no later release of its editor; each loaded once, and only where a form needs
+// it. What the editor does on the form is the original's: Scripts/ticketdesk/ticket-details.js. The tags and the dates are the forms' own fields
+// (DEV-60). The lists of the application settings and the roles of a user still take select2 4.2.0 and jQuery UI 1.14.2 from here.
 
 const loaded = new Map();
 
@@ -34,22 +31,9 @@ function style(href) {
 }
 
 let current = null;
-let bootstrapDatepicker = null;
 
-async function libraries(isHtml, allowTags, culture, hasDates = false) {
+async function libraries(isHtml, culture) {
   await script('lib/jquery/jquery-3.8.0.min.js');
-  if (hasDates) {
-    const first = !window.jQuery.fn.modal;
-    await script('lib/bootstrap/bootstrap.min.js');
-    if (first) {
-      // The client's pages handle their own dialogs: Bootstrap's modal and collapse do nothing on a click of theirs.
-      window.jQuery(document).off('.bs.modal.data-api').off('.bs.collapse.data-api');
-    }
-    style('lib/bootstrap-datepicker/bootstrap-datepicker3.min.css');
-    await script('lib/bootstrap-datepicker/bootstrap-datepicker.min.js');
-    // jQuery UI's full build carries a datepicker of its own under the same name; the form's date pickers are bootstrap-datepicker's.
-    bootstrapDatepicker ??= window.jQuery.fn.datepicker;
-  }
   if (isHtml) {
     style('lib/summernote/summernote-lite.min.css');
     await script('lib/summernote/summernote-lite.min.js');
@@ -61,22 +45,11 @@ async function libraries(isHtml, allowTags, culture, hasDates = false) {
     await script('lib/pagedown/Markdown.Sanitizer.js');
     await script('lib/pagedown/Markdown.Editor.js');
   }
-  if (allowTags) {
-    style('lib/select2/select2.min.css');
-    await script('lib/select2/select2.min.js');
-    if (culture === 'pt-BR') {
-      await script('lib/select2/i18n/pt-BR.js');
-    }
-    await script('lib/jquery-ui/jquery-ui.min.js');
-  }
-  if (bootstrapDatepicker) {
-    window.jQuery.fn.datepicker = bootstrapDatepicker;
-  }
 }
 
 /**
  * jQuery, select2 and jQuery UI's sortable alone, once, in the order of the original's bundles, for the application settings' lists
- * (roadmap item P-019); the date picker kept as the form's when jQuery UI comes first.
+ * (roadmap item P-019).
  */
 export async function loadSelect2(culture) {
   await script('lib/jquery/jquery-3.8.0.min.js');
@@ -85,11 +58,7 @@ export async function loadSelect2(culture) {
   if (culture === 'pt-BR') {
     await script('lib/select2/i18n/pt-BR.js');
   }
-  const datepicker = window.jQuery.fn.datepicker;
   await script('lib/jquery-ui/jquery-ui.min.js');
-  if (datepicker) {
-    window.jQuery.fn.datepicker = datepicker;
-  }
 }
 
 /**
@@ -181,59 +150,12 @@ function reachable(id) {
   };
 }
 
-/**
- * ticket-tags.js: select2 with the original's options, in select2 4's terms: free tags (its `tags` with `createSearchChoice`, which adds
- * the term unless a suggestion is the same text, as select2 4's tags do), two characters before a suggestion, a comma or a space ends a
- * tag; the suggestions of the client in place of its Ajax call; the chosen tags sortable by drag, their order the order sent.
- */
-function tags($, suggestions, culture) {
-  const $tags = $('#ticketTags');
-  $tags.select2({
-    tags: true,
-    minimumInputLength: 2,
-    tokenSeparators: [',', ' '],
-    width: '100%',
-    language: culture === 'pt-BR' ? 'pt-BR' : 'en',
-    ajax: {
-      delay: 0,
-      transport: (params, success, failure) => {
-        suggestions.invokeMethodAsync('SuggestTagsAsync', params.data.term ?? '').then(success, failure);
-        return { abort: () => {} };
-      },
-      processResults: (data) => ({ results: data }),
-    },
-  });
-  $tags.next('.select2-container').find('ul.select2-selection__rendered').sortable({
-    containment: 'parent',
-    items: 'li.select2-selection__choice',
-    update: function () {
-      $(this).children('li.select2-selection__choice').each(function () {
-        const text = $(this).attr('title');
-        $tags.children('option').filter(function () { return this.value === text; }).appendTo($tags);
-      });
-    },
-  });
-}
-
-const dateFields = ['#DueDateAsString', '#TargetDateAsString', '#ResolutionDateAsString'];
-
-/** The order the calendars write a date in, by language, as the form shows it and the API reads it (DEV-53); month first in English. */
-const dateFormats = { 'de-DE': 'dd.mm.yyyy', 'pt-BR': 'dd/mm/yyyy' };
-
-/** Starts the editors on the form's elements: the details' editor on the text area `id`, the tag picker when the form of Edit shows tags, the three date pickers of Edit. */
-export async function start(isHtml, allowTags, culture, suggestions, hasDates, id) {
-  await libraries(isHtml, allowTags, culture, hasDates);
-  const $ = window.jQuery;
+/** Starts the details' editor on the text area `id`. */
+export async function start(isHtml, culture, id) {
+  await libraries(isHtml, culture);
   window.currentCulture = culture;
-  text($, isHtml, culture, id);
-  if (allowTags) {
-    tags($, suggestions, culture);
-  }
-  for (const id of hasDates ? dateFields : []) {
-    // Above the frame's top bar (1100), which stays in place while the page scrolls: a calendar may open upwards, over it.
-    $(id).datepicker({ autoclose: true, clearBtn: true, todayBtn: 'linked', zIndexOffset: 1110, format: dateFormats[culture] ?? 'mm/dd/yyyy' });
-  }
-  current = { id, isHtml, allowTags, hasDates };
+  text(window.jQuery, isHtml, culture, id);
+  current = { id, isHtml };
 }
 
 /**
@@ -256,17 +178,10 @@ function html($, id) {
   return container.innerHTML;
 }
 
-/** The values the form sends: the details as the editor holds them, the tags of Edit as the picker joins them, its dates as typed. */
+/** The details as the editor holds them, for the form to send. */
 export function read() {
   const $ = window.jQuery;
-  const isHtml = current?.isHtml ?? false;
-  return {
-    details: isHtml ? html($, current.id) : $(`#${current.id}`).val(),
-    tagList: current?.allowTags ? ($('#ticketTags').val() ?? []).join(',') : '',
-    dueDate: current?.hasDates ? $('#DueDateAsString').val() : null,
-    targetDate: current?.hasDates ? $('#TargetDateAsString').val() : null,
-    resolutionDate: current?.hasDates ? $('#ResolutionDateAsString').val() : null,
-  };
+  return { details: current?.isHtml ? html($, current.id) : $(`#${current?.id}`).val() };
 }
 
 let comment = null;
@@ -276,7 +191,7 @@ let comment = null;
  * text area `id`.
  */
 export async function startComment(isHtml, culture, id) {
-  await libraries(isHtml, false, culture);
+  await libraries(isHtml, culture);
   window.currentCulture = culture;
   text(window.jQuery, isHtml, culture, id);
   comment = { id, isHtml };
@@ -300,23 +215,11 @@ export function stopComment() {
   comment = null;
 }
 
-/** Takes the editors off the page's elements, which the page then removes. */
+/** Takes the details' editor off the form, which the page then removes. */
 export function stop() {
   const $ = window.jQuery;
-  if (!$ || !current) {
-    return;
-  }
-  if (current.isHtml && $(`#${current.id}`).length) {
+  if ($ && current?.isHtml && $(`#${current.id}`).length) {
     $(`#${current.id}`).summernote('destroy');
-  }
-  if (current.allowTags && $('#ticketTags').length) {
-    $('#ticketTags').select2('destroy');
-  }
-  if (current.hasDates) {
-    for (const id of dateFields) {
-      $(id).datepicker('remove');
-    }
-    $('.datepicker.dropdown-menu').remove();
   }
   current = null;
 }

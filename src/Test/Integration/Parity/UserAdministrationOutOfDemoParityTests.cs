@@ -91,7 +91,7 @@ public sealed class UserAdministrationOutOfDemoParityTests(UploadParityFixture f
         await Assertions.Expect(page.Locator(UserAdministrationPages.Choices(S))).ToHaveTextAsync(["Administrator"]);
 
         await page.Locator("#User_DisplayName").FillAsync("Admin Person");
-        await page.Locator(UserAdministrationPages.ChoiceItems(S)).Filter(new() { HasText = "Administrator" }).Locator(S.EditTagRemove).ClickAsync();
+        await page.Locator(UserAdministrationPages.ChoiceItems(S)).Filter(new() { HasText = "Administrator" }).Locator(S.SettingsChoiceRemove).ClickAsync();
         await Assertions.Expect(page.Locator(UserAdministrationPages.Choices(S))).ToHaveCountAsync(0);
         await page.Locator(UserAdministrationPages.Save).ClickAsync();
 
@@ -113,7 +113,7 @@ public sealed class UserAdministrationOutOfDemoParityTests(UploadParityFixture f
         await page.GotoAsync("admin/user/72bdddfb-805a-4883-94b9-aa494f5f52dc");
         await Assertions.Expect(page.Locator(UserAdministrationPages.Choices(S))).ToHaveCountAsync(2);
 
-        await page.Locator(UserAdministrationPages.ChoiceItems(S)).Filter(new() { HasText = "Administrator" }).Locator(S.EditTagRemove).ClickAsync();
+        await page.Locator(UserAdministrationPages.ChoiceItems(S)).Filter(new() { HasText = "Administrator" }).Locator(S.SettingsChoiceRemove).ClickAsync();
         await Assertions.Expect(page.Locator(UserAdministrationPages.Choices(S))).ToHaveTextAsync(["Help Desk Staff"]);
         await page.Locator(UserAdministrationPages.Save).ClickAsync();
 

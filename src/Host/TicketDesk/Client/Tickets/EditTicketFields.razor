@@ -1,0 +1,82 @@
+@using System.Globalization
+@using Deskizr.Contracts.Tickets
+@using Deskizr.Host.TicketDesk.Client.Shared.Design
+@using ActivityTexts = Deskizr.Contracts.Localization.Views.TicketActivity.Strings
+@using DesignStrings = Deskizr.Contracts.Localization.DesignSystem.Strings
+@using DomainStrings = Deskizr.Contracts.Localization.Domain.Strings
+@using ModelStrings = Deskizr.Contracts.Localization.Models.Strings
+
+@* The fields of Edit (P-013; TicketDesk.Web.Client/Views/TicketActivity/_EditTicketInfo.cshtml) on the design system's parts (DEV-55), with the
+   date pickers and the tag field of the new ticket (DEV-60). The details' editor is started on its element and read when the form is sent. *@
+
+@if (Form.IsMultiProject)
+{
+    <MudSelect T="int" InputId="ProjectId" Label="@DomainStrings.TicketProject" @bind-Value="Input.ProjectId" ToStringFunc="ProjectText" Variant="Variant.Outlined">
+        <MudSelectItem T="int" Value="0">@ModelStrings.SelectList_DefaultItem</MudSelectItem>
+        @foreach (var project in Form.Projects)
+        {
+            <MudSelectItem T="int" Value="project.ProjectId">@project.ProjectName</MudSelectItem>
+        }
+    </MudSelect>
+}
+<MudTextField T="string" InputId="Title" Label="@DomainStrings.TicketTitle" Placeholder="@ActivityTexts.Form_TicketTitle_Placeholder" ShrinkLabel="true"
+              @bind-Value="Input.Title" Variant="Variant.Outlined" />
+<div class="fields">
+    <MudSelect T="string" InputId="TicketType" Label="@DomainStrings.TicketTicketType" Value="@(Input.TicketType ?? "")" ValueChanged="value => Input.TicketType = value"
+               ToStringFunc="ChoiceText" Variant="Variant.Outlined">
+        @Choices(Form.TicketTypes)
+    </MudSelect>
+    <MudSelect T="string" InputId="Category" Label="@DomainStrings.TicketCategory" Value="@(Input.Category ?? "")" ValueChanged="value => Input.Category = value"
+               ToStringFunc="ChoiceText" Variant="Variant.Outlined">
+        @Choices(Form.Categories)
+    </MudSelect>
+    @if (Form.Priorities is { } priorities)
+    {
+        <MudSelect T="string" InputId="Priority" Label="@DomainStrings.TicketPriority" @bind-Value="Input.Priority" ToStringFunc="ChoiceText" Variant="Variant.Outlined">
+            @Choices(priorities)
+        </MudSelect>
+    }
+</div>
+@* Sent by neither application: the original's action does not take it. *@
+<MudCheckBox T="bool" id="affectsCustomer" Label="@ActivityTexts.AffectsCustomer_Label" Color="Color.Primary" />
+@if (Form.Tags is not null)
+{
+    <TagInput Id="ticketTags" Label="@DomainStrings.TicketTagList" @bind-Tags="Input.Tags" Suggest="ViewModel.SuggestTagsAsync" />
+}
+<div class="fields">
+    @foreach (var (name, label, text) in Dates)
+    {
+        var message = MessageOf(name);
+        <div data-date>
+            <TicketDatePicker @key="name" @ref="_calendars[name]" InputId="@name" Label="@label" Text="@text" TextChanged="typed => ViewModel.SetEditDate(name, typed)"
+                              Converter="TicketDates.Converter" DateFormat="@TicketDates.Format" Editable="true" AutoClose="true" ShowToolbar="false"
+                              AdornmentAriaLabel="@string.Format(CultureInfo.CurrentCulture, DesignStrings.DateOpen, label)"
+                              Error="message is not null" ErrorText="@message" ErrorId="@($"{name}-error")" Variant="Variant.Outlined">
+                <PickerActions>
+                    <MudButton Variant="Variant.Text" Color="Color.Primary" data-date-today OnClick="() => TodayAsync(name)">@DesignStrings.DateToday</MudButton>
+                    <MudButton Variant="Variant.Text" Color="Color.Primary" data-date-clear OnClick="() => ClearAsync(name)">@DesignStrings.DateClear</MudButton>
+                </PickerActions>
+            </TicketDatePicker>
+        </div>
+    }
+</div>
+<div class="fields">
+    <MudTextField T="string" InputId="EstimatedDuration" ErrorId="EstimatedDuration-error" Label="@DomainStrings.TicketEstimatedDuration" @bind-Value="Input.EstimatedDuration"
+                  Error="MessageOf(nameof(TicketEditValues.EstimatedDuration)) is not null" ErrorText="@MessageOf(nameof(TicketEditValues.EstimatedDuration))" Variant="Variant.Outlined" />
+    <MudTextField T="string" InputId="ActualDuration" ErrorId="ActualDuration-error" Label="@DomainStrings.TicketActualDuration" @bind-Value="Input.ActualDuration"
+                  Error="MessageOf(nameof(TicketEditValues.ActualDuration)) is not null" ErrorText="@MessageOf(nameof(TicketEditValues.ActualDuration))" Variant="Variant.Outlined" />
+</div>
+<div>
+    <label for="@TextEditor.DetailsId">@ActivityTexts.Details_Label</label>
+    <TextEditor Id="@TextEditor.DetailsId" Name="Details" IsHtml="Form.IsHtml" Value="@Form.Details"
+                EditText="@ActivityTexts.Details_EditOption" PreviewText="@ActivityTexts.Details_PreviewOption" />
+</div>
+@if (Form.Owners is { } owners)
+{
+    <MudSelect T="string" InputId="Owner" Label="@DomainStrings.TicketOwner" @bind-Value="Input.Owner" ToStringFunc="OwnerText" Variant="Variant.Outlined">
+        @foreach (var owner in owners)
+        {
+            <MudSelectItem T="string" Value="@owner.Id">@owner.DisplayName</MudSelectItem>
+        }
+    </MudSelect>
+}

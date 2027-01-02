@@ -61,7 +61,7 @@ public sealed class NewTicketViewModel(ITicketServiceDelegate tickets, ITicketsS
         if (Form is { } form && !_editorsStarted)
         {
             _editorsStarted = true;
-            _editorsStart = editor.StartAsync(form.IsHtml, allowTags: false, hasDates: false);
+            _editorsStart = editor.StartAsync(form.IsHtml);
             await _editorsStart;
         }
     }

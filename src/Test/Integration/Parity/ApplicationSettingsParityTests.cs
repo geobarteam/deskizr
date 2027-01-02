@@ -76,7 +76,7 @@ public sealed class ApplicationSettingsParityTests(ParityFixture fixture) : IAsy
         await Assertions.Expect(page.Locator(Choices("categories"))).ToHaveTextAsync(["Software", "Hardware", "Network"]);
         await Assertions.Expect(page.Locator(Choices("priorities"))).ToHaveTextAsync(["High", "Medium", "Low"]);
         await Assertions.Expect(page.Locator(Choices("defaultroles"))).ToHaveTextAsync(["Pending Approval"]);
-        await Assertions.Expect(page.Locator($"{ChoiceItems("defaultroles")} {S.EditTagRemove}")).ToHaveCountAsync(0);
+        await Assertions.Expect(page.Locator($"{ChoiceItems("defaultroles")} {S.SettingsChoiceRemove}")).ToHaveCountAsync(0);
         (await page.Locator("#defaultroles option").AllTextContentsAsync()).Select(text => text.Trim()).Order(StringComparer.Ordinal)
             .ShouldBe(["Administrator", "Help Desk Staff", "Internal User", "Pending Approval"]);
     }
@@ -96,7 +96,7 @@ public sealed class ApplicationSettingsParityTests(ParityFixture fixture) : IAsy
         await page.Locator("#Permissions_AllowInternalUsersToEditPriority").CheckAsync();
         await page.Locator("#Permissions_AllowInternalUsersToEditTags").UncheckAsync();
         await page.Locator("#IsPagedown").CheckAsync();
-        await page.Locator(ChoiceItems("categories")).Filter(new() { HasText = "Network" }).Locator(S.EditTagRemove).ClickAsync();
+        await page.Locator(ChoiceItems("categories")).Filter(new() { HasText = "Network" }).Locator(S.SettingsChoiceRemove).ClickAsync();
         await page.Locator(Input("categories")).PressSequentiallyAsync("Billing,");
         await Assertions.Expect(page.Locator(Choices("categories"))).ToHaveTextAsync(["Software", "Hardware", "Billing"]);
         await page.Locator(Input("defaultroles")).PressSequentiallyAsync("Help");

@@ -351,6 +351,8 @@ public sealed class KeyboardBrowserTests(ParityFixture fixture) : IAsyncLifetime
     [InlineData("SupplyMoreInfo", 1, "dark", 1440)]
     [InlineData("SupplyMoreInfo", 1, "light", 390)]
     [InlineData("ModifyAttachments", 0, "light", 390)]
+    [InlineData("EditTicketInfo", 0, "light", 1440)]
+    [InlineData("EditTicketInfo", 0, "dark", 390)]
     public async Task An_activity_s_form_keeps_the_rules_of_every_page(string activity, int status, string mode, int width)
     {
         await DemoDatabase.ExecuteAsync(fixture, $"UPDATE dbo.Tickets SET TicketStatus = {status} WHERE TicketId = 2;");
