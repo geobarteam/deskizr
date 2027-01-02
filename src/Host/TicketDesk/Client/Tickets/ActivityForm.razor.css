@@ -1,0 +1,14 @@
+/* The two lists side by side where there is room for them, one below the other on a phone. */
+.fields {
+    display: grid;
+    gap: var(--dv-space-4);
+    grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+}
+
+    .fields > ::deep * {
+        min-width: 0;
+    }
+
+.help {
+    color: var(--dv-color-text-muted);
+}

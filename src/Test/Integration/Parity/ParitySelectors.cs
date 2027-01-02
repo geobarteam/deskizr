@@ -322,7 +322,8 @@ public sealed record ParitySelectors(
     /// The public pages and the error page are the design system's page header and empty state, and the sign-in, register and account forms its form
     /// parts, with their messages in its summary and in alerts (DEV-55). The ticket center is its table under Deskizr's own column titles and
     /// above its own pager, with a word for a due ticket (DEV-57) and for a list without tickets (DEV-59). A ticket stands on its page header,
-    /// papers and Deskizr's own list of labels and values, which a phone shows too (DEV-58); its activity forms are still old until slice 13a.
+    /// papers and Deskizr's own list of labels and values, which a phone shows too (DEV-58); its activity forms have the
+    /// design system's form parts, but for Edit, which is still old until slice 13b.
     /// A search shows each ticket found on a paper, and a word when it finds none (DEV-59). The new ticket's form has its parts, with a calendar
     /// of MudBlazor's and Deskizr's own tag field (DEV-60), and the text editors stand in Deskizr's own frame, with MudBlazor's tabs for the Markdown editor's preview (DEV-55). The upload
     /// area, on a new ticket and in Edit Attachments, is Deskizr's own on MudBlazor's file upload (DEV-55).
@@ -416,6 +417,10 @@ public sealed record ParitySelectors(
         NewTicketTags = "main [data-tag]",
         NewTicketTagRemove = "button",
         NewTicketTagSuggestions = "#ticketTags-list [role=option]",
+        // The old form of Edit first, until slice 13b; then the other activities', without the label a check box stands in and those inside the formatted editor's own dialogs.
+        ActivityLabels = "#activityPanel label.control-label, #activityPanel [data-activity-form] :is(label, [data-group-label]):not(.note-editor *, [data-files] *, :has(input))",
+        ActivityCancel = "#activityPanel :is(.panel-footer a, [data-activity-cancel])",
+        ActivityCheckbox = "#activityPanel :is(#reactivate, #assignToMe)",
         ActivityCommentError = "#activityPanel .validation-message",
         EditTagChoices = "#activityPanel #ticketTags + .select2-container li.select2-selection__choice",
         EditTagRemove = ".select2-selection__choice__remove",

@@ -333,6 +333,42 @@ public sealed class KeyboardBrowserTests(ParityFixture fixture) : IAsyncLifetime
         }
     }
 
+    /// <summary>
+    /// The forms of a ticket's activities, which the page test does not open, with the same rules as every page: each kind of form opened with
+    /// Enter, in light and dark, its walk of the focus, and Cancel with Enter.
+    /// </summary>
+    [Theory]
+    [Trait("AC", "AC-20")]
+    [Trait("AC", "AC-28")]
+    [Trait("AC", "AC-33")]
+    [Trait("AC", "AC-37")]
+    [InlineData("ReAssign", 0, "light", 1440)]
+    [InlineData("ReAssign", 0, "dark", 390)]
+    [InlineData("SupplyMoreInfo", 1, "dark", 1440)]
+    [InlineData("SupplyMoreInfo", 1, "light", 390)]
+    [InlineData("ModifyAttachments", 0, "light", 390)]
+    public async Task An_activity_s_form_keeps_the_rules_of_every_page(string activity, int status, string mode, int width)
+    {
+        await DemoDatabase.ExecuteAsync(fixture, $"UPDATE dbo.Tickets SET TicketStatus = {status} WHERE TicketId = 2;");
+        try
+        {
+            var page = await new DesignPages(fixture).OpenAsync(new DesignPageRow("ticket/2", "ticket/2", SignIn: true), mode, width);
+            await page.Locator($"{fixture.Selectors.TicketActivityButtons}[data-ticket-activity='{activity}']").PressAsync("Enter");
+            await Assertions.Expect(page.Locator(fixture.Selectors.ActivityCommentEditor)).ToBeVisibleAsync();
+
+            (await DesignPages.ScanAsync(page, mode)).ShouldBeEmpty();
+            DesignPageRules.OfPage("/ticket/2", await DesignPages.ReadAsync(page)).ShouldBeEmpty();
+            (await KeyboardWalk.WalkAsync(page)).ShouldBeEmpty();
+            await page.Locator(fixture.Selectors.ActivityCancel).PressAsync("Enter");
+
+            await Assertions.Expect(page.Locator("#activityPanel form")).ToHaveCountAsync(0);
+        }
+        finally
+        {
+            await DemoDatabase.ExecuteAsync(fixture, "UPDATE dbo.Tickets SET TicketStatus = 0 WHERE TicketId = 2;");
+        }
+    }
+
     /// <summary>The same for a search from the top bar, from another page and from the results of an earlier search.</summary>
     [Theory]
     [Trait("AC", "AC-36")]

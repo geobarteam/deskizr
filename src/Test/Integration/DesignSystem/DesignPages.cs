@@ -83,6 +83,15 @@ public sealed partial class DesignPages(ParityFixture fixture)
         JsonSerializer.Deserialize<DesignPageFacts>(await page.Locator(root).EvaluateAsync<string>(ReadFacts), JsonSerializerOptions.Web)
         ?? throw new InvalidOperationException("The browser read nothing.");
 
+    /// <summary>What the scan for WCAG 2.2 A and AA finds on the page as it stands.</summary>
+    public static async Task<IReadOnlyList<string>> ScanAsync(IPage page, string mode)
+    {
+        var options = new AxeRunOptions { RunOnly = new RunOnlyOptions { Type = "tag", Values = s_tags } };
+        var result = mode == "dark" ? await page.RunAxe(s_darkContext, options) : await page.RunAxe(options);
+        return [.. result.Violations.Select(violation =>
+            $"{violation.Id}: {violation.Help}: {string.Join(", ", violation.Nodes.Select(node => node.Target.ToString()))}")];
+    }
+
     /// <summary>Opens every page of <paramref name="state"/>, and the pages only the test knows, in light and dark and gives every fault, with its page, mode and width.</summary>
     public async Task<IReadOnlyList<string>> FaultsAsync(string state, params DesignPageRow[] others)
     {
@@ -127,11 +136,7 @@ public sealed partial class DesignPages(ParityFixture fixture)
             // Opened anew at each width: a window made narrow afterwards keeps the navigation open over the page.
             var page = await OpenAsync(row, mode, width);
             await page.ScreenshotAsync(new PageScreenshotOptions { Path = Path.Combine(shots, $"{ShotName(row.Route, state)}-{mode}-{width}.png"), FullPage = true });
-            var options = new AxeRunOptions { RunOnly = new RunOnlyOptions { Type = "tag", Values = s_tags } };
-            var result = mode == "dark" ? await page.RunAxe(s_darkContext, options) : await page.RunAxe(options);
-            var violations = result.Violations.Select(violation =>
-                $"{violation.Id}: {violation.Help}: {string.Join(", ", violation.Nodes.Select(node => node.Target.ToString()))}");
-            faults.AddRange(DesignPageRules.OfPage(AddressOf(row), await ReadAsync(page)).Concat(violations)
+            faults.AddRange(DesignPageRules.OfPage(AddressOf(row), await ReadAsync(page)).Concat(await ScanAsync(page, mode))
                 .Select(fault => $"{row.Address} ({state}, {mode}, {width}): {fault}"));
 
             // Each open page keeps the whole client in memory: left open, the pages of one run use up the computer's.

@@ -29,6 +29,9 @@ public sealed class TicketDeskAttachmentPageTests : DesignSystemContext
 
     private const string Area = "[data-files]";
 
+    /// <summary>The names of the activity's fields: a heading for the files, which are no field of their own, and the comment's label.</summary>
+    private const string Labels = "#activityPanel [data-activity-form] label:not([data-files] label), #activityPanel [data-activity-form] [data-group-label]";
+
     private const string FileRows = "[data-files] li";
 
     public TicketDeskAttachmentPageTests()
@@ -69,7 +72,7 @@ public sealed class TicketDeskAttachmentPageTests : DesignSystemContext
         _api.GetActivityFormAsync(4, "ModifyAttachments", Arg.Any<CancellationToken>()).Returns(Form(demoMode: true));
         var cut = OpenEditAttachments();
 
-        cut.WaitForAssertion(() => Texts(cut, "#activityPanel label.control-label").ShouldBe(["Files", "Comment"]));
+        cut.WaitForAssertion(() => Texts(cut, Labels).ShouldBe(["Files", "Comment"]));
         Texts(cut, "#activityPanel [data-files-notice]").ShouldBe(["TicketDesk is running demo mode. Attachment Uploads are disabled. To turn off demo mode, please change the setting in application configuration."]);
         cut.FindAll(Area).ShouldBeEmpty();
 
@@ -94,7 +97,7 @@ public sealed class TicketDeskAttachmentPageTests : DesignSystemContext
         _files.UploadAsync(Arg.Do<AttachmentUpload>(uploaded.Add), Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
         var cut = OpenEditAttachments();
         cut.WaitForAssertion(() => Texts(cut, FileRows).ShouldBe(["my notes.txt 11 b Attached", "photo.png 1.2 MB Attached"]));
-        Texts(cut, "#activityPanel label.control-label").ShouldBe(["Files", "Comment"]);
+        Texts(cut, Labels).ShouldBe(["Files", "Comment"]);
         Texts(cut, $"{Area} [data-file-choose]").ShouldBe(["Drop attachments here, or click to select files."]);
         cut.FindAll($"{FileRows} img").Select(picture => picture.GetAttribute("src")).ShouldBe(["https://localhost:7028/api/file/4/photo.png"]);
 
@@ -187,7 +190,7 @@ public sealed class TicketDeskAttachmentPageTests : DesignSystemContext
         cut.FindComponent<InputFile>().UploadFiles(InputFileContent.CreateFromText("A plan.", "plan.txt"));
         cut.WaitForAssertion(() => Texts(cut, FileRows).ShouldBe(["plan.txt 7 b Uploaded"]));
 
-        cut.Find("#activityPanel .panel-footer a").Click();
+        cut.Find("#activityPanel [data-activity-cancel]").Click();
         cut.WaitForAssertion(() => cut.FindAll("#activityPanel form").ShouldBeEmpty());
         cut.Find("#activityButtonsPanel button[data-ticket-activity='ModifyAttachments']").Click();
 

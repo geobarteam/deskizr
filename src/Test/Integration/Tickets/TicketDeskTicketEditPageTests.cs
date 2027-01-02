@@ -218,7 +218,7 @@ public sealed class TicketDeskTicketEditPageTests : DesignSystemContext
 
         cut.Find("#activityButtonsPanel button[data-ticket-activity='AddComment']").Click();
         cut.WaitForElement("#activityPanel form");
-        cut.Find("#activityPanel .panel-footer a").Click();
+        cut.Find("#activityPanel [data-activity-cancel]").Click();
 
         cut.WaitForAssertion(() => _editor.VerifyInvoke("stopComment", 2));
         _editor.VerifyInvoke("stop", 1);

@@ -136,6 +136,40 @@ public sealed class TicketWorkflowParityTests(ParityFixture fixture) : IAsyncLif
     }
 
     /// <summary>
+    /// Another activity opened over a form begins anew: what was typed as the first one's comment is not in it (<c>editTicket.loadActivity</c>
+    /// puts the new form in the place of the old one), in each editor.
+    /// </summary>
+    [Theory]
+    [Trait("Item", "P-012")]
+    [Trait("AC", "AC-20")]
+    [InlineData("summernote", "#activityPanel .note-editable")]
+    [InlineData("markdown", "#activityPanel #wmd-input-activity")]
+    public async Task Another_activity_opened_over_a_form_begins_with_an_empty_comment(string kind, string field)
+    {
+        await ExecuteAsync($$$"""UPDATE dbo.ApplicationSettings SET ClientSettingsJson = N'{"Settings":{"DefaultTextEditorType":"{{{kind}}}"}}';""");
+        try
+        {
+            var id = await TicketIdAsync("Test Unassigned Ticket");
+            var page = await TicketPageAsync(Staff, id);
+            await page.Locator($"{S.TicketActivityButtons}[data-ticket-activity='AddComment']").ClickAsync();
+            await Assertions.Expect(page.Locator("#activityPanel :is(.note-editable, #wmd-button-row-activity)")).ToHaveCountAsync(1);
+            await page.Locator(field).PressSequentiallyAsync("Meant for the comment.");
+
+            await page.Locator($"{S.TicketActivityButtons}[data-ticket-activity='TakeOver']").ClickAsync();
+            await Assertions.Expect(page.Locator(S.ActivitySubmit)).ToHaveTextAsync("Take Over");
+            await Assertions.Expect(page.Locator("#activityPanel :is(.note-editable, #wmd-button-row-activity)")).ToHaveCountAsync(1);
+            await page.Locator(S.ActivitySubmit).ClickAsync();
+
+            await Assertions.Expect(page.Locator(S.TicketEventTitles)).ToHaveTextAsync(["HelpDesk User has taken over the ticket", "Regular User created the ticket"]);
+            await Assertions.Expect(page.Locator(S.TicketEventComments)).ToHaveCountAsync(0);
+        }
+        finally
+        {
+            await ExecuteAsync("""UPDATE dbo.ApplicationSettings SET ClientSettingsJson = N'{"Settings":{}}';""");
+        }
+    }
+
+    /// <summary>
     /// Take Over assigns the ticket to the user, without a comment; the buttons become those of the assignee, and the owner and the
     /// assignee are subscribed (<c>TakeOver</c>, <c>Ticket.EnsureSubscribers</c>).
     /// </summary>
@@ -172,12 +206,14 @@ public sealed class TicketWorkflowParityTests(ParityFixture fixture) : IAsyncLif
         var page = await TicketPageAsync(Staff, id);
         await OpenActivityAsync(page, "Assign");
         await Assertions.Expect(page.Locator(S.ActivityLabels)).ToHaveTextAsync(["Assigned To", "Priority", "Comment"]);
-        await Assertions.Expect(page.Locator($"{S.ActivityAssignedTo} option")).ToHaveTextAsync(["Admin User", "HelpDesk User"]);
-        await Assertions.Expect(page.Locator($"{S.ActivityPriority} option")).ToHaveTextAsync(["-- select --", "High", "Medium", "Low"]);
-        await Assertions.Expect(page.Locator(S.ActivityPriority)).ToHaveValueAsync("Low");
+        await Assertions.Expect(await fixture.OpenChoicesAsync(page, S.ActivityAssignedTo)).ToHaveTextAsync(["Admin User", "HelpDesk User"]);
+        await fixture.CloseChoicesAsync(page);
+        await Assertions.Expect(await fixture.OpenChoicesAsync(page, S.ActivityPriority)).ToHaveTextAsync(["-- select --", "High", "Medium", "Low"]);
+        await fixture.CloseChoicesAsync(page);
+        await fixture.ExpectChosenAsync(page, S.ActivityPriority, "Low", "Low");
 
-        await page.Locator(S.ActivityAssignedTo).SelectOptionAsync(new SelectOptionValue { Label = assignTo });
-        await page.Locator(S.ActivityPriority).SelectOptionAsync(new SelectOptionValue { Label = "High" });
+        await fixture.ChooseAsync(page, S.ActivityAssignedTo, assignTo);
+        await fixture.ChooseAsync(page, S.ActivityPriority, "High");
         await page.Locator(S.ActivitySubmit).ClickAsync();
 
         await Assertions.Expect(page.Locator(S.TicketEventTitles)).ToHaveTextAsync([eventTitle, "Regular User created the ticket"]);
@@ -290,7 +326,7 @@ public sealed class TicketWorkflowParityTests(ParityFixture fixture) : IAsyncLif
 
         if (assignTo is not null)
         {
-            await page.Locator(S.ActivityAssignedTo).SelectOptionAsync(new SelectOptionValue { Label = assignTo });
+            await fixture.ChooseAsync(page, S.ActivityAssignedTo, assignTo);
         }
 
         if (comment is not null)

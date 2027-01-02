@@ -80,7 +80,14 @@
     grid-template-columns: minmax(0, 1fr);
 }
 
-/* Without a file nothing stands here, and no gap is left for it. */
+.activities {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--dv-space-2);
+}
+
+/* Without an open form or a file nothing stands here, and no gap is left for it. */
+.activity:not(:has(*)),
 .attachments:not(:has(*)) {
     display: none;
 }
