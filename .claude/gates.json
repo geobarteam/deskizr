@@ -229,27 +229,6 @@
       "tree": "e771bad00789f24ed7a49f36d249d630b7d9f4be",
       "commit": "38ebe22cc9d894efe46b7e895adb735c278e6332",
       "date": "2027-01-01T21:28:18.279Z"
-    },
-    {
-      "gate": "feature",
-      "args": [],
-      "tree": "1ce180209c5651fadff1d9c5a495a049f39e3165",
-      "commit": "c2195eec0cdebb3e1b25ed3d74160fde71fa1406",
-      "date": "2027-01-01T22:23:11.646Z"
-    },
-    {
-      "gate": "slice",
-      "args": [
-        "DesignPagesTests",
-        "KeyboardBrowserTests",
-        "TextTests",
-        "ContentBrowserTests",
-        "TicketDeskSearchPageTests",
-        "SearchParityTests"
-      ],
-      "tree": "1823344ab73a4dd572a41cb7353c3c9614e0c7a6",
-      "commit": "bfb2c3d99cd7ff307067624d7e5ce2463bbb346f",
-      "date": "2027-01-01T23:17:14.986Z"
     }
   ]
 }
