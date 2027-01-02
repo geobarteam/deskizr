@@ -3,6 +3,7 @@ using System.Text;
 using Bunit;
 using Deskizr.Contracts.Tickets;
 using Deskizr.Host.TicketDesk.Client;
+using Deskizr.Host.TicketDesk.Client.Layout;
 using Deskizr.Host.TicketDesk.Client.Tickets;
 using Deskizr.Host.TicketDesk.Client.Tickets.Pages;
 using Microsoft.Extensions.Configuration;
@@ -37,6 +38,8 @@ public sealed class TicketDeskAttachmentPageTests : DesignSystemContext
             .Build();
         Services.AddClient(configuration);
         Services.AddFakeAuthApi();
+        AddFakeSetupApi(ReadyDatabase);
+        AddFakeProjectMenuApi();
         Services.RemoveAll<ITicketApi>();
         Services.AddSingleton(_api);
         Services.RemoveAll<IFileApi>();
@@ -141,16 +144,16 @@ public sealed class TicketDeskAttachmentPageTests : DesignSystemContext
         _files.UploadAsync(Arg.Do<AttachmentUpload>(upload => uploadedUnder = upload.TempId), Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
         NewTicket? sent = null;
         _api.CreateTicketAsync(Arg.Do<NewTicket>(ticket => sent = ticket), Arg.Any<CancellationToken>()).Returns(new CreatedTicketDto(42));
-        var cut = Render<NewTicketPage>();
+        var cut = RenderNewTicket();
         cut.WaitForAssertion(() => _uploader.VerifyInvoke("start"));
         var start = _uploader.VerifyInvoke("start");
         start.Arguments[1].ShouldBe(Array.Empty<AttachmentInfoDto>());
         await ((DotNetObjectReference<AttachmentUploads>)start.Arguments[0]!).Value.UploadAsync("notes.txt", [1]);
 
         cut.Find("#Title").Change("Printer jam");
-        cut.Find("#TicketType").Change("Problem");
-        cut.Find("#Category").Change("Software");
-        cut.Find("form").Submit();
+        cut.Choose("#TicketType", "Problem");
+        cut.Choose("#Category", "Software");
+        cut.Find("main form").Submit();
 
         cut.WaitForAssertion(() => sent.ShouldNotBeNull());
         sent!.TempId.ShouldBe(uploadedUnder);
@@ -158,16 +161,24 @@ public sealed class TicketDeskAttachmentPageTests : DesignSystemContext
         await _files.DidNotReceiveWithAnyArgs().GetAttachmentsInfoAsync(default, default);
     }
 
+    /// <summary>The new ticket page in the application's frame, which holds the lists' choices.</summary>
+    private IRenderedComponent<AppFrame> RenderNewTicket() =>
+        RenderInLayout(builder =>
+        {
+            builder.OpenComponent<NewTicketPage>(0);
+            builder.CloseComponent();
+        });
+
     /// <summary>Leaving the new ticket page stops its upload area.</summary>
     [Fact]
     [Trait("Item", "P-015")]
     public async Task Leaving_the_new_ticket_page_stops_its_upload_area()
     {
         _api.GetNewTicketFormAsync(Arg.Any<CancellationToken>()).Returns(new NewTicketFormDto(true, false, 1, [new(1, "Default")], ["Problem"], ["Software"], null, false, null, "me", null, false));
-        var cut = Render<NewTicketPage>();
+        var cut = RenderNewTicket();
         cut.WaitForAssertion(() => _uploader.VerifyInvoke("start"));
 
-        await cut.Instance.DisposeAsync();
+        await cut.FindComponent<NewTicketPage>().Instance.DisposeAsync();
 
         _uploader.VerifyInvoke("stop");
     }
@@ -178,14 +189,14 @@ public sealed class TicketDeskAttachmentPageTests : DesignSystemContext
     public async Task Leaving_the_demo_new_ticket_page_stops_no_upload_area()
     {
         _api.GetNewTicketFormAsync(Arg.Any<CancellationToken>()).Returns(new NewTicketFormDto(true, false, 1, [new(1, "Default")], ["Problem"], ["Software"], null, false, null, "me", null, false));
-        var first = Render<NewTicketPage>();
+        var first = RenderNewTicket();
         first.WaitForAssertion(() => _uploader.VerifyInvoke("start"));
-        await first.Instance.DisposeAsync();
+        await DisposeComponentsAsync();
         _api.GetNewTicketFormAsync(Arg.Any<CancellationToken>()).Returns(new NewTicketFormDto(true, false, 1, [new(1, "Default")], ["Problem"], ["Software"], null, false, null, "me", null, true));
 
-        var cut = Render<NewTicketPage>();
-        cut.WaitForElement("main form .alert-warning");
-        await cut.Instance.DisposeAsync();
+        var cut = RenderNewTicket();
+        cut.WaitForElement("main form [data-files-notice]");
+        await cut.FindComponent<NewTicketPage>().Instance.DisposeAsync();
 
         _uploader.VerifyInvoke("start", 1);
         _uploader.VerifyInvoke("stop", 1);

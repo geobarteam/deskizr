@@ -1,11 +1,15 @@
 using Deskizr.Contracts.Tickets;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
+using DesignStrings = Deskizr.Contracts.Localization.DesignSystem.Strings;
+using DomainStrings = Deskizr.Contracts.Localization.Domain.Strings;
 
 namespace Deskizr.Host.TicketDesk.Client.Tickets;
 
 public sealed class NewTicketViewModel(ITicketServiceDelegate tickets, ITicketEditor editor, NavigationManager navigation, IAttachmentUploader uploader) : INewTicketViewModel
 {
+    private static readonly string[] s_dates = [nameof(NewTicket.DueDate), nameof(NewTicket.TargetDate), nameof(NewTicket.ResolutionDate)];
+
     private bool _editorsStarted;
 
     private bool _uploaderStarted;
@@ -34,6 +38,9 @@ public sealed class NewTicketViewModel(ITicketServiceDelegate tickets, ITicketEd
             IsHtml = form.IsHtml,
             Owner = form.Owners is null ? null : form.Owner,
             AssignedTo = form.AssignedUsers is null ? null : string.Empty,
+            DueDate = string.Empty,
+            TargetDate = string.Empty,
+            ResolutionDate = string.Empty,
             // The form's hidden tempId (TicketController.cs:73, roadmap item P-015): the uploads go under it, none in demo mode.
             TempId = form.DemoMode ? null : Guid.NewGuid(),
         };
@@ -56,7 +63,7 @@ public sealed class NewTicketViewModel(ITicketServiceDelegate tickets, ITicketEd
 
     private async Task StartAsync(NewTicketFormDto form)
     {
-        await editor.StartAsync(form.IsHtml, form.AllowEditTags);
+        await editor.StartAsync(form.IsHtml, form.AllowEditTags, hasDates: false);
         if (Model.TempId is { } tempId)
         {
             _uploaderStarted = true;
@@ -80,6 +87,43 @@ public sealed class NewTicketViewModel(ITicketServiceDelegate tickets, ITicketEd
         var goesOn = ReferenceEquals(_waiting, form);
         _waiting = goesOn ? null : _waiting;
         return goesOn;
+    }
+
+    public void SetDate(EditContext context, string field, string? text)
+    {
+        var written = TicketDates.Read(text) is { } date ? TicketDates.Write(date) : text ?? string.Empty;
+        switch (field)
+        {
+            case nameof(NewTicket.DueDate):
+                Model.DueDate = written;
+                break;
+            case nameof(NewTicket.TargetDate):
+                Model.TargetDate = written;
+                break;
+            default:
+                Model.ResolutionDate = written;
+                break;
+        }
+
+        var messages = _messages ??= new ValidationMessageStore(context);
+        messages.Clear(context.Field(field));
+        RefuseWhenNoDate(context, messages, field);
+        context.NotifyValidationStateChanged();
+    }
+
+    /// <summary>Text that is no date gets its message at its field; an empty date is none.</summary>
+    private void RefuseWhenNoDate(EditContext context, ValidationMessageStore messages, string field)
+    {
+        var (text, label) = field switch
+        {
+            nameof(NewTicket.DueDate) => (Model.DueDate, DomainStrings.TicketDueDate),
+            nameof(NewTicket.TargetDate) => (Model.TargetDate, DomainStrings.TicketTargetDate),
+            _ => (Model.ResolutionDate, DomainStrings.TicketResolutionDate),
+        };
+        if (!string.IsNullOrWhiteSpace(text) && TicketDates.Read(text) is null)
+        {
+            messages.Add(context.Field(field), DesignStrings.DateNotValid.Replace("{0}", label, StringComparison.Ordinal));
+        }
     }
 
     public async Task StopEditorsAsync()
@@ -108,12 +152,14 @@ public sealed class NewTicketViewModel(ITicketServiceDelegate tickets, ITicketEd
         var values = await editor.ReadAsync();
         Model.Details = values.Details;
         Model.TagList = form.AllowEditTags ? values.TagList : null;
-        Model.DueDate = values.DueDate;
-        Model.TargetDate = values.TargetDate;
-        Model.ResolutionDate = values.ResolutionDate;
 
         _messages ??= new ValidationMessageStore(context);
         _messages.Clear();
+        foreach (var date in s_dates)
+        {
+            RefuseWhenNoDate(context, _messages, date);
+        }
+
         Errors = [];
         if (!context.Validate())
         {

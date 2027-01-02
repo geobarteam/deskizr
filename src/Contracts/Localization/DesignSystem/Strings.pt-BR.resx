@@ -117,17 +117,50 @@
 	<resheader name="writer">
 		<value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
 	</resheader>
+	<data name="DateClear" xml:space="preserve">
+		<value>Limpar</value>
+	</data>
+	<data name="DateNotValid" xml:space="preserve">
+		<value>{0} não é uma data válida.</value>
+	</data>
+	<data name="DateOpen" xml:space="preserve">
+		<value>Abrir calendário: {0}</value>
+	</data>
+	<data name="DateToday" xml:space="preserve">
+		<value>Hoje</value>
+	</data>
 	<data name="Filters" xml:space="preserve">
 		<value>Filtros</value>
 	</data>
 	<data name="ForkMe" xml:space="preserve">
 		<value>Fork me on GitHub</value>
 	</data>
+	<data name="MudBaseDatePicker_NextMonth" xml:space="preserve">
+		<value>Próximo mês {0}</value>
+	</data>
+	<data name="MudBaseDatePicker_NextYear" xml:space="preserve">
+		<value>Próximo ano {0}</value>
+	</data>
+	<data name="MudBaseDatePicker_PrevMonth" xml:space="preserve">
+		<value>Mês anterior {0}</value>
+	</data>
+	<data name="MudBaseDatePicker_PrevYear" xml:space="preserve">
+		<value>Ano anterior {0}</value>
+	</data>
 	<data name="MudInput_Clear" xml:space="preserve">
 		<value>Limpar</value>
 	</data>
 	<data name="NavigationLabel" xml:space="preserve">
 		<value>Navegação principal</value>
+	</data>
+	<data name="NewTicketAbout" xml:space="preserve">
+		<value>Ticket</value>
+	</data>
+	<data name="NewTicketDetails" xml:space="preserve">
+		<value>Detalhes e arquivos</value>
+	</data>
+	<data name="NewTicketPlanning" xml:space="preserve">
+		<value>Datas e durações</value>
 	</data>
 	<data name="OpenTicket" xml:space="preserve">
 		<value>Abrir chamado</value>

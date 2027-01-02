@@ -121,6 +121,49 @@ public sealed class KeyboardBrowserTests(ParityFixture fixture) : IAsyncLifetime
         await Assertions.Expect(page.Locator("h1")).ToBeFocusedAsync();
     }
 
+    /// <summary>The same for a new ticket, whose form stands only after the API's answer.</summary>
+    [Fact]
+    [Trait("AC", "AC-36")]
+    public async Task The_main_heading_has_the_focus_after_a_navigation_to_a_new_ticket()
+    {
+        var page = await OpenAsync("about");
+
+        await page.Locator("[data-dv-part=nav] a[href='/ticket/new']").PressAsync("Enter");
+
+        await Assertions.Expect(page.Locator(fixture.Selectors.NewTicketHeading)).ToHaveTextAsync("Create new ticket");
+        await Assertions.Expect(page.Locator(fixture.Selectors.NewTicketHeading)).ToBeFocusedAsync();
+    }
+
+    /// <summary>
+    /// A date with the keyboard alone (DEV-60): the arrow down opens its calendar, Escape closes it and writes nothing; on a date typed it
+    /// opens there, the arrows move from that day and Enter takes the one they reach; the focus stays in the field.
+    /// </summary>
+    [Fact]
+    [Trait("AC", "AC-33")]
+    public async Task A_date_of_a_new_ticket_is_chosen_with_the_keyboard()
+    {
+        var page = await OpenAsync("ticket/new");
+        var date = page.Locator(fixture.Selectors.NewTicketDueDate);
+        var today = page.Locator("[data-date-today]");
+
+        await date.PressAsync("ArrowDown");
+        await Assertions.Expect(today).ToBeVisibleAsync();
+        await page.Keyboard.PressAsync("Escape");
+        await Assertions.Expect(today).ToHaveCountAsync(0);
+        await Assertions.Expect(date).ToHaveValueAsync(string.Empty);
+
+        await date.FillAsync("12/10/2026");
+        await date.PressAsync("ArrowDown");
+        await Assertions.Expect(today).ToBeVisibleAsync();
+        await page.Keyboard.PressAsync("ArrowDown");
+        await page.Keyboard.PressAsync("ArrowRight");
+        await page.Keyboard.PressAsync("Enter");
+
+        await Assertions.Expect(today).ToHaveCountAsync(0);
+        await Assertions.Expect(date).ToHaveValueAsync("12/18/2026");
+        await Assertions.Expect(date).ToBeFocusedAsync();
+    }
+
     /// <summary>The same for a search from the top bar, from another page and from the results of an earlier search.</summary>
     [Theory]
     [Trait("AC", "AC-36")]

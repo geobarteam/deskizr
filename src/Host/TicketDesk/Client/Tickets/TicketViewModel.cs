@@ -87,7 +87,7 @@ public sealed class TicketViewModel(
         if (form.Edit is { } edit)
         {
             _ticketEditorStarted = true;
-            await ticketEditor.StartAsync(edit.IsHtml, edit.Tags is not null);
+            await ticketEditor.StartAsync(edit.IsHtml, edit.Tags is not null, hasDates: true);
         }
 
         await commentEditor.StartAsync(form.IsHtml);

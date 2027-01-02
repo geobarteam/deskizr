@@ -24,6 +24,12 @@ public interface INewTicketViewModel
     /// <summary>Starts the editors once the form is on the page, once per visit.</summary>
     Task StartEditorsAsync();
 
+    /// <summary>
+    /// The text of a date, typed or picked, by the name of its field: a date is written as the calendar writes it;
+    /// another text stays as typed and is refused at its field (DEV-61).
+    /// </summary>
+    void SetDate(EditContext context, string field, string? text);
+
     /// <summary>Takes the editors off the page when it goes.</summary>
     Task StopEditorsAsync();
 

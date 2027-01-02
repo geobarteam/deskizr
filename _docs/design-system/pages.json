@@ -16,7 +16,7 @@
   { "route": "/ticket/{TicketId:int}", "address": "/ticket/1", "signIn": true },
   { "route": "/search", "address": "/search?term=kaleidoscope", "signIn": true },
   { "route": "/search/{PathTerm}", "address": "/search/ticket", "signIn": true },
-  { "route": "/ticket/new", "skip": "not converted yet: slice 10a of _specs/DesignSystem/spec.md" },
+  { "route": "/ticket/new", "address": "/ticket/new", "signIn": true },
   { "route": "/admin/projects", "skip": "not converted yet: slice 14 of _specs/DesignSystem/spec.md" },
   { "route": "/admin/project/new", "skip": "not converted yet: slice 14 of _specs/DesignSystem/spec.md" },
   { "route": "/admin/project/{ProjectId:int}", "skip": "not converted yet: slice 14 of _specs/DesignSystem/spec.md" },

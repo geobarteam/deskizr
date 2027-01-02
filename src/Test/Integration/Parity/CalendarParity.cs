@@ -4,11 +4,19 @@ namespace Deskizr.Test.Integration.Parity;
 
 /// <summary>
 /// The calendar of a ticket form's date fields (bootstrap-datepicker, the original's <c>New.cshtml:59-61</c> and
-/// <c>edit-ticket.js:225-227</c>) used as a user does, the same on both applications.
+/// <c>edit-ticket.js:225-227</c>) used as a user does, the same on both applications; the new ticket's on the port is MudBlazor's (DEV-60), and
+/// Edit's is from slice 13b of spec DesignSystem.
 /// </summary>
 internal static class CalendarParity
 {
     private const int April = 4;
+
+    /// <summary>The port's calendar: its buttons are the arrow back, the title, the arrow on, then the months, or the days, of which those of the months beside it are hidden.</summary>
+    private const int Title = 1;
+
+    private const int Next = 2;
+
+    private const string Days = "button[style*='--day-id']:not(.mud-hidden)";
 
     /// <summary>The year of the days picked: the next one, so the calendar is always moved to it.</summary>
     public static int Year { get; } = DateTime.Today.Year + 1;
@@ -28,6 +36,51 @@ internal static class CalendarParity
         await calendar.Locator(".datepicker-days td.day:not(.old):not(.new)").Nth(day - 1).ClickAsync();
         await Assertions.Expect(calendar).ToBeHiddenAsync();
     }
+
+    /// <summary>
+    /// The same on a new ticket: on the original as above; on the port the calendar opens by the button in its field, its title leads to the
+    /// months and the arrow beside the year to the next.
+    /// </summary>
+    public static async Task PickNewTicketAprilDayAsync(this ParityFixture fixture, IPage page, string field, int day)
+    {
+        if (fixture.Application == ParityApplication.Original)
+        {
+            await PickAprilDayAsync(page, field, day);
+            return;
+        }
+
+        var calendar = await fixture.OpenNewTicketCalendarAsync(page, field);
+        var buttons = calendar.Locator("button");
+        await buttons.Nth(Title).ClickAsync();
+        await Assertions.Expect(buttons.Nth(Title)).ToHaveTextAsync($"{Year - 1}");
+        await buttons.Nth(Next).ClickAsync();
+        await Assertions.Expect(buttons.Nth(Title)).ToHaveTextAsync($"{Year}");
+        await buttons.Nth(Next + April).ClickAsync();
+        await calendar.Locator(Days).Nth(day - 1).ClickAsync();
+        await Assertions.Expect(calendar).ToHaveCountAsync(0);
+    }
+
+    /// <summary>Opens the calendar of a new ticket's date: the original's by a click in the field, the port's by the button in it (DEV-60).</summary>
+    public static async Task<ILocator> OpenNewTicketCalendarAsync(this ParityFixture fixture, IPage page, string field)
+    {
+        var onPort = fixture.Application == ParityApplication.Port;
+        await page.Locator(onPort ? $"[data-date]:has({field}) button" : field).ClickAsync();
+        var calendar = page.Locator(onPort ? "[id^=popovercontent]:has([data-date-today])" : ".datepicker.dropdown-menu");
+        await Assertions.Expect(calendar).ToBeVisibleAsync();
+        return calendar;
+    }
+
+    /// <summary>A day of the month an open calendar of a new ticket shows.</summary>
+    public static ILocator Day(this ParityFixture fixture, ILocator calendar, int day) =>
+        fixture.Application == ParityApplication.Port ? calendar.Locator(Days).Nth(day - 1) : calendar.Locator(".datepicker-days td.day:not(.old):not(.new)").Nth(day - 1);
+
+    /// <summary>The open calendar's Today.</summary>
+    public static ILocator Today(this ParityFixture fixture, ILocator calendar) =>
+        calendar.Locator(fixture.Application == ParityApplication.Port ? "[data-date-today]" : ".datepicker-days tfoot th.today");
+
+    /// <summary>The open calendar's Clear.</summary>
+    public static ILocator Clear(this ParityFixture fixture, ILocator calendar) =>
+        calendar.Locator(fixture.Application == ParityApplication.Port ? "[data-date-clear]" : ".datepicker-days tfoot th.clear");
 
     /// <summary>The visitor's language, as the language menu keeps it.</summary>
     public static Task SetLanguageAsync(IPage page, Uri baseUrl, string culture) =>

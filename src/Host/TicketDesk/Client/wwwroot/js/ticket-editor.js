@@ -4,7 +4,7 @@
 // original's pagedown, which has no later release of its editor; loaded once, in the order of the original's bundles
 // (App_Start/Startup.Bundles.cs): jQuery, Bootstrap, the date picker, summernote or pagedown, select2 with jQuery UI's sortable.
 // What each does on the form is the original's: Scripts/ticketdesk/ticket-details.js (the details' editor), ticket-tags.js (the tag
-// picker), Views/Ticket/New.cshtml:59-61 (the date pickers). The tag picker asks its suggestions of the client, which asks the API with
+// picker), Views/Ticket/New.cshtml:59-61 (the date pickers, on Edit only since the new ticket's form holds its dates itself). The tag picker asks its suggestions of the client, which asks the API with
 // the session, in place of its own Ajax call to /auto-complete/tag-list.
 
 const loaded = new Map();
@@ -36,8 +36,7 @@ function style(href) {
 let current = null;
 let bootstrapDatepicker = null;
 
-async function libraries(isHtml, allowTags, culture) {
-  style('lib/bootstrap-datepicker/bootstrap-datepicker3.min.css');
+async function libraries(isHtml, allowTags, culture, hasDates = false) {
   await script('lib/jquery/jquery-3.8.0.min.js');
   const first = !window.jQuery.fn.modal;
   await script('lib/bootstrap/bootstrap.min.js');
@@ -46,9 +45,12 @@ async function libraries(isHtml, allowTags, culture) {
     // of theirs. Its dropdowns (summernote's toolbar), tooltips and tabs (the Markdown editor's preview) stay.
     window.jQuery(document).off('.bs.modal.data-api').off('.bs.collapse.data-api');
   }
-  await script('lib/bootstrap-datepicker/bootstrap-datepicker.min.js');
-  // jQuery UI's full build carries a datepicker of its own under the same name; the form's date pickers are bootstrap-datepicker's.
-  bootstrapDatepicker ??= window.jQuery.fn.datepicker;
+  if (hasDates) {
+    style('lib/bootstrap-datepicker/bootstrap-datepicker3.min.css');
+    await script('lib/bootstrap-datepicker/bootstrap-datepicker.min.js');
+    // jQuery UI's full build carries a datepicker of its own under the same name; the form's date pickers are bootstrap-datepicker's.
+    bootstrapDatepicker ??= window.jQuery.fn.datepicker;
+  }
   if (isHtml) {
     style('lib/summernote/summernote.min.css');
     await script('lib/summernote/summernote.min.js');
@@ -68,7 +70,9 @@ async function libraries(isHtml, allowTags, culture) {
     }
     await script('lib/jquery-ui/jquery-ui.min.js');
   }
-  window.jQuery.fn.datepicker = bootstrapDatepicker;
+  if (bootstrapDatepicker) {
+    window.jQuery.fn.datepicker = bootstrapDatepicker;
+  }
 }
 
 /**
@@ -158,23 +162,25 @@ function tags($, suggestions, culture) {
   });
 }
 
+const dateFields = ['#DueDateAsString', '#TargetDateAsString', '#ResolutionDateAsString'];
+
 /** The order the calendars write a date in, by language, as the form shows it and the API reads it (DEV-53); month first in English. */
 const dateFormats = { 'de-DE': 'dd.mm.yyyy', 'pt-BR': 'dd/mm/yyyy' };
 
-/** Starts the editors on the form's elements: the details' editor, the tag picker when the form shows tags, the three date pickers. */
-export async function start(isHtml, allowTags, culture, suggestions) {
-  await libraries(isHtml, allowTags, culture);
+/** Starts the editors on the form's elements: the details' editor, the tag picker when the form shows tags, the three date pickers of Edit. */
+export async function start(isHtml, allowTags, culture, suggestions, hasDates) {
+  await libraries(isHtml, allowTags, culture, hasDates);
   const $ = window.jQuery;
   window.currentCulture = culture;
   details($, isHtml, culture);
   if (allowTags) {
     tags($, suggestions, culture);
   }
-  for (const id of ['#DueDateAsString', '#TargetDateAsString', '#ResolutionDateAsString']) {
+  for (const id of hasDates ? dateFields : []) {
     // Above the frame's top bar (1100), which stays in place while the page scrolls: a calendar may open upwards, over it.
     $(id).datepicker({ autoclose: true, clearBtn: true, todayBtn: 'linked', zIndexOffset: 1110, format: dateFormats[culture] ?? 'mm/dd/yyyy' });
   }
-  current = { isHtml, allowTags };
+  current = { isHtml, allowTags, hasDates };
 }
 
 /**
@@ -197,16 +203,16 @@ function htmlDetails($, selector = '#wmd-input-ticketDetails') {
   return container.innerHTML;
 }
 
-/** The values the form sends: the details as the editor holds them, the tags as the picker joins them, the dates as typed. */
+/** The values the form sends: the details as the editor holds them, the tags as the picker joins them, the dates of Edit as typed. */
 export function read() {
   const $ = window.jQuery;
   const isHtml = current?.isHtml ?? false;
   return {
     details: isHtml ? htmlDetails($) : $('#wmd-input-ticketDetails').val(),
     tagList: current?.allowTags ? ($('#ticketTags').val() ?? []).join(',') : '',
-    dueDate: $('#DueDateAsString').val() ?? '',
-    targetDate: $('#TargetDateAsString').val() ?? '',
-    resolutionDate: $('#ResolutionDateAsString').val() ?? '',
+    dueDate: current?.hasDates ? $('#DueDateAsString').val() : null,
+    targetDate: current?.hasDates ? $('#TargetDateAsString').val() : null,
+    resolutionDate: current?.hasDates ? $('#ResolutionDateAsString').val() : null,
   };
 }
 
@@ -250,9 +256,11 @@ export function stop() {
   if (current.allowTags && $('#ticketTags').length) {
     $('#ticketTags').select2('destroy');
   }
-  for (const id of ['#DueDateAsString', '#TargetDateAsString', '#ResolutionDateAsString']) {
-    $(id).datepicker('remove');
+  if (current.hasDates) {
+    for (const id of dateFields) {
+      $(id).datepicker('remove');
+    }
+    $('.datepicker.dropdown-menu').remove();
   }
-  $('.datepicker.dropdown-menu').remove();
   current = null;
 }

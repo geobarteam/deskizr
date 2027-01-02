@@ -37,7 +37,7 @@ public sealed partial class DesignPages(ParityFixture fixture)
                 primary: painted('--dv-color-primary'),
                 errors: [painted('--dv-color-error'), painted('--dv-color-error-text')],
                 buttons: shown('button, a, [role=button], input[type=submit], input[type=button]', root)
-                    .filter(button => !button.closest('[data-dv-part=nav]'))
+                    .filter(button => !button.closest('[data-dv-part=nav], [data-old-part]'))
                     .map(button => ({
                         name: (button.getAttribute('aria-label') || button.innerText || button.value || '').trim(),
                         background: getComputedStyle(button).backgroundColor,
@@ -48,9 +48,17 @@ public sealed partial class DesignPages(ParityFixture fixture)
         """;
 
     /// <summary>
+    /// What is still old inside a converted page, left out of the scan and of the count of the buttons: on the new ticket the tag picker until
+    /// slice 10b of the spec, the upload area until slice 11 and the editors until slice 12, which each take their mark away.
+    /// </summary>
+    private static readonly AxeSelector s_oldParts = new("[data-old-part]");
+
+    private static readonly AxeRunContext s_lightContext = new() { Exclude = [s_oldParts] };
+
+    /// <summary>
     /// The text users wrote, left out of the dark scan until slice 21 of the spec gives it its light surface: it may hold colours of its own.
     /// </summary>
-    private static readonly AxeRunContext s_darkContext = new() { Exclude = [new AxeSelector("[data-written-text]")] };
+    private static readonly AxeRunContext s_darkContext = new() { Exclude = [s_oldParts, new AxeSelector("[data-written-text]")] };
 
     private static readonly string[] s_modes = ["light", "dark"];
     private static readonly int[] s_widths = [1440, 390];
@@ -127,7 +135,7 @@ public sealed partial class DesignPages(ParityFixture fixture)
             var page = await OpenAsync(row, mode, width);
             await page.ScreenshotAsync(new PageScreenshotOptions { Path = Path.Combine(shots, $"{ShotName(row.Route, state)}-{mode}-{width}.png"), FullPage = true });
             var options = new AxeRunOptions { RunOnly = new RunOnlyOptions { Type = "tag", Values = s_tags } };
-            var result = await (mode == "dark" ? page.RunAxe(s_darkContext, options) : page.RunAxe(options));
+            var result = await page.RunAxe(mode == "dark" ? s_darkContext : s_lightContext, options);
             var violations = result.Violations.Select(violation =>
                 $"{violation.Id}: {violation.Help}: {string.Join(", ", violation.Nodes.Select(node => node.Target.ToString()))}");
             faults.AddRange(DesignPageRules.OfPage(AddressOf(row), await ReadAsync(page)).Concat(violations)

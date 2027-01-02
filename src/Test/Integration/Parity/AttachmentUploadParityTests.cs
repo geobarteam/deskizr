@@ -43,10 +43,10 @@ public sealed class AttachmentUploadParityTests(UploadParityFixture fixture) : I
         await Assertions.Expect(page.Locator(S.DropzonePreviewNames)).ToHaveTextAsync(["notes.txt"]);
         (await PendingNamesOnceSettledAsync(1)).ShouldBe(["notes.txt"]);
 
-        await page.Locator(S.NewTicketProject).SelectOptionAsync(new SelectOptionValue { Label = "Default" });
+        await fixture.ChooseAsync(page, S.NewTicketProject, "Default");
         await page.Locator(S.NewTicketTitle).FillAsync($"{TitlePrefix}Printer jam");
-        await page.Locator(S.NewTicketType).SelectOptionAsync("Problem");
-        await page.Locator(S.NewTicketCategory).SelectOptionAsync("Hardware");
+        await fixture.ChooseAsync(page, S.NewTicketType, "Problem");
+        await fixture.ChooseAsync(page, S.NewTicketCategory, "Hardware");
         await page.Locator(S.NewTicketHtmlEditor).FillAsync("The printer jams.");
         await page.Locator(S.NewTicketSubmit).ClickAsync();
 

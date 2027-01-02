@@ -98,6 +98,9 @@ public sealed record ParitySelectors(
     string NewTicketCategory,
     string NewTicketPriority,
     string NewTicketAffectsCustomer,
+    string NewTicketDueDate,
+    string NewTicketTargetDate,
+    string NewTicketResolutionDate,
     string NewTicketEstimatedDuration,
     string NewTicketActualDuration,
     string NewTicketTagInput,
@@ -246,6 +249,9 @@ public sealed record ParitySelectors(
         NewTicketCategory: "#Category",
         NewTicketPriority: "#Priority",
         NewTicketAffectsCustomer: "#affectsCustomer",
+        NewTicketDueDate: "#DueDateAsString",
+        NewTicketTargetDate: "#TargetDateAsString",
+        NewTicketResolutionDate: "#ResolutionDateAsString",
         NewTicketEstimatedDuration: "#EstimatedDuration",
         NewTicketActualDuration: "#ActualDuration",
         NewTicketTagInput: "#s2id_ticketTags input",
@@ -307,7 +313,8 @@ public sealed record ParitySelectors(
     /// parts, with their messages in its summary and in alerts (DEV-55). The ticket center is its table under Deskizr's own column titles and
     /// above its own pager, with a word for a due ticket (DEV-57) and for a list without tickets (DEV-59). A ticket stands on its page header,
     /// papers and Deskizr's own list of labels and values, which a phone shows too (DEV-58); its activity forms are still old until slice 13a.
-    /// A search shows each ticket found on a paper, and a word when it finds none (DEV-59).
+    /// A search shows each ticket found on a paper, and a word when it finds none (DEV-59). The new ticket's form has its parts, with a calendar
+    /// of MudBlazor's (DEV-60); its tag picker, editors and upload area are still old until slices 10b, 12 and 11.
     /// </summary>
     private static readonly ParitySelectors s_port = s_original with
     {
@@ -333,7 +340,7 @@ public sealed record ParitySelectors(
         // On Deskizr the display name's message stands under its field too (BR-6 of spec DesignSystem), so the e-mail address's is named by its own.
         AccountEmailError = "main #Email-error",
         AccountBackLink = "main [data-dv=form-actions] a",
-        // The converted forms first, then the new ticket's, which is still old until slice 10a.
+        // The fields of the converted forms first, then those still old: the new ticket's tags until slice 10b and its details until slice 12.
         FieldValidationErrors = "main [id$=-error], main .validation-message",
         SessionCookie = "TicketDesk.Session",
         BrandLink = "[data-dv-part=top-bar] [data-dv=logo]",
@@ -377,6 +384,14 @@ public sealed record ParitySelectors(
         TicketEventDates = "main [data-ticket-event] [data-event-date]",
         TicketEventComments = "main [data-ticket-event] [data-written-text]",
         TicketBackLink = "main [data-ticket-back]",
+        NewTicketHeading = "main [data-dv=page-header] h1",
+        // Without the labels inside the old editor's own dialogs.
+        NewTicketLabels = "main form label:not(.note-editor label)",
+        NewTicketDueDate = "#DueDate",
+        NewTicketTargetDate = "#TargetDate",
+        NewTicketResolutionDate = "#ResolutionDate",
+        NewTicketFilesAlert = "main form [data-files-notice]",
+        NewTicketBackLink = "main [data-dv=form-actions] a",
         NewTicketTagInput = "#ticketTags + .select2-container .select2-search__field",
         ActivityCommentError = "#activityPanel .validation-message",
         EditTagChoices = "#activityPanel #ticketTags + .select2-container li.select2-selection__choice",

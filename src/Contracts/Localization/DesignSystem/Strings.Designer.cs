@@ -61,6 +61,42 @@ namespace Deskizr.Contracts.Localization.DesignSystem {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Clear.
+        /// </summary>
+        public static string DateClear {
+            get {
+                return ResourceManager.GetString("DateClear", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} is not a valid date.
+        /// </summary>
+        public static string DateNotValid {
+            get {
+                return ResourceManager.GetString("DateNotValid", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Open calendar: {0}.
+        /// </summary>
+        public static string DateOpen {
+            get {
+                return ResourceManager.GetString("DateOpen", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Today.
+        /// </summary>
+        public static string DateToday {
+            get {
+                return ResourceManager.GetString("DateToday", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Filters.
         /// </summary>
         public static string Filters {
@@ -75,6 +111,42 @@ namespace Deskizr.Contracts.Localization.DesignSystem {
         public static string ForkMe {
             get {
                 return ResourceManager.GetString("ForkMe", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Next month {0}.
+        /// </summary>
+        public static string MudBaseDatePicker_NextMonth {
+            get {
+                return ResourceManager.GetString("MudBaseDatePicker_NextMonth", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Next year {0}.
+        /// </summary>
+        public static string MudBaseDatePicker_NextYear {
+            get {
+                return ResourceManager.GetString("MudBaseDatePicker_NextYear", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Previous month {0}.
+        /// </summary>
+        public static string MudBaseDatePicker_PrevMonth {
+            get {
+                return ResourceManager.GetString("MudBaseDatePicker_PrevMonth", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Previous year {0}.
+        /// </summary>
+        public static string MudBaseDatePicker_PrevYear {
+            get {
+                return ResourceManager.GetString("MudBaseDatePicker_PrevYear", resourceCulture);
             }
         }
 
@@ -96,6 +168,33 @@ namespace Deskizr.Contracts.Localization.DesignSystem {
             }
         }
         
+        /// <summary>
+        ///   Looks up a localized string similar to Ticket.
+        /// </summary>
+        public static string NewTicketAbout {
+            get {
+                return ResourceManager.GetString("NewTicketAbout", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Details and files.
+        /// </summary>
+        public static string NewTicketDetails {
+            get {
+                return ResourceManager.GetString("NewTicketDetails", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Dates and durations.
+        /// </summary>
+        public static string NewTicketPlanning {
+            get {
+                return ResourceManager.GetString("NewTicketPlanning", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to Open ticket.
         /// </summary>

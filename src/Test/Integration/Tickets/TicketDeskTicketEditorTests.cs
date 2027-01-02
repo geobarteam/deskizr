@@ -40,13 +40,14 @@ public sealed class TicketDeskTicketEditorTests : BunitContext
         _tickets.GetTagListAsync("pri", Arg.Any<CancellationToken>()).Returns([new TagSuggestionDto("printer", "printer")]);
         var editor = Services.GetRequiredService<ITicketEditor>();
 
-        await editor.StartAsync(isHtml: false, allowTags: true);
+        await editor.StartAsync(isHtml: false, allowTags: true, hasDates: false);
         var values = await editor.ReadAsync();
         var start = module.VerifyInvoke("start");
         var suggestions = await ((DotNetObjectReference<TagSuggestions>)start.Arguments[3]!).Value.SuggestTagsAsync("pri");
         await ((IAsyncDisposable)editor).DisposeAsync();
 
         start.Arguments.Take(3).ShouldBe([false, true, "pt-BR"]);
+        start.Arguments[4].ShouldBe(false);
         values.ShouldBe(new TicketEditorValues("d", "t", "1", "2", "3"));
         suggestions.ShouldBe([new TagSuggestionDto("printer", "printer")]);
         module.VerifyInvoke("stop");
@@ -68,8 +69,8 @@ public sealed class TicketDeskTicketEditorTests : BunitContext
 
         (await Should.ThrowAsync<InvalidOperationException>(editor.ReadAsync)).Message.ShouldBe("The editors are not started.");
         await editor.StopAsync();
-        await editor.StartAsync(isHtml: true, allowTags: true);
-        await editor.StartAsync(isHtml: true, allowTags: false);
+        await editor.StartAsync(isHtml: true, allowTags: true, hasDates: true);
+        await editor.StartAsync(isHtml: true, allowTags: false, hasDates: true);
         var starts = module.Invocations["start"];
         var reference = (DotNetObjectReference<TagSuggestions>)starts[0].Arguments[3]!;
         var suggestions = await reference.Value.SuggestTagsAsync("pri");
@@ -77,6 +78,7 @@ public sealed class TicketDeskTicketEditorTests : BunitContext
 
         JSInterop.Invocations["import"].Count.ShouldBe(1);
         starts.Count.ShouldBe(2);
+        starts[0].Arguments[4].ShouldBe(true);
         starts[1].Arguments[3].ShouldBeSameAs(reference);
         suggestions.ShouldBeEmpty();
         Should.Throw<ObjectDisposedException>(() => reference.Value);

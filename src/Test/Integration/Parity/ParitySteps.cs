@@ -8,7 +8,7 @@ namespace Deskizr.Test.Integration.Parity;
 /// </summary>
 public static class ParitySteps
 {
-    /// <summary>The choices of the port's open filter; they stand outside the page's own markup, and one filter is open at a time.</summary>
+    /// <summary>The choices of the port's open list; they stand outside the page's own markup, and one list is open at a time.</summary>
     private const string Choices = "[role=listbox] [role=option]";
 
     /// <summary>
@@ -56,8 +56,8 @@ public static class ParitySteps
     }
 
     /// <summary>
-    /// The choices of a ticket list's filter: the original's page holds them in the closed list too, the port's only while the filter is
-    /// open (DEV-55), so there it is opened; <see cref="CloseChoicesAsync"/> closes it again.
+    /// The choices of a list, a ticket list's filter or a field of the new ticket: the original's page holds them in the closed list too, the
+    /// port's only while the list is open (DEV-55), so there it is opened; <see cref="CloseChoicesAsync"/> closes it again.
     /// </summary>
     public static async Task<ILocator> OpenChoicesAsync(this ParityFixture fixture, IPage page, string filter)
     {
@@ -84,7 +84,7 @@ public static class ParitySteps
         }
     }
 
-    /// <summary>Chooses <paramref name="text"/> in a ticket list's filter: the original's is the browser's own list, the port's MudBlazor's (DEV-55).</summary>
+    /// <summary>Chooses <paramref name="text"/> in a list: the original's is the browser's own list, the port's MudBlazor's (DEV-55).</summary>
     public static async Task ChooseAsync(this ParityFixture fixture, IPage page, string filter, string text)
     {
         ArgumentNullException.ThrowIfNull(fixture);
@@ -100,7 +100,7 @@ public static class ParitySteps
         await Assertions.Expect(page.Locator(Choices)).ToHaveCountAsync(0);
     }
 
-    /// <summary>The filter shows the choice of <paramref name="value"/>: the original's list has that value, the port's field its text (DEV-55).</summary>
+    /// <summary>The list shows the choice of <paramref name="value"/>: the original's list has that value, the port's field its text (DEV-55).</summary>
     public static Task ExpectChosenAsync(this ParityFixture fixture, IPage page, string filter, string value, string text)
     {
         ArgumentNullException.ThrowIfNull(fixture);

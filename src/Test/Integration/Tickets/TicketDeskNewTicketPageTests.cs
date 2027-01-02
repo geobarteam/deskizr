@@ -4,6 +4,7 @@ using Bunit;
 using Bunit.TestDoubles;
 using Deskizr.Contracts.Tickets;
 using Deskizr.Host.TicketDesk.Client;
+using Deskizr.Host.TicketDesk.Client.Layout;
 using Deskizr.Host.TicketDesk.Client.Tickets;
 using Deskizr.Host.TicketDesk.Client.Tickets.Pages;
 using Microsoft.Extensions.Configuration;
@@ -17,13 +18,21 @@ using Shouldly;
 namespace Deskizr.Test.Integration.Tickets;
 
 /// <summary>
-/// P-011: the new ticket page rendered with bUnit on the client's real registrations (BR-13), only the API clients and the browser (the
-/// editors' script) faked: the in-process twin of <c>NewTicketParityTests</c> for what the page does (<c>Views/Ticket/New.cshtml</c>,
+/// P-011 and slice 10a of the spec DesignSystem: the new ticket page in the application's frame, rendered with bUnit on the client's real
+/// registrations (BR-13), only the API clients and the browser (the editors' script) faked: the in-process twin of <c>NewTicketParityTests</c> for what the page does (<c>Views/Ticket/New.cshtml</c>,
 /// <c>Scripts/ticketdesk/ticket-details.js</c> and <c>ticket-tags.js</c>).
 /// </summary>
-public sealed class TicketDeskNewTicketPageTests : BunitContext
+public sealed class TicketDeskNewTicketPageTests : DesignSystemContext
 {
     private const string Module = "./js/ticket-editor.js";
+
+    private const string Labels = "main form label";
+
+    private const string Messages = "main [id$=-error], main .validation-message";
+
+    private const string Refusals = "main [data-refusal]";
+
+    private const string FilesNotice = "main form [data-files-notice]";
 
     private readonly ITicketApi _api = Substitute.For<ITicketApi>();
 
@@ -31,13 +40,14 @@ public sealed class TicketDeskNewTicketPageTests : BunitContext
 
     public TicketDeskNewTicketPageTests()
     {
-        System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("en-US");
-        System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+        UseCulture("en-US");
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { ["Api:BaseAddress"] = "https://localhost:7028/" })
             .Build();
         Services.AddClient(configuration);
         Services.AddFakeAuthApi();
+        AddFakeSetupApi(ReadyDatabase);
+        AddFakeProjectMenuApi();
         Services.RemoveAll<ITicketApi>();
         Services.AddSingleton(_api);
         JSInterop.Mode = JSRuntimeMode.Loose;
@@ -48,30 +58,32 @@ public sealed class TicketDeskNewTicketPageTests : BunitContext
 
     [Fact]
     [Trait("Item", "P-011")]
+    [Trait("AC", "AC-16")]
     public void The_page_shows_the_fields_the_form_allows_and_starts_the_editors()
     {
-        var cut = Render<NewTicketPage>();
+        var cut = RenderPage();
 
-        cut.WaitForAssertion(() => cut.Find("main .panel-heading .panel-title").TextContent.ShouldBe("Create new ticket"));
-        Texts(cut, "main form .panel-body > .form-group > label, main form .panel-body > .form-group > div > label.checkbox-inline").ShouldBe(
+        cut.WaitForAssertion(() => cut.Texts("main [data-dv=page-header] h1").ShouldBe(["Create new ticket"]));
+        cut.Texts(Labels).ShouldBe(
             ["Project", "Title", "Type", "Category", "Priority", "Affects Customer", "Due Date", "Target Date", "Resolution Date", "Estimated Duration", "Actual Duration", "Tags", "Details", "Owner", "Assigned To", "Files"]);
-        Texts(cut, "#ProjectId option").ShouldBe(["-- select --", "Default", "NullSoft"]);
-        cut.FindAll("#ProjectId option").Select(option => option.GetAttribute("value")).ShouldBe([string.Empty, "1", "2"]);
+        (cut.Shown("#ProjectId"), cut.Shown("#TicketType"), cut.Shown("#Category"), cut.Shown("#Priority"), cut.Shown("#Owner"), cut.Shown("#AssignedTo"))
+            .ShouldBe(("-- select --", "-- select --", "-- select --", "-- select --", "HelpDesk User", "-- unassigned --"));
+        cut.Options("#ProjectId").ShouldBe(["-- select --", "Default", "NullSoft"]);
+        cut.Options("#TicketType").ShouldBe(["-- select --", "Problem", "Question"]);
+        cut.Options("#Category").ShouldBe(["-- select --", "Software"]);
+        cut.Options("#Priority").ShouldBe(["-- select --", "High", "Low"]);
+        cut.Options("#Owner").ShouldBe(["Admin User", "HelpDesk User"]);
+        cut.Options("#AssignedTo").ShouldBe(["-- unassigned --", "Admin User"]);
         cut.Find("#Title").GetAttribute("placeholder").ShouldBe("Ticket title");
-        Texts(cut, "#TicketType option").ShouldBe(["-- select --", "Problem", "Question"]);
-        Texts(cut, "#Category option").ShouldBe(["-- select --", "Software"]);
-        Texts(cut, "#Priority option").ShouldBe(["-- select --", "High", "Low"]);
-        Texts(cut, "#Owner option").ShouldBe(["Admin User", "HelpDesk User"]);
-        cut.Find("#Owner").GetAttribute("value").ShouldBe("staff");
-        Texts(cut, "#AssignedTo option").ShouldBe(["-- unassigned --", "Admin User"]);
         cut.FindAll("#ticketTags").Count.ShouldBe(1);
         cut.FindAll("#wmd-input-ticketDetails").Count.ShouldBe(1);
         cut.FindAll("#wmd-button-bar-ticketDetails").ShouldBeEmpty();
-        Texts(cut, "main form .alert-warning").ShouldBe(["TicketDesk is running demo mode. Attachment Uploads are disabled. To turn off demo mode, please change the setting in application configuration."]);
+        cut.Texts(FilesNotice).ShouldBe(["TicketDesk is running demo mode. Attachment Uploads are disabled. To turn off demo mode, please change the setting in application configuration."]);
         cut.FindAll("#attachmentsDropZone").ShouldBeEmpty();
-        Texts(cut, "main button[type=submit]").ShouldBe(["Create"]);
-        cut.Find("main .panel-footer a").GetAttribute("href").ShouldBe("/ticket");
+        cut.Texts("main button[type=submit]").ShouldBe(["Create"]);
+        Links(cut, "main [data-dv=form-actions] a").ShouldBe(["Back to List /ticket"]);
         _editor.VerifyInvoke("start").Arguments.Take(2).ShouldBe([true, true]);
+        _editor.VerifyInvoke("start").Arguments[4].ShouldBe(false);
     }
 
     [Fact]
@@ -91,14 +103,14 @@ public sealed class TicketDeskNewTicketPageTests : BunitContext
             DemoMode = false,
         });
 
-        var cut = Render<NewTicketPage>();
+        var cut = RenderPage();
 
-        cut.WaitForAssertion(() => Texts(cut, "main form .panel-body > .form-group > label, main form .panel-body > .form-group > div > label.checkbox-inline").ShouldBe(
+        cut.WaitForAssertion(() => cut.Texts(Labels).ShouldBe(
             ["Title", "Type", "Category", "Affects Customer", "Due Date", "Target Date", "Resolution Date", "Estimated Duration", "Actual Duration", "Details", "Files"]));
-        cut.FindAll("#ProjectId, #Priority, #Owner, #AssignedTo, #ticketTags, main form .alert-warning").ShouldBeEmpty();
+        cut.FindAll("#ProjectId, #Priority, #Owner, #AssignedTo, #ticketTags, main form [data-files-notice]").ShouldBeEmpty();
         cut.FindAll("#wmd-button-bar-ticketDetails").Count.ShouldBe(1);
-        Texts(cut, "main form .nav-tabs a").ShouldBe(["Edit", "Preview"]);
-        Texts(cut, "#attachmentsDropZone .dz-message").ShouldBe(["Drop attachments here, or click to select files."]);
+        cut.Texts("main form .nav-tabs a").ShouldBe(["Edit", "Preview"]);
+        cut.Texts("#attachmentsDropZone .dz-message").ShouldBe(["Drop attachments here, or click to select files."]);
         _editor.VerifyInvoke("start").Arguments.Take(2).ShouldBe([false, false]);
     }
 
@@ -107,39 +119,42 @@ public sealed class TicketDeskNewTicketPageTests : BunitContext
     public void Create_on_an_empty_form_shows_the_messages_and_sends_nothing()
     {
         _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues(string.Empty, string.Empty, string.Empty, string.Empty, string.Empty));
-        var cut = Render<NewTicketPage>();
+        var cut = RenderPage();
         cut.WaitForAssertion(() => cut.FindAll("#Title").Count.ShouldBe(1));
 
         cut.Find("#Title").Change(new string('x', 501));
         cut.Find("#EstimatedDuration").Change("abc");
-        cut.Find("form").Submit();
+        cut.Find("main form").Submit();
 
-        cut.WaitForAssertion(() => Texts(cut, "main .validation-message").ShouldBe(
+        cut.WaitForAssertion(() => cut.Texts(Messages).ShouldBe(
             ["The Project field is required.", "The field Title must be a string with a maximum length of 500.", "The Type field is required.", "The Category field is required.", "The field Estimated Duration must be a number.", "This field is required."]));
         _api.DidNotReceiveWithAnyArgs().CreateTicketAsync(default!, default);
     }
 
     [Fact]
     [Trait("Item", "P-011")]
+    [Trait("AC", "AC-16")]
     public void Create_sends_the_form_with_the_editors_values_and_opens_the_ticket()
     {
-        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("<p>It smokes</p>", "printer,fire", "12/24/2026", string.Empty, "1/2/2027"));
+        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("<p>It smokes</p>", "printer,fire", "ignored", "ignored", "ignored"));
         NewTicket? sent = null;
         _api.CreateTicketAsync(Arg.Do<NewTicket>(ticket => sent = ticket), Arg.Any<CancellationToken>()).Returns(new CreatedTicketDto(42));
         var navigation = Services.GetRequiredService<BunitNavigationManager>();
-        var cut = Render<NewTicketPage>();
+        var cut = RenderPage();
         cut.WaitForAssertion(() => cut.FindAll("#Title").Count.ShouldBe(1));
 
-        cut.Find("#ProjectId").Change("2");
+        cut.Choose("#ProjectId", "NullSoft");
         cut.Find("#Title").Change("Printer on fire");
-        cut.Find("#TicketType").Change("Problem");
-        cut.Find("#Category").Change("Software");
-        cut.Find("#Priority").Change("High");
+        cut.Choose("#TicketType", "Problem");
+        cut.Choose("#Category", "Software");
+        cut.Choose("#Priority", "High");
         cut.Find("#affectsCustomer").Change(true);
+        cut.Find("#DueDate").Change("12/24/2026");
+        cut.Find("#ResolutionDate").Change("1/2/2027");
         cut.Find("#EstimatedDuration").Change("2");
-        cut.Find("#Owner").Change("admin");
-        cut.Find("#AssignedTo").Change("admin");
-        cut.Find("form").Submit();
+        cut.Choose("#Owner", "Admin User");
+        cut.Choose("#AssignedTo", "Admin User");
+        cut.Find("main form").Submit();
 
         cut.WaitForAssertion(() => navigation.Uri.ShouldBe("http://localhost/ticket/42"));
         sent.ShouldBe(new NewTicket
@@ -152,7 +167,7 @@ public sealed class TicketDeskNewTicketPageTests : BunitContext
             AffectsCustomer = true,
             DueDate = "12/24/2026",
             TargetDate = string.Empty,
-            ResolutionDate = "1/2/2027",
+            ResolutionDate = "01/02/2027",
             EstimatedDuration = "2",
             TagList = "printer,fire",
             Details = "<p>It smokes</p>",
@@ -183,22 +198,81 @@ public sealed class TicketDeskNewTicketPageTests : BunitContext
     [InlineData("pt-BR", "1,250", "sent 1,250")]
     public void The_page_checks_a_duration_in_the_visitor_s_language(string culture, string typed, string expected)
     {
-        System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo(culture);
-        System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo(culture);
+        UseCulture(culture);
         _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("<p>It smokes</p>", string.Empty, string.Empty, string.Empty, string.Empty));
         var sent = new List<string>();
         _api.CreateTicketAsync(Arg.Do<NewTicket>(ticket => sent.Add($"sent {ticket.EstimatedDuration}")), Arg.Any<CancellationToken>()).Returns(new CreatedTicketDto(42));
-        var cut = Render<NewTicketPage>();
+        var cut = RenderPage();
         cut.WaitForAssertion(() => cut.FindAll("#Title").Count.ShouldBe(1));
-        cut.Find("#ProjectId").Change("2");
+        cut.Choose("#ProjectId", "NullSoft");
         cut.Find("#Title").Change("Printer on fire");
-        cut.Find("#TicketType").Change("Problem");
-        cut.Find("#Category").Change("Software");
+        cut.Choose("#TicketType", "Problem");
+        cut.Choose("#Category", "Software");
 
         cut.Find("#EstimatedDuration").Change(typed);
-        cut.Find("form").Submit();
+        cut.Find("main form").Submit();
 
-        cut.WaitForAssertion(() => sent.Concat(Texts(cut, "main .validation-message")).ShouldBe([expected]));
+        cut.WaitForAssertion(() => sent.Concat(cut.Texts(Messages)).ShouldBe([expected]));
+    }
+
+    /// <summary>
+    /// Text that is no date is refused at its field, when it is typed and when the form is sent, and nothing is sent (DEV-61); corrected, the
+    /// message goes and the day is sent. A time, a day that does not exist and the other languages' order are no dates.
+    /// </summary>
+    [Theory]
+    [Trait("AC", "AC-16")]
+    [Trait("Deviation", "DEV-61")]
+    [InlineData("en-US", "#DueDate", "tomorrow", "Due Date is not a valid date.", "12/24/2026")]
+    [InlineData("en-US", "#TargetDate", "24.12.2026", "Target Date is not a valid date.", "12/24/2026")]
+    [InlineData("en-US", "#ResolutionDate", "10:30", "Resolution Date is not a valid date.", "12/24/2026")]
+    [InlineData("de-DE", "#TargetDate", "31.02.2027", "Zieldatum ist kein gültiges Datum.", "24.12.2026")]
+    [InlineData("pt-BR", "#TargetDate", "12/24/2026", "Data-alvo não é uma data válida.", "24/12/2026")]
+    public void Text_that_is_no_date_is_refused_at_its_field(string culture, string field, string typed, string message, string corrected)
+    {
+        UseCulture(culture);
+        _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("<p>It smokes</p>", string.Empty, null, null, null));
+        NewTicket? sent = null;
+        _api.CreateTicketAsync(Arg.Do<NewTicket>(ticket => sent = ticket), Arg.Any<CancellationToken>()).Returns(new CreatedTicketDto(42));
+        var cut = RenderFilledForm();
+
+        cut.Find(field).Change(typed);
+        cut.WaitForAssertion(() => cut.Texts(Messages).ShouldBe([message]));
+        cut.Find("main form").Submit();
+
+        cut.WaitForAssertion(() => cut.Texts($"{field}-error").ShouldBe([message]));
+        cut.Shown(field).ShouldBe(typed);
+        sent.ShouldBeNull();
+
+        cut.Find(field).Change(corrected);
+        cut.WaitForAssertion(() => cut.Texts(Messages).ShouldBeEmpty());
+        cut.Find("main form").Submit();
+
+        cut.WaitForAssertion(() => $"{sent?.DueDate}{sent?.TargetDate}{sent?.ResolutionDate}".ShouldBe(corrected));
+    }
+
+    /// <summary>The calendar's Today writes today in the chosen language and Clear empties the field; its words are in that language.</summary>
+    [Theory]
+    [Trait("AC", "AC-16")]
+    [Trait("AC", "AC-6")]
+    [InlineData("en-US", "Today|Clear", "MM/dd/yyyy", "Open calendar: Due Date")]
+    [InlineData("de-DE", "Heute|Leeren", "dd.MM.yyyy", "Kalender öffnen: Fällikgeitsdatum")]
+    [InlineData("pt-BR", "Hoje|Limpar", "dd/MM/yyyy", "Abrir calendário: Data de Vencimento")]
+    public void The_calendar_writes_today_and_clears(string culture, string words, string format, string open)
+    {
+        UseCulture(culture);
+        var cut = RenderPage();
+        cut.WaitForAssertion(() => cut.FindAll("#DueDate").Count.ShouldBe(1));
+        cut.Find("main [data-date]:has(#DueDate) button").GetAttribute("aria-label").ShouldBe(open);
+
+        cut.Find("main [data-date]:has(#DueDate) button").Click();
+        cut.WaitForAssertion(() => string.Join('|', cut.Texts("[data-date-today], [data-date-clear]")).ShouldBe(words));
+        cut.Find("[data-date-today]").Click();
+        cut.WaitForAssertion(() => cut.Shown("#DueDate").ShouldBe(DateTime.Today.ToString(format, System.Globalization.CultureInfo.InvariantCulture)));
+
+        cut.Find("main [data-date]:has(#DueDate) button").Click();
+        cut.WaitForElement("[data-date-clear]").Click();
+
+        cut.WaitForAssertion(() => cut.Shown("#DueDate").ShouldBeNullOrEmpty());
     }
 
     /// <summary>Without the tags, the owner and the assignee on the form, none is sent: the API takes the user as the owner.</summary>
@@ -210,13 +284,13 @@ public sealed class TicketDeskNewTicketPageTests : BunitContext
         _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("Stuck", "ignored", string.Empty, string.Empty, string.Empty));
         NewTicket? sent = null;
         _api.CreateTicketAsync(Arg.Do<NewTicket>(ticket => sent = ticket), Arg.Any<CancellationToken>()).Returns(new CreatedTicketDto(7));
-        var cut = Render<NewTicketPage>();
+        var cut = RenderPage();
         cut.WaitForAssertion(() => cut.FindAll("#Title").Count.ShouldBe(1));
 
         cut.Find("#Title").Change("Mouse");
-        cut.Find("#TicketType").Change("Question");
-        cut.Find("#Category").Change("Software");
-        cut.Find("form").Submit();
+        cut.Choose("#TicketType", "Question");
+        cut.Choose("#Category", "Software");
+        cut.Find("main form").Submit();
 
         cut.WaitForAssertion(() => sent.ShouldNotBeNull());
         (sent!.ProjectId, sent.TagList, sent.Owner, sent.AssignedTo, sent.Priority).ShouldBe((1, (string?)null, (string?)null, (string?)null, (string?)null));
@@ -229,17 +303,17 @@ public sealed class TicketDeskNewTicketPageTests : BunitContext
         _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("<p><br></p>", string.Empty, string.Empty, string.Empty, string.Empty));
         _api.CreateTicketAsync(Arg.Any<NewTicket>(), Arg.Any<CancellationToken>()).ThrowsAsync(await RefusedAsync());
         var navigation = Services.GetRequiredService<BunitNavigationManager>();
-        var cut = Render<NewTicketPage>();
+        var cut = RenderPage();
         cut.WaitForAssertion(() => cut.FindAll("#Title").Count.ShouldBe(1));
-        cut.Find("#ProjectId").Change("1");
+        cut.Choose("#ProjectId", "Default");
         cut.Find("#Title").Change("x");
-        cut.Find("#TicketType").Change("Problem");
-        cut.Find("#Category").Change("Software");
+        cut.Choose("#TicketType", "Problem");
+        cut.Choose("#Category", "Software");
 
-        cut.Find("form").Submit();
+        cut.Find("main form").Submit();
 
-        cut.WaitForAssertion(() => Texts(cut, "main .validation-message").ShouldBe(["This field is required."]));
-        Texts(cut, "main .alert-danger li").ShouldBe(["Something else."]);
+        cut.WaitForAssertion(() => cut.Texts(Messages).ShouldBe(["This field is required."]));
+        cut.Texts(Refusals).ShouldBe(["Something else."]);
         navigation.Uri.ShouldBe("http://localhost/");
     }
 
@@ -254,20 +328,20 @@ public sealed class TicketDeskNewTicketPageTests : BunitContext
         _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("<p><br></p>", string.Empty, string.Empty, string.Empty, string.Empty));
         var refusals = new Queue<ApiException>([await RefusedAsync(), await RefusedAsync("""{"":["Something else."]}""")]);
         _api.CreateTicketAsync(Arg.Any<NewTicket>(), Arg.Any<CancellationToken>()).Returns(_ => Task.FromException<CreatedTicketDto>(refusals.Dequeue()));
-        var cut = Render<NewTicketPage>();
+        var cut = RenderPage();
         cut.WaitForAssertion(() => cut.FindAll("#Title").Count.ShouldBe(1));
-        cut.Find("#AssignedTo").GetAttribute("value").ShouldBe(string.Empty);
-        cut.Find("#ProjectId").Change("1");
+        cut.Shown("#AssignedTo").ShouldBe("-- unassigned --");
+        cut.Choose("#ProjectId", "Default");
         cut.Find("#Title").Change("x");
-        cut.Find("#TicketType").Change("Problem");
-        cut.Find("#Category").Change("Software");
-        cut.Find("form").Submit();
-        cut.WaitForAssertion(() => Texts(cut, "main .validation-message").ShouldBe(["This field is required."]));
+        cut.Choose("#TicketType", "Problem");
+        cut.Choose("#Category", "Software");
+        cut.Find("main form").Submit();
+        cut.WaitForAssertion(() => cut.Texts(Messages).ShouldBe(["This field is required."]));
 
-        cut.Find("form").Submit();
+        cut.Find("main form").Submit();
 
-        cut.WaitForAssertion(() => Texts(cut, "main .validation-message").ShouldBeEmpty());
-        Texts(cut, "main .alert-danger li").ShouldBe(["Something else."]);
+        cut.WaitForAssertion(() => cut.Texts(Messages).ShouldBeEmpty());
+        cut.Texts(Refusals).ShouldBe(["Something else."]);
         _editor.VerifyInvoke("start", calledTimes: 1);
     }
 
@@ -285,8 +359,8 @@ public sealed class TicketDeskNewTicketPageTests : BunitContext
         var navigation = Services.GetRequiredService<BunitNavigationManager>();
         var cut = RenderFilledForm();
 
-        cut.Find("form").Submit();
-        cut.Find("form").Submit();
+        cut.Find("main form").Submit();
+        cut.Find("main form").Submit();
         _editor.VerifyNotInvoke("read");
         start.SetVoidResult();
 
@@ -303,7 +377,7 @@ public sealed class TicketDeskNewTicketPageTests : BunitContext
         _editor.Setup<TicketEditorValues>("read").SetResult(new TicketEditorValues("It **smokes**", string.Empty, string.Empty, string.Empty, string.Empty));
         var cut = RenderFilledForm();
 
-        cut.Find("form").Submit();
+        cut.Find("main form").Submit();
         await DisposeComponentsAsync();
         start.SetVoidResult();
 
@@ -316,7 +390,7 @@ public sealed class TicketDeskNewTicketPageTests : BunitContext
     [Trait("Item", "P-011")]
     public async Task Leaving_the_page_stops_the_editors()
     {
-        var cut = Render<NewTicketPage>();
+        var cut = RenderPage();
         cut.WaitForAssertion(() => _editor.VerifyInvoke("start"));
 
         await DisposeComponentsAsync();
@@ -334,15 +408,28 @@ public sealed class TicketDeskNewTicketPageTests : BunitContext
     }
 
     /// <summary>The page with every required field chosen or typed but the details, which are the editor's.</summary>
-    private IRenderedComponent<NewTicketPage> RenderFilledForm()
+    private IRenderedComponent<AppFrame> RenderFilledForm()
     {
-        var cut = Render<NewTicketPage>();
+        var cut = RenderPage();
         cut.WaitForAssertion(() => cut.FindAll("#Title").Count.ShouldBe(1));
-        cut.Find("#ProjectId").Change("2");
+        cut.Choose("#ProjectId", "NullSoft");
         cut.Find("#Title").Change("Printer on fire");
-        cut.Find("#TicketType").Change("Problem");
-        cut.Find("#Category").Change("Software");
+        cut.Choose("#TicketType", "Problem");
+        cut.Choose("#Category", "Software");
         return cut;
+    }
+
+    private IRenderedComponent<AppFrame> RenderPage() =>
+        RenderInLayout(builder =>
+        {
+            builder.OpenComponent<NewTicketPage>(0);
+            builder.CloseComponent();
+        });
+
+    private static void UseCulture(string name)
+    {
+        System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo(name);
+        System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo(name);
     }
 
     private static async Task<ApiException> RefusedAsync(string errors = """{"Details":["This field is required."],"":["Something else."]}""")
@@ -355,9 +442,6 @@ public sealed class TicketDeskNewTicketPageTests : BunitContext
         };
         return await ApiException.Create(request, HttpMethod.Post, response, RefitSettings.ForJsonContext(ApiJsonContext.Default));
     }
-
-    private static List<string> Texts(IRenderedComponent<NewTicketPage> cut, string selector) =>
-        [.. cut.FindAll(selector).Select(element => string.Join(' ', element.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)))];
 
     private static NewTicketFormDto Form() => new(
         IsHtml: true,

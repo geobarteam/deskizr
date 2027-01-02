@@ -46,16 +46,22 @@ public sealed class NewTicketParityTests(ParityFixture fixture) : IAsyncLifetime
         await Assertions.Expect(page.Locator(S.NewTicketHeading)).ToHaveTextAsync("Create new ticket");
         await Assertions.Expect(page.Locator(S.NewTicketLabels)).ToHaveTextAsync(
             ["Project", "Title", "Type", "Category", "Priority", "Affects Customer", "Due Date", "Target Date", "Resolution Date", "Estimated Duration", "Actual Duration", "Tags", "Details", "Owner", "Assigned To", "Files"]);
-        await Assertions.Expect(page.Locator($"{S.NewTicketProject} option")).ToHaveTextAsync(["-- select --", "Default", "NullSoft"]);
-        await Assertions.Expect(page.Locator(S.NewTicketProject)).ToHaveValueAsync(string.Empty);
+        await Assertions.Expect(await fixture.OpenChoicesAsync(page, S.NewTicketProject)).ToHaveTextAsync(["-- select --", "Default", "NullSoft"]);
+        await fixture.CloseChoicesAsync(page);
+        await fixture.ExpectChosenAsync(page, S.NewTicketProject, string.Empty, "-- select --");
         await Assertions.Expect(page.Locator(S.NewTicketTitle)).ToHaveAttributeAsync("placeholder", "Ticket title");
-        await Assertions.Expect(page.Locator($"{S.NewTicketType} option")).ToHaveTextAsync(["-- select --", "Problem", "Question", "Request"]);
-        await Assertions.Expect(page.Locator($"{S.NewTicketCategory} option")).ToHaveTextAsync(["-- select --", "Software", "Hardware", "Network"]);
-        await Assertions.Expect(page.Locator($"{S.NewTicketPriority} option")).ToHaveTextAsync(["-- select --", "High", "Medium", "Low"]);
-        await Assertions.Expect(page.Locator($"{S.NewTicketOwner} option")).ToHaveTextAsync(["Admin User", "HelpDesk User", "Regular User"]);
-        await Assertions.Expect(page.Locator(S.NewTicketOwner)).ToHaveValueAsync(StaffUserId);
-        await Assertions.Expect(page.Locator($"{S.NewTicketAssignedTo} option")).ToHaveTextAsync(["-- unassigned --", "Admin User", "HelpDesk User"]);
-        await Assertions.Expect(page.Locator(S.NewTicketAssignedTo)).ToHaveValueAsync(string.Empty);
+        await Assertions.Expect(await fixture.OpenChoicesAsync(page, S.NewTicketType)).ToHaveTextAsync(["-- select --", "Problem", "Question", "Request"]);
+        await fixture.CloseChoicesAsync(page);
+        await Assertions.Expect(await fixture.OpenChoicesAsync(page, S.NewTicketCategory)).ToHaveTextAsync(["-- select --", "Software", "Hardware", "Network"]);
+        await fixture.CloseChoicesAsync(page);
+        await Assertions.Expect(await fixture.OpenChoicesAsync(page, S.NewTicketPriority)).ToHaveTextAsync(["-- select --", "High", "Medium", "Low"]);
+        await fixture.CloseChoicesAsync(page);
+        await Assertions.Expect(await fixture.OpenChoicesAsync(page, S.NewTicketOwner)).ToHaveTextAsync(["Admin User", "HelpDesk User", "Regular User"]);
+        await fixture.CloseChoicesAsync(page);
+        await fixture.ExpectChosenAsync(page, S.NewTicketOwner, StaffUserId, "HelpDesk User");
+        await Assertions.Expect(await fixture.OpenChoicesAsync(page, S.NewTicketAssignedTo)).ToHaveTextAsync(["-- unassigned --", "Admin User", "HelpDesk User"]);
+        await fixture.CloseChoicesAsync(page);
+        await fixture.ExpectChosenAsync(page, S.NewTicketAssignedTo, string.Empty, "-- unassigned --");
         await Assertions.Expect(page.Locator(S.NewTicketHtmlEditor)).ToBeVisibleAsync();
         await Assertions.Expect(page.Locator(S.NewTicketFilesAlert)).ToHaveTextAsync(
             new Regex(@"^\s*TicketDesk is running demo mode\. Attachment Uploads are disabled\.\s+To turn off demo mode, please change the setting in application configuration\.\s*$"));
@@ -86,7 +92,7 @@ public sealed class NewTicketParityTests(ParityFixture fixture) : IAsyncLifetime
 
         await Assertions.Expect(page.Locator(S.NewTicketLabels)).ToHaveTextAsync(
             ["Project", "Title", "Type", "Category", "Affects Customer", "Due Date", "Target Date", "Resolution Date", "Estimated Duration", "Actual Duration", "Tags", "Details", "Files"]);
-        await Assertions.Expect(page.Locator($"{S.NewTicketProject} option:checked")).ToHaveTextAsync("NullSoft");
+        await fixture.ExpectChosenAsync(page, S.NewTicketProject, await ProjectIdAsync("NullSoft"), "NullSoft");
         await Assertions.Expect(page.Locator(S.NewTicketPriority)).ToHaveCountAsync(0);
         await Assertions.Expect(page.Locator(S.NewTicketOwner)).ToHaveCountAsync(0);
         await Assertions.Expect(page.Locator(S.NewTicketAssignedTo)).ToHaveCountAsync(0);
@@ -134,18 +140,18 @@ public sealed class NewTicketParityTests(ParityFixture fixture) : IAsyncLifetime
         await page.GotoAsync("ticket/new");
         await Assertions.Expect(page.Locator(S.NewTicketHtmlEditor)).ToBeVisibleAsync();
 
-        await page.Locator(S.NewTicketProject).SelectOptionAsync(new SelectOptionValue { Label = "Default" });
+        await fixture.ChooseAsync(page, S.NewTicketProject, "Default");
         await page.Locator(S.NewTicketTitle).FillAsync($"{TitlePrefix}Printer on fire");
-        await page.Locator(S.NewTicketType).SelectOptionAsync("Problem");
-        await page.Locator(S.NewTicketCategory).SelectOptionAsync("Hardware");
-        await page.Locator(S.NewTicketPriority).SelectOptionAsync("High");
+        await fixture.ChooseAsync(page, S.NewTicketType, "Problem");
+        await fixture.ChooseAsync(page, S.NewTicketCategory, "Hardware");
+        await fixture.ChooseAsync(page, S.NewTicketPriority, "High");
         await page.Locator(S.NewTicketAffectsCustomer).CheckAsync();
         await page.Locator(S.NewTicketEstimatedDuration).FillAsync("2");
         await page.Locator(S.NewTicketTagInput).PressSequentiallyAsync("printer,fire,");
         await page.Locator(S.NewTicketHtmlEditor).ClickAsync();
         await page.Locator(S.NewTicketHtmlEditor).PressSequentiallyAsync("It smokes");
-        await page.Locator(S.NewTicketOwner).SelectOptionAsync(RegularUserId);
-        await page.Locator(S.NewTicketAssignedTo).SelectOptionAsync(AdminUserId);
+        await fixture.ChooseAsync(page, S.NewTicketOwner, "Regular User");
+        await fixture.ChooseAsync(page, S.NewTicketAssignedTo, "Admin User");
         await page.Locator(S.NewTicketSubmit).ClickAsync();
 
         var id = await WaitForTicketIdAsync($"{TitlePrefix}Printer on fire");
@@ -175,10 +181,10 @@ public sealed class NewTicketParityTests(ParityFixture fixture) : IAsyncLifetime
         await page.GotoAsync("ticket/new");
         await Assertions.Expect(page.Locator(S.NewTicketHtmlEditor)).ToBeVisibleAsync();
 
-        await page.Locator(S.NewTicketProject).SelectOptionAsync(new SelectOptionValue { Label = "Default" });
+        await fixture.ChooseAsync(page, S.NewTicketProject, "Default");
         await page.Locator(S.NewTicketTitle).FillAsync($"{TitlePrefix}Need a new mouse");
-        await page.Locator(S.NewTicketType).SelectOptionAsync("Request");
-        await page.Locator(S.NewTicketCategory).SelectOptionAsync("Hardware");
+        await fixture.ChooseAsync(page, S.NewTicketType, "Request");
+        await fixture.ChooseAsync(page, S.NewTicketCategory, "Hardware");
         await page.Locator(S.NewTicketHtmlEditor).ClickAsync();
         await page.Locator(S.NewTicketHtmlEditor).PressSequentiallyAsync("The wheel is stuck");
         await page.Locator(S.NewTicketSubmit).ClickAsync();
@@ -207,10 +213,10 @@ public sealed class NewTicketParityTests(ParityFixture fixture) : IAsyncLifetime
             await Assertions.Expect(page.Locator(S.NewTicketMarkdownEditor)).ToBeVisibleAsync();
             await Assertions.Expect(page.Locator(S.NewTicketHtmlEditor)).ToHaveCountAsync(0);
 
-            await page.Locator(S.NewTicketProject).SelectOptionAsync(new SelectOptionValue { Label = "Default" });
+            await fixture.ChooseAsync(page, S.NewTicketProject, "Default");
             await page.Locator(S.NewTicketTitle).FillAsync($"{TitlePrefix}Markdown details");
-            await page.Locator(S.NewTicketType).SelectOptionAsync("Question");
-            await page.Locator(S.NewTicketCategory).SelectOptionAsync("Software");
+            await fixture.ChooseAsync(page, S.NewTicketType, "Question");
+            await fixture.ChooseAsync(page, S.NewTicketCategory, "Software");
             await page.Locator(S.NewTicketMarkdownEditor).FillAsync("Some **bold** text");
             await page.Locator(S.NewTicketSubmit).ClickAsync();
 
@@ -239,10 +245,10 @@ public sealed class NewTicketParityTests(ParityFixture fixture) : IAsyncLifetime
             var page = await SignedInPageAsync(Staff);
             var scripts = await HoldEditorScriptsAsync(page);
             await page.GotoAsync("ticket/new", new() { WaitUntil = WaitUntilState.Commit });
-            await page.Locator(S.NewTicketProject).SelectOptionAsync(new SelectOptionValue { Label = "Default" });
+            await fixture.ChooseAsync(page, S.NewTicketProject, "Default");
             await page.Locator(S.NewTicketTitle).FillAsync($"{TitlePrefix}Early create");
-            await page.Locator(S.NewTicketType).SelectOptionAsync("Question");
-            await page.Locator(S.NewTicketCategory).SelectOptionAsync("Software");
+            await fixture.ChooseAsync(page, S.NewTicketType, "Question");
+            await fixture.ChooseAsync(page, S.NewTicketCategory, "Software");
             await page.Locator(S.NewTicketMarkdownEditor).FillAsync("Some **bold** text");
 
             await page.Locator(S.NewTicketSubmit).ClickAsync();
@@ -296,30 +302,28 @@ public sealed class NewTicketParityTests(ParityFixture fixture) : IAsyncLifetime
     /// <summary>
     /// The Due Date's calendar (<c>New.cshtml:59-61</c>: bootstrap-datepicker with <c>autoclose</c>, <c>clearBtn</c> and
     /// <c>todayBtn: "linked"</c>): it opens on a click, a day picked is written into the field and closes it, Clear empties the
-    /// field, Today writes today's date. The browser is in US English, so the date reads month/day/year on both.
+    /// field, Today writes today's date. The browser is in US English, so the date reads month/day/year on both. On the port it is MudBlazor's
+    /// calendar, which the button in the field opens (DEV-60).
     /// </summary>
     [Fact]
     [Trait("Item", "P-011")]
+    [Trait("Deviation", "DEV-60")]
     public async Task The_due_dates_calendar_picks_a_day_today_and_clears()
     {
         var page = await SignedInPageAsync(Staff);
         await page.GotoAsync("ticket/new");
         await Assertions.Expect(page.Locator(S.NewTicketHtmlEditor)).ToBeVisibleAsync();
-        var dueDate = page.Locator("#DueDateAsString");
-        var calendar = page.Locator(".datepicker.dropdown-menu");
+        var dueDate = page.Locator(S.NewTicketDueDate);
 
-        await dueDate.ClickAsync();
-        await Assertions.Expect(calendar).ToBeVisibleAsync();
-        await calendar.Locator(".datepicker-days td.day:not(.old):not(.new)", new() { HasTextRegex = new Regex("^15$") }).ClickAsync();
+        var calendar = await fixture.OpenNewTicketCalendarAsync(page, S.NewTicketDueDate);
+        await fixture.Day(calendar, 15).ClickAsync();
         await Assertions.Expect(dueDate).ToHaveValueAsync(new Regex(@"^\d{2}/15/\d{4}$"));
         await Assertions.Expect(calendar).ToBeHiddenAsync();
 
-        await dueDate.ClickAsync();
-        await calendar.Locator(".datepicker-days tfoot th.clear").ClickAsync();
+        await fixture.Clear(await fixture.OpenNewTicketCalendarAsync(page, S.NewTicketDueDate)).ClickAsync();
         await Assertions.Expect(dueDate).ToHaveValueAsync(string.Empty);
 
-        await dueDate.ClickAsync();
-        await calendar.Locator(".datepicker-days tfoot th.today").ClickAsync();
+        await fixture.Today(await fixture.OpenNewTicketCalendarAsync(page, S.NewTicketDueDate)).ClickAsync();
         await Assertions.Expect(dueDate).ToHaveValueAsync(DateTime.Today.ToString("MM/dd/yyyy", System.Globalization.CultureInfo.InvariantCulture));
     }
 
@@ -346,14 +350,14 @@ public sealed class NewTicketParityTests(ParityFixture fixture) : IAsyncLifetime
         await page.GotoAsync("ticket/new");
         await Assertions.Expect(page.Locator(S.NewTicketHtmlEditor)).ToBeVisibleAsync();
 
-        await CalendarParity.PickAprilDayAsync(page, "#DueDateAsString", 3);
-        await CalendarParity.PickAprilDayAsync(page, "#TargetDateAsString", 25);
-        await CalendarParity.PickAprilDayAsync(page, "#ResolutionDateAsString", 3);
-        var written = $"{await page.Locator("#DueDateAsString").InputValueAsync()}|{await page.Locator("#TargetDateAsString").InputValueAsync()}";
-        await page.Locator(S.NewTicketProject).SelectOptionAsync(new SelectOptionValue { Label = "Default" });
+        await fixture.PickNewTicketAprilDayAsync(page, S.NewTicketDueDate, 3);
+        await fixture.PickNewTicketAprilDayAsync(page, S.NewTicketTargetDate, 25);
+        await fixture.PickNewTicketAprilDayAsync(page, S.NewTicketResolutionDate, 3);
+        var written = $"{await page.Locator(S.NewTicketDueDate).InputValueAsync()}|{await page.Locator(S.NewTicketTargetDate).InputValueAsync()}";
+        await fixture.ChooseAsync(page, S.NewTicketProject, "Default");
         await page.Locator(S.NewTicketTitle).FillAsync(title);
-        await page.Locator(S.NewTicketType).SelectOptionAsync("Request");
-        await page.Locator(S.NewTicketCategory).SelectOptionAsync("Hardware");
+        await fixture.ChooseAsync(page, S.NewTicketType, "Request");
+        await fixture.ChooseAsync(page, S.NewTicketCategory, "Hardware");
         await page.Locator(S.NewTicketHtmlEditor).ClickAsync();
         await page.Locator(S.NewTicketHtmlEditor).PressSequentiallyAsync("With dates");
         await page.Locator(S.NewTicketSubmit).ClickAsync();
@@ -373,6 +377,39 @@ public sealed class NewTicketParityTests(ParityFixture fixture) : IAsyncLifetime
             : string.Empty;
 
     private static string OfTheYear(string pattern) => pattern.Replace("{0}", $"{CalendarParity.Year}", StringComparison.Ordinal);
+
+    /// <summary>
+    /// Text that is no date, typed as the due date: the port refuses it at its field and saves nothing (DEV-61); the original drops it without
+    /// a message and saves the ticket without a due date.
+    /// </summary>
+    [Fact]
+    [Trait("Item", "P-011")]
+    [Trait("Deviation", "DEV-61")]
+    public async Task Text_that_is_no_date_is_refused_at_its_field()
+    {
+        const string title = $"{TitlePrefix}No date";
+        var page = await SignedInPageAsync(Staff);
+        await page.GotoAsync("ticket/new");
+        await Assertions.Expect(page.Locator(S.NewTicketHtmlEditor)).ToBeVisibleAsync();
+        await fixture.ChooseAsync(page, S.NewTicketProject, "Default");
+        await page.Locator(S.NewTicketTitle).FillAsync(title);
+        await fixture.ChooseAsync(page, S.NewTicketType, "Request");
+        await fixture.ChooseAsync(page, S.NewTicketCategory, "Hardware");
+        await page.Locator(S.NewTicketHtmlEditor).ClickAsync();
+        await page.Locator(S.NewTicketHtmlEditor).PressSequentiallyAsync("Without a date");
+
+        await page.Locator(S.NewTicketDueDate).FillAsync("tomorrow");
+        await page.Locator(S.NewTicketDueDate).PressAsync("Tab");
+        await page.Locator(S.NewTicketSubmit).ClickAsync();
+
+        string? outcome = null;
+        await Eventually.UntilAsync(
+            async () => (outcome = await ScalarAsync("SELECT CONCAT('saved ', CONVERT(nvarchar(10), DueDate, 23)) FROM dbo.Tickets WHERE Title = @value;", title) as string
+                ?? (await page.Locator(S.FieldValidationErrors).AllInnerTextsAsync()).SingleOrDefault()) is not null,
+            TimeSpan.FromSeconds(30),
+            TimeSpan.FromMilliseconds(500));
+        outcome.ShouldBe(fixture.Application == ParityApplication.Port ? "Due Date is not a valid date." : "saved ");
+    }
 
     /// <summary>
     /// A duration typed on a new ticket, in each language: the port reads it in the visitor's language and refuses a thousands separator
@@ -400,10 +437,10 @@ public sealed class NewTicketParityTests(ParityFixture fixture) : IAsyncLifetime
         await CalendarParity.SetLanguageAsync(page, fixture.BaseUrl, culture);
         await page.GotoAsync("ticket/new");
         await Assertions.Expect(page.Locator(S.NewTicketHtmlEditor)).ToBeVisibleAsync();
-        await page.Locator(S.NewTicketProject).SelectOptionAsync(new SelectOptionValue { Label = "Default" });
+        await fixture.ChooseAsync(page, S.NewTicketProject, "Default");
         await page.Locator(S.NewTicketTitle).FillAsync(title);
-        await page.Locator(S.NewTicketType).SelectOptionAsync("Request");
-        await page.Locator(S.NewTicketCategory).SelectOptionAsync("Hardware");
+        await fixture.ChooseAsync(page, S.NewTicketType, "Request");
+        await fixture.ChooseAsync(page, S.NewTicketCategory, "Hardware");
         await page.Locator(S.NewTicketHtmlEditor).ClickAsync();
         await page.Locator(S.NewTicketHtmlEditor).PressSequentiallyAsync("With a duration");
 
@@ -507,6 +544,9 @@ public sealed class NewTicketParityTests(ParityFixture fixture) : IAsyncLifetime
             TimeSpan.FromMilliseconds(500));
         return saved && id is { } found ? found : throw new TimeoutException($"No ticket {title} was saved.");
     }
+
+    /// <summary>The number of the project with this name, as the original's list holds it.</summary>
+    private async Task<string> ProjectIdAsync(string name) => (string)(await ScalarAsync("SELECT CONVERT(nvarchar(10), ProjectId) FROM dbo.Projects WHERE ProjectName = @value;", name))!; // the demo data has it
 
     private async Task<int> TicketCountAsync() => (int)(await ScalarAsync("SELECT COUNT(*) FROM dbo.Tickets WHERE @value = @value;", "x"))!;
 

@@ -31,6 +31,14 @@ public sealed class TextTests
     [Trait("AC", "AC-6")]
     [InlineData("de-DE", "MudInput_Clear", "Leeren")]
     [InlineData("pt-BR", "MudInput_Clear", "Limpar")]
+    [InlineData("de-DE", "MudBaseDatePicker_PrevMonth", "Vorheriger Monat {0}")]
+    [InlineData("pt-BR", "MudBaseDatePicker_PrevMonth", "Mês anterior {0}")]
+    [InlineData("de-DE", "MudBaseDatePicker_NextMonth", "Nächster Monat {0}")]
+    [InlineData("pt-BR", "MudBaseDatePicker_NextMonth", "Próximo mês {0}")]
+    [InlineData("de-DE", "MudBaseDatePicker_PrevYear", "Vorheriges Jahr {0}")]
+    [InlineData("pt-BR", "MudBaseDatePicker_PrevYear", "Ano anterior {0}")]
+    [InlineData("de-DE", "MudBaseDatePicker_NextYear", "Nächstes Jahr {0}")]
+    [InlineData("pt-BR", "MudBaseDatePicker_NextYear", "Próximo ano {0}")]
     public void Each_word_of_MudBlazor_the_pages_use_is_in_the_chosen_language(string culture, string key, string text)
     {
         Translated(culture, key).ShouldBe((text, false));
