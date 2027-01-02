@@ -286,6 +286,22 @@
       "tree": "147c0c68a9b6ad03f4fc67039223173960aaf1f5",
       "commit": "c882d17b2b9abc04fe9107658df9456889d1b142",
       "date": "2027-01-02T05:42:57.080Z"
+    },
+    {
+      "gate": "slice",
+      "args": [
+        "DesignPagesTests",
+        "OutOfDemoDesignPagesTests",
+        "UploadBrowserTests",
+        "TicketDeskAttachmentPageTests",
+        "TicketDeskAttachmentUploaderTests",
+        "TicketDeskNewTicketPageTests",
+        "AttachmentUploadParityTests",
+        "NewTicketParityTests"
+      ],
+      "tree": "050f28f24edd5011a398abfc6d723c7ba2b811a5",
+      "commit": "5dfb78f674ce13b290eea63ea77fcc6de73d36b4",
+      "date": "2027-01-02T07:35:49.418Z"
     }
   ]
 }
