@@ -12,7 +12,7 @@
   { "route": "/tickets", "address": "/tickets", "signIn": true },
   { "route": "/tickets/{ListName}", "address": "/tickets/opentickets", "signIn": true },
   { "route": "/tickets/{ListName}/{Page:int}", "address": "/tickets/opentickets/2", "signIn": true },
-  { "route": "/ticket", "address": "/ticket/2", "signIn": true },
+  { "route": "/ticket", "address": "/ticket/2", "signIn": true, "note": "opened with a number: /ticket without one leads on to the ticket center (TicketViewParityTests.A_ticket_that_does_not_exist_or_no_ticket_goes_to_the_ticket_center), so the page test needs a number; decided by Central on 2027-01-02, provisionally: the owner may overrule" },
   { "route": "/ticket/{TicketId:int}", "address": "/ticket/1", "signIn": true },
   { "route": "/search", "address": "/search?term=kaleidoscope", "signIn": true },
   { "route": "/search/{PathTerm}", "address": "/search/ticket", "signIn": true },
