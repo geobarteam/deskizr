@@ -52,12 +52,15 @@ public sealed class SearchManagerParityTests(SearchManagerParityFixture fixture)
         await Assertions.Expect(page.Locator(S.ErrorPageMarker)).ToBeVisibleAsync();
         await Assertions.Expect(page.Locator(S.SearchLegend)).ToHaveCountAsync(0);
         await Assertions.Expect(page.Locator(S.SearchResults)).ToHaveCountAsync(0);
+        await Assertions.Expect(page.Locator(S.SearchEmptyState)).ToHaveCountAsync(0);
 
         await page.GotoAsync("admin/search-manager");
         await page.Locator(S.SearchManagerActions).GetByText("Populate Search Index", new() { Exact = true }).ClickAsync();
 
         await Assertions.Expect(page.Locator(S.SearchManagerOutcomes)).ToHaveTextAsync(["Populated"]);
         await page.GotoAsync("search/K1");
+        // The same marker that found no search page above finds it here, so its absence there means something.
+        await Assertions.Expect(page.Locator(S.SearchLegend)).ToHaveTextAsync("Search");
         await Assertions.Expect(page.Locator(S.SearchResultHeadings).Nth(2)).ToHaveTextAsync(new System.Text.RegularExpressions.Regex(@"^\s*Test Ticket K1\s*$"));
         await Assertions.Expect(page.Locator(S.SearchResults)).ToHaveCountAsync(1);
     }

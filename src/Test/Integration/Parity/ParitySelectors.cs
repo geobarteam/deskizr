@@ -311,7 +311,8 @@ public sealed record ParitySelectors(
     /// </summary>
     private static readonly ParitySelectors s_port = s_original with
     {
-        AboutHeading = "main [data-dv=page-header] h1",
+        // By the page's own article, not by its text: two tests only ask that the about page is shown, in any language, and the error page has a header too.
+        AboutHeading = "main [data-dv=page-header]:has(+ article.about) h1",
         HomeWelcome = "main [data-dv=page-header] h1",
         HomeAzureAlert = "main [data-azure]",
         AccessDeniedLegend = "main [data-dv=page-header] h1",
@@ -382,7 +383,9 @@ public sealed record ParitySelectors(
         EditTagRemove = ".select2-selection__choice__remove",
         EditTagInput = "#activityPanel #ticketTags + .select2-container .select2-search__field",
         EditFieldErrors = "#activityPanel .validation-message",
-        SearchLegend = "main [data-dv=page-header] h1",
+        // The error page has a page header and an empty state too, so these two are named on the search page alone.
+        SearchLegend = "main [data-dv=page-header] h1:text-is('Search')",
+        SearchEmptyState = "main:has([data-dv=page-header] h1:text-is('Search')) [data-dv=empty-state]",
         SearchProjectAlert = "main [data-search-project]",
         SearchResults = "main [data-search-result]",
         SearchResultHeadings = "main [data-search-result] :is([data-result-status], [data-result-number], h2)",
